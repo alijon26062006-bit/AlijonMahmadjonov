@@ -1,0 +1,86 @@
+<section class="chapter">
+  <div class="eyebrow">Муқаддима</div>
+  <h1 id="intro" data-toc="Муқаддима: Vibe Coding чист">Vibe Coding чист ва чаро он раванди касбӣ талаб мекунад</h1>
+
+  <p class="lead">Истилоҳи <strong>Vibe Coding</strong> соли 2025 паҳн шуд ва маънои онро дорад, ки инсон ба ҷои навиштани ҳар сатри код ба AI-агент мегӯяд <em>чӣ</em> бояд сохта шавад, ва агент худаш <em>чӣ тавр</em>-ро иҷро мекунад. Шумо бештар ҳамчун <strong>роҳбари лоиҳа, меъмор ва санҷишгар</strong> кор мекунед, на ҳамчун нависандаи код.</p>
+
+  <p>Ин усул воқеан тавоно аст: лоиҳае, ки пештар ба як даста якчанд моҳ вақт лозим буд, имрӯз як нафар метавонад дар чанд ҳафта созад. Аммо дар ин ҷо доми калон ҳаст. AI-агент <strong>ҳар чиро, ки пурсед, месозад</strong> — ҳатто агар пурсиши шумо норавшан, нопурра ё хатарнок бошад. Агар шумо нагӯед, ки паролҳо бояд hash карда шаванд, агент метавонад онҳоро ҳамчун матни оддӣ нигоҳ дорад. Агар нагӯед, ки маълумоти корбар бояд санҷида шавад, вебсайт ба SQL Injection осебпазир мемонад. Агар нагӯед, ки ҳар тағйирот бояд дар Git сабт шавад, рӯзе як ислоҳи «хурд» ҳама чизро вайрон мекунад ва роҳи бозгашт намемонад.</p>
+
+  <div class="quote">AI суръатро медиҳад. Сифатро раванд медиҳад. Масъулиятро ҳеҷ гоҳ ба AI супоридан мумкин нест.<small>— Принсипи асосии ин роҳнамо</small></div>
+
+  <h2 id="vibe-vs-pro">Vibe Coding-и тасодуфӣ ва Vibe Coding-и касбӣ</h2>
+  <p>Ду нафарро тасаввур кунед, ки ҳарду бо ҳамон як AI-агент кор мекунанд. Якум як промпти калон менависад: «Ба ман мағозаи онлайн соз». Баъд аз ним соат ӯ чизе мебинад, ки зебо менамояд, аммо ҳеҷ кас намедонад дар дохили он чӣ ҳаст. Дуюм аввал талаботро менависад, архитектураро тасдиқ мекунад, ҳар қисмро алоҳида месозад, онро месанҷад ва дар Git сабт мекунад. Баъд аз як моҳ лоиҳаи якум аз ҳар тағйироти нав вайрон мешавад, лоиҳаи дуюм ба корбарони воқеӣ хизмат мекунад.</p>
+
+  <table>
+    <thead><tr><th style="width:24%">Ҷанба</th><th>Тасодуфӣ («як промпт»)</th><th>Касбӣ (ин роҳнамо)</th></tr></thead>
+    <tbody>
+      <tr><td>Оғоз</td><td>Фавран код талаб мекунад</td><td>Аввал талабот, корбарон ва доираи лоиҳа (scope) муайян мешаванд</td></tr>
+      <tr><td>Андозаи вазифа</td><td>«Ҳамаашро якбора соз»</td><td>Вазифаҳои хурд, ки натиҷаи ҳар яки онҳоро санҷидан мумкин аст</td></tr>
+      <tr><td>Назорат</td><td>Натиҷа «ба назар кор мекунад» — кофист</td><td>Ҳар қадам бо тест, бо даст ва бо Code Review санҷида мешавад</td></tr>
+      <tr><td>Git</td><td>Баъзан, ё умуман не</td><td>Commit баъд аз ҳар қадами муваффақ, branch барои ҳар функсия</td></tr>
+      <tr><td>Амният</td><td>Дар охир (агар ёд ояд)</td><td>Аз рӯзи аввал: валидатсия, hash, сирҳо дар <code>.env</code></td></tr>
+      <tr><td>Ҳуҷҷатгузорӣ</td><td>Вуҷуд надорад</td><td><code>README.md</code>, <code>CLAUDE.md</code>, қарорҳои архитектурӣ</td></tr>
+      <tr><td>Натиҷа</td><td>Прототипи шикананда</td><td>Маҳсулоти устувор, ки метавонад рушд кунад</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="myths">Се афсонаи паҳнгашта</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>«AI ҳама чизро медонад, ман лозим нестам».</b> AI намедонад, ки бизнеси шумо чӣ гуна кор мекунад, корбарони шумо кистанд ва кадом хатар барои шумо қобили қабул аст. Ин қарорҳо — кори шумост. <span class="fix">Шумо роҳбар ҳастед, агент иҷрокунанда.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>«Агар код кор кунад, пас дуруст аст».</b> Код метавонад дар ҳолати муқаррарӣ кор кунад ва ҳамзамон рахнаи амниятӣ дошта бошад ё бо 100 корбари ҳамзамон фурӯ резад. <span class="fix">«Кор мекунад» ≠ «тайёр аст».</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>«Барои Vibe Coding донистани асосҳо лозим нест».</b> Барои додани супориши дуруст ва санҷидани натиҷа шумо бояд бидонед API, базаи маълумот ва Authentication чист. <span class="fix">Барои ҳамин дар ин роҳнамо боби алоҳидаи «Мафҳумҳои асосӣ» ҳаст.</span></div></div>
+  </div>
+
+  <h2 id="sample-project">Лоиҳаи намунавӣ: «Китобхона.tj»</h2>
+  <p>Барои он ки роҳнамо амалӣ бошад, мо дар ҳамаи 10 марҳила як лоиҳаро месозем — <strong>«Китобхона.tj»</strong>, мағозаи онлайни китобҳо барои бозори Тоҷикистон. Ин лоиҳа қасдан интихоб шудааст, зеро тақрибан ҳамаи вазифаҳои маъмули веб-барномасозиро дар бар мегирад:</p>
+  <div class="cols">
+    <div class="card"><h4>Барои харидор</h4><ul><li>Каталог бо ҷустуҷӯ ва филтр</li><li>Саҳифаи китоб бо тавсиф ва баҳо</li><li>Сабад ва фармоиш (Checkout)</li><li>Сабти ном, ворид шудан, профил</li><li>Таърихи фармоишҳо</li></ul></div>
+    <div class="card"><h4>Барои маъмур (Admin)</h4><ul><li>Илова ва таҳрири китобҳо</li><li>Идораи фармоишҳо ва ҳолати онҳо</li><li>Идораи корбарон ва нақшҳо</li><li>Ҳисоботи фурӯш</li></ul></div>
+    <div class="card"><h4>Талаботи техникӣ</h4><ul><li>Амният: OWASP Top 10</li><li>SEO барои Google ва Yandex</li><li>Суръат: LCP &lt; 2,5 сония</li><li>Мобилӣ-аввал (mobile-first)</li><li>Забонҳо: тоҷикӣ ва русӣ</li></ul></div>
+  </div>
+
+  <h2 id="stack">Стеки технологии тавсияшаванда</h2>
+  <p>Барои лоиҳаи намунавӣ мо стеки муосир ва маъмулро интихоб кардем, ки AI-агентҳо онро хеле хуб медонанд (ин муҳим аст: ҳар қадар технология маъмултар бошад, ҳамон қадар AI хатои камтар мекунад). Агар шумо стеки дигарро интихоб кунед, ҳамаи принсипҳо ва промптҳо боз ҳам кор мекунанд — танҳо номҳоро иваз кунед.</p>
+  <table>
+    <thead><tr><th style="width:22%">Қабат</th><th style="width:34%">Интихоби асосӣ</th><th>Алтернативаҳо</th></tr></thead>
+    <tbody>
+      <tr><td>Забон</td><td>TypeScript</td><td>JavaScript, Python, PHP</td></tr>
+      <tr><td>Frontend</td><td>Next.js (App Router) + React</td><td>Nuxt (Vue), SvelteKit, Astro</td></tr>
+      <tr><td>Услубҳо (CSS)</td><td>Tailwind CSS + shadcn/ui</td><td>CSS Modules, Bootstrap</td></tr>
+      <tr><td>Backend</td><td>Next.js Route Handlers / Server Actions</td><td>Node.js + Express/NestJS, Django, Laravel</td></tr>
+      <tr><td>Базаи маълумот</td><td>PostgreSQL</td><td>MySQL, SQLite (барои лоиҳаҳои хурд)</td></tr>
+      <tr><td>ORM</td><td>Prisma</td><td>Drizzle, TypeORM</td></tr>
+      <tr><td>Authentication</td><td>Auth.js (NextAuth) ё сессияҳои худ + Argon2/bcrypt</td><td>Supabase Auth, Clerk</td></tr>
+      <tr><td>Валидатсия</td><td>Zod</td><td>Yup, Valibot</td></tr>
+      <tr><td>Testing</td><td>Vitest + Playwright</td><td>Jest, Cypress</td></tr>
+      <tr><td>Deployment</td><td>Vercel ё VPS + Docker + Nginx</td><td>Railway, Render, Fly.io</td></tr>
+      <tr><td>Monitoring</td><td>Sentry + UptimeRobot</td><td>Grafana, Better Stack</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="roadmap">Харитаи 10 марҳила</h2>
+  <p>Тамоми раванд ба 10 марҳилаи пайдарпай тақсим шудааст. Ҳар марҳила натиҷаи мушаххас дорад, ки ҳамчун «вуруд» барои марҳилаи навбатӣ хизмат мекунад. Ин тартиб тасодуфӣ нест: масалан, Backend-ро пеш аз тарҳрезии базаи маълумот сохтан маънои онро дорад, ки баъдтар онро аз нав навиштан лозим мешавад.</p>
+  <div class="roadmap">
+    <div class="st"><div class="n">01</div><div class="t">Банақшагирӣ ва талабот</div><div class="d">PRD, корбарон, MVP, доираи лоиҳа</div></div>
+    <div class="st"><div class="n">02</div><div class="t">Архитектура ва база</div><div class="d">Стек, сохтори папкаҳо, ERD, Schema</div></div>
+    <div class="st"><div class="n">03</div><div class="t">UI/UX Design</div><div class="d">Саҳифаҳо, wireframe, Design System</div></div>
+    <div class="st"><div class="n">04</div><div class="t">Frontend</div><div class="d">Компонентҳо, саҳифаҳо, responsive</div></div>
+    <div class="st"><div class="n">05</div><div class="t">Backend</div><div class="d">API, база, Authentication</div></div>
+    <div class="st"><div class="n">06</div><div class="t">Business Logic</div><div class="d">Сабад, фармоиш, пардохт, қоидаҳо</div></div>
+    <div class="st"><div class="n">07</div><div class="t">Security</div><div class="d">OWASP, ҳифзи маълумот, аудит</div></div>
+    <div class="st"><div class="n">08</div><div class="t">SEO ва Performance</div><div class="d">Meta, sitemap, Core Web Vitals</div></div>
+    <div class="st"><div class="n">09</div><div class="t">Testing ва QA</div><div class="d">Unit, Integration, E2E, CI</div></div>
+    <div class="st"><div class="n">10</div><div class="t">Deployment ва Launch</div><div class="d">Server, SSL, Backup, Monitoring</div></div>
+  </div>
+
+  <div class="diagram">
+    <div class="dcap">Се «хати сурх», ки аз ҳамаи марҳилаҳо мегузаранд</div>
+    <div class="flow">
+      <div class="node pri">Git ва GitHub<small>commit баъд аз ҳар қадам</small></div><div class="arrow">+</div>
+      <div class="node dark">Security<small>аз рӯзи аввал, на дар охир</small></div><div class="arrow">+</div>
+      <div class="node pri">Testing<small>ҳар функсия — бо тест</small></div><div class="arrow">+</div>
+      <div class="node dark">Documentation<small>README, CLAUDE.md</small></div>
+    </div>
+  </div>
+  <p>Диққат диҳед: марҳилаи 7 (Security) ва марҳилаи 9 (Testing) маънои онро надоранд, ки то он вақт амният ва тестҳоро фаромӯш кардан мумкин аст. Дар он марҳилаҳо мо <strong>аудити амиқ</strong> ва <strong>пӯшиши пурра</strong> анҷом медиҳем, аммо асоси амният ва тестҳо аз марҳилаи 2 гузошта мешавад. Ин дар боби навбатӣ муфассал шарҳ дода шудааст.</p>
+</section>

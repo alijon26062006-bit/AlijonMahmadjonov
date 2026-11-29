@@ -1,0 +1,162 @@
+<section class="opener">
+  <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="big">07</div>
+  <div class="kicker">Марҳилаи 7 аз 10</div>
+  <h1 id="s7" data-n="07" data-run="Марҳилаи 7 · Security">Security</h1>
+  <div class="goal"><b>Ҳадаф</b>Аудити пурраи амниятии лоиҳа пеш аз нашр: санҷиши ҳамаи қабатҳо аз рӯи OWASP Top 10, ҳифзи сирҳо ва маълумоти шахсӣ, Security Headers, санҷиши dependency-ҳо ва бастани ҳар рахнаи ёфтшуда.</div>
+  <div class="inside">
+    <div><b>Натиҷа</b>Ҳисоботи аудит, рахнаҳои баста, SECURITY.md</div>
+    <div><b>Вақти тахминӣ</b>2–4 рӯз</div>
+    <div><b>Нақши шумо</b>Муайян кардани хатарҳо, қабули қарор оид ба ҳар рахна</div>
+    <div><b>Нақши AI</b>Аудити мунтазам, ислоҳҳо, тестҳои амниятӣ</div>
+  </div>
+</section>
+
+<section class="stage">
+  <h2>Ҳадафи марҳила</h2>
+  <div class="box goal">
+    <span class="label">Ҳадаф</span>
+    <p>Ҳеҷ рахнаи маълуми сатҳи «Critical» ё «High» боқӣ намондааст; ҳар endpoint Authorization-ро месанҷад; сирҳо дар Git нестанд; Security Headers танзим шудаанд; ва барои ҳар рахнаи ислоҳшуда тест ҳаст, ки бозгашти онро пешгирӣ мекунад.</p>
+  </div>
+
+  <h2>Шарҳи муфассал</h2>
+  <p>Амният — <strong>на функсия, балки хусусият</strong>-и тамоми система. Мо онро аз марҳилаи 2 ба ҳар қадам дохил кардем: hash-и паролҳо, валидатсия, Authorization, транзаксияҳо. Ин марҳила барои он аст, ки ба лоиҳа бо <strong>чашми ҳамлагар</strong> нигоҳ кунем ва ҳама чизи фаромӯшшударо ёбем. Код, ки AI навиштааст, махсусан бояд санҷида шавад: агент аксар вақт роҳи «кордор»-ро интихоб мекунад, на роҳи «бехатар»-ро, агар ба ӯ дақиқ нагӯед.</p>
+
+  <h3>Модели хатар (Threat Modeling)</h3>
+  <p>Пеш аз ҷустуҷӯи рахнаҳо, ба чор савол ҷавоб диҳед: <strong>Чӣ ҳифз мекунем?</strong> (паролҳо, маълумоти шахсӣ, пул, обрӯ) <strong>Аз кӣ?</strong> (боти автоматӣ, корбари бадният, маъмури собиқ) <strong>Чӣ гуна ҳамла мекунанд?</strong> (дархостҳои қалбакӣ, тахмини паролҳо, дастрасӣ ба маълумоти дигарон) <strong>Чӣ кор мекунем?</strong> (ҳифз, ошкоркунӣ, барқароркунӣ).</p>
+
+  <h3>OWASP Top 10 — рӯйхати хатарҳои асосӣ</h3>
+  <p><strong>OWASP</strong> — созмони байналмилалӣ, ки рӯйхати 10 хатари маъмултарини барномаҳои вебро нашр мекунад. Ин рӯйхат стандарти саноат барои аудит аст:</p>
+  <table class="long">
+    <thead><tr><th style="width:30%">Хатар</th><th>Маъно</th><th style="width:32%">Ҳифз дар лоиҳаи мо</th></tr></thead>
+    <tbody>
+      <tr><td>Broken Access Control</td><td>Корбар ба чизе дастрасӣ мегирад, ки набояд (масалан, фармоиши каси дигар — IDOR)</td><td>Санҷиши соҳибият дар ҳар дархост; <code>requireRole</code></td></tr>
+      <tr><td>Cryptographic Failures</td><td>Маълумоти ҳассос бе рамзгузорӣ ё бо алгоритмҳои заиф</td><td>HTTPS, Argon2id, сирҳо дар <code>.env</code></td></tr>
+      <tr><td>Injection</td><td>SQL, NoSQL, фармонҳои OS тавассути вуруди корбар</td><td>Prisma (параметрҳо), бе <code>$queryRawUnsafe</code></td></tr>
+      <tr><td>Insecure Design</td><td>Хато дар худи мантиқ (масалан, тасдиқи пардохт аз браузер)</td><td>Модели хатар, BUSINESS_RULES</td></tr>
+      <tr><td>Security Misconfiguration</td><td>Танзимоти пешфарз, debug дар production, headers нест</td><td>Security Headers, <code>NODE_ENV=production</code></td></tr>
+      <tr><td>Vulnerable Components</td><td>Китобхонаҳои кӯҳна бо рахнаҳои маълум</td><td><code>npm audit</code>, Dependabot</td></tr>
+      <tr><td>Auth Failures</td><td>Паролҳои заиф, бе rate limit, сессияҳои абадӣ</td><td>Rate limit, мӯҳлати сессия, 2FA барои admin</td></tr>
+      <tr><td>Integrity Failures</td><td>Webhook ё навсозиҳои бе санҷиши имзо</td><td>Санҷиши имзои webhook, lockfile</td></tr>
+      <tr><td>Logging Failures</td><td>Ҳамла рух медиҳад, вале касе намедонад</td><td>Audit log, Sentry, огоҳиҳо</td></tr>
+      <tr><td>SSRF</td><td>Сервер ба URL-и додаи корбар дархост мефиристад</td><td>Рӯйхати сафеди доменҳо</td></tr>
+    </tbody>
+  </table>
+
+  <h3>IDOR — рахнаи маъмултарин дар коди AI</h3>
+  <p><strong>IDOR (Insecure Direct Object Reference)</strong>: корбар дар URL <code>/api/orders/124</code>-ро ба <code>/api/orders/125</code> иваз мекунад ва фармоиши каси дигарро мебинад — бо ному суроға ва телефон. Ин хато маъмул аст, зеро код «кор мекунад»: соҳиби фармоиш ҳама чизро дуруст мебинад. Рахна танҳо вақте намоён мешавад, ки бо ҳисоби <em>дигар</em> санҷед.</p>
+  <div class="cols">
+    <div class="card bad"><h4 style="color:var(--bad)">Осебпазир</h4>
+<pre style="margin:0"><span class="k">const</span> order = <span class="k">await</span> db.order
+  .findUnique({
+    where: { id: params.id },
+  });
+<span class="r">// ҳар корбари воридшуда ҳар</span>
+<span class="r">// фармоишро мебинад</span></pre></div>
+    <div class="card good"><h4 style="color:var(--ok)">Бехатар</h4>
+<pre style="margin:0"><span class="k">const</span> user = <span class="k">await</span> requireUser();
+<span class="k">const</span> order = <span class="k">await</span> db.order
+  .findFirst({
+    where: { id: params.id,
+             userId: user.id },
+  });
+<span class="k">if</span> (!order) <span class="k">return</span> notFound();</pre></div>
+  </div>
+  <p class="small">Диққат: дар ҳолати бехатар ҷавоб 404 аст, на 403 — то ҳамлагар нафаҳмад, ки фармоиш бо чунин ID вуҷуд дорад.</p>
+
+  <h2>Вазифаҳо қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Модели хатарро нависед</b> (<code>docs/THREAT_MODEL.md</code>): дороиҳо, ҳамлагарон, нуқтаҳои вуруд.</li>
+    <li><b>Аудити Access Control.</b> Рӯйхати ҳамаи endpoints ва Server Actions; барои ҳар яке: кӣ дастрасӣ дорад ва дар куҷо санҷида мешавад. Бо ду ҳисоб (A ва B) IDOR-ро санҷед.</li>
+    <li><b>Аудити вуруд.</b> Ҳар вуруд — Zod дар сервер; ҷустуҷӯи <code>$queryRawUnsafe</code>, <code>dangerouslySetInnerHTML</code>, <code>eval</code>, <code>child_process</code>.</li>
+    <li><b>Сирҳо.</b> Сканери сирҳо (gitleaks) бар тамоми таърихи Git. Агар сир ёфт шавад — онро <strong>иваз кунед</strong> (rotate); нест кардан аз Git кофӣ нест.</li>
+    <li><b>Dependencies.</b> <code>npm audit</code>, нест кардани пакетҳои истифоданашаванда, Dependabot дар GitHub.</li>
+    <li><b>Security Headers ва cookie-ҳо.</b> CSP, HSTS, X-Content-Type-Options, Referrer-Policy, Frame-Options; cookie-ҳо: HttpOnly, Secure, SameSite.</li>
+    <li><b>Ҳифзи Authentication.</b> Rate limit, паёмҳои ягонаи хато, барқароркунии бехатари парол (токени яккарата бо мӯҳлат), 2FA барои admin.</li>
+    <li><b>Файлҳо ва маълумоти шахсӣ.</b> Санҷиши намуд ва андозаи файлҳои боргузоришуда; маълумоти шахсӣ дар логҳо нест; сиёсати махфият.</li>
+    <li><b>Ислоҳ ва тест.</b> Барои ҳар рахна — ислоҳ + тест; <code>SECURITY.md</code> бо тартиби хабар додан дар бораи рахнаҳо.</li>
+  </ol>
+
+  <h2>Намунаи амалӣ</h2>
+  <p class="codecap">next.config.ts — Security Headers</p>
+<pre class="long"><span class="k">const</span> securityHeaders = [
+  { key: <span class="s">"Strict-Transport-Security"</span>, value: <span class="s">"max-age=63072000; includeSubDomains; preload"</span> },
+  { key: <span class="s">"X-Content-Type-Options"</span>,   value: <span class="s">"nosniff"</span> },
+  { key: <span class="s">"X-Frame-Options"</span>,          value: <span class="s">"DENY"</span> },
+  { key: <span class="s">"Referrer-Policy"</span>,          value: <span class="s">"strict-origin-when-cross-origin"</span> },
+  { key: <span class="s">"Permissions-Policy"</span>,       value: <span class="s">"camera=(), microphone=(), geolocation=()"</span> },
+  { key: <span class="s">"Content-Security-Policy"</span>,  value: [
+      <span class="s">"default-src 'self'"</span>,
+      <span class="s">"img-src 'self' data: https://cdn.kitobkhona.tj"</span>,
+      <span class="s">"script-src 'self'"</span>,          <span class="c">// бе 'unsafe-inline' ва 'unsafe-eval'</span>
+      <span class="s">"frame-ancestors 'none'"</span>,
+    ].join(<span class="s">"; "</span>) },
+];
+<span class="k">export default</span> {
+  <span class="k">async</span> <span class="f">headers</span>() { <span class="k">return</span> [{ source: <span class="s">"/(.*)"</span>, headers: securityHeaders }]; },
+};</pre>
+  <p class="codecap">Фармонҳои аудит</p>
+<pre><span class="c"># Рахнаҳо дар dependency-ҳо</span>
+npm audit --omit=dev
+<span class="c"># Сирҳо дар тамоми таърихи Git</span>
+gitleaks git -v .
+<span class="c"># Ҷустуҷӯи намунаҳои хатарнок</span>
+grep -rnE <span class="s">"queryRawUnsafe|dangerouslySetInnerHTML|eval\(|innerHTML"</span> app lib components</pre>
+
+  <h2>Технологияҳо ва асбобҳо</h2>
+  <table>
+    <thead><tr><th style="width:30%">Асбоб</th><th>Нақш</th></tr></thead>
+    <tbody>
+      <tr><td>Claude Code: <code>/security-review</code></td><td>Аудити амниятии тағйиротҳо бо агент (номи фармонро дар версияи худ санҷед).</td></tr>
+      <tr><td>OWASP ZAP</td><td>Сканери автоматии рахнаҳо дар вебсайти кордор.</td></tr>
+      <tr><td>gitleaks, GitHub Secret Scanning</td><td>Ёфтани калидҳо ва паролҳо дар код ва таърих.</td></tr>
+      <tr><td>npm audit, Dependabot, Snyk</td><td>Рахнаҳо дар китобхонаҳо.</td></tr>
+      <tr><td>securityheaders.com</td><td>Санҷиши Security Headers.</td></tr>
+      <tr><td>DOMPurify</td><td>Тоза кардани HTML аз корбар.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Хатоҳои маъмул</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Амният «дар охир».</b> Аудит якбора дар рӯзи пеш аз нашр — 40 рахна, вақт нест. <span class="fix">Амният дар ҳар марҳила, аудит — танҳо санҷиши ниҳоӣ.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Санҷиш танҳо бо як ҳисоб.</b> IDOR ва Authorization бо як ҳисоб намоён намешаванд. <span class="fix">Ҳамеша ду корбар + як admin.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Нест кардани сир аз Git бе ивазкунӣ.</b> Сир дар таърих, дар fork-ҳо ва кэшҳо боқӣ мемонад. <span class="fix">Аввал rotate, баъд тоза кардан.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Пинҳон кардан ба ҷои ҳифз.</b> «Тугмаи admin барои корбарон намоён нест — пас бехатар аст». <span class="fix">Санҷиш дар сервер; UI ҳеҷ гоҳ ҳифз нест.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Маълумоти шахсӣ дар логҳо.</b> Паролҳо, токенҳо, рақамҳои корт дар <code>console.log</code>. <span class="fix">Майдонҳои ҳассосро дар logger пинҳон (redact) кунед.</span></div></div>
+  </div>
+
+  <h2>Промпт барои Claude Code</h2>
+  <p>Ин промптро дар <strong>сессияи нав</strong> (баъд аз <code>/clear</code>) иҷро кунед, то агент ба коди худ бо чашми тоза нигоҳ кунад.</p>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ · МАРҲИЛАИ 7</span><span>Аудити амниятӣ</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Application Security Engineer ва pentester ҳастӣ.
+Ба ин лоиҳа ҳамчун ҳамлагар нигоҳ кун.
+<b>Контекст:</b> CLAUDE.md, @docs/THREAT_MODEL.md ва тамоми коди app/, lib/.
+<b>Вазифа — аудит (ҳоло ҳеҷ чизро ислоҳ НАКУН):</b>
+1. Ҷадвали ҳамаи endpoints ва Server Actions: метод, дастрасӣ,
+   дар куҷо Authentication ва Authorization санҷида мешавад.
+2. Санҷиш аз рӯи OWASP Top 10, махсусан: IDOR, Injection, XSS, CSRF,
+   ифшои маълумот дар ҷавобҳо ва логҳо, rate limit, сессияҳо,
+   webhook-ҳо, боргузории файлҳо, Security Headers.
+3. Сирҳо дар код ва конфигҳо; dependency-ҳои шубҳанок.
+<b>Формати ҳисобот:</b> барои ҳар рахна — ID, сатҳ (Critical/High/
+Medium/Low), файл:сатр, сенарияи ҳамла қадам ба қадам, ислоҳи пешниҳодӣ.
+Мураттаб аз рӯи сатҳ. Тахмин накун — агар мутмаин нестӣ, нависед «тахминӣ».
+<b>Баъд аз тасдиқи ман:</b> рахнаҳоро яке-яке ислоҳ кун; барои ҳар яке
+тест нависед, ки ҳамларо такрор мекунад ва ҳоло бояд ноком шавад.</div>
+  </div>
+
+  <h2>Меъёрҳои анҷоми марҳила</h2>
+  <div class="done">
+    <span class="label">Ба марҳилаи 8 гузаштан мумкин аст, агар:</span>
+    <ul class="check">
+      <li>Ҳисоботи аудит мавҷуд аст; ҳамаи рахнаҳои Critical/High баста шудаанд.</li>
+      <li>IDOR бо ду ҳисоб барои ҳар захираи шахсӣ санҷида шудааст.</li>
+      <li><code>npm audit</code> рахнаҳои High/Critical нишон намедиҳад.</li>
+      <li>gitleaks дар таърихи Git сир намеёбад; сирҳои ифшошуда иваз шудаанд.</li>
+      <li>Security Headers насб шудаанд (баҳои A дар securityheaders.com).</li>
+      <li>Барои ҳар рахнаи ислоҳшуда тести регрессионӣ ҳаст.</li>
+      <li><code>SECURITY.md</code> ва <code>docs/THREAT_MODEL.md</code> commit шудаанд.</li>
+    </ul>
+  </div>
+</section>

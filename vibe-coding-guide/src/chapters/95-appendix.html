@@ -1,0 +1,136 @@
+<section class="chapter">
+  <div class="eyebrow">Иловаҳо</div>
+  <h1 id="golden-rules" data-toc="Иловаи А: 12 қоидаи тиллоӣ" data-run="Иловаҳо">12 қоидаи тиллоии Vibe Coding-и касбӣ</h1>
+  <p class="lead">Агар аз тамоми роҳнамо танҳо як саҳифаро дар хотир нигоҳ доред — бигзор ҳамин бошад. Онро чоп кунед ва дар назди компютер овезед.</p>
+  <ol class="steps">
+    <li><b>Аввал фикр, баъд промпт.</b> То даме ки талабот дар PRD навишта нашудааст, код талаб накунед.</li>
+    <li><b>Як промпт — як вазифа.</b> Вазифаи калонро ба қисмҳое тақсим кунед, ки натиҷаи ҳар якро дар 10–15 дақиқа санҷидан мумкин бошад.</li>
+    <li><b>Аввал нақша.</b> Plan Mode ё «аввал нақша нишон деҳ ва интизор шав». Ислоҳи нақша аз ислоҳи код арзонтар аст.</li>
+    <li><b>CLAUDE.md — қонуни лоиҳа.</b> Стек, сохтор, фармонҳо ва қоидаҳои ҳатмӣ дар он ҷо. Онро бо лоиҳа нав кунед.</li>
+    <li><b>Commit пеш ва баъд.</b> Ҳар қадами муваффақ — commit. Ҳар таҷриба — дар branch-и алоҳида.</li>
+    <li><b>Diff-ро ҳамеша хонед.</b> Агар файле тағйир ёфт, ки бо вазифа алоқа надорад — пурсед.</li>
+    <li><b>Ба вуруд бовар накунед.</b> Ҳар маълумоти корбар дар сервер санҷида мешавад; нарх ва ҳуқуқҳо — аз база.</li>
+    <li><b>Сирҳо — танҳо дар <code>.env</code>.</b> На дар код, на дар чат, на дар Git.</li>
+    <li><b>Тест — далели кор.</b> «Кор мекунад» = тестҳо сабзанд ва шумо худатон санҷидед.</li>
+    <li><b>Қоидаи се кӯшиш.</b> Агар баъд аз 2–3 кӯшиш ислоҳ нашуд — бекор кунед, <code>/clear</code>, вазифаро хурдтар кунед.</li>
+    <li><b>Агент — на дар production.</b> Production фақат тавассути CI/CD; backup пеш аз ҳар амали хатарнок.</li>
+    <li><b>Масъулият аз они шумост.</b> AI код менависад; қарорҳо, санҷиш ва оқибатҳо — бо шумо.</li>
+  </ol>
+</section>
+
+<section class="chapter">
+  <div class="eyebrow">Иловаҳо</div>
+  <h1 id="prompt-map" data-toc="Иловаи Б: Харитаи промптҳо" data-run="Иловаҳо">Харитаи промптҳо барои тамоми лоиҳа</h1>
+  <p>Ҷадвали зерин нишон медиҳад, ки дар ҳар марҳила кадом промптҳо ва бо кадом тартиб иҷро мешаванд. Ҳар сатр — як сессияи алоҳида бо агент (байни онҳо <code>/clear</code>), ки бо commit анҷом меёбад.</p>
+  <table class="long">
+    <thead><tr><th style="width:8%">#</th><th style="width:30%">Промпт</th><th>Вуруд</th><th style="width:26%">Натиҷа</th></tr></thead>
+    <tbody>
+      <tr><td>1.1</td><td>Мусоҳиба ва PRD</td><td>Ғоя, бозор, буҷет</td><td><code>docs/PRD.md</code></td></tr>
+      <tr><td>1.2</td><td>Review-и PRD: холигиҳо ва хатарҳо</td><td>PRD.md</td><td>PRD-и такмилёфта</td></tr>
+      <tr><td>2.1</td><td>Таҳлили архитектура (Plan Mode)</td><td>PRD.md</td><td>Стек, ERD, сохтор</td></tr>
+      <tr><td>2.2</td><td>Скелети лоиҳа ва schema</td><td>Нақшаи тасдиқшуда</td><td>Лоиҳа, migration, CLAUDE.md</td></tr>
+      <tr><td>3.1</td><td>Sitemap, User Flows, ҳолатҳо</td><td>PRD, ARCHITECTURE</td><td><code>docs/DESIGN.md</code></td></tr>
+      <tr><td>3.2</td><td>Design Tokens ва прототипи HTML</td><td>DESIGN.md</td><td>tokens, прототип</td></tr>
+      <tr><td>4.1</td><td>Layout ва компонентҳои базавӣ</td><td>DESIGN.md</td><td><code>components/ui</code></td></tr>
+      <tr><td>4.2–4.n</td><td>Як саҳифа барои ҳар промпт</td><td>Компонентҳо, mock-ҳо</td><td>Саҳифаҳои MVP</td></tr>
+      <tr><td>5.1</td><td>Контракти API</td><td>PRD, schema</td><td><code>docs/API.md</code></td></tr>
+      <tr><td>5.2</td><td>Authentication</td><td>API.md</td><td>register/login/logout + тестҳо</td></tr>
+      <tr><td>5.3–5.n</td><td>Endpoints аз рӯи модулҳо</td><td>API.md</td><td>API + integration тестҳо</td></tr>
+      <tr><td>6.1</td><td>Қоидаҳои бизнес ва ҳолатҳои канорӣ</td><td>PRD</td><td><code>BUSINESS_RULES.md</code></td></tr>
+      <tr><td>6.2–6.n</td><td>Service-ҳо: сабад, фармоиш, пардохт, admin</td><td>BUSINESS_RULES</td><td><code>lib/services</code> + unit тестҳо</td></tr>
+      <tr><td>7.1</td><td>Аудити амниятӣ (сессияи нав)</td><td>Тамоми код</td><td>Ҳисоботи рахнаҳо</td></tr>
+      <tr><td>7.2–7.n</td><td>Ислоҳи рахнаҳо — яке-яке</td><td>Ҳисобот</td><td>Ислоҳ + тести регрессионӣ</td></tr>
+      <tr><td>8.1</td><td>SEO-и техникӣ</td><td>Саҳифаҳо</td><td>metadata, sitemap, JSON-LD</td></tr>
+      <tr><td>8.2</td><td>Performance</td><td>Ҳисоботи Lighthouse</td><td>Беҳтаркуниҳо + ченкунӣ</td></tr>
+      <tr><td>9.1</td><td>Холигиҳои тестҳо ва E2E</td><td>Coverage, PRD</td><td>Тестҳо + ҳисобот</td></tr>
+      <tr><td>9.2</td><td>CI дар GitHub Actions</td><td>Фармонҳои тест</td><td><code>ci.yml</code></td></tr>
+      <tr><td>10.1</td><td>Docker, CI/CD, SSL</td><td>ARCHITECTURE</td><td>Конфигуратсияи deploy</td></tr>
+      <tr><td>10.2</td><td>Backup, Monitoring, Runbook</td><td>Инфрасохтор</td><td><code>RUNBOOK.md</code>, скриптҳо</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="extra-prompts">Промптҳои ёрирасон барои ҳар марҳила</h2>
+  <div class="prompt">
+    <div class="ph"><span>CODE REVIEW</span><span>баъд аз ҳар функсия, дар сессияи нав</span></div>
+    <div class="pb">Ту reviewer-и сахтгир ҳастӣ. Тағйиротро дар branch-и ҷорӣ нисбат ба main
+(git diff main...HEAD) тафтиш кун: хатоҳои мантиқӣ, ҳолатҳои канорӣ,
+амният (валидатсия, Authorization, ифшои маълумот), риояи CLAUDE.md,
+тестҳои норасо. Барои ҳар мушкил: файл:сатр, сатҳ, пешниҳод.
+Ҳеҷ чизро тағйир надеҳ — танҳо ҳисобот.</div>
+  </div>
+  <div class="prompt">
+    <div class="ph"><span>ҲУҶҶАТГУЗОРӢ</span><span>дар охири ҳар марҳила</span></div>
+    <div class="pb">Тағйироти ин марҳиларо (git log аз tag-и охирин) хон ва навсозӣ кун:
+README.md (насб, фармонҳо), CLAUDE.md (қоидаҳо ва сохтори нав),
+docs/ (ҳуҷҷатҳои марбут), CHANGELOG.md. Танҳо далелҳо аз код —
+чизеро, ки вуҷуд надорад, тавсиф накун.</div>
+  </div>
+  <div class="prompt">
+    <div class="ph"><span>ФАҲМИДАНИ КОД</span><span>вақте чизе нофаҳмо аст</span></div>
+    <div class="pb">@[файл]-ро ба ман ҳамчун ба навомӯз шарҳ деҳ: ин файл чӣ вазифа дорад,
+маълумот аз куҷо меояд ва ба куҷо меравад, 3 ҷои аз ҳама хатарнок
+дар он кадоманд ва чаро. Бо забони тоҷикӣ, истилоҳҳо бо англисӣ.</div>
+  </div>
+</section>
+
+<section class="chapter">
+  <div class="eyebrow">Иловаҳо</div>
+  <h1 id="glossary" data-toc="Иловаи В: Луғати истилоҳот" data-run="Иловаҳо">Луғати истилоҳот</h1>
+  <table class="long">
+    <thead><tr><th style="width:26%">Истилоҳ</th><th>Маъно бо тоҷикӣ</th></tr></thead>
+    <tbody>
+      <tr><td>Acceptance Criteria</td><td>Меъёрҳои қабул — шартҳои санҷишпазир барои User Story</td></tr>
+      <tr><td>Agent (AI-агент)</td><td>AI, ки на танҳо ҷавоб медиҳад, балки амал мекунад: файл мехонад, код менависад, фармон иҷро мекунад</td></tr>
+      <tr><td>Backend</td><td>Қисми серверии барнома: мантиқ, база, API</td></tr>
+      <tr><td>Branch</td><td>Шохаи мустақили кор дар Git</td></tr>
+      <tr><td>Build</td><td>Сохтани версияи оптимизатсияшудаи барнома барои production</td></tr>
+      <tr><td>CDN</td><td>Шабакаи серверҳо дар саросари ҷаҳон барои расонидани зуди файлҳо</td></tr>
+      <tr><td>CI/CD</td><td>Санҷиш ва нашри худкори ҳар тағйирот</td></tr>
+      <tr><td>Commit</td><td>Сабти тағйирот дар Git бо паём</td></tr>
+      <tr><td>Context (контекст)</td><td>Ҳамаи маълумоте, ки AI дар як сессия «дар хотир» дорад</td></tr>
+      <tr><td>Cookie</td><td>Маълумоти хурд, ки браузер нигоҳ медорад ва ба сервер мефиристад</td></tr>
+      <tr><td>CRUD</td><td>Create, Read, Update, Delete — чор амали асосӣ бо маълумот</td></tr>
+      <tr><td>Dependency</td><td>Китобхонаи беруна, ки лоиҳа аз он вобаста аст</td></tr>
+      <tr><td>Deployment</td><td>Ҷойгир кардани барнома дар сервер</td></tr>
+      <tr><td>DNS</td><td>Системае, ки номи доменро ба суроғаи IP табдил медиҳад</td></tr>
+      <tr><td>Edge case</td><td>Ҳолати канорӣ — вазъияти нодир, вале имконпазир</td></tr>
+      <tr><td>Endpoint</td><td>Суроғаи мушаххаси API (метод + URL)</td></tr>
+      <tr><td>Environment variable</td><td>Тағйирёбандаи муҳит — танзимот ва сирҳо берун аз код</td></tr>
+      <tr><td>ERD</td><td>Нақшаи объектҳо ва робитаҳои базаи маълумот</td></tr>
+      <tr><td>Frontend</td><td>Қисми намоёни барнома дар браузер</td></tr>
+      <tr><td>Idempotency</td><td>Хусусияте, ки такрори амал натиҷаи навро ба вуҷуд намеорад</td></tr>
+      <tr><td>JSON</td><td>Формати матнии мубодилаи маълумот байни барномаҳо</td></tr>
+      <tr><td>Linter</td><td>Асбобе, ки хатоҳо ва услуби бади кодро пеш аз иҷро меёбад</td></tr>
+      <tr><td>Migration</td><td>Файли тағйири схемаи база, ки дар Git нигоҳ дошта мешавад</td></tr>
+      <tr><td>MVP</td><td>Minimum Viable Product — хурдтарин версияи арзишманди маҳсулот</td></tr>
+      <tr><td>ORM</td><td>Китобхонае, ки бо база ба воситаи код (на SQL-и хом) кор мекунад</td></tr>
+      <tr><td>PRD</td><td>Ҳуҷҷати талаботи маҳсулот</td></tr>
+      <tr><td>Production</td><td>Муҳити воқеӣ, ки корбарон истифода мебаранд</td></tr>
+      <tr><td>Prompt</td><td>Супориши матнӣ ба AI</td></tr>
+      <tr><td>Pull Request</td><td>Дархости муттаҳидсозии тағйирот дар GitHub бо review</td></tr>
+      <tr><td>Race condition</td><td>Хатое, ки ҳангоми иҷрои ҳамзамони ду амал пайдо мешавад</td></tr>
+      <tr><td>Rate limiting</td><td>Маҳдуд кардани шумораи дархостҳо дар вақти муайян</td></tr>
+      <tr><td>Refactoring</td><td>Беҳтар кардани сохтори код бе тағйири рафтори он</td></tr>
+      <tr><td>Rollback</td><td>Бозгашт ба версияи қаблии кордор</td></tr>
+      <tr><td>Schema</td><td>Сохтори база: ҷадвалҳо, майдонҳо, робитаҳо</td></tr>
+      <tr><td>Session</td><td>Ҳолати «воридшуда»-и корбар байни дархостҳо</td></tr>
+      <tr><td>Staging</td><td>Нусхаи production барои санҷиши ниҳоӣ</td></tr>
+      <tr><td>Token</td><td>Калиди рақамӣ барои тасдиқи шахсият ё дастрасӣ</td></tr>
+      <tr><td>User Story</td><td>Талабот аз нигоҳи корбар: «Ҳамчун…, ман мехоҳам…, то ки…»</td></tr>
+      <tr><td>Validation</td><td>Санҷиши дурустии маълумоти воридшуда</td></tr>
+      <tr><td>Webhook</td><td>Дархосте, ки хидмати беруна ба сервери шумо ҳангоми ҳодиса мефиристад</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="endpage">
+  <div class="eyebrow" style="text-align:center">Хотима</div>
+  <h1 id="final" data-toc="Хотима">Акнун навбати шумост</h1>
+  <p class="lead" style="max-width:135mm;margin:0 auto 6mm">Шумо роҳро аз идея то вебсайти тайёр гузаштед: талабот, архитектура, тарҳ, код, мантиқ, амният, суръат, санҷиш ва нашр. Асбобҳо тағйир меёбанд, моделҳои AI тавонотар мешаванд — вале интизом, ки дар ин роҳнамо омӯхтед, ҳамеша шуморо аз дигарон фарқ мекунад.</p>
+  <p style="max-width:120mm;margin:0 auto 14mm">Лоиҳаи аввалини худро хурд интихоб кунед, онро аз ҳамаи 10 марҳила гузаронед ва то охир расонед. Як лоиҳаи анҷомёфта аз даҳ лоиҳаи нимтайёр арзишмандтар аст.</p>
+  <div class="quote" style="display:inline-block;text-align:left;border-left-color:#fbbf24">Барномасози хуб на он аст, ки кодро зуд менависад,<br>балки он аст, ки медонад чӣ бояд навишта шавад — ва исбот карда метавонад, ки дуруст кор мекунад.</div>
+  <div style="margin-top:22mm">
+    <div style="font:800 15pt 'Inter Display';color:var(--ink)">Averix | @aliubnabdullo</div>
+    <div class="small" style="margin-top:1.5mm">Роҳнамои касбии Vibe Coding · Нашри 1.0 · 2026</div>
+  </div>
+</section>

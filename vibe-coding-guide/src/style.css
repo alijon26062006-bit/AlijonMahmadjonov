@@ -1,0 +1,278 @@
+/* =====================================================================
+   Роҳнамои касбии Vibe Coding — услуби чопӣ (A4, WeasyPrint)
+   Муаллиф: Averix | @aliubnabdullo
+   ===================================================================== */
+
+/* ---------- Шрифтҳо (ҳамаашон ҳарфҳои ғ ӣ қ ӯ ҳ ҷ-ро дастгирӣ мекунанд) ---------- */
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Regular.otf"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Italic.otf"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Medium.otf"); font-weight: 500; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-SemiBold.otf"); font-weight: 600; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Bold.otf"); font-weight: 700; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-ExtraBold.otf"); font-weight: 800; }
+@font-face { font-family: "Inter Display"; src: url("../fonts/InterDisplay-SemiBold.otf"); font-weight: 600; }
+@font-face { font-family: "Inter Display"; src: url("../fonts/InterDisplay-Bold.otf"); font-weight: 700; }
+@font-face { font-family: "Inter Display"; src: url("../fonts/InterDisplay-ExtraBold.otf"); font-weight: 800; }
+@font-face { font-family: "Inter Display"; src: url("../fonts/InterDisplay-Black.otf"); font-weight: 900; }
+@font-face { font-family: "Noto Sans Mono"; src: url("../fonts/NotoSansMono-400.ttf"); font-weight: 400; }
+@font-face { font-family: "Noto Sans Mono"; src: url("../fonts/NotoSansMono-700.ttf"); font-weight: 700; }
+/* Захира барои аломатҳои графикӣ (├ │ └ → ≤) */
+@font-face { font-family: "DejaVu Sans Mono"; src: url("../fonts/DejaVuSansMono.ttf"); font-weight: 400; }
+@font-face { font-family: "DejaVu Sans Mono"; src: url("../fonts/DejaVuSansMono-Bold.ttf"); font-weight: 700; }
+
+/* ---------- Рангҳо ---------- */
+:root {
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --paper: #ffffff;
+  --soft: #f5f7fb;
+  --primary: #4338ca;
+  --primary-2: #6366f1;
+  --primary-soft: #eef0ff;
+  --accent: #d97706;
+  --accent-soft: #fff7e6;
+  --ok: #047857;
+  --ok-soft: #ecfdf5;
+  --bad: #be123c;
+  --bad-soft: #fff1f3;
+  --code-bg: #0b1020;
+  --code-ink: #e2e8f0;
+}
+
+/* ---------- Саҳифа ---------- */
+@page {
+  size: A4;
+  margin: 22mm 19mm 22mm 19mm;
+  @top-left {
+    content: string(chapter);
+    font: 500 7.5pt "Inter"; color: #94a3b8; letter-spacing: .02em;
+    vertical-align: bottom; padding-bottom: 4mm;
+  }
+  @top-right {
+    content: "Vibe Coding · Роҳнамои касбӣ";
+    font: 500 7.5pt "Inter"; color: #94a3b8;
+    vertical-align: bottom; padding-bottom: 4mm;
+  }
+  @bottom-left {
+    content: "Averix | @aliubnabdullo";
+    font: 600 7.5pt "Inter"; color: #94a3b8;
+    vertical-align: top; padding-top: 5mm;
+  }
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font: 700 8pt "Inter"; color: var(--primary);
+    vertical-align: top; padding-top: 5mm;
+  }
+}
+@page cover { margin: 0; @top-left { content: none } @top-right { content: none } @bottom-left { content: none } @bottom-right { content: none } }
+@page opener { margin: 0; @top-left { content: none } @top-right { content: none } @bottom-left { content: none } @bottom-right { content: none } }
+@page :blank { @top-left { content: none } @top-right { content: none } }
+
+html { font-family: "Inter", sans-serif; font-size: 9.6pt; line-height: 1.58; color: var(--ink-2); }
+body { margin: 0; }
+* { box-sizing: border-box; }
+
+/* ---------- Сарлавҳаҳо ---------- */
+h1, h2, h3, h4 { font-family: "Inter Display", "Inter", sans-serif; color: var(--ink); line-height: 1.2; page-break-after: avoid; break-after: avoid; }
+h1 { font-size: 24pt; font-weight: 800; margin: 0 0 6mm; letter-spacing: -.01em; string-set: chapter content(text); bookmark-level: 1; }
+h2 { font-size: 14.5pt; font-weight: 700; margin: 8mm 0 3mm; bookmark-level: 2; }
+h3 { font-size: 11.2pt; font-weight: 700; margin: 5.5mm 0 2mm; bookmark-level: none; }
+h4 { font-size: 9.8pt; font-weight: 700; margin: 4mm 0 1.5mm; color: var(--primary); bookmark-level: none; }
+h1[data-run] { string-set: chapter attr(data-run); }
+h2 .num { color: var(--primary-2); margin-right: 2mm; }
+
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3; }
+strong { color: var(--ink); font-weight: 650; }
+em { color: var(--ink); }
+a { color: var(--primary); text-decoration: none; }
+ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+li { margin-bottom: 1.2mm; }
+li::marker { color: var(--primary-2); font-weight: 700; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 6mm 0; }
+
+.chapter { page-break-before: always; break-before: page; }
+.keep { page-break-inside: avoid; break-inside: avoid; }
+.lead { font-size: 11pt; line-height: 1.55; color: var(--ink); margin-bottom: 4mm; }
+.small { font-size: 8.3pt; color: var(--muted); }
+.eyebrow { font: 700 7.6pt "Inter"; letter-spacing: .16em; text-transform: uppercase; color: var(--primary-2); margin-bottom: 2mm; }
+
+/* ---------- Муқова ---------- */
+.cover {
+  page: cover; width: 210mm; height: 297mm; position: relative; overflow: hidden;
+  background: #0b1020;
+  background-image:
+    radial-gradient(circle at 85% 12%, rgba(99,102,241,.55) 0, rgba(99,102,241,0) 42%),
+    radial-gradient(circle at 8% 92%, rgba(217,119,6,.35) 0, rgba(217,119,6,0) 40%),
+    linear-gradient(160deg, #0b1020 0%, #121a3a 60%, #0b1020 100%);
+  color: #fff; padding: 26mm 22mm;
+}
+.cover .grid { position: absolute; left: 0; top: 0; width: 210mm; height: 297mm; opacity: .09; }
+.cover .brand { font: 800 10pt "Inter"; letter-spacing: .3em; color: #c7d2fe; }
+.cover .brand span { color: #fbbf24; }
+.cover .tag { display: inline-block; margin-top: 52mm; padding: 1.6mm 4mm; border: 1px solid rgba(199,210,254,.45); border-radius: 20mm; font: 600 8pt "Inter"; letter-spacing: .12em; color: #c7d2fe; text-transform: uppercase; }
+.cover h1.title { font: 900 44pt/1.02 "Inter Display"; color: #fff; margin: 7mm 0 5mm; letter-spacing: -.02em; string-set: none; bookmark-level: none; }
+.cover h1.title .hl { color: #a5b4fc; }
+.cover .subtitle { font: 600 17pt/1.3 "Inter Display"; color: #e0e7ff; margin-bottom: 9mm; }
+.cover .desc { font: 400 10.5pt/1.6 "Inter"; color: #cbd5e1; width: 140mm; }
+.cover .stages { margin-top: 14mm; display: flex; flex-wrap: wrap; gap: 2mm; width: 166mm; }
+.cover .stages span { font: 600 7.4pt "Inter"; color: #e2e8f0; padding: 1.4mm 3mm; border-radius: 3mm; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
+.cover .stages span b { color: #fbbf24; margin-right: 1.2mm; }
+.cover .foot { position: absolute; left: 22mm; right: 22mm; bottom: 20mm; display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(255,255,255,.15); padding-top: 5mm; }
+.cover .foot .author { font: 800 12pt "Inter Display"; color: #fff; }
+.cover .foot .author small { display: block; font: 500 8.5pt "Inter"; color: #94a3b8; margin-top: 1mm; }
+.cover .foot .meta { font: 500 8.5pt/1.5 "Inter"; color: #94a3b8; text-align: right; }
+
+/* ---------- Мундариҷа ---------- */
+.toc h1 { string-set: chapter "Мундариҷа"; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; }
+.toc a { display: block; position: relative; color: var(--ink-2); padding: 1.35mm 12mm 1.35mm 0; border-bottom: 1px dotted #cbd5e1; }
+.toc a::after { content: target-counter(attr(href url), page); position: absolute; right: 0; top: 1.35mm; font-weight: 700; color: var(--primary); }
+.toc .part > a { font-weight: 700; color: var(--ink); font-size: 10.2pt; border-bottom: 1px solid var(--line); margin-top: 2.2mm; }
+.toc .part > a .n { display: inline-block; width: 10mm; color: var(--primary-2); font-family: "Inter Display"; font-weight: 800; }
+.toc .sub a { padding-left: 10mm; font-size: 8.8pt; }
+
+/* ---------- Кушодаи марҳила (opener) ---------- */
+.opener {
+  page: opener; width: 210mm; height: 297mm; position: relative; page-break-before: always; break-before: page;
+  background: #0b1020;
+  background-image: radial-gradient(circle at 90% 8%, rgba(99,102,241,.5) 0, rgba(99,102,241,0) 45%), linear-gradient(170deg, #0b1020 0%, #141c3f 100%);
+  color: #fff; padding: 30mm 22mm;
+}
+.opener .big { font: 900 150pt/0.9 "Inter Display"; color: rgba(165,180,252,.18); position: absolute; right: 16mm; top: 22mm; letter-spacing: -.04em; }
+.opener .kicker { font: 700 8.5pt "Inter"; letter-spacing: .22em; text-transform: uppercase; color: #fbbf24; margin-top: 70mm; }
+.opener h1 { bookmark-label: attr(data-n) ". " content(text); }
+.opener h1 { color: #fff; font-size: 34pt; line-height: 1.08; margin: 4mm 0 6mm; width: 150mm; }
+.opener .goal { width: 150mm; font: 400 11.5pt/1.6 "Inter"; color: #dbe2ff; border-left: 3px solid #fbbf24; padding-left: 5mm; }
+.opener .goal b { color: #fff; display: block; font: 700 8pt "Inter"; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 1.5mm; color: #fbbf24; }
+.opener .inside { position: absolute; left: 22mm; right: 22mm; bottom: 24mm; display: flex; gap: 4mm; }
+.opener .inside div { flex: 1; border-top: 1px solid rgba(255,255,255,.2); padding-top: 3mm; font: 500 8pt/1.45 "Inter"; color: #a8b3cf; }
+.opener .inside div b { display: block; color: #fff; font: 700 9pt "Inter"; margin-bottom: 1mm; }
+.opener .progress { position: absolute; left: 22mm; top: 30mm; display: flex; gap: 1.6mm; }
+.opener .progress i { display: block; width: 9mm; height: 1.4mm; border-radius: 1mm; background: rgba(255,255,255,.15); }
+.opener .progress i.on { background: #fbbf24; }
+
+/* ---------- Блокҳо ---------- */
+.box { border-radius: 2.5mm; padding: 4mm 5mm; margin: 3.5mm 0 4.5mm; page-break-inside: avoid; break-inside: avoid; }
+.box > :last-child { margin-bottom: 0; }
+.box .label { display: block; font: 800 7.4pt "Inter"; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 2mm; }
+.box.goal { background: var(--primary-soft); border-left: 3px solid var(--primary); }
+.box.goal .label { color: var(--primary); }
+.box.note { background: var(--soft); border: 1px solid var(--line); }
+.box.note .label { color: var(--muted); }
+.box.tip { background: var(--ok-soft); border-left: 3px solid var(--ok); }
+.box.tip .label { color: var(--ok); }
+.box.warn { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.box.warn .label { color: var(--accent); }
+.box.danger { background: var(--bad-soft); border-left: 3px solid var(--bad); }
+.box.danger .label { color: var(--bad); }
+.box.example { background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--primary-2); }
+.box.example .label { color: var(--primary-2); }
+
+/* Хатоҳои маъмул */
+.mistakes { margin: 3mm 0 4mm; }
+.mistakes .m { display: block; position: relative; padding: 2.6mm 3.5mm 2.6mm 11.5mm; border: 1px solid #fde2e7; background: var(--bad-soft); border-radius: 2mm; margin-bottom: 2mm; page-break-inside: avoid; break-inside: avoid; }
+.mistakes .m .x { position: absolute; left: 3.5mm; top: 2.8mm; width: 5.5mm; height: 5.5mm; border-radius: 50%; background: var(--bad); color: #fff; font: 800 8pt/5.5mm "Inter"; text-align: center; }
+.mistakes .m b { color: var(--ink); display: block; }
+.mistakes .m .fix { color: var(--ok); font-weight: 600; }
+
+/* Қадамҳо */
+ol.steps { list-style: none; padding: 0; counter-reset: st; margin: 3mm 0 4mm; }
+ol.steps > li { counter-increment: st; position: relative; padding: 0 0 2.6mm 11mm; margin: 0 0 2.4mm; border-bottom: 1px solid #eef2f7; page-break-inside: avoid; }
+ol.steps > li::before { content: counter(st); position: absolute; left: 0; top: .2mm; width: 7mm; height: 7mm; border-radius: 2mm; background: var(--primary); color: #fff; font: 800 8.5pt/7mm "Inter"; text-align: center; }
+ol.steps > li b:first-child { color: var(--ink); }
+
+/* Чек-лист */
+ul.check { list-style: none; padding: 0; margin: 2mm 0 3mm; }
+ul.check li { position: relative; padding-left: 7.5mm; margin-bottom: 1.8mm; }
+ul.check li::before { content: ""; position: absolute; left: 0; top: .9mm; width: 3.6mm; height: 3.6mm; border: 1.4px solid var(--ok); border-radius: 1mm; background: #fff; }
+ul.check li::after { content: ""; position: absolute; left: 1.15mm; top: 1.45mm; width: 1.2mm; height: 2.1mm; border-right: 1.4px solid var(--ok); border-bottom: 1.4px solid var(--ok); transform: rotate(45deg); }
+.done { background: var(--ok-soft); border: 1px solid #bbf0d9; border-radius: 2.5mm; padding: 4mm 5mm 2mm; margin: 4mm 0; page-break-inside: avoid; }
+.done .label { display: block; font: 800 7.4pt "Inter"; letter-spacing: .14em; text-transform: uppercase; color: var(--ok); margin-bottom: 2mm; }
+
+/* ---------- Промпт ---------- */
+.prompt { margin: 4mm 0 5mm; border-radius: 3mm; overflow: hidden; border: 1px solid #c7cdfa; background: #f8f9ff; page-break-inside: avoid; break-inside: avoid; }
+.prompt .ph { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(90deg, #4338ca, #6366f1); color: #fff; padding: 2.2mm 4.5mm; font: 700 8pt "Inter"; letter-spacing: .06em; }
+.prompt .ph span:last-child { font-weight: 500; opacity: .85; letter-spacing: 0; }
+.prompt .pb { padding: 3.6mm 4.8mm 3.4mm; font: 400 8.6pt/1.55 "Noto Sans Mono", "DejaVu Sans Mono", monospace; color: #1e1b4b; white-space: pre-wrap; }
+.prompt .pb b { color: #4338ca; }
+.prompt.long { page-break-inside: auto; break-inside: auto; }
+
+/* ---------- Код ---------- */
+pre { font: 400 7.9pt/1.5 "Noto Sans Mono", "DejaVu Sans Mono", monospace; background: var(--code-bg); color: var(--code-ink); border-radius: 2.5mm; padding: 3.6mm 4.4mm; margin: 2.5mm 0 4mm; white-space: pre-wrap; word-wrap: break-word; page-break-inside: avoid; position: relative; }
+pre.long { page-break-inside: auto; }
+pre .c { color: #7c8bb0; }   /* comment */
+pre .k { color: #c4b5fd; }   /* keyword */
+pre .s { color: #86efac; }   /* string */
+pre .f { color: #fcd34d; }   /* function / accent */
+pre .r { color: #fda4af; }   /* bad / red */
+.codecap { font: 700 7.2pt "Inter"; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 3mm 0 -1mm; }
+code { font: 400 .9em "Noto Sans Mono", "DejaVu Sans Mono", monospace; background: #eef1f7; color: #3730a3; padding: .2mm 1.2mm; border-radius: 1mm; }
+pre code { background: none; color: inherit; padding: 0; font-size: 1em; }
+
+/* ---------- Ҷадвалҳо ---------- */
+table { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; font-size: 8.5pt; page-break-inside: avoid; }
+table.long { page-break-inside: auto; }
+thead { display: table-header-group; }
+th { background: var(--ink); color: #fff; text-align: left; font: 700 7.8pt "Inter"; letter-spacing: .03em; padding: 2.2mm 2.6mm; }
+th:first-child { border-top-left-radius: 1.8mm; }
+th:last-child { border-top-right-radius: 1.8mm; }
+td { padding: 2mm 2.6mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:nth-child(even) td { background: #f8fafc; }
+td:first-child { font-weight: 600; color: var(--ink); }
+tr { page-break-inside: avoid; }
+
+/* ---------- Схемаҳо ---------- */
+.diagram { margin: 4mm 0 5mm; padding: 5mm; border: 1px solid var(--line); border-radius: 3mm; background: linear-gradient(180deg, #fbfcff, #f4f6fc); page-break-inside: avoid; }
+.diagram .dcap { font: 700 7.4pt "Inter"; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 3.5mm; }
+.flow { display: flex; align-items: stretch; gap: 0; }
+.flow .node { flex: 1; background: #fff; border: 1px solid #d5daf5; border-radius: 2.2mm; padding: 2.6mm 2mm; text-align: center; font: 600 7.8pt/1.3 "Inter"; color: var(--ink); }
+.flow .node small { display: block; font-weight: 400; color: var(--muted); font-size: 6.9pt; margin-top: .8mm; }
+.flow .node.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+.flow .node.dark small { color: #a5b4fc; }
+.flow .node.pri { background: var(--primary); color: #fff; border-color: var(--primary); }
+.flow .node.pri small { color: #c7d2fe; }
+.flow .node.amb { background: #fffbeb; border-color: #fcd34d; }
+.flow .arrow { flex: 0 0 6mm; display: flex; align-items: center; justify-content: center; color: var(--primary-2); font: 800 11pt "Inter"; }
+.flow .arrow.t { flex: 0 0 10mm; font-size: 6.8pt; font-weight: 700; }
+.flow + .flow { margin-top: 3mm; }
+.vflow .row { display: flex; gap: 3mm; }
+.vflow .down { text-align: center; color: var(--primary-2); font: 800 11pt/1 "Inter"; margin: 1.2mm 0; }
+.cols { display: flex; gap: 4mm; }
+.cols > div { flex: 1; }
+.card { border: 1px solid var(--line); border-radius: 2.5mm; padding: 3.5mm 4mm; background: #fff; page-break-inside: avoid; }
+.card h4 { margin-top: 0; }
+.card.good { border-top: 3px solid var(--ok); }
+.card.bad { border-top: 3px solid var(--bad); }
+.card > :last-child { margin-bottom: 0; }
+
+/* Ҷадвали 10 марҳила */
+.roadmap { display: flex; flex-wrap: wrap; gap: 2.4mm; margin: 4mm 0; }
+.roadmap .st { width: 31.9%; border: 1px solid var(--line); border-radius: 2.4mm; padding: 3mm 3.4mm; background: #fff; page-break-inside: avoid; }
+.roadmap .st .n { font: 900 15pt/1 "Inter Display"; color: var(--primary-2); }
+.roadmap .st .t { font: 700 8.6pt/1.25 "Inter"; color: var(--ink); margin: 1.2mm 0 .8mm; }
+.roadmap .st .d { font: 400 7.4pt/1.4 "Inter"; color: var(--muted); }
+
+/* Луғат / мафҳумҳо */
+.concept { border: 1px solid var(--line); border-radius: 3mm; padding: 4.5mm 5mm 3mm; margin: 0 0 5mm; page-break-inside: avoid; background: #fff; }
+.concept.flow-ok { page-break-inside: auto; }
+.concept .ch { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 2mm; }
+.concept .ch h3, .concept .ch h2 { margin: 0; font-size: 13pt; }
+.concept .ai { border-top: 1px dashed var(--line); padding-top: 2.2mm; margin-top: 2mm; font-size: 8.8pt; }
+.concept .ai b:first-child { color: var(--primary); }
+.concept .ch .tj { font: 500 8.6pt "Inter"; color: var(--muted); }
+.concept .analogy { background: var(--accent-soft); border-radius: 2mm; padding: 2.4mm 3.4mm; margin: 2mm 0 3mm; font-size: 8.9pt; }
+.concept .analogy b { color: var(--accent); }
+
+.pill { display: inline-block; font: 700 7pt "Inter"; padding: .5mm 2mm; border-radius: 3mm; background: var(--primary-soft); color: var(--primary); margin-right: 1mm; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.amb { background: var(--accent-soft); color: var(--accent); }
+
+.quote { font: 600 13pt/1.45 "Inter Display"; color: var(--ink); border-left: 4px solid var(--primary-2); padding: 1mm 0 1mm 6mm; margin: 5mm 0; }
+.quote small { display: block; font: 500 8.5pt "Inter"; color: var(--muted); margin-top: 2mm; }
+
+.endpage { page-break-before: always; text-align: center; padding-top: 70mm; }
+.endpage h1 { string-set: chapter "Хотима"; }

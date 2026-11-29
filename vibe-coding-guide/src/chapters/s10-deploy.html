@@ -1,0 +1,202 @@
+<section class="opener">
+  <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+  <div class="big">10</div>
+  <div class="kicker">Марҳилаи 10 аз 10</div>
+  <h1 id="s10" data-n="10" data-run="Марҳилаи 10 · Deployment ва Launch">Deployment ва Launch</h1>
+  <div class="goal"><b>Ҳадаф</b>Бехатар ва назоратшаванда нашр кардани вебсайт: сервер ё платформа, домен ва SSL, сирҳо, migration-и база, Backup-и худкор, Monitoring ва нақшаи бозгашт (rollback) — ва баъд аз Launch пайгирии устувории система.</div>
+  <div class="inside">
+    <div><b>Натиҷа</b>Вебсайт дар домени худ бо HTTPS, CI/CD, Backup, Monitoring</div>
+    <div><b>Вақти тахминӣ</b>1–3 рӯз + ҳафтаи аввали назорат</div>
+    <div><b>Нақши шумо</b>Ҳисобҳо, домен, сирҳо, қарори Launch</div>
+    <div><b>Нақши AI</b>Конфигуратсия, скриптҳо, CI/CD, Runbook</div>
+  </div>
+</section>
+
+<section class="stage">
+  <h2>Ҳадафи марҳила</h2>
+  <div class="box goal">
+    <span class="label">Ҳадаф</span>
+    <p>Вебсайт дар <code>https://kitobkhona.tj</code> кор мекунад; deploy аз <code>main</code> худкор ва бехатар аст; база ҳар рӯз нусхабардорӣ мешавад ва барқароркунӣ санҷида шудааст; хатоҳо ва қатъшавиҳо фавран ба шумо хабар дода мешаванд; ва шумо медонед, ки дар ҳолати мушкил чӣ гуна дар 5 дақиқа ба версияи қаблӣ баргардед.</p>
+  </div>
+
+  <h2>Шарҳи муфассал</h2>
+  <p><strong>Deployment</strong> — ҷойгир кардани барнома дар сервер, то он дар интернет дастрас бошад. <strong>Launch</strong> — оғози расмии истифода аз ҷониби корбарони воқеӣ. Байни ин ду фарқ ҳаст: беҳтар аст, ки deploy-и аввал якчанд рӯз пеш аз Launch анҷом ёбад, то ҳама чизро дар муҳити воқеӣ ором санҷед.</p>
+
+  <h3>Се муҳит (Environments)</h3>
+  <div class="diagram">
+    <div class="dcap">Роҳи код аз компютер то корбар</div>
+    <div class="flow">
+      <div class="node">Development<small>компютери шумо · .env.local</small></div><div class="arrow">→</div>
+      <div class="node pri">GitHub PR<small>CI: lint, test, build</small></div><div class="arrow">→</div>
+      <div class="node amb">Staging<small>нусхаи production · QA</small></div><div class="arrow">→</div>
+      <div class="node dark">Production<small>корбарони воқеӣ</small></div>
+    </div>
+  </div>
+  <p>Ҳар муҳит базаи худ ва сирҳои худро дорад. Сирҳои production ҳеҷ гоҳ дар компютери барномасоз ва, махсусан, дар контексти AI-агент набояд бошанд.</p>
+
+  <h3>Интихоби хостинг</h3>
+  <table>
+    <thead><tr><th style="width:20%">Вариант</th><th>Афзалиятҳо</th><th>Камбудиҳо</th><th style="width:22%">Барои кӣ</th></tr></thead>
+    <tbody>
+      <tr><td>Vercel / Netlify</td><td>Deploy аз GitHub бо як клик, SSL ва CDN худкор, preview барои ҳар PR</td><td>Нархи миқёс; база алоҳида лозим</td><td>Оғози зуд, Next.js</td></tr>
+      <tr><td>Railway / Render / Fly.io</td><td>Барнома + база дар як ҷо, содда</td><td>Назорати камтар</td><td>Лоиҳаҳои хурду миёна</td></tr>
+      <tr><td>VPS + Docker</td><td>Назорати пурра, нархи пешгӯишаванда, сервер дар минтақа</td><td>Шумо барои навсозӣ, амният ва backup масъулед</td><td>Таҷрибаноктарон, талаботи маҳаллӣ</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Домен, DNS ва SSL</h3>
+  <p><strong>DNS</strong> — «китоби телефон»-и интернет: номи <code>kitobkhona.tj</code>-ро ба суроғаи IP-и сервер табдил медиҳад. Сабтҳои асосӣ: <code>A</code> (домен → IPv4), <code>CNAME</code> (тахаллус ба домени дигар), <code>MX</code> (почта), <code>TXT</code> (тасдиқҳо, SPF/DKIM барои email). <strong>SSL/TLS</strong> пайвастро рамзгузорӣ мекунад (HTTPS, қулф дар браузер). Сертификатро <strong>Let's Encrypt</strong> ройгон медиҳад ва Certbot ё Caddy онро худкор нав мекунанд.</p>
+
+  <h3>Backup — қоидаи 3-2-1</h3>
+  <p><strong>3</strong> нусхаи маълумот, дар <strong>2</strong> намуди гуногуни нигоҳдорӣ, <strong>1</strong> нусха берун аз сервери асосӣ (масалан, дар S3/R2-и минтақаи дигар). Ва муҳимтар аз ҳама: <strong>backup-и санҷиданашуда — backup нест</strong>. Ҳар моҳ барқароркуниро дар базаи алоҳида амалан санҷед.</p>
+
+  <h3>Monitoring — чашмони шумо дар production</h3>
+  <ul>
+    <li><strong>Uptime</strong> — ҳар дақиқа санҷиш: оё вебсайт кушода мешавад? Агар не — SMS/Telegram.</li>
+    <li><strong>Error tracking</strong> — ҳар хатои сервер ва браузер бо stack trace ва контекст (Sentry).</li>
+    <li><strong>Логҳо</strong> — сохторӣ (JSON), бе маълумоти шахсӣ, бо нигоҳдории 14–30 рӯз.</li>
+    <li><strong>Ченакҳо</strong> — CPU, хотира, диск, вақти ҷавоб, шумораи фармоишҳо.</li>
+    <li><strong>Огоҳиҳо</strong> — танҳо барои чизҳое, ки амал талаб мекунанд; вагарна шумо ба онҳо одат карда, эътибор намедиҳед.</li>
+  </ul>
+
+  <h2>Вазифаҳо қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Хостинг ва базаи идорашавандаро интихоб кунед</b>; ҳисобҳоро бо 2FA ҳифз кунед.</li>
+    <li><b>Сирҳои production</b>-ро дар панели хостинг ё менеҷери сирҳо гузоред (на дар файл дар Git). Калидҳои нав — на ҳамонҳое, ки дар development буданд.</li>
+    <li><b>Конфигуратсияи production:</b> Dockerfile (агар VPS), <code>NODE_ENV=production</code>, health-check endpoint (<code>/api/health</code>).</li>
+    <li><b>Домен ва DNS</b>; SSL бо Let's Encrypt; редирект аз HTTP ба HTTPS ва аз <code>www</code> ба домени асосӣ.</li>
+    <li><b>CI/CD:</b> баъд аз CI-и сабз дар <code>main</code> — deploy ба staging; ба production — бо тасдиқ ё tag (<code>v1.0.0</code>).</li>
+    <li><b>Migration-и база</b> дар production: <code>prisma migrate deploy</code> дар қадами deploy; пеш аз migration-и хатарнок — backup.</li>
+    <li><b>Backup:</b> дампи ҳаррӯза + нигоҳдорӣ 30 рӯз + нусха берун аз сервер; барқароркуниро санҷед.</li>
+    <li><b>Monitoring:</b> Sentry, UptimeRobot, огоҳиҳо ба Telegram.</li>
+    <li><b>Runbook ва Rollback:</b> <code>docs/RUNBOOK.md</code> — чӣ гуна deploy, бозгашт, барқарор кардани база ва ба кӣ занг задан.</li>
+    <li><b>Чеклисти Launch</b> (дар поён) → Launch → ҳафтаи аввал: ҳар рӯз хатоҳо, суръат ва фикру мулоҳизаҳоро тафтиш кунед.</li>
+  </ol>
+
+  <h2>Намунаи амалӣ</h2>
+  <p class="codecap">Dockerfile (multi-stage, корбари ғайри-root)</p>
+<pre class="long"><span class="k">FROM</span> node:22-alpine <span class="k">AS</span> deps
+<span class="k">WORKDIR</span> /app
+<span class="k">COPY</span> package*.json ./
+<span class="k">RUN</span> npm ci
+
+<span class="k">FROM</span> node:22-alpine <span class="k">AS</span> build
+<span class="k">WORKDIR</span> /app
+<span class="k">COPY</span> --from=deps /app/node_modules ./node_modules
+<span class="k">COPY</span> . .
+<span class="k">RUN</span> npx prisma generate && npm run build
+
+<span class="k">FROM</span> node:22-alpine <span class="k">AS</span> run
+<span class="k">WORKDIR</span> /app
+<span class="k">ENV</span> NODE_ENV=production
+<span class="k">RUN</span> addgroup -S app && adduser -S app -G app
+<span class="k">COPY</span> --from=build --chown=app:app /app/.next/standalone ./
+<span class="k">COPY</span> --from=build --chown=app:app /app/.next/static ./.next/static
+<span class="k">COPY</span> --from=build --chown=app:app /app/public ./public
+<span class="k">USER</span> app                                   <span class="c"># ҳеҷ гоҳ ҳамчун root</span>
+<span class="k">EXPOSE</span> 3000
+<span class="k">HEALTHCHECK</span> CMD wget -qO- http://localhost:3000/api/health || exit 1
+<span class="k">CMD</span> [<span class="s">"node"</span>, <span class="s">"server.js"</span>]</pre>
+  <p class="codecap">Caddyfile — HTTPS-и худкор (Let's Encrypt) ва reverse proxy</p>
+<pre>kitobkhona.tj {
+    encode zstd gzip
+    reverse_proxy app:3000
+}
+www.kitobkhona.tj {
+    redir https://kitobkhona.tj{uri} permanent
+}</pre>
+  <p class="codecap">scripts/backup.sh — нусхаи ҳаррӯза (cron: 0 3 * * *)</p>
+<pre><span class="k">set</span> -euo pipefail
+FILE=<span class="s">"kitob_$(date +%F_%H%M).sql.gz"</span>
+pg_dump <span class="s">"$DATABASE_URL"</span> | gzip &gt; <span class="s">"/backups/$FILE"</span>
+aws s3 cp <span class="s">"/backups/$FILE"</span> <span class="s">"s3://kitob-backups/daily/$FILE"</span>   <span class="c"># нусха берун аз сервер</span>
+find /backups -name <span class="s">"*.sql.gz"</span> -mtime +30 -delete                <span class="c"># нигоҳдорӣ 30 рӯз</span></pre>
+
+  <h3>Чеклисти Launch</h3>
+  <div class="cols">
+    <div class="card"><h4>Техникӣ</h4>
+      <ul class="check">
+        <li>HTTPS, редиректҳо, HSTS</li>
+        <li>Сирҳои production нав ва ҷудо</li>
+        <li>Migration-ҳо иҷро шудаанд</li>
+        <li>Backup + барқароркунӣ санҷида шуд</li>
+        <li>Monitoring ва огоҳиҳо фаъол</li>
+        <li>Rollback як бор машқ карда шуд</li>
+        <li>Debug ва source map-ҳо пӯшида</li>
+      </ul></div>
+    <div class="card"><h4>Маҳсулот ва бизнес</h4>
+      <ul class="check">
+        <li>Пардохти воқеӣ бо маблағи хурд санҷида шуд</li>
+        <li>Email-ҳо ба «Spam» намераванд (SPF, DKIM)</li>
+        <li>Сиёсати махфият ва шартҳои истифода</li>
+        <li>Саҳифаи 404 ва 500-и дӯстона</li>
+        <li>Search Console ва sitemap</li>
+        <li>Analytics (бо эҳтироми махфият)</li>
+        <li>Роҳи тамос ва дастгирӣ барои корбарон</li>
+      </ul></div>
+  </div>
+
+  <h2>Технологияҳо ва асбобҳо</h2>
+  <table>
+    <thead><tr><th style="width:28%">Асбоб</th><th>Нақш</th></tr></thead>
+    <tbody>
+      <tr><td>Vercel / Railway / VPS (Hetzner, DigitalOcean)</td><td>Хостинги барнома.</td></tr>
+      <tr><td>Neon, Supabase, RDS / PostgreSQL-и худ</td><td>Базаи идорашаванда бо backup ва PITR.</td></tr>
+      <tr><td>Docker, Docker Compose</td><td>Муҳити якхела дар ҳама ҷо.</td></tr>
+      <tr><td>Caddy / Nginx + Certbot</td><td>Reverse proxy ва SSL-и худкор.</td></tr>
+      <tr><td>Cloudflare</td><td>DNS, CDN, ҳифз аз DDoS.</td></tr>
+      <tr><td>GitHub Actions</td><td>CI/CD: deploy пас аз тестҳои сабз.</td></tr>
+      <tr><td>Sentry, UptimeRobot, Better Stack</td><td>Хатоҳо, uptime, логҳо, огоҳиҳо.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Хатоҳои маъмул</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Deploy-и дастӣ бо FTP/SSH «бо даст».</b> Ҳар deploy каме фарқ мекунад; рӯзе қадаме фаромӯш мешавад. <span class="fix">Танҳо тавассути CI/CD.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Backup бе санҷиш.</b> Рӯзи бӯҳрон маълум мешавад, ки файлҳо холӣ ё вайрон буданд. <span class="fix">Машқи барқароркунӣ ҳар моҳ.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Launch дар рӯзи ҷумъа бегоҳ.</b> Хато рух медиҳад, ҳеҷ кас дастрас нест. <span class="fix">Launch дар аввали ҳафта, субҳ, бо нақшаи бозгашт.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Пайваст кардани AI-агент ба production.</b> Як фармони хато — ва маълумоти воқеӣ нест. <span class="fix">Агент танҳо бо development/staging; production — тавассути CI.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>«Launch — охир аст».</b> Баъд аз нашр касе логҳо ва хатоҳоро намебинад. <span class="fix">Ҳафтаи аввал — назорати ҳаррӯза; баъд — ҳар ҳафта.</span></div></div>
+  </div>
+
+  <h2>Промпт барои Claude Code</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ · МАРҲИЛАИ 10</span><span>Deployment ва Runbook</span></div>
+    <div class="pb"><b>Нақш:</b> Ту DevOps ва Site Reliability Engineer ҳастӣ.
+<b>Контекст:</b> CLAUDE.md, @docs/ARCHITECTURE.md. Хостинг: [VPS бо Docker /
+Vercel]. Домен: [kitobkhona.tj]. База: [PostgreSQL идорашаванда].
+<b>Вазифа:</b>
+1. Dockerfile (multi-stage, non-root, HEALTHCHECK), docker-compose.prod.yml
+   (app + caddy), Caddyfile бо HTTPS ва редирект аз www.
+2. GET /api/health (санҷиши пайвасти база; бе маълумоти махфӣ).
+3. GitHub Actions: CI-и сабз → deploy ба staging; tag v* → production
+   бо тасдиқи дастӣ (environment protection). migrate deploy дар deploy.
+4. scripts/backup.sh ва scripts/restore.sh + дастури санҷиши барқароркунӣ.
+5. Sentry (сервер+клиент) бо пинҳон кардани маълумоти шахсӣ.
+6. docs/RUNBOOK.md: deploy, rollback (≤ 5 дақиқа), барқарор кардани база,
+   ротатсияи сирҳо, чӣ кор кардан ҳангоми қатъшавӣ.
+<b>Маҳдудиятҳои қатъӣ:</b> ҳеҷ сир дар файлҳо — танҳо номҳои тағйирёбандаҳо
+дар .env.example. Ҳеҷ фармон бар зидди production иҷро НАКУН.
+<b>Натиҷа:</b> рӯйхати файлҳо, чӣ бояд ман дастӣ танзим кунам (DNS, сирҳо,
+ҳисобҳо) ва чеклисти Launch.</div>
+  </div>
+
+  <h2>Меъёрҳои анҷоми марҳила</h2>
+  <div class="done">
+    <span class="label">Лоиҳа нашршуда ҳисоб мешавад, агар:</span>
+    <ul class="check">
+      <li>Вебсайт дар домени худ бо HTTPS кор мекунад; SSL худкор нав мешавад.</li>
+      <li>Deploy танҳо тавассути CI/CD; production бо тасдиқ.</li>
+      <li>Backup ҳаррӯза, нусха берун аз сервер, барқароркунӣ санҷида шудааст.</li>
+      <li>Sentry ва uptime-monitoring огоҳиҳоро ба шумо мефиристанд.</li>
+      <li>Rollback дар staging машқ карда шуда, дар RUNBOOK навишта шудааст.</li>
+      <li>Ҳамаи бандҳои чеклисти Launch иҷро шудаанд.</li>
+      <li>Версия бо tag (<code>v1.0.0</code>) ва <code>CHANGELOG.md</code> қайд шудааст.</li>
+    </ul>
+  </div>
+
+  <div class="box tip">
+    <span class="label">Баъд аз Launch: давра аз нав оғоз мешавад</span>
+    <p>Launch — охир нест, балки оғози давраи нав аст. Фикру мулоҳизаҳои корбарон, аналитика ва хатоҳо ба рӯйхати функсияҳои нав табдил меёбанд. Ҳар функсияи нав аз ҳамон 10 марҳила мегузарад — танҳо хурдтар ва тезтар: талабот → тарҳ → код → тест → deploy. Ҳамин аст Vibe Coding-и касбӣ.</p>
+  </div>
+</section>

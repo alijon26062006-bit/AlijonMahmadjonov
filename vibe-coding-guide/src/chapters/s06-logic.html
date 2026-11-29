@@ -1,0 +1,170 @@
+<section class="opener">
+  <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+  <div class="big">06</div>
+  <div class="kicker">Марҳилаи 6 аз 10</div>
+  <h1 id="s6" data-n="06" data-run="Марҳилаи 6 · Business Logic ва функсияҳо">Business Logic ва функсияҳо</h1>
+  <div class="goal"><b>Ҳадаф</b>Амалӣ кардани қоидаҳое, ки бизнесро аз «вебсайти оддӣ» фарқ мекунанд: сабад, фармоиш, ҳисоби нарх, анбор, пардохт, ҳолатҳои фармоиш, огоҳиҳо ва панели admin — дуруст, бехатар ва бо ҳамаи ҳолатҳои канорӣ.</div>
+  <div class="inside">
+    <div><b>Натиҷа</b>Service-ҳо, State Machine-и фармоиш, пардохт, unit тестҳо</div>
+    <div><b>Вақти тахминӣ</b>5–10 рӯз</div>
+    <div><b>Нақши шумо</b>Муайян кардани қоидаҳо ва ҳолатҳои канорӣ</div>
+    <div><b>Нақши AI</b>Амалӣ кардани қоидаҳо ва тестҳо барои онҳо</div>
+  </div>
+</section>
+
+<section class="stage">
+  <h2>Ҳадафи марҳила</h2>
+  <div class="box goal">
+    <span class="label">Ҳадаф</span>
+    <p>Корбар метавонад китобро ёбад, ба сабад гузорад, фармоиш диҳад ва пардохт кунад; маъмур фармоишҳоро идора мекунад. Ҳамаи қоидаҳо дар қабати <code>lib/services/</code> ҷамъ шудаанд, бо unit тестҳо пӯшонида шудаанд ва дар ҳолатҳои ҳамзамонӣ (ду харидор — як китоби охирин) дуруст кор мекунанд.</p>
+  </div>
+
+  <h2>Шарҳи муфассал</h2>
+  <p><strong>Business Logic</strong> (мантиқи бизнес) — қоидаҳои мушаххаси соҳаи шумо: «фармоиш аз 300 сомонӣ — расонидан ройгон», «китобро аз анбор ҳангоми пардохт кам мекунем, на ҳангоми илова ба сабад», «фармоиши фиристодашударо бекор кардан мумкин нест». Ин қоидаҳо дар ҳеҷ китобхона ё шаблон вуҷуд надоранд — онҳоро танҳо шумо медонед. Бинобар ин ин марҳила аз ҳама бештар ба <strong>дақиқии супориши шумо</strong> вобаста аст.</p>
+  <p>Принсипи меъморӣ: мантиқи бизнес бояд дар <strong>як ҷо</strong> бошад — дар service-ҳо (<code>lib/services/order.ts</code>), на дар компонентҳои React ва на пароканда дар endpoints. Endpoint танҳо вурудро месанҷад ва service-ро даъват мекунад. Ин ба ду чиз имкон медиҳад: қоидаҳоро бо unit тестҳо санҷидан ва ҳамон қоидаро аз ҷойҳои гуногун (вебсайт, admin, бот) истифода бурдан.</p>
+
+  <h3>State Machine: ҳолатҳои фармоиш</h3>
+  <p>Фармоиш дар ҳолатҳои муайян қарор дорад ва аз як ҳолат ба дигаре танҳо бо роҳҳои иҷозатдодашуда мегузарад. Ин бояд дар код ҳамчун ҷадвали гузаришҳо навишта шавад, на ҳамчун <code>if</code>-ҳои пароканда.</p>
+  <div class="diagram">
+    <div class="dcap">Гузаришҳои иҷозатдодашудаи фармоиш</div>
+    <div class="flow">
+      <div class="node">PENDING<small>сохта шуд, интизори пардохт</small></div><div class="arrow">→</div>
+      <div class="node pri">PAID<small>пардохт тасдиқ шуд</small></div><div class="arrow">→</div>
+      <div class="node pri">SHIPPED<small>ба курер дода шуд</small></div><div class="arrow">→</div>
+      <div class="node dark">DELIVERED<small>ба харидор расид</small></div>
+    </div>
+    <div class="vflow"><div class="row"><div style="flex:1;text-align:center" class="down">↓</div><div style="flex:1;text-align:center" class="down">↓</div><div style="flex:1"></div><div style="flex:1"></div></div></div>
+    <div class="flow" style="padding-right:46%">
+      <div class="node amb">CANCELLED<small>аз PENDING ё PAID</small></div><div class="arrow"> </div>
+      <div class="node amb">REFUNDED<small>баъд аз PAID</small></div>
+    </div>
+  </div>
+
+  <h3>Транзаксияҳо ва ҳамзамонӣ</h3>
+  <p><strong>Транзаксия</strong> — гурӯҳи амалҳо дар база, ки ё ҳамааш иҷро мешавад, ё ҳеҷ кадомаш. Ҳангоми сохтани фармоиш мо бояд: (1) фармоиш созем, (2) сатрҳои фармоишро созем, (3) анборро кам кунем, (4) сабадро тоза кунем. Агар қадами 3 ноком шавад, вале 1 ва 2 иҷро шуда бошанд — фармоише пайдо мешавад, ки китобаш нест. Транзаксия инро пешгирӣ мекунад.</p>
+  <p><strong>Ҳамзамонӣ (race condition):</strong> ду харидор дар як сония охирин нусхаи китобро мехаранд. Агар код аввал «санҷад», баъд «кам кунад», ҳарду санҷишро мегузаранд ва анбор манфӣ мешавад. Ҳалли дуруст — навсозии шартӣ дар як дархост: «кам кун, <em>агар</em> stock ≥ миқдор».</p>
+
+  <h3>Idempotency — ҳифз аз амали такрорӣ</h3>
+  <p>Корбар тугмаи «Пардохт»-ро ду бор пахш мекунад, ё интернет қатъ шуда, браузер дархостро такрор мекунад. Бе ҳифз — ду фармоиш ва ду пардохт. <strong>Idempotency key</strong> (калиди ягона барои ҳар амал) кафолат медиҳад, ки дархости такрорӣ натиҷаи якумро бармегардонад, на амали навро.</p>
+
+  <h3>Пардохт ва Webhook-ҳо</h3>
+  <p>Ҳангоми пардохт корбар ба саҳифаи провайдер (бонк ё системаи пардохт) меравад. Натиҷаро провайдер ба сервери шумо тавассути <strong>webhook</strong> (дархости HTTP аз сервери онҳо) мефиристад. Ду қоидаи ҳатмӣ: <strong>имзои webhook-ро санҷед</strong> (вагарна ҳар кас метавонад «пардохт шуд» фиристад) ва ҳолати фармоишро <strong>танҳо аз webhook</strong> тағйир диҳед, на аз саҳифаи «бозгашт»-и браузер.</p>
+
+  <h2>Вазифаҳо қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Қоидаҳоро ҳамчун рӯйхат нависед.</b> Дар <code>docs/BUSINESS_RULES.md</code>: ҳисоби нарх, расонидан, анбор, ҳолатҳо, бекоркунӣ, баргардонидани пул. Ҳар қоида рақам дорад (BR-01, BR-02…).</li>
+    <li><b>Ҳолатҳои канориро ҷамъ кунед.</b> Ҳангоми пардохт нарх тағйир ёфт? Китоб дар сабад аст, вале аз анбор тамом шуд? Корбар ҳисобашро нест кард, вале фармоиш дорад?</li>
+    <li><b>Service-и сабад.</b> Илова, тағйир, нест; муттаҳидсозии сабади меҳмон бо сабади ҳисоб; маҳдудиятҳои миқдор.</li>
+    <li><b>Service-и фармоиш.</b> Сохтан дар транзаксия, ҳисоби нарх дар сервер, кам кардани анбор бо навсозии шартӣ, idempotency key.</li>
+    <li><b>State Machine.</b> Ҷадвали гузаришҳо ва функсияи <code>transition(order, to)</code>, ки гузариши ғайриқонуниро рад мекунад.</li>
+    <li><b>Пардохт.</b> Интегратсия бо провайдер; webhook бо санҷиши имзо; коркарди такрории webhook (idempotent).</li>
+    <li><b>Огоҳиҳо.</b> Email/SMS/Telegram ҳангоми тағйири ҳолат — дар замина (queue), то ки дархости асосӣ суст нашавад.</li>
+    <li><b>Панели admin.</b> CRUD-и китобҳо, рӯйхат ва идораи фармоишҳо, журнали амалҳои маъмур (audit log).</li>
+    <li><b>Unit тестҳо барои ҳар қоида</b> (BR-01…), аз ҷумла ҳолатҳои канорӣ ва ҳамзамонӣ.</li>
+  </ol>
+
+  <h2>Намунаи амалӣ</h2>
+  <p class="codecap">lib/services/order.ts — сохтани фармоиш дар транзаксия</p>
+<pre class="long"><span class="k">export async function</span> <span class="f">createOrder</span>(userId: string, idempotencyKey: string) {
+  <span class="c">// Агар ин дархост аллакай иҷро шуда бошад — ҳамон натиҷа</span>
+  <span class="k">const</span> existing = <span class="k">await</span> db.order.findUnique({ where: { idempotencyKey } });
+  <span class="k">if</span> (existing) <span class="k">return</span> existing;
+
+  <span class="k">return</span> db.$transaction(<span class="k">async</span> (tx) =&gt; {
+    <span class="k">const</span> cart = <span class="k">await</span> tx.cartItem.findMany({
+      where: { userId }, include: { book: { select: { id: <span class="k">true</span>, priceDiram: <span class="k">true</span> } } },
+    });
+    <span class="k">if</span> (cart.length === <span class="s">0</span>) <span class="k">throw new</span> BusinessError(<span class="s">"CART_EMPTY"</span>, <span class="s">"Сабад холист"</span>);
+
+    <span class="k">for</span> (<span class="k">const</span> item <span class="k">of</span> cart) {
+      <span class="c">// BR-07: навсозии шартӣ — race condition ғайриимкон аст</span>
+      <span class="k">const</span> res = <span class="k">await</span> tx.book.updateMany({
+        where: { id: item.bookId, stock: { gte: item.quantity } },
+        data:  { stock: { decrement: item.quantity } },
+      });
+      <span class="k">if</span> (res.count === <span class="s">0</span>) <span class="k">throw new</span> BusinessError(<span class="s">"OUT_OF_STOCK"</span>, <span class="s">"Китоб дар анбор нест"</span>);
+    }
+
+    <span class="c">// BR-03: нарх ҳамеша аз база; BR-05: расонидан аз 300 сомонӣ ройгон</span>
+    <span class="k">const</span> subtotal = cart.reduce((s, i) =&gt; s + i.book.priceDiram * i.quantity, <span class="s">0</span>);
+    <span class="k">const</span> delivery = subtotal &gt;= <span class="s">30_000</span> ? <span class="s">0</span> : <span class="s">1_500</span>;
+
+    <span class="k">const</span> order = <span class="k">await</span> tx.order.create({ data: {
+      userId, idempotencyKey, status: <span class="s">"PENDING"</span>, totalDiram: subtotal + delivery,
+      items: { create: cart.map((i) =&gt; ({
+        bookId: i.bookId, quantity: i.quantity, priceDiram: i.book.priceDiram })) },
+    }});
+    <span class="k">await</span> tx.cartItem.deleteMany({ where: { userId } });
+    <span class="k">return</span> order;
+  });   <span class="c">// ягон хато → ҳама чиз бекор (rollback)</span>
+}</pre>
+  <p class="codecap">lib/services/order-status.ts — ҷадвали гузаришҳо</p>
+<pre><span class="k">const</span> TRANSITIONS: Record&lt;OrderStatus, OrderStatus[]&gt; = {
+  PENDING:   [<span class="s">"PAID"</span>, <span class="s">"CANCELLED"</span>],
+  PAID:      [<span class="s">"SHIPPED"</span>, <span class="s">"CANCELLED"</span>, <span class="s">"REFUNDED"</span>],
+  SHIPPED:   [<span class="s">"DELIVERED"</span>],
+  DELIVERED: [], CANCELLED: [], REFUNDED: [],
+};
+<span class="k">export function</span> <span class="f">assertTransition</span>(from: OrderStatus, to: OrderStatus) {
+  <span class="k">if</span> (!TRANSITIONS[from].includes(to))
+    <span class="k">throw new</span> BusinessError(<span class="s">"BAD_TRANSITION"</span>, <span class="s">`${from} → ${to} иҷозат нест`</span>);
+}</pre>
+
+  <h2>Технологияҳо ва асбобҳо</h2>
+  <table>
+    <thead><tr><th style="width:28%">Асбоб</th><th>Нақш</th></tr></thead>
+    <tbody>
+      <tr><td>Prisma <code>$transaction</code></td><td>Амалҳои атомарӣ дар база.</td></tr>
+      <tr><td>Провайдерҳои пардохт</td><td>Бонкҳо ва системаҳои пардохти маҳаллӣ, Stripe (байналмилалӣ) — бо webhook ва имзо.</td></tr>
+      <tr><td>BullMQ, Inngest, cron</td><td>Вазифаҳои заминавӣ: email, ҳисобот, тоза кардани сабадҳои кӯҳна.</td></tr>
+      <tr><td>Resend, SMTP, Telegram Bot API</td><td>Огоҳиҳо ба харидор ва маъмур.</td></tr>
+      <tr><td>Vitest</td><td>Unit тестҳо барои service-ҳо ва қоидаҳо.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Хатоҳои маъмул</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Мантиқ дар компонентҳо.</b> Ҳисоби нарх дар React — ва дар сервер ҳисоби дигар. <span class="fix">Ҳисоби ҳалкунанда танҳо дар service-и сервер.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Бе транзаксия.</b> Хато дар миёнаи амал — маълумоти нимсохта дар база. <span class="fix">Ҳар амали бисёрқадама — дар <code>$transaction</code>.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>«Аввал санҷ, баъд навис».</b> Race condition ва анбори манфӣ. <span class="fix">Навсозии шартӣ ё қулф (lock).</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Тасдиқи пардохт аз браузер.</b> Саҳифаи <code>/success</code> фармоишро «пардохтшуда» мекунад — ҳар кас онро кушода метавонад. <span class="fix">Танҳо webhook бо имзои санҷидашуда.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Қоидаҳои нонавишта.</b> Агент қоидаро тахмин мекунад. <span class="fix">BUSINESS_RULES.md + тест барои ҳар қоида.</span></div></div>
+  </div>
+
+  <h2>Промпт барои Claude Code</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ · МАРҲИЛАИ 6</span><span>Service-и фармоиш</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior Backend Engineer ҳастӣ, ки бо системаҳои
+e-commerce ва транзаксияҳо таҷриба дорӣ.
+<b>Контекст:</b> CLAUDE.md, @docs/BUSINESS_RULES.md, @prisma/schema.prisma,
+lib/services/cart.ts-ро хон.
+<b>Вазифа:</b> lib/services/order.ts:
+- createOrder(userId, idempotencyKey) дар як $transaction.
+- Нарх ва ҳисоби расонидан ТАНҲО аз база ва BR-03, BR-05.
+- Кам кардани анбор бо навсозии шартӣ (stock &gt;= qty) — бе race condition.
+- State Machine бо ҷадвали гузаришҳо (BR-10) ва assertTransition().
+- BusinessError бо кодҳо; endpoint онҳоро ба 400/409 табдил медиҳад.
+<b>Ҳолатҳои канорӣ, ки ҳатман коркард шаванд:</b> сабади холӣ; китоб
+тамом шуд; нарх тағйир ёфт; дархости такрорӣ бо ҳамон калид;
+ду фармоиши ҳамзамон барои охирин нусха.
+<b>Тестҳо:</b> unit тест барои ҳар BR ва ҳар ҳолати канорӣ; як тест
+бо Promise.all барои ҳамзамонӣ (анбор манфӣ намешавад).
+<b>Маҳдудият:</b> schema-ро бе розигии ман тағйир надеҳ; агар майдони нав
+лозим бошад — пешниҳод кун ва интизор шав.
+<b>Тартиб:</b> аввал нақша ва рӯйхати тестҳо, баъд код.</div>
+  </div>
+
+  <h2>Меъёрҳои анҷоми марҳила</h2>
+  <div class="done">
+    <span class="label">Ба марҳилаи 7 гузаштан мумкин аст, агар:</span>
+    <ul class="check">
+      <li>Ҳамаи қоидаҳо дар <code>docs/BUSINESS_RULES.md</code> рақамгузорӣ шудаанд.</li>
+      <li>Мантиқи бизнес танҳо дар <code>lib/services/</code> аст.</li>
+      <li>Амалҳои бисёрқадама дар транзаксия; тести ҳамзамонӣ мегузарад.</li>
+      <li>Гузаришҳои ҳолати фармоиш аз ҷадвал санҷида мешаванд.</li>
+      <li>Пардохт танҳо аз webhook-и бо имзо санҷидашуда тасдиқ мешавад.</li>
+      <li>Ҳар қоида ва ҳолати канорӣ unit тест дорад.</li>
+      <li>Роҳи пурраи харид дар браузер аз аввал то охир санҷида шудааст.</li>
+    </ul>
+  </div>
+</section>

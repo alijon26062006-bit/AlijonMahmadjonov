@@ -1,0 +1,207 @@
+<section class="opener">
+  <div class="progress"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="big">02</div>
+  <div class="kicker">Марҳилаи 2 аз 10</div>
+  <h1 id="s2" data-n="02" data-run="Марҳилаи 2 · Архитектура ва базаи маълумот">Архитектура ва базаи маълумот</h1>
+  <div class="goal"><b>Ҳадаф</b>Сохтори техникии лоиҳаро пеш аз навиштани код муайян кардан: стек, қабатҳо, сохтори папкаҳо, модели маълумот (ERD), схемаи база ва қоидаҳое, ки AI-агент дар тамоми лоиҳа риоя мекунад.</div>
+  <div class="inside">
+    <div><b>Натиҷа</b>ARCHITECTURE.md, schema.prisma, CLAUDE.md, лоиҳаи холии кордор</div>
+    <div><b>Вақти тахминӣ</b>1–2 рӯз</div>
+    <div><b>Нақши шумо</b>Интихоби стек, тасдиқи модели маълумот</div>
+    <div><b>Нақши AI</b>Пешниҳоди вариантҳо, сохтани скелети лоиҳа</div>
+  </div>
+</section>
+
+<section class="stage">
+  <h2>Ҳадафи марҳила</h2>
+  <div class="box goal">
+    <span class="label">Ҳадаф</span>
+    <p>Лоиҳаи «холӣ», вале пурра танзимшуда: он сар мешавад, ба база пайваст аст, linter ва тестҳо кор мекунанд, схемаи база бо migration сохта шудааст, ва ҳамаи қарорҳои асосӣ дар <code>docs/ARCHITECTURE.md</code> ва <code>CLAUDE.md</code> навишта шудаанд.</p>
+  </div>
+
+  <h2>Шарҳи муфассал</h2>
+  <p><strong>Архитектура</strong> — ин нақшаи бинои шумост. Чӣ тавре ки дар сохтмон аввал таҳкурсӣ ва деворҳои борбардор муайян мешаванд ва баъд ороиши хонаҳо, дар нармафзор ҳам аввал қабатҳо, роҳҳои ҳаракати маълумот ва модели маълумот муайян мешаванд. Тағйир додани ороиш осон аст; тағйир додани таҳкурсӣ — гарон.</p>
+  <p>Барои AI-агент архитектураи равшан махсусан муҳим аст. Агент ҳар дафъа танҳо як қисми лоиҳаро мебинад. Агар сохтор пешгӯишаванда бошад (масалан, «ҳамаи API дар <code>app/api/</code>, ҳамаи валидатсияҳо дар <code>lib/validators/</code>»), агент кодро дар ҷои дуруст менависад ва аз намунаҳои мавҷуда пайравӣ мекунад. Агар сохтор бетартиб бошад, ҳар сессияи нав тартиби навро ихтироъ мекунад.</p>
+
+  <h3>Монолит ё микросервисҳо?</h3>
+  <p>Барои 95% лоиҳаҳои нав ҷавоб — <strong>монолити модулӣ</strong> аст: як барнома, як база, вале бо модулҳои аз ҳамдигар ҷудо (каталог, сабад, фармоиш, корбарон). Микросервисҳо мушкилоти ташкилии ширкатҳои калонро ҳал мекунанд, на мушкилоти техникии стартапро. Онҳо мураккабии deployment, monitoring ва debugging-ро чанд баробар зиёд мекунанд.</p>
+
+  <div class="diagram">
+    <div class="dcap">Архитектураи сатҳи болои Китобхона.tj</div>
+    <div class="flow">
+      <div class="node">Браузер / Телефон<small>React UI, HTML, CSS</small></div><div class="arrow">↔</div>
+      <div class="node pri">Next.js сервер<small>Саҳифаҳо (SSR) + API Route Handlers</small></div><div class="arrow">↔</div>
+      <div class="node">Prisma ORM<small>дархостҳои бехатар</small></div><div class="arrow">↔</div>
+      <div class="node dark">PostgreSQL<small>маълумоти асосӣ</small></div>
+    </div>
+    <div class="vflow"><div class="down" style="width:52%">↓</div></div>
+    <div class="flow" style="padding:0 18% 0 18%">
+      <div class="node amb">Пардохт<small>провайдери маҳаллӣ</small></div><div class="arrow"> </div>
+      <div class="node amb">Email / SMS<small>тасдиқ, огоҳӣ</small></div><div class="arrow"> </div>
+      <div class="node amb">Файлҳо<small>S3 / R2: муқоваҳо</small></div>
+    </div>
+  </div>
+
+  <h3>Тарзҳои рендеринг: SSR, SSG, CSR</h3>
+  <table>
+    <thead><tr><th style="width:18%">Тарз</th><th>Чӣ гуна кор мекунад</th><th style="width:32%">Кай истифода бурдан</th></tr></thead>
+    <tbody>
+      <tr><td>SSG</td><td>HTML як бор дар вақти build сохта мешавад.</td><td>Саҳифаҳои статикӣ: «Дар бораи мо», блог</td></tr>
+      <tr><td>SSR</td><td>HTML дар сервер барои ҳар дархост сохта мешавад.</td><td>Каталог, саҳифаи китоб — барои SEO ва маълумоти нав</td></tr>
+      <tr><td>ISR</td><td>Статикӣ, вале ҳар N сония дар замина нав мешавад.</td><td>Саҳифаҳое, ки кам тағйир меёбанд</td></tr>
+      <tr><td>CSR</td><td>Браузер JavaScript-ро бор карда, саҳифаро худаш месозад.</td><td>Панели admin, профил — ҷое, ки SEO лозим нест</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Модели маълумот ва ERD</h3>
+  <p><strong>ERD (Entity-Relationship Diagram)</strong> — нақшаи объектҳо (entities) ва робитаҳои байни онҳо. Пеш аз навиштани ягон ҷадвал, номи ҳамаи «исмҳо»-ро аз User Stories ҷудо кунед: корбар, китоб, муаллиф, категория, сабад, фармоиш, сатри фармоиш. Баъд робитаҳоро муайян кунед:</p>
+  <ul>
+    <li><strong>Як ба як (1:1)</strong> — корбар ва профили ӯ.</li>
+    <li><strong>Як ба бисёр (1:N)</strong> — як корбар бисёр фармоиш дорад; ҳар фармоиш ба як корбар тааллуқ дорад.</li>
+    <li><strong>Бисёр ба бисёр (N:M)</strong> — як китоб метавонад якчанд муаллиф дошта бошад ва як муаллиф якчанд китоб. Барои ин ҷадвали миёнарав (junction table) лозим аст.</li>
+  </ul>
+
+  <div class="diagram">
+    <div class="dcap">ERD-и соддакардашуда</div>
+    <div class="flow">
+      <div class="node dark">User<small>id · email · passwordHash · role</small></div><div class="arrow t">1:N</div>
+      <div class="node pri">Order<small>id · userId · status · total</small></div><div class="arrow t">1:N</div>
+      <div class="node">OrderItem<small>orderId · bookId · qty · price</small></div><div class="arrow t">N:1</div>
+      <div class="node dark">Book<small>id · slug · title · price · stock</small></div>
+    </div>
+    <div class="flow" style="padding-left:56%">
+      <div class="node">Author<small>N:M бо Book</small></div><div class="arrow"> </div>
+      <div class="node">Category<small>1:N бо Book</small></div>
+    </div>
+  </div>
+
+  <div class="box warn">
+    <span class="label">Диққат: нархро дар OrderItem нигоҳ доред</span>
+    <p>Агар нархи китоб баъдтар тағйир ёбад, фармоишҳои кӯҳна бояд нархи <em>ҳамон вақт</em>-ро нигоҳ доранд. Бинобар ин <code>price</code> дар <code>OrderItem</code> нусхабардорӣ мешавад. Ин намунаи хуби қоидаи бизнес аст, ки AI-агент худ ба худ ба он фикр намекунад.</p>
+  </div>
+
+  <h2>Вазифаҳо қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Стекро интихоб ва асоснок кунед.</b> Барои ҳар қабат интихоб ва сабаби онро дар <code>docs/ARCHITECTURE.md</code> нависед. Технологияҳои маъмулро афзалият диҳед — AI онҳоро беҳтар медонад.</li>
+    <li><b>Сохтори папкаҳоро муайян кунед.</b> Ҳар қабат ҷои худро дорад. Сохторро дар CLAUDE.md нависед.</li>
+    <li><b>Объектҳо ва робитаҳоро аз User Stories ҷудо кунед.</b> ERD кашед ва онро бо PRD муқоиса кунед: оё ҳар User Story бо ин модел иҷрошаванда аст?</li>
+    <li><b>Схемаи базаро нависед.</b> Намудҳои дуруст (пул — <code>Decimal</code> ё бутун дар дирам, на <code>Float</code>), маҳдудиятҳои <code>unique</code>, индексҳо барои майдонҳои ҷустуҷӯ, <code>createdAt/updatedAt</code>.</li>
+    <li><b>Лоиҳаро initialize кунед.</b> Next.js, TypeScript strict, ESLint, Prettier, Prisma, Vitest. Ҳеҷ функсия — танҳо скелет.</li>
+    <li><b>Муҳитҳо ва сирҳоро танзим кунед.</b> <code>.env</code> (дар <code>.gitignore</code>), <code>.env.example</code> бо номҳои тағйирёбандаҳо бе қимат, валидатсияи <code>env</code> ҳангоми оғоз.</li>
+    <li><b>Migration-и аввалро иҷро кунед</b> ва seed-скрипт барои маълумоти санҷишӣ созед.</li>
+    <li><b>CLAUDE.md-ро нависед</b> ва ҳама чизро commit кунед. Аз ҳамин лаҳза branch-и <code>main</code>-ро дар GitHub ҳифз кунед (танҳо тавассути Pull Request).</li>
+  </ol>
+
+  <h2>Намунаи амалӣ</h2>
+  <p class="codecap">Сохтори папкаҳо</p>
+<pre>kitobkhona/
+├── app/                  <span class="c"># Next.js App Router: саҳифаҳо ва API</span>
+│   ├── (shop)/           <span class="c"># каталог, китоб, сабад</span>
+│   ├── admin/            <span class="c"># панели маъмур</span>
+│   └── api/              <span class="c"># Route Handlers</span>
+├── components/           <span class="c"># компонентҳои UI</span>
+├── lib/
+│   ├── db.ts             <span class="c"># пайвасти ягонаи Prisma</span>
+│   ├── auth.ts           <span class="c"># сессия ва нақшҳо</span>
+│   ├── validators/       <span class="c"># схемаҳои Zod</span>
+│   └── services/         <span class="c"># Business Logic (марҳилаи 6)</span>
+├── prisma/schema.prisma  <span class="c"># схемаи база + migrations/</span>
+├── tests/                <span class="c"># unit, integration, e2e</span>
+├── docs/                 <span class="c"># PRD.md, ARCHITECTURE.md, ADR/</span>
+├── .env.example
+└── CLAUDE.md</pre>
+
+  <p class="codecap">prisma/schema.prisma (порча)</p>
+<pre class="long"><span class="k">model</span> <span class="f">User</span> {
+  id           String   @id @default(cuid())
+  email        String   <span class="s">@unique</span>
+  passwordHash String                         <span class="c">// ҳеҷ гоҳ паролро нигоҳ надоред!</span>
+  role         Role     @default(CUSTOMER)
+  orders       Order[]
+  createdAt    DateTime @default(now())
+}
+
+<span class="k">model</span> <span class="f">Book</span> {
+  id         String   @id @default(cuid())
+  slug       String   <span class="s">@unique</span>               <span class="c">// барои URL: /books/shohnoma</span>
+  title      String
+  priceDiram Int                              <span class="c">// пул — бутун, дар дирам</span>
+  stock      Int      @default(0)
+  authors    Author[]
+  category   Category @relation(fields: [categoryId], references: [id])
+  categoryId String
+  <span class="s">@@index([categoryId])</span>
+  <span class="s">@@index([title])</span>
+}
+
+<span class="k">model</span> <span class="f">OrderItem</span> {
+  id         String @id @default(cuid())
+  order      Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+  book       Book   @relation(fields: [bookId], references: [id])
+  bookId     String
+  quantity   Int
+  priceDiram Int                              <span class="c">// нарх дар лаҳзаи фармоиш</span>
+}
+
+<span class="k">enum</span> <span class="f">Role</span> { CUSTOMER  ADMIN }</pre>
+
+  <h2>Технологияҳо ва асбобҳо</h2>
+  <table>
+    <thead><tr><th style="width:26%">Асбоб</th><th>Нақш дар марҳила</th></tr></thead>
+    <tbody>
+      <tr><td>PostgreSQL</td><td>Базаи релятсионии боэътимод бо транзаксияҳо, индексҳо ва JSON.</td></tr>
+      <tr><td>Prisma / Drizzle</td><td>ORM: схемаи типизатсияшуда, migration-ҳо, дархостҳои бехатар аз SQL Injection.</td></tr>
+      <tr><td>Docker Compose</td><td>Сар додани PostgreSQL дар компютери худ бо як фармон.</td></tr>
+      <tr><td>dbdiagram.io, Mermaid</td><td>Кашидани ERD; Mermaid мустақиман дар Markdown ва GitHub кор мекунад.</td></tr>
+      <tr><td>ESLint, Prettier, TypeScript strict</td><td>Сифати код ва хатоҳоро пеш аз иҷро дидан.</td></tr>
+      <tr><td>ADR (Architecture Decision Records)</td><td>Файлҳои кӯтоҳ дар <code>docs/adr/</code>: чӣ қарор кардем ва чаро.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Хатоҳои маъмул</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Пул дар <code>Float</code>.</b> <code>0.1 + 0.2 = 0.30000000000000004</code>. Дар ҳисобҳои молиявӣ ин хатои ҷиддӣ аст. <span class="fix">Бутун дар воҳиди хурдтарин (дирам) ё <code>Decimal</code>.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Бе индексҳо.</b> Бо 100 китоб ҳама чиз тез аст; бо 100 000 — ҷустуҷӯ сонияҳо давом мекунад. <span class="fix">Барои ҳар майдоне, ки бо он ҷустуҷӯ ё филтр мекунед, индекс.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Тағйири база бе migration.</b> Тағйир додани ҷадвалҳо бо даст дар база. Дар сервер ва компютерҳои дигар схема фарқ мекунад. <span class="fix">Ҳар тағйир — танҳо тавассути migration, ки дар Git аст.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Архитектураи «барои оянда».</b> Микросервисҳо, Kubernetes ва 5 база барои лоиҳае, ки ҳанӯз корбар надорад. <span class="fix">Оддӣ оғоз кунед; вақте мушкили воқеӣ пайдо шуд — миқёс диҳед.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Нагузоштани қоидаҳо дар CLAUDE.md.</b> Агент дар ҳар сессия сохтори навро ихтироъ мекунад. <span class="fix">Сохтор, фармонҳо ва қоидаҳо — дар CLAUDE.md.</span></div></div>
+  </div>
+
+  <h2>Промпт барои Claude Code</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ · МАРҲИЛАИ 2</span><span>Архитектура ва база</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Software Architect ва Database Engineer ҳастӣ.
+<b>Контекст:</b> @docs/PRD.md-ро пурра хон. Лоиҳа: [ном], MVP дар PRD.
+<b>Вазифа (қисми А — танҳо таҳлил, код нанавис):</b>
+1. Стекро пешниҳод кун ([стеки дилхоҳ]) ва ҳар интихобро асоснок кун.
+2. Ҳамаи entity-ҳо ва робитаҳоро аз User Stories ҷудо кун; ERD-ро
+   ҳамчун диаграммаи Mermaid нишон деҳ.
+3. Тасдиқ кун, ки ҳар User Story-и «Must» бо ин модел иҷро мешавад.
+4. Сохтори папкаҳоро пешниҳод кун.
+Интизори тасдиқи ман шав.
+<b>Вазифа (қисми Б — баъд аз тасдиқ):</b>
+- Лоиҳаро initialize кун: TypeScript strict, ESLint, Prettier, Vitest.
+- prisma/schema.prisma: пул — Int дар дирам, unique ва индексҳо,
+  createdAt/updatedAt, onDelete-и дуруст. Migration-и аввал ва seed.
+- .env.example (бе қиматҳои воқеӣ), валидатсияи env бо Zod.
+- docs/ARCHITECTURE.md ва CLAUDE.md (стек, сохтор, фармонҳо, қоидаҳо).
+<b>Маҳдудиятҳо:</b> ҳеҷ функсияи бизнес насоз; dependency танҳо аз
+рӯйхати тасдиқшуда.
+<b>Натиҷа:</b> фармонҳо барои санҷиш (dev, lint, test, migrate).</div>
+  </div>
+
+  <h2>Меъёрҳои анҷоми марҳила</h2>
+  <div class="done">
+    <span class="label">Ба марҳилаи 3 гузаштан мумкин аст, агар:</span>
+    <ul class="check">
+      <li>Стек ва ҳар қарори муҳим дар <code>docs/ARCHITECTURE.md</code> асоснок шудааст.</li>
+      <li>ERD бо PRD мувофиқ аст: ҳар User Story-и «Must» иҷрошаванда аст.</li>
+      <li><code>npm run dev</code>, <code>npm run lint</code> ва <code>npm run test</code> бе хато кор мекунанд.</li>
+      <li>Migration-и аввал иҷро шуда, seed маълумоти санҷиширо пур мекунад.</li>
+      <li><code>.env</code> дар <code>.gitignore</code> аст; <code>.env.example</code> мавҷуд аст.</li>
+      <li><code>CLAUDE.md</code> сохтор, фармонҳо ва қоидаҳои ҳатмиро дар бар мегирад.</li>
+      <li>Ҳама чиз commit шуда, <code>main</code> дар GitHub ҳифз шудааст.</li>
+    </ul>
+  </div>
+</section>

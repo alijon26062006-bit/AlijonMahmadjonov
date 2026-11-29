@@ -1,0 +1,185 @@
+<section class="opener">
+  <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+  <div class="big">09</div>
+  <div class="kicker">Марҳилаи 9 аз 10</div>
+  <h1 id="s9" data-n="09" data-run="Марҳилаи 9 · Testing ва QA">Testing ва QA</h1>
+  <div class="goal"><b>Ҳадаф</b>Исбот кардани он, ки вебсайт кор мекунад — на бо «ба назар хуб аст», балки бо тестҳои автоматӣ дар ҳамаи сатҳҳо, CI, ки ҳар тағйиротро месанҷад, ва санҷиши дастии системавӣ (QA) дар дастгоҳҳо ва браузерҳои воқеӣ.</div>
+  <div class="inside">
+    <div><b>Натиҷа</b>Unit, Integration, E2E тестҳо; CI; ҳисоботи QA</div>
+    <div><b>Вақти тахминӣ</b>3–5 рӯз (илова ба тестҳои марҳилаҳои қаблӣ)</div>
+    <div><b>Нақши шумо</b>Сенарияҳои QA, санҷиши дастӣ, қарор оид ба хатоҳо</div>
+    <div><b>Нақши AI</b>Навиштани тестҳо, CI, ёфтани ҳолатҳои канорӣ</div>
+  </div>
+</section>
+
+<section class="stage">
+  <h2>Ҳадафи марҳила</h2>
+  <div class="box goal">
+    <span class="label">Ҳадаф</span>
+    <p>Роҳҳои муҳимтарини корбар (сабти ном, ворид шудан, харид, идораи фармоиш) бо E2E тестҳо пӯшонида шудаанд; ҳар Pull Request дар GitHub Actions худкор lint, typecheck ва ҳамаи тестҳоро мегузарад; ва вебсайт дар staging аз рӯи чеклисти QA санҷида шудааст.</p>
+  </div>
+
+  <h2>Шарҳи муфассал</h2>
+  <p><strong>Testing</strong> — навиштани кодест, ки коди дигарро худкор месанҷад. <strong>QA (Quality Assurance)</strong> — раванди васеътари таъмини сифат, ки тестҳои автоматӣ, санҷиши дастӣ, санҷиш дар дастгоҳҳо ва баҳодиҳии таҷрибаи корбарро дар бар мегирад.</p>
+  <p>Дар Vibe Coding тестҳо аҳамияти дучанд доранд. Якум, онҳо <strong>«тормоз»</strong>-и AI-агент мебошанд: вақте агент ислоҳи нав мекунад ва тасодуфан чизи дигарро вайрон мекунад, тестҳо фавран инро нишон медиҳанд. Дуюм, тестҳо <strong>супориши дақиқ</strong> мебошанд: тест мегӯяд «ин функсия бояд ҳамин тавр рафтор кунад» — забоне, ки агент онро бе тахмин мефаҳмад. Барои ҳамин усули <strong>TDD</strong> (аввал тест, баъд код) бо агентҳо хеле хуб кор мекунад.</p>
+
+  <h3>Пирамидаи тестҳо</h3>
+  <div class="diagram">
+    <div class="dcap">Тестҳои зиёди тез дар поён, тестҳои ками суст дар боло</div>
+    <div class="flow" style="padding:0 36%"><div class="node dark">E2E<small>~10–30 · сустанд · роҳҳои асосӣ</small></div></div>
+    <div class="flow" style="padding:0 22%;margin-top:2mm"><div class="node pri">Integration<small>~50–150 · API + база</small></div></div>
+    <div class="flow" style="padding:0 6%;margin-top:2mm"><div class="node">Unit<small>~200+ · миллисонияҳо · функсияҳо, service-ҳо, қоидаҳои бизнес</small></div></div>
+  </div>
+
+  <table class="long">
+    <thead><tr><th style="width:20%">Намуд</th><th>Чӣ месанҷад</th><th style="width:30%">Намуна</th></tr></thead>
+    <tbody>
+      <tr><td>Unit</td><td>Як функсия ё модул дар ҷудоӣ</td><td><code>calcDelivery(29_999) === 1500</code></td></tr>
+      <tr><td>Integration</td><td>Якҷоя кор кардани қисмҳо: API + валидатсия + база</td><td>POST /api/orders бо сабади холӣ → 400</td></tr>
+      <tr><td>E2E</td><td>Роҳи пурраи корбар дар браузери воқеӣ</td><td>Ворид → ба сабад → checkout → фармоиш</td></tr>
+      <tr><td>Regression</td><td>Хатои ислоҳшуда барнагаштааст</td><td>Тест барои ҳар баги ёфтшуда</td></tr>
+      <tr><td>Accessibility</td><td>Дастрасӣ: контраст, label, клавиатура</td><td>axe-core дар Playwright</td></tr>
+      <tr><td>Load</td><td>Рафтор зери сарбории баланд</td><td>200 корбари ҳамзамон дар каталог (k6)</td></tr>
+      <tr><td>Exploratory (дастӣ)</td><td>Ҷустуҷӯи эҷодии хатоҳо аз ҷониби инсон</td><td>«Чӣ мешавад, агар…?»</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Coverage — пӯшиш</h3>
+  <p><strong>Code coverage</strong> нишон медиҳад, ки чанд фоизи код ҳангоми тестҳо иҷро шудааст. Ин ченаки муфид, вале фиребанда аст: 100% coverage маънои «бе хато»-ро надорад — тест метавонад кодро иҷро кунад, вале натиҷаро нодуруст санҷад. Ҳадафи амалӣ: <strong>80%+ барои <code>lib/services/</code></strong> (мантиқи бизнес) ва E2E барои ҳамаи роҳҳои пулӣ. Барои компонентҳои оддии UI coverage-и баланд лозим нест.</p>
+
+  <h3>CI — Continuous Integration</h3>
+  <p><strong>CI</strong> — системае, ки ҳар тағйиротро дар сервер худкор месанҷад. Ҳар бор, ки шумо ё агент ба GitHub push мекунед, GitHub Actions лоиҳаро аз сифр насб мекунад ва ҳамаи санҷишҳоро сар медиҳад. Агар чизе ноком шавад, Pull Request-ро муттаҳид кардан мумкин нест. Ин кафолати асосии он аст, ки <code>main</code> ҳамеша кордор аст.</p>
+
+  <h2>Вазифаҳо қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Аудити тестҳои мавҷуда.</b> Аз марҳилаҳои 4–7 аллакай тестҳо ҳастанд. Coverage-ро гиред ва холигиҳоро муайян кунед.</li>
+    <li><b>Unit тестҳои норасо</b> барои ҳамаи қоидаҳои бизнес ва функсияҳои ёрирасон (формат, ҳисоб, валидатсия).</li>
+    <li><b>Integration тестҳо</b> барои ҳамаи endpoints бо базаи санҷишии алоҳида (Docker ё Testcontainers), ки пеш аз ҳар тест тоза мешавад.</li>
+    <li><b>E2E тестҳо бо Playwright</b> барои 5–10 роҳи асосӣ, дар Chromium, Firefox, WebKit ва эмулятсияи телефон.</li>
+    <li><b>CI дар GitHub Actions:</b> install → lint → typecheck → unit/integration → build → E2E. Ҳифзи <code>main</code>: «status checks» ҳатмӣ.</li>
+    <li><b>Staging.</b> Нусхаи вебсайт дар сервер, ки ба production монанд аст, бо маълумоти санҷишӣ.</li>
+    <li><b>QA-и дастӣ</b> аз рӯи чеклист: дастгоҳҳо, браузерҳо, интернети суст, ҳолатҳои хато, забонҳо.</li>
+    <li><b>Ҳар хатои ёфтшуда</b> → Issue бо қадамҳои такрор → ислоҳ → regression тест.</li>
+  </ol>
+
+  <h2>Намунаи амалӣ</h2>
+  <p class="codecap">tests/e2e/checkout.spec.ts — Playwright</p>
+<pre class="long"><span class="k">import</span> { test, expect } <span class="k">from</span> <span class="s">"@playwright/test"</span>;
+
+test(<span class="s">"харидор китобро мехарад ва фармоишро мебинад"</span>, <span class="k">async</span> ({ page }) =&gt; {
+  <span class="k">await</span> page.goto(<span class="s">"/login"</span>);
+  <span class="k">await</span> page.getByLabel(<span class="s">"Email"</span>).fill(<span class="s">"buyer@test.tj"</span>);
+  <span class="k">await</span> page.getByLabel(<span class="s">"Парол"</span>).fill(<span class="s">"Test-password-123"</span>);
+  <span class="k">await</span> page.getByRole(<span class="s">"button"</span>, { name: <span class="s">"Ворид шудан"</span> }).click();
+
+  <span class="k">await</span> page.goto(<span class="s">"/books/shohnoma-firdavsi"</span>);
+  <span class="k">await</span> page.getByRole(<span class="s">"button"</span>, { name: <span class="s">"Ба сабад"</span> }).click();
+  <span class="k">await</span> expect(page.getByTestId(<span class="s">"cart-count"</span>)).toHaveText(<span class="s">"1"</span>);
+
+  <span class="k">await</span> page.goto(<span class="s">"/checkout"</span>);
+  <span class="k">await</span> page.getByLabel(<span class="s">"Суроға"</span>).fill(<span class="s">"Душанбе, хиёбони Рӯдакӣ 10"</span>);
+  <span class="k">await</span> page.getByRole(<span class="s">"button"</span>, { name: <span class="s">"Фармоиш додан"</span> }).click();
+
+  <span class="k">await</span> expect(page).toHaveURL(<span class="s">/\/orders\/\w+/</span>);
+  <span class="k">await</span> expect(page.getByText(<span class="s">"Фармоиши шумо қабул шуд"</span>)).toBeVisible();
+});</pre>
+  <p class="codecap">.github/workflows/ci.yml</p>
+<pre class="long"><span class="k">name:</span> CI
+<span class="k">on:</span> [pull_request]
+<span class="k">jobs:</span>
+  <span class="f">test:</span>
+    <span class="k">runs-on:</span> ubuntu-latest
+    <span class="k">services:</span>
+      <span class="k">postgres:</span>
+        <span class="k">image:</span> postgres:16
+        <span class="k">env:</span> { POSTGRES_PASSWORD: <span class="s">test</span>, POSTGRES_DB: <span class="s">kitob_test</span> }
+        <span class="k">ports:</span> [<span class="s">"5432:5432"</span>]
+    <span class="k">env:</span>
+      DATABASE_URL: <span class="s">postgresql://postgres:test@localhost:5432/kitob_test</span>
+    <span class="k">steps:</span>
+      - <span class="k">uses:</span> actions/checkout@v4
+      - <span class="k">uses:</span> actions/setup-node@v4
+        <span class="k">with:</span> { node-version: <span class="s">22</span>, cache: <span class="s">npm</span> }
+      - <span class="k">run:</span> npm ci
+      - <span class="k">run:</span> npm run lint && npm run typecheck
+      - <span class="k">run:</span> npx prisma migrate deploy
+      - <span class="k">run:</span> npm run test -- --coverage
+      - <span class="k">run:</span> npm run build
+      - <span class="k">run:</span> npx playwright install --with-deps && npm run test:e2e</pre>
+
+  <div class="box note">
+    <span class="label">Шаблони гузориши хато (Bug Report)</span>
+    <p><strong>Сарлавҳа:</strong> кӯтоҳ ва дақиқ. <strong>Муҳит:</strong> браузер, дастгоҳ, staging/production. <strong>Қадамҳо барои такрор:</strong> 1, 2, 3… <strong>Интизор:</strong> чӣ бояд мешуд. <strong>Воқеият:</strong> чӣ шуд. <strong>Далел:</strong> скриншот, матни хато, лог. <strong>Сатҳ:</strong> Critical / High / Medium / Low. Чунин гузоришро бевосита ба Claude Code додан мумкин аст.</p>
+  </div>
+
+  <h3>Чеклисти QA-и дастӣ</h3>
+  <table>
+    <thead><tr><th style="width:26%">Самт</th><th>Чӣ санҷидан</th></tr></thead>
+    <tbody>
+      <tr><td>Дастгоҳҳо</td><td>Android-и арзон, iPhone, планшет, ноутбук; ориентатсияи амудӣ ва уфуқӣ</td></tr>
+      <tr><td>Браузерҳо</td><td>Chrome, Safari, Firefox, Яндекс Браузер</td></tr>
+      <tr><td>Шабака</td><td>Slow 3G дар DevTools; қатъ шудани интернет дар миёнаи checkout</td></tr>
+      <tr><td>Вуруд</td><td>Майдонҳои холӣ, матни хеле дароз, аломатҳои махсус, ҳарфҳои ғ ӣ қ ӯ ҳ ҷ, эмодзи</td></tr>
+      <tr><td>Рафтор</td><td>Клики дукарата, тугмаи «Ба қафо», ду варақаи (tab) браузер, мӯҳлати сессия</td></tr>
+      <tr><td>Нақшҳо</td><td>Меҳмон, харидор, admin; кӯшиши дастрасӣ ба URL-ҳои бегона</td></tr>
+      <tr><td>Забонҳо</td><td>Ҳамаи матнҳо дар tg ва ru; дарозии матнҳои русӣ тарҳро намешиканад</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Технологияҳо ва асбобҳо</h2>
+  <table>
+    <thead><tr><th style="width:28%">Асбоб</th><th>Нақш</th></tr></thead>
+    <tbody>
+      <tr><td>Vitest</td><td>Unit ва integration тестҳо, coverage.</td></tr>
+      <tr><td>Playwright</td><td>E2E дар 3 муҳаррики браузер ва эмулятсияи телефон; trace барои debug.</td></tr>
+      <tr><td>Testing Library</td><td>Тестҳои компонент аз нигоҳи корбар.</td></tr>
+      <tr><td>MSW</td><td>Mock-и API-ҳои беруна (пардохт, SMS) дар тестҳо.</td></tr>
+      <tr><td>axe-core</td><td>Санҷиши худкори дастрасӣ.</td></tr>
+      <tr><td>k6</td><td>Тестҳои сарборӣ.</td></tr>
+      <tr><td>GitHub Actions</td><td>CI: санҷиши ҳар Pull Request.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Хатоҳои маъмул</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Тестҳое, ки ҳеҷ чизро намесанҷанд.</b> Агент тест менависад, ки танҳо «бе хато иҷро шуд»-ро месанҷад. <span class="fix">Ҳар тест бояд натиҷаи мушаххасро бо <code>expect</code> санҷад; як бор кодро қасдан вайрон кунед — тест бояд ноком шавад.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Тестҳо бар зидди базаи воқеӣ.</b> Тестҳо маълумоти production-ро нест мекунанд. <span class="fix">Базаи алоҳидаи санҷишӣ; <code>DATABASE_URL</code>-и алоҳида.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Тестҳои ноустувор (flaky).</b> Гоҳ мегузаранд, гоҳ не — ва ба онҳо бовар намекунанд. <span class="fix">Бе <code>sleep</code>; интизории ҳолат бо <code>expect(...).toBeVisible()</code>; маълумоти мустақил барои ҳар тест.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Нест кардани тест барои «сабз» кардани CI.</b> <span class="fix">Тести ноком — хабари муфид. Аввал фаҳмед, кӣ ҳақ аст: тест ё код.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Танҳо «роҳи хушбахт».</b> Ҳамаи тестҳо ҳолати муваффақро месанҷанд. <span class="fix">Барои ҳар endpoint ҳадди ақал: муваффақ, валидатсия, 401, 403.</span></div></div>
+  </div>
+
+  <h2>Промпт барои Claude Code</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ · МАРҲИЛАИ 9</span><span>Стратегияи тестҳо ва CI</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior QA Automation Engineer ҳастӣ.
+<b>Контекст:</b> CLAUDE.md, @docs/PRD.md (меъёрҳои қабул), tests/ ва
+ҳисоботи coverage-и ҷорӣ: [натиҷаро гузоред].
+<b>Вазифа:</b>
+1. Холигиҳоро ёб: кадом User Stories ва BR тест надоранд? Ҷадвал деҳ.
+2. Unit ва integration тестҳои норасоро навис (базаи санҷишии алоҳида,
+   тоза кардан пеш аз ҳар тест). Барои ҳар endpoint: 2xx, 400, 401, 403.
+3. Playwright E2E барои: сабти ном, ворид, харид, бекор кардани фармоиш,
+   admin: илова кардани китоб. Chromium + WebKit + Pixel 7.
+   Селекторҳо: getByRole/getByLabel; бе sleep.
+4. .github/workflows/ci.yml: lint, typecheck, test+coverage, build, e2e.
+<b>Қоидаҳо:</b> тестҳо ва коди мавҷударо барои «гузаштан» тағйир НАДЕҲ.
+Агар тест хатои воқеиро ёбад — ислоҳ накун, балки ба ман гузориш деҳ
+(файл, сабаб, пешниҳод).
+<b>Натиҷа:</b> coverage-и нав, рӯйхати хатоҳои ёфтшуда, фармонҳои иҷро.</div>
+  </div>
+
+  <h2>Меъёрҳои анҷоми марҳила</h2>
+  <div class="done">
+    <span class="label">Ба марҳилаи 10 гузаштан мумкин аст, агар:</span>
+    <ul class="check">
+      <li>Ҳар User Story-и «Must» ҳадди ақал як тести автоматӣ дорад.</li>
+      <li>Coverage-и <code>lib/services/</code> ≥ 80%.</li>
+      <li>E2E барои ҳамаи роҳҳои асосӣ дар 3 браузер ва мобилӣ сабзанд.</li>
+      <li>CI дар ҳар PR кор мекунад; <code>main</code> бе CI-и сабз муттаҳид намешавад.</li>
+      <li>Staging сохта шуда, QA-и дастӣ аз рӯи чеклист анҷом ёфтааст.</li>
+      <li>Хатоҳои Critical/High нестанд; боқимондаҳо ҳамчун Issue сабт шудаанд.</li>
+      <li>Ягон тести flaky нест (CI 3 бор пай дар пай сабз).</li>
+    </ul>
+  </div>
+</section>

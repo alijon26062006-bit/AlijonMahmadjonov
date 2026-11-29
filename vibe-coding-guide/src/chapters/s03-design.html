@@ -1,0 +1,177 @@
+<section class="opener">
+  <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="big">03</div>
+  <div class="kicker">Марҳилаи 3 аз 10</div>
+  <h1 id="s3" data-n="03" data-run="Марҳилаи 3 · UI/UX Design">UI/UX Design</h1>
+  <div class="goal"><b>Ҳадаф</b>Муайян кардани он, ки корбар чӣ гуна дар вебсайт ҳаракат мекунад (UX) ва вебсайт чӣ гуна менамояд (UI): харитаи саҳифаҳо, wireframe-ҳо, Design System бо рангҳо, шрифтҳо ва компонентҳо — пеш аз он ки Frontend сохта шавад.</div>
+  <div class="inside">
+    <div><b>Натиҷа</b>Sitemap, User Flows, wireframe-ҳо, Design Tokens</div>
+    <div><b>Вақти тахминӣ</b>2–4 рӯз</div>
+    <div><b>Нақши шумо</b>Тасдиқи роҳҳои корбар ва услуби визуалӣ</div>
+    <div><b>Нақши AI</b>Пешниҳоди сохтор, прототипҳои HTML, санҷиши дастрасӣ</div>
+  </div>
+</section>
+
+<section class="stage">
+  <h2>Ҳадафи марҳила</h2>
+  <div class="box goal">
+    <span class="label">Ҳадаф</span>
+    <p>Ҳар саҳифаи MVP сохтор ва ҳолатҳои худро дорад; Design System (рангҳо, типографика, фосилаҳо, компонентҳо) ҳамчун код (Design Tokens) сабт шудааст; роҳҳои асосии корбар — аз ёфтани китоб то фармоиш — бо камтарин қадамҳо тарҳрезӣ шудаанд.</p>
+  </div>
+
+  <h2>Шарҳи муфассал</h2>
+  <p><strong>UX (User Experience)</strong> — таҷрибаи корбар: чӣ қадар осон ӯ ба ҳадафаш мерасад. <strong>UI (User Interface)</strong> — интерфейс: тугмаҳо, рангҳо, шрифтҳо, ҷойгиршавӣ. UX ба савол ҷавоб медиҳад «оё ин кор мекунад?», UI — «оё ин зебо ва равшан аст?». Вебсайти зебо, вале ноқулай корбаронро гум мекунад; вебсайти қулай, вале бадсифат эътимодро гум мекунад.</p>
+  <p>Чаро тарҳро пеш аз Frontend месозем? Агар ба AI-агент бигӯед «саҳифаи каталог соз» бе ягон дастури визуалӣ, ӯ тарҳи «миёнаи интернет»-ро месозад: рангҳои тасодуфӣ, фосилаҳои гуногун дар ҳар саҳифа, тугмаҳое, ки дар ҳар ҷо дигар хеланд. Вақте Design System вуҷуд дорад, агент онро ҳамчун қоида истифода мебарад ва ҳамаи саҳифаҳо ягона менамоянд.</p>
+
+  <h3>Information Architecture ва Sitemap</h3>
+  <p>Аввал сохтори иттилоотро муайян кунед: кадом саҳифаҳо ҳастанд ва чӣ гуна ба ҳам пайванданд. Қоидаи амалӣ: корбар бояд ба ҳар маҳсулот дар <strong>на бештар аз 3 клик</strong> аз саҳифаи асосӣ расад.</p>
+  <div class="diagram">
+    <div class="dcap">Sitemap-и Китобхона.tj (MVP)</div>
+    <div class="flow" style="padding:0 34%"><div class="node dark">Саҳифаи асосӣ<small>/</small></div></div>
+    <div class="vflow"><div class="down">↓</div></div>
+    <div class="flow">
+      <div class="node pri">Каталог<small>/books</small></div><div class="arrow"> </div>
+      <div class="node pri">Категория<small>/category/[slug]</small></div><div class="arrow"> </div>
+      <div class="node pri">Ҷустуҷӯ<small>/search?q=</small></div><div class="arrow"> </div>
+      <div class="node">Ворид / Сабти ном<small>/login, /register</small></div><div class="arrow"> </div>
+      <div class="node">Admin<small>/admin/*</small></div>
+    </div>
+    <div class="vflow"><div class="down" style="width:58%">↓</div></div>
+    <div class="flow" style="padding-right:22%">
+      <div class="node">Саҳифаи китоб<small>/books/[slug]</small></div><div class="arrow">→</div>
+      <div class="node">Сабад<small>/cart</small></div><div class="arrow">→</div>
+      <div class="node amb">Checkout<small>/checkout</small></div><div class="arrow">→</div>
+      <div class="node">Тасдиқ<small>/orders/[id]</small></div>
+    </div>
+  </div>
+
+  <h3>User Flow ва Wireframe</h3>
+  <p><strong>User Flow</strong> — пайдарпайии қадамҳое, ки корбар барои расидан ба ҳадаф мегузарад. <strong>Wireframe</strong> — нақшаи «сиёҳ-сафед»-и саҳифа бе рангу ороиш: танҳо блокҳо ва ҷойгиршавии онҳо. Wireframe имкон медиҳад, ки сохторро зуд муҳокима ва тағйир диҳед, пеш аз он ки вақтро ба ороиш сарф кунед. Бо Claude Code шумо метавонед wireframe-ро бевосита ҳамчун HTML-и оддӣ созед ва дар браузер бинед.</p>
+
+  <h3>Ҳолатҳои интерфейс — қисми фаромӯшшуда</h3>
+  <p>Ҳар саҳифа ё компоненте, ки маълумотро нишон медиҳад, на як, балки якчанд ҳолат дорад. Тарҳҳои ҳаваскорона танҳо ҳолати «идеалӣ»-ро нишон медиҳанд. Вебсайти касбӣ ҳамаашро тарҳрезӣ мекунад:</p>
+  <table>
+    <thead><tr><th style="width:18%">Ҳолат</th><th>Тавсиф</th><th style="width:38%">Намуна: рӯйхати китобҳо</th></tr></thead>
+    <tbody>
+      <tr><td>Loading</td><td>Маълумот бор шуда истодааст</td><td>Skeleton-кортҳо (на экрани холӣ)</td></tr>
+      <tr><td>Empty</td><td>Маълумот нест</td><td>«Ҳеҷ китоб ёфт нашуд» + тугмаи «Филтрҳоро тоза кунед»</td></tr>
+      <tr><td>Error</td><td>Хато рух дод</td><td>Паёми фаҳмо + тугмаи «Бори дигар кӯшиш кунед»</td></tr>
+      <tr><td>Partial</td><td>Қисми маълумот</td><td>«Боз 20 китоб нишон деҳ» (pagination)</td></tr>
+      <tr><td>Success</td><td>Амал иҷро шуд</td><td>Toast: «Китоб ба сабад илова шуд»</td></tr>
+      <tr><td>Disabled</td><td>Амал дастрас нест</td><td>Тугмаи хира + «Дар анбор нест»</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Design System ва Design Tokens</h3>
+  <p><strong>Design System</strong> — маҷмӯи қоидаҳо ва компонентҳои такроршаванда. <strong>Design Tokens</strong> — қиматҳои асосии он, ки ҳамчун тағйирёбанда навишта шудаанд: рангҳо, андозаи шрифтҳо, фосилаҳо, радиусҳо, сояҳо. Вақте ки ин қиматҳо дар як ҷо ҳастанд, тағйири ранги асосӣ дар ҳамаи вебсайт бо як сатр иҷро мешавад.</p>
+
+  <h3>Responsive Design ва Mobile-first</h3>
+  <p>Дар Тоҷикистон, мисли бисёр кишварҳо, аксари корбарон аз телефон ворид мешаванд. <strong>Mobile-first</strong> маънои онро дорад, ки аввал версияи мобилӣ тарҳрезӣ мешавад ва баъд барои экранҳои калон васеъ карда мешавад — на баръакс. Нуқтаҳои шикаст (breakpoints)-и маъмул: 640px (телефони калон), 768px (планшет), 1024px (ноутбук), 1280px (десктоп). Тугмаҳо барои ангушт бояд на хурдтар аз 44×44 пиксел бошанд.</p>
+
+  <h3>Дастрасӣ (Accessibility)</h3>
+  <p>Вебсайт бояд барои ҳама қобили истифода бошад, аз ҷумла барои одамони дорои биниши суст. Қоидаҳои асосӣ аз стандарти WCAG: контрасти матн на камтар аз <strong>4.5:1</strong>; ҳар тасвир матни <code>alt</code> дорад; ҳамаи амалҳо бо клавиатура иҷрошавандаанд; ҳар майдони форма <code>label</code> дорад; ранг ягона роҳи интиқоли маъно нест (масалан, хато на танҳо бо ранги сурх, балки бо матн ҳам).</p>
+
+  <div class="box warn">
+    <span class="label">Диққат: шрифт ва ҳарфҳои тоҷикӣ</span>
+    <p>Бисёр шрифтҳои маъмул ҳарфҳои <strong>ғ ӣ қ ӯ ҳ ҷ</strong>-ро надоранд. Дар ин ҳолат браузер онҳоро бо шрифти дигар нишон медиҳад ва матн «ола» менамояд. Пеш аз интихоб, ибораи «Ғалла, ҷӯй, қанд, кӯҳ, ҳунарӣ»-ро бо ҳамон шрифт санҷед. Шрифтҳои боэътимод: <strong>Inter, Noto Sans, PT Sans, Roboto</strong>. Дар Google Fonts subset-и <code>cyrillic-ext</code>-ро ҳатман фаъол кунед.</p>
+  </div>
+
+  <h2>Вазифаҳо қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Sitemap созед.</b> Аз User Stories ҳамаи саҳифаҳоро ҷудо кунед ва URL-и ҳар якро муайян кунед. URL-ҳо бояд хонданӣ бошанд (<code>/books/shohnoma</code>, на <code>/p?id=123</code>).</li>
+    <li><b>User Flow-ҳои асосиро кашед.</b> Ҳадди ақал: ёфтани китоб → харид; сабти ном → ворид шудан; admin: илова кардани китоб. Ҳар қадами зиёдатиро бурред.</li>
+    <li><b>Wireframe-ҳо созед.</b> Барои ҳар саҳифа — версияи мобилӣ ва десктоп. Аввал сохтор, баъд ороиш.</li>
+    <li><b>Услуби визуалиро интихоб кунед.</b> 2–3 вебсайте, ки ба шумо писанд аст, ҳамчун reference. Ранги асосӣ, ранги аксент, шрифт.</li>
+    <li><b>Design Tokens-ро муайян кунед.</b> Палитра (бо санҷиши контраст), шкалаи типографика, шкалаи фосилаҳо (4/8/12/16/24/32…), радиусҳо.</li>
+    <li><b>Компонентҳои асосиро тавсиф кунед.</b> Button (primary/secondary/ghost, ҳолатҳо), Input, Card, Badge, Modal, Toast, Skeleton.</li>
+    <li><b>Ҳолатҳо ва матнҳоро (microcopy) нависед.</b> Ҳар паёми хато, ҳар ҳолати холӣ — бо забони одӣ ва дӯстона.</li>
+    <li><b>Ҳамаашро дар <code>docs/DESIGN.md</code> ва дар код (tokens) сабт кунед</b> ва commit кунед.</li>
+  </ol>
+
+  <h2>Намунаи амалӣ</h2>
+  <p class="codecap">app/globals.css — Design Tokens ҳамчун CSS variables</p>
+<pre class="long"><span class="k">:root</span> {
+  <span class="c">/* Рангҳо — контраст бо сафед санҷида шудааст */</span>
+  --color-primary:     <span class="s">#4338ca</span>;   <span class="c">/* 8.6:1 — тугмаҳо, истинодҳо */</span>
+  --color-accent:      <span class="s">#d97706</span>;   <span class="c">/* аксент: нарх, тахфиф */</span>
+  --color-text:        <span class="s">#0f172a</span>;
+  --color-text-muted:  <span class="s">#475569</span>;   <span class="c">/* 7.5:1 */</span>
+  --color-danger:      <span class="s">#be123c</span>;
+  --color-success:     <span class="s">#047857</span>;
+
+  <span class="c">/* Типографика: шрифт бо дастгирии ғ ӣ қ ӯ ҳ ҷ */</span>
+  --font-sans: <span class="s">"Inter", "Noto Sans", system-ui, sans-serif</span>;
+  --text-sm: 0.875rem;  --text-base: 1rem;  --text-xl: 1.25rem;  --text-3xl: 1.875rem;
+
+  <span class="c">/* Фосилаҳо: шкалаи 4px */</span>
+  --space-1: 4px; --space-2: 8px; --space-4: 16px; --space-6: 24px; --space-8: 32px;
+
+  --radius-md: 10px;
+  --shadow-card: 0 1px 3px rgb(15 23 42 / .08), 0 8px 24px rgb(15 23 42 / .06);
+}</pre>
+
+  <div class="cols">
+    <div class="card"><h4>Microcopy-и бад</h4><p><span class="pill bad">Хато</span> «Error 422: validation failed»</p><p><span class="pill bad">Холӣ</span> «Маълумот нест»</p></div>
+    <div class="card good"><h4>Microcopy-и хуб</h4><p><span class="pill ok">Хато</span> «Email нодуруст аст. Намуна: name@mail.tj»</p><p><span class="pill ok">Холӣ</span> «Сабади шумо холист. Китобҳои навро бинед →»</p></div>
+  </div>
+
+  <h2>Технологияҳо ва асбобҳо</h2>
+  <table>
+    <thead><tr><th style="width:26%">Асбоб</th><th>Барои чӣ</th></tr></thead>
+    <tbody>
+      <tr><td>Figma</td><td>Тарҳрезии касбӣ, прототипҳо, ҳамкорӣ бо дизайнер. Бо Figma MCP Claude Code метавонад тарҳро бевосита хонад.</td></tr>
+      <tr><td>Tailwind CSS</td><td>Design Tokens ҳамчун классҳо; Responsive бо префиксҳо (<code>md:</code>, <code>lg:</code>).</td></tr>
+      <tr><td>shadcn/ui + Radix</td><td>Компонентҳои тайёр ва дастрас (accessible), ки коди онҳо дар лоиҳаи шумост.</td></tr>
+      <tr><td>Lucide Icons</td><td>Маҷмӯи иконкаҳои ягона ва тоза.</td></tr>
+      <tr><td>WebAIM Contrast Checker</td><td>Санҷиши контрасти рангҳо мувофиқи WCAG.</td></tr>
+      <tr><td>Прототипи HTML бо Claude</td><td>Wireframe-и зуд, ки дар браузер ва телефон санҷида мешавад.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Хатоҳои маъмул</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Танҳо тарҳи десктоп.</b> Версияи мобилӣ «баъдтар» — ва он ҳеҷ гоҳ хуб намешавад. <span class="fix">Mobile-first: аввал экрани 375px.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Фаромӯш кардани ҳолатҳо.</b> Loading, Empty, Error тарҳрезӣ нашудаанд — агент онҳоро тасодуфӣ месозад ё умуман намесозад. <span class="fix">Ҷадвали ҳолатҳо барои ҳар саҳифа.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Рангҳо ва андозаҳои тасодуфӣ.</b> 14 ранги кабуд ва 9 андозаи шрифт дар лоиҳа. <span class="fix">Танҳо қиматҳо аз Design Tokens; ин қоидаро ба CLAUDE.md нависед.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Контрасти паст.</b> Матни хокистарии равшан дар заминаи сафед — зебо, вале хонданаш душвор. <span class="fix">Ҳадди ақал 4.5:1 барои матни асосӣ.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Шрифт бе ҳарфҳои тоҷикӣ.</b> Ҳарфҳои ҳ, ҷ, ӣ бо шрифти дигар нишон дода мешаванд. <span class="fix">Шрифтро бо матни тоҷикӣ санҷед, <code>cyrillic-ext</code>-ро фаъол кунед.</span></div></div>
+  </div>
+
+  <h2>Промпт барои Claude Code</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ · МАРҲИЛАИ 3</span><span>UI/UX ва Design System</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior Product Designer (UI/UX) ҳастӣ, ки Accessibility
+ва Mobile-first-ро хуб медонӣ.
+<b>Контекст:</b> @docs/PRD.md ва @docs/ARCHITECTURE.md-ро хон.
+Аудитория: [тавсиф]. Услуб: [масалан, тоза, муосир, боэътимод].
+Reference-ҳо: [2–3 вебсайт].
+<b>Вазифа:</b>
+1. Sitemap бо URL-ҳо ва User Flow-ҳои асосиро (Mermaid) пешниҳод кун.
+2. Барои ҳар саҳифаи MVP: блокҳо, иерархия ва ҳолатҳо
+   (loading, empty, error, success, disabled).
+3. Design Tokens: палитра бо контрасти ≥ 4.5:1 (қиматҳоро нишон деҳ),
+   шкалаи типографика, фосилаҳо (4px), радиусҳо, сояҳо.
+   Шрифт бояд ҳарфҳои ғ ӣ қ ӯ ҳ ҷ-ро дастгирӣ кунад.
+4. Тавсифи компонентҳои асосӣ бо variant-ҳо ва ҳолатҳо.
+5. Microcopy барои ҳамаи паёмҳои хато ва ҳолатҳои холӣ (тоҷикӣ).
+Аввал 1–4-ро ҳамчун ҳуҷҷат нишон деҳ ва интизори тасдиқ шав.
+<b>Баъд аз тасдиқ:</b> docs/DESIGN.md, tokens дар globals.css/Tailwind,
+ва прототипи статикии HTML барои саҳифаи асосӣ ва саҳифаи китоб
+(mobile + desktop), то ман дар браузер бинам.
+<b>Маҳдудият:</b> ҳоло логика ва API насоз — танҳо тарҳ.</div>
+  </div>
+
+  <h2>Меъёрҳои анҷоми марҳила</h2>
+  <div class="done">
+    <span class="label">Ба марҳилаи 4 гузаштан мумкин аст, агар:</span>
+    <ul class="check">
+      <li>Sitemap ҳамаи саҳифаҳои MVP-ро бо URL-ҳо дар бар мегирад.</li>
+      <li>User Flow-ҳои асосӣ тасдиқ шудаанд; харид на бештар аз 4–5 қадам.</li>
+      <li>Wireframe барои мобилӣ ва десктоп барои ҳар саҳифа мавҷуд аст.</li>
+      <li>Ҳамаи ҳолатҳо (loading, empty, error…) тарҳрезӣ шудаанд.</li>
+      <li>Design Tokens дар код сабт шудаанд; контраст санҷида шудааст.</li>
+      <li>Шрифт ҳамаи ҳарфҳои тоҷикиро дуруст нишон медиҳад.</li>
+      <li><code>docs/DESIGN.md</code> навишта шуда, қоидаи «танҳо tokens» ба CLAUDE.md илова ва commit шудааст.</li>
+    </ul>
+  </div>
+</section>

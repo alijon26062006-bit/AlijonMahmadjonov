@@ -1,0 +1,185 @@
+<section class="opener">
+  <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="big">05</div>
+  <div class="kicker">Марҳилаи 5 аз 10</div>
+  <h1 id="s5" data-n="05" data-run="Марҳилаи 5 · Backend Development">Backend Development</h1>
+  <div class="goal"><b>Ҳадаф</b>Сохтани қисми серверии вебсайт: API-и бехатар ва пешгӯишаванда, пайваст ба базаи маълумот, Authentication бо паролҳои hash-шуда ва коркарди ягонаи хатоҳо — ва иваз кардани mock-ҳои Frontend бо маълумоти воқеӣ.</div>
+  <div class="inside">
+    <div><b>Натиҷа</b>API endpoints, Auth, ҳуҷҷати API, integration тестҳо</div>
+    <div><b>Вақти тахминӣ</b>5–10 рӯз</div>
+    <div><b>Нақши шумо</b>Санҷиши контрактҳои API ва амният</div>
+    <div><b>Нақши AI</b>Навиштани endpoints, валидатсия, тестҳо</div>
+  </div>
+</section>
+
+<section class="stage">
+  <h2>Ҳадафи марҳила</h2>
+  <div class="box goal">
+    <span class="label">Ҳадаф</span>
+    <p>Ҳар endpoint вурудро бо Zod месанҷад, ҳуқуқи дастрасиро тафтиш мекунад, бо база тавассути ORM кор мекунад, хатоҳоро дар формати ягона бармегардонад ва integration тест дорад. Корбар метавонад сабти ном кунад, ворид шавад ва Frontend маълумоти воқеиро нишон медиҳад.</p>
+  </div>
+
+  <h2>Шарҳи муфассал</h2>
+  <p><strong>Backend</strong> — «ошхонаи» тарабхона: корбар онро намебинад, вале ҳама кори асосӣ дар он ҷо иҷро мешавад. Frontend (толор) фармоишро қабул мекунад ва ба ошхона мефиристад; ошхона (Backend) месанҷад, ки фармоиш дуруст аст, маҳсулотро аз анбор (база) мегирад, таом (ҷавоб) тайёр мекунад ва бармегардонад.</p>
+  <p>Қоидаи тиллоии Backend: <strong>ба ҳеҷ чизе, ки аз клиент меояд, бовар накунед</strong>. Нарх, миқдор, ID-и корбар, нақш — ҳама чиз метавонад қалбакӣ бошад. Сервер ҳамеша аз нав месанҷад ва маълумоти муҳимро (масалан, нархи китоб) аз база мегирад, на аз дархост.</p>
+
+  <h3>Роҳи як дархост тавассути Backend</h3>
+  <div class="diagram">
+    <div class="dcap">Lifecycle-и дархост: POST /api/cart/items</div>
+    <div class="flow">
+      <div class="node">Request<small>JSON аз браузер</small></div><div class="arrow">→</div>
+      <div class="node dark">Middleware<small>rate limit, сессия</small></div><div class="arrow">→</div>
+      <div class="node pri">Validation<small>Zod: шакл ва ҳудуд</small></div><div class="arrow">→</div>
+      <div class="node pri">Authorization<small>ин амал ба ӯ иҷозат аст?</small></div><div class="arrow">→</div>
+      <div class="node">Service<small>қоидаҳои бизнес</small></div><div class="arrow">→</div>
+      <div class="node dark">Database<small>Prisma → SQL</small></div>
+    </div>
+    <div class="vflow"><div class="down" style="text-align:right;padding-right:6mm">↓</div></div>
+    <div class="flow" style="padding-left:50%">
+      <div class="node amb">Response<small>201 + JSON ё хатои ягона</small></div>
+    </div>
+  </div>
+
+  <h3>Тарҳрезии REST API</h3>
+  <p><strong>API</strong> — «шартнома» байни Frontend ва Backend: чӣ гуна дархост фиристодан ва чӣ ҷавоб гирифтан. Дар услуби <strong>REST</strong> URL захираро (исм) нишон медиҳад, методи HTTP амалро (феъл):</p>
+  <table>
+    <thead><tr><th style="width:12%">Метод</th><th style="width:30%">Endpoint</th><th>Амал</th><th style="width:16%">Дастрасӣ</th></tr></thead>
+    <tbody>
+      <tr><td>GET</td><td><code>/api/books</code></td><td>Рӯйхати китобҳо (филтр, pagination)</td><td>Ҳама</td></tr>
+      <tr><td>GET</td><td><code>/api/books/:slug</code></td><td>Як китоб</td><td>Ҳама</td></tr>
+      <tr><td>POST</td><td><code>/api/auth/register</code></td><td>Сабти ном</td><td>Меҳмон</td></tr>
+      <tr><td>POST</td><td><code>/api/auth/login</code></td><td>Ворид шудан</td><td>Меҳмон</td></tr>
+      <tr><td>POST</td><td><code>/api/cart/items</code></td><td>Илова ба сабад</td><td>Корбар</td></tr>
+      <tr><td>PATCH</td><td><code>/api/cart/items/:id</code></td><td>Тағйири миқдор</td><td>Соҳиби сабад</td></tr>
+      <tr><td>DELETE</td><td><code>/api/cart/items/:id</code></td><td>Нест кардан аз сабад</td><td>Соҳиби сабад</td></tr>
+      <tr><td>POST</td><td><code>/api/orders</code></td><td>Сохтани фармоиш</td><td>Корбар</td></tr>
+      <tr><td>POST</td><td><code>/api/admin/books</code></td><td>Илова кардани китоб</td><td>ADMIN</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Кодҳои ҳолати HTTP</h3>
+  <table>
+    <thead><tr><th style="width:14%">Код</th><th style="width:28%">Ном</th><th>Кай истифода мешавад</th></tr></thead>
+    <tbody>
+      <tr><td>200 / 201</td><td>OK / Created</td><td>Муваффақ; 201 — вақте захираи нав сохта шуд</td></tr>
+      <tr><td>400</td><td>Bad Request</td><td>Маълумоти нодуруст (хатои валидатсия)</td></tr>
+      <tr><td>401</td><td>Unauthorized</td><td>Корбар ворид нашудааст (Authentication)</td></tr>
+      <tr><td>403</td><td>Forbidden</td><td>Ворид шудааст, вале иҷозат надорад (Authorization)</td></tr>
+      <tr><td>404</td><td>Not Found</td><td>Захира вуҷуд надорад</td></tr>
+      <tr><td>409</td><td>Conflict</td><td>Зиддият: email аллакай сабт шудааст</td></tr>
+      <tr><td>429</td><td>Too Many Requests</td><td>Дархостҳо аз ҳад зиёд (rate limit)</td></tr>
+      <tr><td>500</td><td>Server Error</td><td>Хатои дохилӣ — тафсилот ба корбар нишон дода намешавад</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Authentication: сессияҳо ва паролҳо</h3>
+  <p>Authentication («Ту кистӣ?») дар ин марҳила сохта мешавад. Барои вебсайтҳои классикӣ усули тавсияшаванда — <strong>сессия дар cookie</strong>: баъд аз ворид шудан сервер ID-и тасодуфии сессияро дар cookie бо байрақҳои <code>HttpOnly</code> (JavaScript онро хонда наметавонад), <code>Secure</code> (танҳо HTTPS) ва <code>SameSite=Lax</code> (ҳифз аз CSRF) мегузорад. Паролҳо ҳеҷ гоҳ худашон нигоҳ дошта намешаванд — танҳо <strong>hash</strong>-и онҳо бо алгоритми махсус (Argon2id ё bcrypt). Тафсилот дар боби «Мафҳумҳои асосӣ».</p>
+
+  <h2>Вазифаҳо қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Контракти API-ро нависед.</b> Рӯйхати endpoints, вуруд, ҷавоб, кодҳои хато ва дастрасӣ — дар <code>docs/API.md</code> ё OpenAPI. Frontend ва Backend аз рӯи ҳамин шартнома кор мекунанд.</li>
+    <li><b>Қабатҳои ёрирасон.</b> Пайвасти ягонаи Prisma (<code>lib/db.ts</code>), функсияи коркарди хатоҳо, формати ягонаи ҷавоб, logger.</li>
+    <li><b>Authentication.</b> Сабти ном (hash бо Argon2id), ворид шудан, баромадан, сессия дар cookie-и бехатар, функсияи <code>requireUser()</code> ва <code>requireRole("ADMIN")</code>.</li>
+    <li><b>Endpoints-и хондан (GET).</b> Каталог бо филтр ва pagination, як китоб. Танҳо майдонҳои лозимиро бо <code>select</code> баргардонед.</li>
+    <li><b>Endpoints-и навиштан.</b> Сабад, фармоиш, admin — ҳар яке бо валидатсия ва Authorization.</li>
+    <li><b>Rate limiting</b> барои ворид шудан, сабти ном ва барқароркунии парол (масалан, 5 кӯшиш дар 15 дақиқа).</li>
+    <li><b>Integration тестҳо</b> барои ҳар endpoint: ҳолати муваффақ, хатои валидатсия, 401, 403.</li>
+    <li><b>Frontend-ро пайваст кунед.</b> Mock-ҳоро бо дархостҳои воқеӣ иваз кунед; ҳолатҳои хато бояд ҳоло бо хатоҳои воқеӣ кор кунанд.</li>
+  </ol>
+
+  <h2>Намунаи амалӣ</h2>
+  <p class="codecap">app/api/auth/register/route.ts</p>
+<pre class="long"><span class="k">import</span> { hash } <span class="k">from</span> <span class="s">"@node-rs/argon2"</span>;
+<span class="k">import</span> { db } <span class="k">from</span> <span class="s">"@/lib/db"</span>;
+<span class="k">import</span> { registerSchema } <span class="k">from</span> <span class="s">"@/lib/validators/register"</span>;
+<span class="k">import</span> { apiError, rateLimit } <span class="k">from</span> <span class="s">"@/lib/http"</span>;
+
+<span class="k">export async function</span> <span class="f">POST</span>(req: Request) {
+  <span class="k">if</span> (!(<span class="k">await</span> rateLimit(req, <span class="s">"register"</span>, { max: <span class="s">5</span>, windowSec: <span class="s">900</span> })))
+    <span class="k">return</span> apiError(<span class="s">429</span>, <span class="s">"Кӯшишҳо зиёданд. Баъдтар такрор кунед."</span>);
+
+  <span class="c">// 1. Валидатсия: ба вуруд бовар накунед</span>
+  <span class="k">const</span> parsed = registerSchema.safeParse(<span class="k">await</span> req.json().catch(() =&gt; ({})));
+  <span class="k">if</span> (!parsed.success) <span class="k">return</span> apiError(<span class="s">400</span>, <span class="s">"Маълумот нодуруст"</span>, parsed.error.flatten());
+  <span class="k">const</span> { name, email, password } = parsed.data;
+
+  <span class="c">// 2. Парол → hash (Argon2id). Худи парол ҳеҷ ҷо нигоҳ дошта намешавад</span>
+  <span class="k">const</span> passwordHash = <span class="k">await</span> hash(password);
+
+  <span class="k">try</span> {
+    <span class="k">const</span> user = <span class="k">await</span> db.user.create({
+      data: { name, email, passwordHash },
+      select: { id: <span class="k">true</span>, name: <span class="k">true</span>, email: <span class="k">true</span> },   <span class="c">// passwordHash БАРНАМЕГАРДАД</span>
+    });
+    <span class="k">return</span> Response.json({ user }, { status: <span class="s">201</span> });
+  } <span class="k">catch</span> (e) {
+    <span class="k">if</span> (isUniqueViolation(e)) <span class="k">return</span> apiError(<span class="s">409</span>, <span class="s">"Ин email аллакай сабт шудааст"</span>);
+    logger.error(e);                                     <span class="c">// тафсилот — танҳо дар лог</span>
+    <span class="k">return</span> apiError(<span class="s">500</span>, <span class="s">"Хатои дохилӣ. Лутфан баъдтар кӯшиш кунед."</span>);
+  }
+}</pre>
+  <p class="codecap">Формати ягонаи хато</p>
+<pre>{ <span class="s">"error"</span>: { <span class="s">"code"</span>: <span class="s">400</span>, <span class="s">"message"</span>: <span class="s">"Маълумот нодуруст"</span>,
+             <span class="s">"fields"</span>: { <span class="s">"email"</span>: [<span class="s">"Email нодуруст аст"</span>] } } }</pre>
+
+  <h2>Технологияҳо ва асбобҳо</h2>
+  <table>
+    <thead><tr><th style="width:28%">Асбоб</th><th>Нақш</th></tr></thead>
+    <tbody>
+      <tr><td>Next.js Route Handlers / Server Actions</td><td>API дар ҳамон лоиҳа; ё Express/NestJS, агар Backend алоҳида бошад.</td></tr>
+      <tr><td>Prisma</td><td>Дархостҳои типизатсияшуда ва бехатар; транзаксияҳо.</td></tr>
+      <tr><td>Zod</td><td>Валидатсияи ҳар вуруд дар сервер.</td></tr>
+      <tr><td>Argon2id / bcrypt</td><td>Hash кардани паролҳо.</td></tr>
+      <tr><td>Auth.js, Lucia-услуб</td><td>Сессияҳо, OAuth (Google), ҳифзи cookie.</td></tr>
+      <tr><td>Upstash / Redis</td><td>Rate limiting ва кэш.</td></tr>
+      <tr><td>Pino / Sentry</td><td>Лог ва пайгирии хатоҳо.</td></tr>
+      <tr><td>Bruno / Postman / curl</td><td>Санҷиши дастии API.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Хатоҳои маъмул</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Баргардонидани <code>passwordHash</code> ё майдонҳои махфӣ.</b> <code>return user</code> — ва hash ба браузер меравад. <span class="fix">Ҳамеша <code>select</code>-и дақиқ ё DTO.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Бовар ба нархи клиент.</b> Frontend <code>{ bookId, price: 1 }</code> мефиристад ва сервер онро қабул мекунад. <span class="fix">Нарх ҳамеша аз база.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Stack trace дар ҷавоб.</b> Хатои 500 бо матни пурраи хато ва роҳи файлҳо — тӯҳфа барои ҳамлагар. <span class="fix">Ба корбар — паёми умумӣ; тафсилот — ба лог.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Танҳо Authentication, бе Authorization.</b> Корбар ворид шудааст — пас метавонад фармоиши <em>ҳар кас</em>-ро бинад (<code>/api/orders/124</code>). <span class="fix">Ҳар дархост: «оё ин захира ба ҳамин корбар тааллуқ дорад?»</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Дархостҳои N+1.</b> Барои 24 китоб 24 дархости алоҳида барои муаллифон. <span class="fix"><code>include</code>/<code>select</code>-и дуруст; логҳои дархостро бинед.</span></div></div>
+  </div>
+
+  <h2>Промпт барои Claude Code</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ · МАРҲИЛАИ 5</span><span>API endpoint + Auth</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior Backend Engineer ҳастӣ, ки ба амният (OWASP)
+диққати махсус медиҳад.
+<b>Контекст:</b> CLAUDE.md, @docs/API.md, @prisma/schema.prisma,
+lib/validators/ ва lib/http.ts-ро хон.
+<b>Вазифа:</b> Authentication-ро соз:
+- POST /api/auth/register, /login, /logout; GET /api/auth/me.
+- Паролҳо: Argon2id. Сессия: ID-и тасодуфӣ дар cookie
+  (HttpOnly, Secure, SameSite=Lax), мӯҳлат 30 рӯз, нест кардан ҳангоми logout.
+- Ҳангоми login паёми ягона: «Email ё парол нодуруст» (маълум накун,
+  ки кадомаш хато аст).
+- Rate limit: 5 кӯшиш / 15 дақиқа барои ҳар IP+email.
+- Ёрирасонҳо: requireUser(), requireRole("ADMIN").
+<b>Талабот:</b> валидатсия бо Zod; select-и дақиқ (passwordHash ҳеҷ гоҳ
+бармегардад); формати ягонаи хато; бе stack trace дар ҷавоб.
+<b>Тестҳо:</b> integration тестҳо барои: муваффақият, email-и такрорӣ (409),
+пароли нодуруст (401), rate limit (429), /me бе сессия (401).
+<b>Маҳдудият:</b> бе иҷозат dependency илова накун (ҷуз @node-rs/argon2).
+<b>Тартиб:</b> аввал нақша ва рӯйхати файлҳо; баъд аз тасдиқ — код ва тестҳо.</div>
+  </div>
+
+  <h2>Меъёрҳои анҷоми марҳила</h2>
+  <div class="done">
+    <span class="label">Ба марҳилаи 6 гузаштан мумкин аст, агар:</span>
+    <ul class="check">
+      <li>Ҳамаи endpoints-и MVP аз рӯи <code>docs/API.md</code> сохта шудаанд.</li>
+      <li>Ҳар вуруд дар сервер бо Zod санҷида мешавад.</li>
+      <li>Паролҳо бо Argon2id/bcrypt hash шудаанд; дар ягон ҷавоб майдони махфӣ нест.</li>
+      <li>Сессия дар cookie-и HttpOnly + Secure + SameSite.</li>
+      <li>Хатоҳо дар формати ягона, бе тафсилоти дохилӣ.</li>
+      <li>Integration тестҳо барои ҳар endpoint (аз ҷумла 401/403) сабзанд.</li>
+      <li>Frontend бо API-и воқеӣ кор мекунад; mock-ҳо нест карда шудаанд.</li>
+    </ul>
+  </div>
+</section>

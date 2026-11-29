@@ -1,0 +1,157 @@
+<section class="opener">
+  <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="big">04</div>
+  <div class="kicker">Марҳилаи 4 аз 10</div>
+  <h1 id="s4" data-n="04" data-run="Марҳилаи 4 · Frontend Development">Frontend Development</h1>
+  <div class="goal"><b>Ҳадаф</b>Табдил додани тарҳ ба интерфейси зинда: компонентҳои такроршаванда, саҳифаҳои responsive, формаҳо бо валидатсия ва ҳамаи ҳолатҳо — аввал бо маълумоти санҷишӣ (mock), то Backend омода шавад.</div>
+  <div class="inside">
+    <div><b>Натиҷа</b>Компонентҳо, саҳифаҳои MVP, формаҳо, тестҳои компонент</div>
+    <div><b>Вақти тахминӣ</b>4–8 рӯз</div>
+    <div><b>Нақши шумо</b>Санҷиш дар телефон ва браузерҳо, тасдиқи UX</div>
+    <div><b>Нақши AI</b>Навиштани компонентҳо ва саҳифаҳо аз рӯи Design System</div>
+  </div>
+</section>
+
+<section class="stage">
+  <h2>Ҳадафи марҳила</h2>
+  <div class="box goal">
+    <span class="label">Ҳадаф</span>
+    <p>Ҳамаи саҳифаҳои MVP дар браузер кушода мешаванд, дар телефон ва десктоп дуруст менамоянд, бо клавиатура идора мешаванд ва ҳамаи ҳолатҳоро нишон медиҳанд. Маълумот ҳоло аз mock-ҳо меояд, вале ба шакли ҳамон API, ки дар марҳилаи 5 сохта мешавад.</p>
+  </div>
+
+  <h2>Шарҳи муфассал</h2>
+  <p><strong>Frontend</strong> — қисми вебсайт, ки корбар мебинад ва бо он кор мекунад: HTML (сохтор), CSS (намуд) ва JavaScript (рафтор). Дар React/Next.js интерфейс аз <strong>компонентҳо</strong> сохта мешавад — қисмҳои хурди мустақил, мисли «Тугма», «Корти китоб», «Сарлавҳа». Компонент як бор навишта шуда, дар даҳҳо ҷо истифода мешавад.</p>
+  <p>Тартиби дуруст барои кор бо агент — <strong>аз поён ба боло</strong>: аввал компонентҳои хурд (Button, Input, Badge), баъд компонентҳои мураккаб (BookCard, CartItem), баъд саҳифаҳо, ки аз онҳо сохта мешаванд. Агар фавран «саҳифаи каталог»-ро талаб кунед, агент ҳамаи компонентҳоро дар дохили як файли бузург менависад ва онҳо дигар такроран истифода намешаванд.</p>
+
+  <h3>Server Components ва Client Components</h3>
+  <p>Дар Next.js (App Router) компонентҳо ба таври пешфарз дар <strong>сервер</strong> иҷро мешаванд: онҳо метавонанд маълумотро бевосита гиранд ва ба браузер JavaScript-и камтар мефиристанд — ин суръат ва SEO-ро беҳтар мекунад. Компонентҳое, ки ба интерактивӣ ниёз доранд (клик, ҳолат, эффектҳо), бо <code>"use client"</code> қайд мешаванд. Қоида: <strong>ҳар чизе, ки метавонад дар сервер бошад — дар сервер бошад</strong>; <code>"use client"</code>-ро танҳо ба қисмҳои хурди интерактивӣ гузоред.</p>
+
+  <h3>Идораи ҳолат (State)</h3>
+  <table>
+    <thead><tr><th style="width:24%">Намуди ҳолат</th><th>Намуна</th><th style="width:34%">Кӣ идора мекунад</th></tr></thead>
+    <tbody>
+      <tr><td>Ҳолати маҳаллӣ</td><td>Кушода/пӯшида будани меню</td><td><code>useState</code></td></tr>
+      <tr><td>Ҳолати URL</td><td>Филтрҳо, саҳифа, ҷустуҷӯ</td><td>Query params (<code>?page=2</code>) — мубодила мешавад</td></tr>
+      <tr><td>Маълумоти сервер</td><td>Рӯйхати китобҳо</td><td>Server Components ё TanStack Query</td></tr>
+      <tr><td>Ҳолати глобалӣ</td><td>Сабад, корбари ҷорӣ</td><td>Context ё Zustand</td></tr>
+      <tr><td>Ҳолати форма</td><td>Майдонҳо ва хатоҳо</td><td>React Hook Form + Zod</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Формаҳо ва валидатсия</h3>
+  <p>Валидатсия дар браузер барои <strong>қулайӣ</strong> аст (корбар фавран хаторо мебинад), на барои амният. Ҳамлагар метавонад браузерро пурра гузарад ва дархостро мустақиман ба сервер фиристад. Бинобар ин ҳамон схемаи Zod ҳам дар Frontend ва ҳам дар Backend истифода мешавад, вале санҷиши ҳалкунанда ҳамеша дар сервер аст.</p>
+
+  <div class="box danger">
+    <span class="label">Хатар: XSS дар Frontend</span>
+    <p>React матнро худкор escape мекунад, бинобар ин <code>{book.title}</code> бехатар аст. Хатар вақте пайдо мешавад, ки HTML-и хомро мустақиман дохил мекунед: <code>dangerouslySetInnerHTML</code>, <code>innerHTML</code>, ё истинодҳо бо <code>href</code> аз корбар (<code>javascript:...</code>). Агар HTML-и корбар воқеан лозим бошад (масалан, тавсифи китоб аз редактор) — онро ҳатман бо DOMPurify тоза кунед.</p>
+  </div>
+
+  <h2>Вазифаҳо қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Layout-и асосӣ.</b> Header (лого, ҷустуҷӯ, сабад, профил), Footer, контейнер. Версияи мобилӣ бо менюи «гамбургер».</li>
+    <li><b>Компонентҳои базавӣ.</b> Button, Input, Select, Card, Badge, Skeleton, Toast, Modal — аз Design Tokens, бо ҳамаи variant-ҳо ва ҳолатҳо.</li>
+    <li><b>Типҳо ва mock-ҳо.</b> Типҳои TypeScript (<code>Book</code>, <code>CartItem</code>) мувофиқи схемаи база ва файли mock бо 20–30 китоби воқеӣ.</li>
+    <li><b>Компонентҳои домен.</b> BookCard, BookGrid, PriceTag, CartItem, OrderSummary.</li>
+    <li><b>Саҳифаҳо — яке-яке.</b> Асосӣ → каталог → саҳифаи китоб → сабад → checkout → ворид/сабти ном → admin. Баъд аз ҳар саҳифа: санҷиш ва commit.</li>
+    <li><b>Формаҳо.</b> Ворид, сабти ном, checkout, формаи admin — бо React Hook Form + Zod ва паёмҳои хатои тоҷикӣ.</li>
+    <li><b>Responsive ва дастрасӣ.</b> Санҷиш дар 375px, 768px, 1280px; навигатсия бо Tab; <code>alt</code>, <code>label</code>, <code>aria-*</code>.</li>
+    <li><b>Тестҳои компонент</b> барои қисмҳои муҳим (PriceTag, CartItem, формаҳо) бо Vitest + Testing Library.</li>
+  </ol>
+
+  <h2>Намунаи амалӣ</h2>
+  <p class="codecap">components/book-card.tsx — Server Component бо қисми хурди интерактивӣ</p>
+<pre class="long"><span class="k">import</span> Image <span class="k">from</span> <span class="s">"next/image"</span>;
+<span class="k">import</span> Link <span class="k">from</span> <span class="s">"next/link"</span>;
+<span class="k">import</span> { AddToCartButton } <span class="k">from</span> <span class="s">"./add-to-cart-button"</span>; <span class="c">// "use client"</span>
+<span class="k">import</span> { formatPrice } <span class="k">from</span> <span class="s">"@/lib/format"</span>;
+<span class="k">import type</span> { Book } <span class="k">from</span> <span class="s">"@/lib/types"</span>;
+
+<span class="k">export function</span> <span class="f">BookCard</span>({ book }: { book: Book }) {
+  <span class="k">const</span> inStock = book.stock &gt; <span class="s">0</span>;
+  <span class="k">return</span> (
+    &lt;article className=<span class="s">"group rounded-md bg-white shadow-card p-4 flex flex-col"</span>&gt;
+      &lt;Link href={<span class="s">`/books/${book.slug}`</span>} className=<span class="s">"block"</span>&gt;
+        &lt;Image src={book.coverUrl} alt={<span class="s">`Муқоваи китоби «${book.title}»`</span>}
+               width={<span class="s">240</span>} height={<span class="s">360</span>} className=<span class="s">"rounded-sm"</span> /&gt;
+        &lt;h3 className=<span class="s">"mt-3 text-base font-semibold line-clamp-2"</span>&gt;{book.title}&lt;/h3&gt;
+      &lt;/Link&gt;
+      &lt;p className=<span class="s">"text-sm text-muted"</span>&gt;{book.authors.join(<span class="s">", "</span>)}&lt;/p&gt;
+      &lt;div className=<span class="s">"mt-auto pt-3 flex items-center justify-between"</span>&gt;
+        &lt;span className=<span class="s">"font-bold text-accent"</span>&gt;{formatPrice(book.priceDiram)}&lt;/span&gt;
+        {inStock
+          ? &lt;AddToCartButton bookId={book.id} /&gt;
+          : &lt;span className=<span class="s">"text-sm text-muted"</span>&gt;Дар анбор нест&lt;/span&gt;}
+      &lt;/div&gt;
+    &lt;/article&gt;
+  );
+}</pre>
+  <p class="codecap">lib/validators/register.ts — як схема барои Frontend ва Backend</p>
+<pre><span class="k">import</span> { z } <span class="k">from</span> <span class="s">"zod"</span>;
+
+<span class="k">export const</span> registerSchema = z.object({
+  name:     z.string().trim().min(<span class="s">2</span>, <span class="s">"Ном ҳадди ақал 2 ҳарф"</span>).max(<span class="s">60</span>),
+  email:    z.string().trim().toLowerCase().email(<span class="s">"Email нодуруст аст"</span>),
+  password: z.string().min(<span class="s">10</span>, <span class="s">"Парол ҳадди ақал 10 аломат"</span>).max(<span class="s">128</span>),
+});
+<span class="k">export type</span> RegisterInput = z.infer&lt;<span class="k">typeof</span> registerSchema&gt;;</pre>
+
+  <h2>Технологияҳо ва асбобҳо</h2>
+  <table>
+    <thead><tr><th style="width:28%">Асбоб</th><th>Нақш</th></tr></thead>
+    <tbody>
+      <tr><td>Next.js + React</td><td>Саҳифаҳо, routing, Server/Client Components, оптимизатсияи тасвирҳо.</td></tr>
+      <tr><td>Tailwind CSS, shadcn/ui</td><td>Услубҳо аз Design Tokens; компонентҳои дастрас.</td></tr>
+      <tr><td>React Hook Form + Zod</td><td>Формаҳо бо валидатсияи типизатсияшуда.</td></tr>
+      <tr><td>TanStack Query / Zustand</td><td>Маълумоти сервер дар клиент; ҳолати глобалӣ (сабад).</td></tr>
+      <tr><td>next-intl</td><td>Бисёрзабонӣ: тоҷикӣ ва русӣ.</td></tr>
+      <tr><td>Testing Library + Vitest</td><td>Тестҳои компонент аз нигоҳи корбар.</td></tr>
+      <tr><td>Chrome DevTools</td><td>Режими дастгоҳ (responsive), Lighthouse, Console барои хатоҳо.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Хатоҳои маъмул</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Ҳама чиз <code>"use client"</code>.</b> Агент барои «бехатарӣ» ҳар файлро клиентӣ мекунад — бандл калон, SEO суст. <span class="fix">Танҳо қисмҳои интерактивӣ клиентӣ.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Файлҳои 800-сатрӣ.</b> Тамоми саҳифа дар як компонент. <span class="fix">Компонентро ҷудо кунед, агар зиёда аз ~150 сатр ё 2+ вазифа дошта бошад.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Танҳо дар десктоп санҷидан.</b> Дар телефон тугмаҳо хурд, ҷадвал аз экран мебарояд. <span class="fix">Ҳар саҳифа — дар телефони воқеӣ.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Валидатсия танҳо дар браузер.</b> «Форма хаторо нишон медиҳад — пас бехатар аст». <span class="fix">Ҳамон схема дар сервер (марҳилаи 5).</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Тасвирҳои вазнин.</b> Муқоваи 4 МБ дар каталог. <span class="fix"><code>next/image</code>, WebP/AVIF, андозаҳои дуруст, lazy loading.</span></div></div>
+  </div>
+
+  <h2>Промпт барои Claude Code</h2>
+  <p>Ин марҳиларо бо якчанд промпт иҷро кунед: як промпт барои компонентҳои базавӣ, баъд як промпт барои ҳар саҳифа. Намунаи промпт барои як саҳифа:</p>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ · МАРҲИЛАИ 4</span><span>Як саҳифаи Frontend</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior Frontend Engineer (React, Next.js App Router,
+TypeScript, Tailwind, Accessibility) ҳастӣ.
+<b>Контекст:</b> CLAUDE.md, @docs/DESIGN.md ва компонентҳои мавҷуда дар
+components/-ро хон. Аз компонентҳои мавҷуда истифода бар; нусхаи нав насоз.
+<b>Вазифа:</b> Саҳифаи каталог /books:
+- Grid-и BookCard: 1 сутун (мобилӣ), 2 (sm), 3 (md), 4 (lg).
+- Филтр аз рӯи категория ва нарх, мураттабсозӣ; ҳолат дар URL query.
+- Pagination (24 китоб дар саҳифа).
+- Ҳолатҳо: loading (skeleton), empty (бо тугмаи тоза кардани филтр), error.
+- Маълумот аз lib/mocks/books.ts ба воситаи функсияи getBooks(params),
+  ки баъдтар бо API иваз мешавад (интерфейсро ҳамин хел нигоҳ дор).
+<b>Талабот:</b> Server Component ба таври пешфарз; "use client" танҳо
+барои филтрҳо. Танҳо Design Tokens. alt, label, фокуси намоён.
+Матнҳо бо тоҷикӣ.
+<b>Санҷиш:</b> тестҳои Vitest барои мантиқи филтр; npm run lint бе хато.
+<b>Тартиб:</b> аввал нақша (файлҳо ва компонентҳо), баъд аз тасдиқ — код.
+Дар охир бигӯ, чӣ гуна дар 375px ва 1280px санҷам.</div>
+  </div>
+
+  <h2>Меъёрҳои анҷоми марҳила</h2>
+  <div class="done">
+    <span class="label">Ба марҳилаи 5 гузаштан мумкин аст, агар:</span>
+    <ul class="check">
+      <li>Ҳамаи саҳифаҳои MVP бо маълумоти mock кор мекунанд.</li>
+      <li>Ҳар саҳифа дар 375px, 768px ва 1280px дуруст аст ва дар телефони воқеӣ санҷида шудааст.</li>
+      <li>Ҳолатҳои loading, empty ва error дар ҳама ҷо ҳастанд.</li>
+      <li>Формаҳо валидатсия ва паёмҳои хатои фаҳмо доранд.</li>
+      <li>Навигатсия бо клавиатура кор мекунад; ҳар тасвир <code>alt</code> дорад.</li>
+      <li>Дар Console-и браузер хато ва огоҳӣ нест; lint ва тестҳо сабзанд.</li>
+      <li>Ҳар саҳифа дар branch-и алоҳида сохта ва тавассути PR муттаҳид шудааст.</li>
+    </ul>
+  </div>
+</section>
