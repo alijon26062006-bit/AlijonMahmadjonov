@@ -1,0 +1,126 @@
+<section class="chapter">
+  <div class="eyebrow">Иловаи А</div>
+  <h1 id="app-cheatsheet" data-toc="Иловаи А: Варақаи фармонҳои Claude Code" data-run="Иловаи А · Варақаи фармонҳо">Варақаи фармонҳои Claude Code</h1>
+  <p>Фармонҳои асосӣ дар як ҷо. Ҳамаашон бо ҳуҷҷатҳои расмӣ (<code>code.claude.com/docs</code>) дар моҳи ноябри 2026 санҷида шудаанд. Рӯйхати пурра ва навтаринро дар версияи худ бо <code>/help</code> бинед.</p>
+
+  <h3>Дар терминал (пеш аз оғози сессия)</h3>
+  <table>
+    <thead><tr><th style="width:38%">Фармон</th><th>Вазифа</th></tr></thead>
+    <tbody>
+      <tr><td><code>claude</code></td><td>Оғози сессияи интерактивӣ дар папкаи ҷорӣ</td></tr>
+      <tr><td><code>claude "савол ё вазифа"</code></td><td>Оғоз бо промпти аввалин</td></tr>
+      <tr><td><code>claude -p "вазифа"</code></td><td>Як дархости ғайриинтерактивӣ; натиҷа чоп мешавад ва барнома баста мешавад</td></tr>
+      <tr><td><code>claude -c</code> (<code>--continue</code>)</td><td>Идомаи сӯҳбати охирин дар ҳамин папка</td></tr>
+      <tr><td><code>claude -r</code> (<code>--resume</code>)</td><td>Интихоби сессияи қаблӣ барои идома</td></tr>
+      <tr><td><code>claude --permission-mode plan</code></td><td>Оғоз бевосита дар Plan Mode</td></tr>
+      <tr><td><code>claude --model sonnet</code></td><td>Оғоз бо модели интихобшуда</td></tr>
+      <tr><td><code>claude --version</code></td><td>Нишон додани версия</td></tr>
+      <tr><td><code>claude update</code></td><td>Навсозӣ то версияи охирин</td></tr>
+      <tr><td><code>claude doctor</code></td><td>Санҷиши насб ва танзимот (танҳо хондан)</td></tr>
+      <tr><td><code>claude mcp list</code></td><td>Рӯйхати серверҳои MCP-и пайвастшуда</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Дар дохили сессия</h3>
+  <table class="long">
+    <thead><tr><th style="width:30%">Фармон / тугма</th><th>Вазифа</th></tr></thead>
+    <tbody>
+      <tr><td><code>/help</code></td><td>Рӯйхати фармонҳои дастрас дар версияи шумо</td></tr>
+      <tr><td><code>/init</code></td><td>Сохтани <code>CLAUDE.md</code>-и аввалин аз рӯи таҳлили лоиҳа</td></tr>
+      <tr><td><code>/memory</code></td><td>Таҳрири файлҳои <code>CLAUDE.md</code></td></tr>
+      <tr><td><code>Shift+Tab</code></td><td>Гузариш байни ҳолатҳои иҷозат: default → acceptEdits → plan</td></tr>
+      <tr><td><code>/plan [тавсиф]</code></td><td>Гузариш ба Plan Mode</td></tr>
+      <tr><td><code>Esc</code></td><td>Қатъ кардани агент дар ҳамон лаҳза</td></tr>
+      <tr><td><code>Esc</code> 2× ё <code>/rewind</code></td><td>Бозгашти код ва/ё сӯҳбат ба checkpoint-и қаблӣ (тағйироти Bash бозгардонида намешаванд)</td></tr>
+      <tr><td><code>/clear</code></td><td>Сӯҳбати нав бо контексти тоза</td></tr>
+      <tr><td><code>/compact [дастур]</code></td><td>Фишурдани таърихи сӯҳбат бо таваҷҷуҳ ба мавзӯи додашуда</td></tr>
+      <tr><td><code>/context</code></td><td>Чӣ контекстро пур кардааст</td></tr>
+      <tr><td><code>/usage</code> (<code>/cost</code>)</td><td>Истифода: токенҳо (API) ё ҳудуди обуна</td></tr>
+      <tr><td><code>/model</code>, <code>/effort</code></td><td>Интихоби модел ва сатҳи «фикр кардан»</td></tr>
+      <tr><td><code>/permissions</code></td><td>Дидан ва танзими қоидаҳои иҷозат</td></tr>
+      <tr><td><code>/status</code>, <code>/config</code></td><td>Ҳолати сессия ва танзимот</td></tr>
+      <tr><td><code>/resume</code>, <code>/rename</code></td><td>Гузариш ба сессияи дигар; ном додан ба сессия</td></tr>
+      <tr><td><code>/review</code></td><td>Code Review (номи дигар: <code>/code-review</code>)</td></tr>
+      <tr><td><code>/security-review</code></td><td>Санҷиши амниятии тағйироти branch</td></tr>
+      <tr><td><code>/diff</code></td><td>Дидани тағйирот</td></tr>
+      <tr><td><code>/mcp</code>, <code>/agents</code>, <code>/hooks</code>, <code>/skills</code></td><td>Идораи MCP, subagent-ҳо, hook-ҳо ва skill-ҳо</td></tr>
+      <tr><td><code>/export</code></td><td>Нигоҳ доштани сӯҳбат ҳамчун матн</td></tr>
+      <tr><td><code>/exit</code></td><td>Баромадан аз сессия</td></tr>
+      <tr><td><code>@файл</code></td><td>Дохил кардани файл ба промпт</td></tr>
+      <tr><td><code>!фармон</code></td><td>Иҷрои фармони терминал дар дохили сессия</td></tr>
+      <tr><td><code>Ctrl+V</code> / кашидан</td><td>Гузоштани скриншот ё тасвир ба промпт</td></tr>
+      <tr><td><code>Ctrl+G</code></td><td>Кушодани промпт ё нақша дар муҳаррир</td></tr>
+    </tbody>
+  </table>
+
+  <div class="box warn">
+    <span class="label">Фармонҳое, ки дар манбаъҳои кӯҳна вомехӯранд</span>
+    <p>Дар мақолаҳо ва видеоҳои кӯҳна метавонед <code>/vim</code>, <code>/pr-comments</code> ё «ёддошти зуд бо аломати #»-ро бинед. Дар версияи ҷорӣ <code>/vim</code> ва <code>/pr-comments</code> хориҷ шудаанд, ва ёддошти зуд бо <code>#</code> дар ҳуҷҷатҳо нест. Барои ёддошт <code>/memory</code> ё таҳрири бевоситаи <code>CLAUDE.md</code>-ро истифода баред.</p>
+  </div>
+</section>
+
+<section class="chapter">
+  <div class="eyebrow">Иловаи Б</div>
+  <h1 id="app-glossary" data-toc="Иловаи Б: Луғати истилоҳот" data-run="Иловаи Б · Луғат">Луғати истилоҳот</h1>
+  <table class="long">
+    <thead><tr><th style="width:27%">Истилоҳ</th><th>Маъно бо тоҷикӣ</th></tr></thead>
+    <tbody>
+      <tr><td>Acceptance Criteria</td><td>Меъёрҳои қабул — шартҳои санҷишпазир, ки бояд иҷро шаванд, то вазифа қабул шавад</td></tr>
+      <tr><td>AI Agent</td><td>Агенти AI — система, ки на танҳо ҷавоб медиҳад, балки амал мекунад: мехонад, менависад, фармон иҷро мекунад</td></tr>
+      <tr><td>API</td><td>Интерфейси барномавӣ — қоидаҳои муоширати як барнома бо барномаи дигар</td></tr>
+      <tr><td>Authentication</td><td>Тасдиқи шахсият — «ту кистӣ?»</td></tr>
+      <tr><td>Authorization</td><td>Иҷозат — «ба ту чӣ мумкин аст?»</td></tr>
+      <tr><td>Backend</td><td>Қисми серверии барнома: мантиқ, база, API</td></tr>
+      <tr><td>Branch</td><td>Шохаи мустақили кор дар Git</td></tr>
+      <tr><td>Checkpoint</td><td>Нуқтаи бозгашт дар Claude Code, ки бо <code>/rewind</code> истифода мешавад</td></tr>
+      <tr><td>CLAUDE.md</td><td>Файли дастурҳои доимӣ барои Claude Code дар лоиҳа</td></tr>
+      <tr><td>CLI</td><td>Command Line Interface — идоракунии барнома бо фармонҳои матнӣ</td></tr>
+      <tr><td>Commit</td><td>Сабти тағйирот дар Git бо паём</td></tr>
+      <tr><td>Context window</td><td>Равзанаи контекст — ҳаҷми матне, ки модел ҳамзамон «дар хотир» дорад</td></tr>
+      <tr><td>CSRF</td><td>Ҳамла бо дархости қалбакӣ аз номи корбари воридшуда</td></tr>
+      <tr><td>Debugging</td><td>Ёфтан ва ислоҳ кардани сабаби хато</td></tr>
+      <tr><td>Definition of Done</td><td>Рӯйхати шартҳое, ки ҳар вазифа барои «тайёр» ҳисобидан бояд иҷро кунад</td></tr>
+      <tr><td>Deployment</td><td>Ҷойгир кардани барнома дар сервер барои корбарон</td></tr>
+      <tr><td>Diff</td><td>Фарқи байни ду версияи код, сатр ба сатр</td></tr>
+      <tr><td>E2E Test</td><td>Тести роҳи пурраи корбар дар браузери воқеӣ</td></tr>
+      <tr><td>Environment Variable</td><td>Тағйирёбандаи муҳит — танзимот ва сирҳо берун аз код (<code>.env</code>)</td></tr>
+      <tr><td>Frontend</td><td>Қисми намоёни барнома дар браузер</td></tr>
+      <tr><td>Hallucination</td><td>Тасаввуроти бардурӯғ — вақте AI чизи вуҷуднадоштаро ҳамчун факт пешниҳод мекунад</td></tr>
+      <tr><td>Hook</td><td>Скрипте, ки дар лаҳзаи муайяни кори Claude Code худкор иҷро мешавад</td></tr>
+      <tr><td>Integration Test</td><td>Тести якҷоя кор кардани якчанд қисм (масалан, API + база)</td></tr>
+      <tr><td>LLM</td><td>Large Language Model — модели калони забонӣ</td></tr>
+      <tr><td>MCP</td><td>Model Context Protocol — стандарти пайваст кардани асбобҳо ва манбаъҳои беруна ба AI</td></tr>
+      <tr><td>Merge</td><td>Муттаҳид кардани тағйироти як branch ба дигаре</td></tr>
+      <tr><td>Migration</td><td>Файли тағйири сохтори база, ки дар Git нигоҳ дошта мешавад</td></tr>
+      <tr><td>MVP</td><td>Хурдтарин версияи маҳсулот, ки ба корбар арзиши воқеӣ медиҳад</td></tr>
+      <tr><td>Password Hashing</td><td>Табдили парол ба сатри якҷониба (Argon2, bcrypt) барои нигоҳдории бехатар</td></tr>
+      <tr><td>Plan Mode</td><td>Ҳолате, ки дар он Claude Code танҳо таҳлил ва нақша мекунад, бе тағйири файлҳо</td></tr>
+      <tr><td>Prompt</td><td>Супориши матнӣ ба AI</td></tr>
+      <tr><td>Pull Request</td><td>Дархости муттаҳид кардани тағйирот дар GitHub бо имкони review</td></tr>
+      <tr><td>Refactoring</td><td>Беҳтар кардани сохтори код бе тағйири рафтори он</td></tr>
+      <tr><td>Regression</td><td>Хатое, ки дар ҷои пештар коркунанда пас аз тағйирот пайдо шудааст</td></tr>
+      <tr><td>Repository</td><td>Папкаи лоиҳа бо тамоми таърихи тағйироти Git</td></tr>
+      <tr><td>Responsive Design</td><td>Тарҳе, ки ба андозаи экран худкор мутобиқ мешавад</td></tr>
+      <tr><td>Skill</td><td>Дастури такроршаванда барои Claude Code дар <code>.claude/skills/</code></td></tr>
+      <tr><td>SQL Injection</td><td>Ҳамла тавассути ворид кардани фармони SQL ба майдони корбар</td></tr>
+      <tr><td>Stack Trace</td><td>Рӯйхати даъватҳои функсияҳо то лаҳзаи хато — «харитаи» хато</td></tr>
+      <tr><td>Subagent</td><td>Агенти ёрирасон бо контексти алоҳида барои вазифаи мушаххас</td></tr>
+      <tr><td>Terminal</td><td>Барномае, ки дар он фармонҳои матнӣ навишта ва иҷро мешаванд</td></tr>
+      <tr><td>Token</td><td>Воҳиди хурди матн, ки модел онро коркард мекунад; истифода бо токенҳо чен карда мешавад</td></tr>
+      <tr><td>Unit Test</td><td>Тести як функсия ё модул ба таври алоҳида</td></tr>
+      <tr><td>XSS</td><td>Ҳамла тавассути ворид кардани JavaScript-и бегона ба саҳифа</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="endpage">
+  <div class="eyebrow" style="text-align:center">Хотима</div>
+  <h1 id="final" data-toc="Хотима">Шумо роҳбар ҳастед</h1>
+  <p class="lead" style="max-width:138mm;margin:0 auto 6mm">Дар ин китоб шумо омӯхтед, ки AI-агент на ҷодугар аст ва на ҷои барномасоз. Он иҷрокунандаи тавоно аст, ки ба роҳбари доно ниёз дорад: касе, ки медонад чӣ бояд сохт, вазифаро равшан тақсим мекунад, ҳар натиҷаро месанҷад ва барои маҳсулот масъулиятро ба дӯш мегирад.</p>
+  <p style="max-width:125mm;margin:0 auto 12mm">Аз лоиҳаи хурд оғоз кунед. Ҳар қадамро бо Git сабт кунед, ҳар функсияро бо тест санҷед, ҳар кодеро, ки намефаҳмед, бипурсед. Пас аз чанд лоиҳа шумо мебинед, ки на танҳо тезтар кор мекунед — балки беҳтар барномасозӣ мекунед.</p>
+  <div class="quote" style="display:inline-block;text-align:left">AI суръат медиҳад. Раванд сифат медиҳад.<br>Масъулият ҳамеша аз они шумост.</div>
+  <div style="margin-top:20mm">
+    <div style="font:800 15pt 'Inter Display';color:var(--ink)">Averix | @aliubnabdullo</div>
+    <div class="small" style="margin-top:1.5mm">Роҳнамои истифодаи дурусти зеҳни сунъӣ барои барномасозӣ бо Claude Code · Нашри 1.0 · 2026</div>
+  </div>
+</section>
