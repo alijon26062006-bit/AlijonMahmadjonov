@@ -385,3 +385,446 @@ STEP = timedelta(minutes=<span class="s">30</span>)
     <span class="label">Маслиҳат: /clear байни қадамҳо</span>
     <p>Баъд аз ҳар қадам commit кунед ва контекстро бо <code>/clear</code> тоза кунед. Агент дар сессияи нав қоидаҳоро аз <code>CLAUDE.md</code> ва ҳуҷҷатҳо мехонад, на аз таърихи дароз ва «ифлоси» сӯҳбати қаблӣ. Агар сессия дар миёнаи қадам хеле дароз шуда бошад, <code>/compact</code>-ро бо дастур истифода баред, масалан: <code>/compact танҳо қарорҳо ва файлҳои тағйирёфтаро нигоҳ дор</code>.</p>
   </div>
+
+  <!-- =============================== ҚАДАМИ 9 =============================== -->
+  <h2 id="ch15-s9">Қадами 9. Пайваст кардани базаи маълумот</h2>
+  <p>Акнун service-ҳоро ба SQLite-и воқеӣ пайваст мекунем. Се қоида дар ин қадам ҳатмист. <strong>Якум:</strong> SQL танҳо бо параметрҳо (<code>?</code>) — ҳеҷ гоҳ бо f-string ё пайвасти сатрҳо, вагарна SQL Injection имконпазир мешавад. <strong>Дуюм:</strong> сабти навбат дар <strong>транзаксия</strong> иҷро мешавад: санҷиши «вақт холӣ аст?» ва навиштани навбат бояд як амали ягона бошанд. <strong>Сеюм:</strong> қоидаи асосии лоиҳа дар худи база ҳифз мешавад — бо индекси беназир (UNIQUE) барои ҷуфти (master_id, start_at).</p>
+  <p>Чаро индекс лозим аст, агар код аллакай месанҷад? Тасаввур кунед, ки ду мизоҷ дар як сония тугмаро пахш мекунанд. Ҳарду дархост «вақт холӣ аст» мебинанд ва ҳарду навбат менависанд — ин <strong>race condition</strong> (ҳолати мусобиқа) аст. Транзаксияи <code>BEGIN IMMEDIATE</code> дар SQLite навиштанро пай дар пай мекунад, ва индекси UNIQUE — хати охирини ҳифз аст: ҳатто агар коде хато кунад, база навбати дукаратаро қабул намекунад.</p>
+  <p class="codecap">navbat/schema.sql — ҷадвали навбатҳо</p>
+  <pre>CREATE TABLE bookings (
+  id          INTEGER PRIMARY KEY,
+  client_id   INTEGER NOT NULL REFERENCES users(id),
+  master_id   INTEGER NOT NULL REFERENCES masters(id),
+  service_id  INTEGER NOT NULL REFERENCES services(id),
+  start_at    TEXT NOT NULL,                 <span class="c">-- UTC, ISO 8601</span>
+  end_at      TEXT NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cancelled')),
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+<span class="c">-- Як усто — як навбати фаъол дар як вақт. Навбати бекоршуда вақтро озод мекунад.</span>
+CREATE UNIQUE INDEX ux_bookings_slot ON bookings (master_id, start_at) WHERE status = 'active';
+CREATE INDEX ix_bookings_client ON bookings (client_id);</pre>
+  <p class="small">Индекс қисман (partial index) аст: он танҳо навбатҳои фаъолро дар бар мегирад, то вақти навбати бекоршуда дубора холӣ шавад. Бархӯрди хизматҳои давомнокиашон гуногунро (масалан, 10:00–11:00 ва 10:30) код дар дохили транзаксия месанҷад; индекс ҳолати маъмултаринро — ду навбат бо як вақти оғоз — дар сатҳи база манъ мекунад.</p>
+  <p class="codecap">navbat/services/slots.py — сабти навбат дар транзаксия</p>
+  <pre class="long"><span class="k">class</span> <span class="f">SlotTaken</span>(Exception):
+    <span class="s">"""Вақт аллакай банд аст."""</span>
+
+<span class="k">def</span> <span class="f">create_booking</span>(db, client_id, master_id, service_id, start_at, end_at):
+    <span class="c"># db: sqlite3.Connection бо isolation_level=None (транзаксияҳоро худамон идора мекунем)</span>
+    <span class="k">try</span>:
+        db.execute(<span class="s">"BEGIN IMMEDIATE"</span>)
+        clash = db.execute(
+            <span class="s">"SELECT 1 FROM bookings WHERE master_id = ? AND status = 'active' "</span>
+            <span class="s">"AND start_at &lt; ? AND end_at &gt; ?"</span>,
+            (master_id, end_at, start_at),          <span class="c"># параметрҳо — на f-string</span>
+        ).fetchone()
+        <span class="k">if</span> clash:
+            <span class="k">raise</span> SlotTaken()
+        db.execute(
+            <span class="s">"INSERT INTO bookings (client_id, master_id, service_id, start_at, end_at) "</span>
+            <span class="s">"VALUES (?, ?, ?, ?, ?)"</span>,
+            (client_id, master_id, service_id, start_at, end_at),
+        )
+        db.execute(<span class="s">"COMMIT"</span>)
+    <span class="k">except</span> sqlite3.IntegrityError:
+        db.execute(<span class="s">"ROLLBACK"</span>)
+        <span class="k">raise</span> SlotTaken()                       <span class="c"># индекси UNIQUE кор кард</span>
+    <span class="k">except</span> Exception:
+        db.execute(<span class="s">"ROLLBACK"</span>)
+        <span class="k">raise</span></pre>
+  <ul class="check">
+    <li><code>flask --app navbat init-db</code> базаро аз сифр месозад; seed маълумоти санҷиширо илова мекунад.</li>
+    <li>Дар код ягон SQL бо f-string ё <code>+</code> нест (санҷед: <code>grep -rn "execute(f" navbat</code>).</li>
+    <li>Тест исбот мекунад, ки навбати дукарата сабт намешавад.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.9 · БАЗАИ МАЪЛУМОТ</span><span>Plan Mode, транзаксияҳо</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Backend Engineer ҳастӣ, ки SQLite ва транзаксияҳоро хуб медонӣ.
+<b>Контекст:</b> CLAUDE.md, @navbat/db.py, @navbat/services/slots.py, @docs/REQUIREMENTS.md.
+<b>Вазифа:</b>
+1. navbat/schema.sql: users, services, masters, working_hours, bookings —
+   бо FOREIGN KEY, CHECK ва индекси қисмии UNIQUE (master_id, start_at)
+   WHERE status = 'active'.
+2. Фармони «seed-demo» бо 2 усто, 3 хизмат ва соатҳои корӣ.
+3. Service-ҳоро ба база пайваст кун; create_booking дар BEGIN IMMEDIATE;
+   IntegrityError → SlotTaken; маҳдудияти «2 навбати фаъол дар рӯз».
+<b>Қоидаҳо:</b> SQL танҳо бо параметрҳои «?»; вақт дар база — UTC ISO 8601.
+<b>Тестҳо:</b> навбати дукарата рад мешавад; навбати бекоршуда вақтро
+озод мекунад; бархӯрди қисман рад мешавад; маҳдудияти рӯзона.
+<b>Тартиб:</b> аввал нақша; баъд аз тасдиқ — код.
+<b>Натиҷа:</b> git diff --stat, натиҷаи «pytest -q» ва натиҷаи
+grep -rn "execute(f" navbat (бояд холӣ бошад).</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 10 =============================== -->
+  <h2 id="ch15-s10">Қадами 10. Авторизатсия ва ворид шудан</h2>
+  <p>Ду мафҳумро фарқ кунед. <strong>Authentication</strong> (тасдиқи шахсият) ба савол ҷавоб медиҳад: «Ту кистӣ?» — сабти ном, ворид шудан, баромадан. <strong>Authorization</strong> (иҷозат) ба савол ҷавоб медиҳад: «Ба ту чӣ мумкин аст?» — мизоҷ танҳо навбатҳои худашро мебинад ва бекор мекунад, маъмур ҳамаро идора мекунад. Ҳарду дар сервер санҷида мешаванд; пинҳон кардани тугма дар саҳифа ҳифз нест.</p>
+  <p>Паролҳо бо <strong>Argon2id</strong> hash мешаванд (китобхонаи argon2-cffi). Баъд аз ворид шудан ID-и корбар дар сессияи Flask нигоҳ дошта мешавад. Cookie-и сессия бояд байрақҳои <code>HttpOnly</code> (JavaScript онро хонда наметавонад), <code>Secure</code> (танҳо тавассути HTTPS) ва <code>SameSite=Lax</code> дошта бошад. Ҳамаи формаҳо аз ҷониби <code>CSRFProtect</code>-и Flask-WTF ҳифз мешаванд. Ворид шудан маҳдудияти кӯшишҳо (rate limit) дорад, то паролро бо тахмин ёфтан ғайриимкон бошад.</p>
+  <pre class="long"><span class="c"># navbat/auth.py — порча</span>
+<span class="k">from</span> argon2 <span class="k">import</span> PasswordHasher
+<span class="k">from</span> argon2.exceptions <span class="k">import</span> VerifyMismatchError
+<span class="k">from</span> functools <span class="k">import</span> wraps
+<span class="k">from</span> flask <span class="k">import</span> session, g, abort, redirect, url_for
+
+ph = PasswordHasher()                       <span class="c"># Argon2id бо параметрҳои пешфарз</span>
+
+<span class="k">def</span> <span class="f">check_login</span>(db, email, password):
+    user = db.execute(<span class="s">"SELECT id, password_hash FROM users WHERE email = ?"</span>, (email,)).fetchone()
+    <span class="k">if</span> user <span class="k">is</span> <span class="k">None</span>:
+        <span class="k">return</span> <span class="k">None</span>
+    <span class="k">try</span>:
+        ph.verify(user[<span class="s">"password_hash"</span>], password)
+    <span class="k">except</span> VerifyMismatchError:
+        <span class="k">return</span> <span class="k">None</span>                         <span class="c"># паёми ягона: «Email ё парол нодуруст»</span>
+    <span class="k">return</span> user[<span class="s">"id"</span>]
+
+<span class="k">def</span> <span class="f">admin_required</span>(view):
+    <span class="f">@wraps</span>(view)
+    <span class="k">def</span> <span class="f">wrapped</span>(*args, **kwargs):
+        <span class="k">if</span> g.user <span class="k">is</span> <span class="k">None</span>:
+            <span class="k">return</span> redirect(url_for(<span class="s">"auth.login"</span>))
+        <span class="k">if</span> g.user[<span class="s">"role"</span>] != <span class="s">"admin"</span>:
+            abort(<span class="s">403</span>)
+        <span class="k">return</span> view(*args, **kwargs)
+    <span class="k">return</span> wrapped</pre>
+  <ul class="check">
+    <li>Дар база танҳо <code>password_hash</code> аст; парол дар ягон лог ё ҷавоб нест.</li>
+    <li>Ҳамаи route-ҳои <code>/admin</code> бо <code>admin_required</code> ҳифз шудаанд.</li>
+    <li>Мизоҷ навбати каси дигарро бекор карда наметавонад (бо ду ҳисоб санҷида шуд).</li>
+    <li>Баъд аз ворид шудан сессия нав мешавад (<code>session.clear()</code>).</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.10 · АВТОРИЗАТСИЯ</span><span>Plan Mode, амният</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Backend Engineer ҳастӣ, ки ба амният (OWASP) диққат медиҳад.
+<b>Контекст:</b> CLAUDE.md, @navbat/__init__.py, @navbat/db.py, @docs/REQUIREMENTS.md.
+<b>Вазифа:</b> navbat/auth.py (blueprint):
+- /register, /login, /logout; паролҳо бо argon2-cffi PasswordHasher;
+  ph.check_needs_rehash ҳангоми ворид шудан.
+- Сессия: session.clear() пеш аз ворид; SESSION_COOKIE_HTTPONLY, SECURE
+  (дар production), SAMESITE="Lax"; SECRET_KEY аз .env.
+- Паёми ягона ҳангоми хато: «Email ё парол нодуруст» (кадомаш — нагӯ).
+- Маҳдудияти кӯшишҳо: 5 кӯшиши нодуруст дар 15 дақиқа барои IP+email.
+- Декораторҳо login_required ва admin_required; ҳамаи /admin/* ҳифз шаванд.
+- Бекор кардани навбат: танҳо соҳиби навбат ё маъмур; барои дигарон 404.
+<b>Тестҳо:</b> сабти ном, email-и такрорӣ, пароли нодуруст, /admin бе
+ворид (302) ва ҳамчун мизоҷ (403), бекор кардани навбати бегона (404),
+формаи бе csrf_token (400).
+<b>Натиҷа:</b> рӯйхати файлҳо ва натиҷаи «pytest -q».</div>
+  </div>
+  <div class="box danger">
+    <span class="label">Хатар: «ҳоло бе ҳифз, баъдтар илова мекунем»</span>
+    <p>Агар Authorization-ро «баъдтар» гузоред, дар 10 route онро фаромӯш мекунед. Ҳифзро дар ҳамон қадаме созед, ки route сохта мешавад, ва ба ҳар route тести «бе ворид» ва «бо нақши нодуруст» илова кунед.</p>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 11 =============================== -->
+  <h2 id="ch15-s11">Қадами 11. Санҷиш (Testing)</h2>
+  <p>То ин ҷо мо барои ҳар қадам тестҳо навиштем. Акнун мо пӯшиши пурраро месанҷем ва тестҳои <strong>E2E</strong> (End-to-End — аз аввал то охир) илова мекунем: Playwright браузери воқеиро мекушояд ва ҳамчун мизоҷ амал мекунад — ворид мешавад, хизмат ва вақтро интихоб мекунад, навбат мегирад. Сатҳҳои тест: <strong>unit</strong> (функсияи <code>free_slots</code> дар ҷудоӣ), <strong>integration</strong> (route + база + сессия) ва <strong>E2E</strong> (тамоми роҳ дар браузер).</p>
+  <p>Муҳимтарин тести лоиҳа — тести навбати дукарата. Он исбот мекунад, ки қоидаи асосии бизнес дар ҳама ҳолат кор мекунад.</p>
+  <pre><span class="c"># tests/test_booking.py</span>
+<span class="k">import</span> pytest
+<span class="k">from</span> navbat.services.slots <span class="k">import</span> create_booking, SlotTaken
+
+<span class="k">def</span> <span class="f">test_double_booking_is_rejected</span>(db):
+    start, end = <span class="s">"2026-12-01T05:00:00+00:00"</span>, <span class="s">"2026-12-01T05:30:00+00:00"</span>
+    create_booking(db, client_id=<span class="s">1</span>, master_id=<span class="s">1</span>, service_id=<span class="s">1</span>, start_at=start, end_at=end)
+    <span class="k">with</span> pytest.raises(SlotTaken):
+        create_booking(db, client_id=<span class="s">2</span>, master_id=<span class="s">1</span>, service_id=<span class="s">1</span>, start_at=start, end_at=end)
+    count = db.execute(<span class="s">"SELECT COUNT(*) FROM bookings WHERE master_id = 1"</span>).fetchone()[<span class="s">0</span>]
+    <span class="k">assert</span> count == <span class="s">1</span></pre>
+  <pre><span class="c"># tests/e2e/test_flow.py — бо pytest-playwright (fixture-и page)</span>
+<span class="k">from</span> playwright.sync_api <span class="k">import</span> Page, expect
+
+<span class="k">def</span> <span class="f">test_client_books_a_slot</span>(page: Page, live_url):
+    page.goto(<span class="s">f"{live_url}/login"</span>)
+    page.get_by_label(<span class="s">"Email"</span>).fill(<span class="s">"client@test.tj"</span>)
+    page.get_by_label(<span class="s">"Парол"</span>).fill(<span class="s">"Test-password-2026"</span>)
+    page.get_by_role(<span class="s">"button"</span>, name=<span class="s">"Ворид шудан"</span>).click()
+    page.get_by_role(<span class="s">"link"</span>, name=<span class="s">"Мӯйгирии мардона"</span>).click()
+    page.get_by_role(<span class="s">"button"</span>, name=<span class="s">"10:00"</span>).click()
+    page.get_by_role(<span class="s">"button"</span>, name=<span class="s">"Навбат гирифтан"</span>).click()
+    expect(page.get_by_text(<span class="s">"Навбати шумо сабт шуд"</span>)).to_be_visible()</pre>
+  <ul class="check">
+    <li>Ҳар User Story-и MVP ҳадди ақал як тест дорад.</li>
+    <li>Тестҳо бо базаи муваққатӣ кор мекунанд, на бо базаи асосӣ.</li>
+    <li>Пӯшиши <code>navbat/services/</code> аз 80% зиёд аст (<code>pytest --cov=navbat</code>).</li>
+    <li>E2E дар Chromium ва эмулятсияи телефон мегузарад.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.11 · TESTING</span><span>пӯшиш ва E2E</span></div>
+    <div class="pb"><b>Нақш:</b> Ту QA Automation Engineer ҳастӣ.
+<b>Контекст:</b> CLAUDE.md, @docs/REQUIREMENTS.md, папкаи tests/.
+<b>Вазифа:</b>
+1. Ҷадвал соз: ҳар US-xx → тестҳои мавҷуда → чӣ намерасад.
+2. Тестҳои норасои unit ва integration-ро навис (pytest, базаи муваққатӣ).
+3. E2E бо pytest-playwright: fixture-и live_url (сервери Flask дар thread),
+   сенарияҳо: сабти ном → навбат → «Навбатҳои ман» → бекор кардан;
+   маъмур навбати имрӯзаро мебинад. Селекторҳо: get_by_role/get_by_label.
+4. pytest-cov: ҳисоботи пӯшиш барои navbat/.
+<b>Қоидаҳо:</b> коди барнома ва тестҳои мавҷударо барои «гузаштан»
+тағйир НАДЕҲ. Агар тест хатои воқеиро ёбад — ислоҳ накун, ба ман гузориш
+деҳ: файл, сатр, сабаб, пешниҳод.
+<b>Натиҷа:</b> натиҷаи пурраи «pytest -q --cov=navbat» ва рӯйхати хатоҳои ёфтшуда.</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 12 =============================== -->
+  <h2 id="ch15-s12">Қадами 12. Ислоҳи хатоҳо</h2>
+  <p>Ҳар лоиҳа хато дорад; фарқ дар он аст, ки онҳо чӣ гуна ёфта ва ислоҳ мешаванд. Дар «Навбат» хатои маъмултарин — <strong>минтақаи вақт</strong>. Тасаввур кунед: дар компютери шумо ҳама чиз дуруст аст, вале дар сервер мизоҷон вақтҳои 05:00 ва 05:30-ро мебинанд, на 10:00 ва 10:30. Сабаб: сервер дар UTC кор мекунад, Душанбе UTC+5 аст ва дар ягон ҷо datetime бе минтақаи вақт (naive) сохта шудааст.</p>
+  <p>Хатои калонтарин дар ин вазъият — хоҳиш кардан аз агент: «5 соат илова кун». Ин симптомро пинҳон мекунад ва хато дар ҷои дигар бармегардад. Дуруст — аввал <strong>сабаби решагӣ</strong>-ро ёфтан, баъд тесте навиштан, ки хаторо такрор мекунад ва ноком мешавад, ва танҳо баъд ислоҳ кардан. Он тест дар лоиҳа мемонад ва хато дигар барнамегардад.</p>
+  <div class="cols">
+    <div class="card bad"><h4>Нодуруст</h4>
+<pre>Вақтҳо 5 соат нодурустанд.
+Ислоҳ кун.</pre>
+      <p class="small">Агент эҳтимолан <code>+ timedelta(hours=5)</code> илова мекунад — ва ҳамин хато ҳангоми гузариш ба соати дигар ё дар сервери нав бармегардад.</p></div>
+    <div class="card good"><h4>Дуруст</h4>
+<pre>Дар сервер вақтҳо 5 соат пештар
+нишон дода мешаванд. Аввал сабаби
+решагиро ёб ва шарҳ деҳ, кодро
+тағйир надеҳ. Баъд тесте навис,
+ки хаторо такрор мекунад.</pre>
+      <p class="small">Сабаб ёфта мешавад (datetime-и naive), ислоҳ дар як ҷо, тест хатои бозгаштро манъ мекунад.</p></div>
+  </div>
+  <ul class="check">
+    <li>Сабаби решагӣ ёфта ва бо далел (файл, сатр) шарҳ дода шудааст.</li>
+    <li>Тести регрессионӣ пеш аз ислоҳ ноком мешуд ва баъд аз ислоҳ мегузарад.</li>
+    <li>Ҳамаи тестҳои дигар низ сабзанд; diff танҳо ба мушкил марбут аст.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.12 · DEBUGGING</span><span>сабаби решагӣ</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior Engineer ҳастӣ, ки дар debugging таҷриба дорӣ.
+<b>Мушкил:</b> Дар сервер (TZ=UTC) мизоҷ вақтҳои 05:00, 05:30 … мебинад;
+дар компютери ман (TZ=Asia/Dushanbe) — 10:00, 10:30. Бояд 10:00 бошад.
+<b>Қадамҳо барои такрор:</b> TZ=UTC flask --app navbat run → /book/1?day=2026-12-01
+<b>Далел:</b> [ҷавоби /api/slots ва сатрҳои лог-ро ин ҷо гузоред]
+<b>Вазифа:</b>
+1. Аввал сабаби решагиро ёб ва шарҳ деҳ (файл:сатр). Кодро ҳоло тағйир НАДЕҲ.
+2. Бигӯ, ки дар кадом ҷойҳои дигар ҳамин хато метавонад бошад.
+3. Баъд аз тасдиқи ман: тесте навис, ки бо TZ=UTC хаторо такрор мекунад
+   ва ноком мешавад; баъд ислоҳ кун — бе «+5 соат»: datetime-ҳои aware,
+   нигоҳдорӣ дар UTC, табдил ба Asia/Dushanbe танҳо ҳангоми намоиш.
+<b>Натиҷа:</b> натиҷаи тест пеш ва баъд аз ислоҳ, git diff ва «pytest -q».</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 13 =============================== -->
+  <h2 id="ch15-s13">Қадами 13. Санҷиши амният</h2>
+  <p>Пеш аз нашр ба лоиҳа бо чашми ҳамлагар менигарем. Ин корро дар <strong>сессияи нав</strong> (баъд аз <code>/clear</code>) ва дар Plan Mode оғоз кунед: агенте, ки кодро навиштааст, хатоҳои худро камтар мебинад. Claude Code инчунин фармони <code>/security-review</code> дорад, ки тағйироти branch-и ҷориро аз нигоҳи амният тафтиш мекунад — онро ҳамчун ёрдамчӣ истифода баред, на ҳамчун ягона санҷиш.</p>
+  <table>
+    <thead><tr><th style="width:28%">Хатар</th><th>Чӣ месанҷем дар «Навбат»</th></tr></thead>
+    <tbody>
+      <tr><td>IDOR</td><td><code>/bookings/17/cancel</code> аз номи мизоҷи дигар → бояд 404 бошад</td></tr>
+      <tr><td>SQL Injection</td><td>Ҳамаи <code>execute</code>-ҳо бо параметрҳо; ягон f-string дар SQL нест</td></tr>
+      <tr><td>XSS</td><td>Jinja autoescape фаъол; ягон <code>|safe</code> бо маълумоти корбар нест; JS бо <code>textContent</code></td></tr>
+      <tr><td>CSRF</td><td>Ҳар формаи POST <code>csrf_token</code> дорад; бе он — 400</td></tr>
+      <tr><td>Сирҳо</td><td><code>SECRET_KEY</code> танҳо дар <code>.env</code>; дар таърихи Git сир нест</td></tr>
+      <tr><td>Сессия</td><td>Cookie: HttpOnly, Secure, SameSite=Lax; <code>session.clear()</code> ҳангоми ворид</td></tr>
+      <tr><td>Rate limit</td><td>Ворид шудан ва сабти ном маҳдудият доранд</td></tr>
+      <tr><td>Маълумоти шахсӣ</td><td>Телефони мизоҷ танҳо ба маъмур намоён; дар логҳо паролҳо нестанд</td></tr>
+      <tr><td>Режими debug</td><td>Дар production <code>--debug</code> хомӯш аст</td></tr>
+    </tbody>
+  </table>
+  <ul class="check">
+    <li>Ҳисоботи аудит бо сатҳи ҳар мушкил (Critical/High/Medium/Low) мавҷуд аст.</li>
+    <li>Ҳамаи мушкилоти Critical ва High ислоҳ шудаанд ва барои ҳар кадом тест ҳаст.</li>
+    <li><code>pip-audit</code> рахнаҳои маълумро дар вобастагиҳо нишон намедиҳад.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.13 · АМНИЯТ</span><span>сессияи нав, Plan Mode</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Application Security Engineer ҳастӣ. Ба лоиҳа ҳамчун
+ҳамлагар нигоҳ кун.
+<b>Контекст:</b> CLAUDE.md ва тамоми коди navbat/.
+<b>Вазифа — танҳо аудит, ҳеҷ чизро тағйир НАДЕҲ:</b>
+1. Ҷадвали ҳамаи route-ҳо: метод, URL, кӣ дастрасӣ дорад, дар куҷо
+   Authentication ва Authorization санҷида мешавад.
+2. Санҷиш: IDOR (бекор кардан ва дидани навбатҳо), SQL Injection, XSS
+   (|safe, innerHTML), CSRF, сессия ва cookie, rate limit, сирҳо дар код
+   ва Git, маълумоти шахсӣ дар ҷавобҳо ва логҳо, debug дар production.
+3. Вобастагиҳо: pip-audit-ро иҷро кун ва натиҷаро нишон деҳ.
+<b>Формат:</b> барои ҳар мушкил — ID, сатҳ, файл:сатр, сенарияи ҳамла
+қадам ба қадам, ислоҳи пешниҳодӣ. Агар мутмаин набошӣ — «тахминӣ» навис.
+<b>Баъд аз тасдиқи ман:</b> мушкилотро яке-яке ислоҳ кун ва барои ҳар
+кадом тесте навис, ки ҳамларо такрор мекунад.</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 14 =============================== -->
+  <h2 id="ch15-s14">Қадами 14. Ҷойгиркунии лоиҳа (Deployment)</h2>
+  <p>«Навбат»-ро дар як VPS-и хурди Linux ҷойгир мекунем. Се ҷузъ ба ҳам кор мекунанд: <strong>gunicorn</strong> — сервери Python, ки барномаи Flask-ро иҷро мекунад; <strong>systemd</strong> — хидмати Linux, ки gunicorn-ро ҳангоми оғози сервер сар медиҳад ва баъд аз хато аз нав сар мекунад; <strong>Caddy</strong> — reverse proxy (сервери миёнарав), ки дархостҳоро аз интернет қабул мекунад ва сертификати HTTPS-ро аз Let's Encrypt худкор мегирад ва нав мекунад. Ба ҷои VPS метавонед PaaS-ро (платформае, ки серверро барои шумо идора мекунад) интихоб кунед; барои SQLite он бояд диски доимӣ дошта бошад.</p>
+  <p>Агент файлҳои конфигуратсияро менависад, вале <strong>фармонҳоро дар сервер шумо иҷро мекунед</strong>, қадам ба қадам ва бо фаҳмиш. Агентро ба сервери production пайваст накунед ва калидҳои SSH-ро ба ӯ надиҳед.</p>
+  <p class="codecap">deploy/Caddyfile</p>
+  <pre>navbat.tj {
+    encode gzip
+    reverse_proxy 127.0.0.1:8000
+}</pre>
+  <p class="codecap">deploy/navbat.service — хидмати systemd</p>
+  <pre>[Unit]
+Description=Navbat (gunicorn)
+After=network.target
+
+[Service]
+User=navbat
+WorkingDirectory=/srv/navbat
+EnvironmentFile=/srv/navbat/.env
+ExecStart=/srv/navbat/.venv/bin/gunicorn -w 3 -b 127.0.0.1:8000 "navbat:create_app()"
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</pre>
+  <p class="codecap">Нусхаи эҳтиётии ҳаррӯза (crontab-и корбари navbat)</p>
+  <pre><span class="c"># ҳар рӯз соати 03:15: нусхаи бехатари SQLite (фармони .backup) ва нест кардани нусхаҳои аз 30 рӯз кӯҳна</span>
+15 3 * * * sqlite3 /srv/navbat/instance/navbat.db ".backup '/srv/backups/navbat-$(date +\%F).db'" &amp;&amp; find /srv/backups -name 'navbat-*.db' -mtime +30 -delete</pre>
+  <p class="small">Фармони <code>.backup</code>-и SQLite нусхаи дурустро ҳатто вақте месозад, ки барнома ба база менависад; нусхабардории оддии файл (<code>cp</code>) дар ин лаҳза метавонад файли вайронро диҳад. Нусхаҳоро ҳадди ақал ба як ҷои дигар берун аз сервер низ фиристед.</p>
+  <ul class="check">
+    <li>Сайт дар домен бо HTTPS кушода мешавад; HTTP ба HTTPS равона мешавад.</li>
+    <li>Барнома аз номи корбари алоҳида (<code>navbat</code>), на аз <code>root</code>, кор мекунад.</li>
+    <li>Firewall танҳо портҳои 22, 80 ва 443-ро кушода мегузорад.</li>
+    <li>Нусхаи эҳтиётӣ сохта ва барқароркунӣ дар базаи алоҳида санҷида шудааст.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.14 · DEPLOYMENT</span><span>файлҳо ва дастур, бе дастрасӣ ба сервер</span></div>
+    <div class="pb"><b>Нақш:</b> Ту DevOps Engineer ҳастӣ.
+<b>Контекст:</b> CLAUDE.md, @docs/DECISIONS.md. Сервер: Ubuntu 24.04, домен navbat.tj.
+<b>Вазифа:</b> Файлҳо ва дастурро омода кун:
+- deploy/navbat.service (systemd, корбари navbat, EnvironmentFile, gunicorn
+  -w 3 -b 127.0.0.1:8000 "navbat:create_app()", Restart=always).
+- deploy/Caddyfile (HTTPS-и худкор, reverse_proxy ба 127.0.0.1:8000).
+- deploy/backup.sh ва сатри crontab (sqlite3 .backup, нигоҳдорӣ 30 рӯз).
+- docs/DEPLOY.md: қадам ба қадам — корбари navbat, venv, .env бо
+  SECRET_KEY-и нав, init-db, systemd, Caddy, ufw (22, 80, 443),
+  навсозии барнома, rollback ба версияи қаблӣ, санҷиши барқароркунӣ.
+<b>Маҳдудиятҳои қатъӣ:</b> ҳеҷ фармонро дар сервер иҷро НАКУН; ҳеҷ сир дар
+файлҳо нест — танҳо номҳо дар .env.example.
+<b>Натиҷа:</b> рӯйхати файлҳо ва рӯйхати амалҳое, ки ман бояд дастӣ кунам.</div>
+  </div>
+  <div class="box warn">
+    <span class="label">Диққат: debug дар production</span>
+    <p>Ҳеҷ гоҳ барномаро дар сервер бо <code>flask run --debug</code> сар надиҳед. Debugger-и Werkzeug ба касе, ки саҳифаи хаторо мебинад, имкони иҷрои код медиҳад. Дар production танҳо gunicorn ва танзимоти production.</p>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 15 =============================== -->
+  <h2 id="ch15-s15">Қадами 15. Санҷиши ниҳоӣ</h2>
+  <p>Охирин қадам — на «боварӣ», балки <strong>исбот</strong>. Мо ҳамаи талаботро бо натиҷаҳо муқоиса мекунем, дар сервери воқеӣ <strong>smoke test</strong> (санҷиши кӯтоҳи функсияҳои асосӣ) мегузаронем, барқароркунии нусхаи эҳтиётиро месанҷем ва версияро бо tag-и Git қайд мекунем: <code>git tag v1.0.0</code>. Танҳо баъд аз ин лоиҳа «тайёр» ҳисоб мешавад.</p>
+  <table>
+    <thead><tr><th style="width:30%">Самт</th><th>Санҷиш</th></tr></thead>
+    <tbody>
+      <tr><td>Талабот</td><td>Ҳар US-xx: тест мавҷуд аст ва дар браузер бо даст санҷида шуд</td></tr>
+      <tr><td>Тестҳо</td><td><code>pytest -q</code> ва E2E сабзанд; пӯшиши service-ҳо ≥ 80%</td></tr>
+      <tr><td>Production</td><td>Сабти ном → навбат → бекор кардан дар домени воқеӣ</td></tr>
+      <tr><td>Вақт</td><td>Вақтҳо дар сервер ба вақти Душанбе мувофиқанд</td></tr>
+      <tr><td>Амният</td><td>HTTPS, cookie-ҳо бо Secure, debug хомӯш, /admin бе ворид — 302</td></tr>
+      <tr><td>Нусхаи эҳтиётӣ</td><td>Нусхаи имрӯза ҳаст; аз он базаи алоҳида барқарор шуд</td></tr>
+      <tr><td>Ҳуҷҷатҳо</td><td>README, DEPLOY.md, CLAUDE.md нав шудаанд; CHANGELOG.md дорои v1.0.0</td></tr>
+    </tbody>
+  </table>
+  <ul class="check">
+    <li>Ҳамаи бандҳои ҷадвали боло бо далел (натиҷаи фармон, скриншот) тасдиқ шудаанд.</li>
+    <li>Tag-и <code>v1.0.0</code> сохта ва ба GitHub фиристода шудааст.</li>
+    <li>Рӯйхати мушкилоти маълум ва нақшаи версияи 1.1 навишта шудааст.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.15 · САНҶИШИ НИҲОӢ</span><span>ҳисоботи омодагӣ</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Release Manager-и сахтгир ҳастӣ.
+<b>Контекст:</b> @docs/REQUIREMENTS.md, @docs/DEPLOY.md, CLAUDE.md, tests/.
+<b>Вазифа:</b> Ҳисоботи омодагӣ ба нашрро тартиб деҳ:
+1. Ҷадвал: ҳар US-xx → тест(ҳо) → натиҷа → чӣ бояд бо даст санҷида шавад.
+2. «pytest -q --cov=navbat» ва E2E-ро иҷро кун; натиҷаи пурраро нишон деҳ.
+3. Чеклисти smoke test барои сервер (ман онро дастӣ иҷро мекунам).
+4. Санҷиш: debug хомӯш, SECRET_KEY аз .env, cookie-ҳо Secure, ҳамаи
+   /admin ҳифз, нусхаи эҳтиётӣ ва барқароркунӣ дар DEPLOY.md тавсиф шудааст.
+5. CHANGELOG.md барои v1.0.0 ва рӯйхати мушкилоти маълум.
+<b>Қоида:</b> «тайёр» нанавис, агар ягон банд далел надошта бошад —
+дар он ҳолат «НОРАСО» навис ва сабабашро гӯй.
+<b>Натиҷа:</b> ҳисобот, натиҷаи тестҳо ва фармони git tag v1.0.0.</div>
+  </div>
+
+  <!-- =============================== БАХШҲОИ СТАНДАРТӢ =============================== -->
+  <h2>Вазъияти амалӣ</h2>
+  <div class="box case">
+    <span class="label">Ду навбат дар 10:00</span>
+    <p>Дар ҳафтаи аввали истифода соҳиби сартарошхона хабар дод: ду мизоҷ бо як вақт омаданд. Ин хато дар компютери таҳиягар ҳеҷ гоҳ рух намедод, зеро он ҷо танҳо як нафар месанҷид. Дар сервер ду мизоҷ дар як сония тугмаро пахш карданд: ҳарду дархост «вақт холӣ аст» диданд ва ҳарду навбат навиштанд.</p>
+    <p>Хушбахтона, раванди дуруст пешакӣ ҳифз сохта буд: дар қадами 9 мо индекси UNIQUE-ро дар база гузошта будем. Маълум шуд, ки дар яке аз муҳоҷиратҳо (migration) агент индексро тасодуфан нест карда буд — ва тести навбати дукарата дар CI ин тағйиротро бояд қатъ мекард, вале он тест ҳанӯз ба CI пайваст нашуда буд. Ислоҳ 20 дақиқа гирифт: индекс баргардонида шуд, тести ҳамзамонӣ бо ду thread илова шуд ва CI ҳатмӣ гардид. <strong>Хулоса:</b> қоидаи муҳими бизнес бояд дар се ҷо ҳифз шавад — дар код, дар база ва дар тест, ки ҳар бор худкор иҷро мешавад.</p>
+  </div>
+
+  <h2>Дастури қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Рӯзро бо нақша оғоз кунед.</b> <code>docs/PLAN.md</code>-ро кушоед ва як вазифаи навбатиро интихоб кунед — на се вазифа.</li>
+    <li><b>Branch созед.</b> <code>git switch -c feat/cancel-booking</code> — ҳар вазифа дар branch-и худ.</li>
+    <li><b>Сессияи тоза.</b> <code>/clear</code>; агар вазифа мураккаб бошад — Plan Mode.</li>
+    <li><b>Промпт бо контекст ва ҳудуд.</b> Файлҳоро бо <code>@</code> нишон диҳед, гӯед, чӣ тағйир дода намешавад, ва далелро дар охир талаб кунед.</li>
+    <li><b>Нақшаро хонед ва тасдиқ кунед</b> — ё ислоҳ кунед.</li>
+    <li><b>Натиҷаро санҷед.</b> <code>git diff</code>, <code>pytest -q</code>, санҷиш дар браузер (телефон ва компютер).</li>
+    <li><b>Commit ва PR.</b> Паёми равшан; тағйиротро тавассути Pull Request ба <code>main</code> муттаҳид кунед.</li>
+    <li><b>Ҳуҷҷатҳоро нав кунед.</b> Агар қоида ё фармон тағйир ёфт — <code>CLAUDE.md</code> ва <code>README.md</code>.</li>
+  </ol>
+
+  <h2>Нодуруст ва дуруст</h2>
+  <div class="cols">
+    <div class="card bad"><h4>Нодуруст</h4>
+<pre>Барномаи сабти онлайн ба
+сартарошхона соз: бо admin,
+ворид шудан, база ва дизайни
+зебо. Баъд ба сервер бор кун.</pre>
+      <p class="small">Як промпт барои 15 қадам: ҳеҷ ҳуҷҷат, ҳеҷ нақша, ҳеҷ тест. Хатои минтақаи вақт ва навбати дукарата дар назди мизоҷони воқеӣ ошкор мешаванд.</p></div>
+    <div class="card good"><h4>Дуруст</h4>
+<pre>Қадами 9 аз docs/PLAN.md:
+база ва транзаксияҳо.
+Контекст: CLAUDE.md, slots.py.
+Аввал нақша; баъд код ва тестҳо.
+Далел: diff --stat ва pytest -q.</pre>
+      <p class="small">Як қадам, контекст, ҳудуд ва далел. Ҳар қадам бо commit анҷом меёбад ва ҳамеша роҳи бозгашт ҳаст.</p></div>
+  </div>
+
+  <h2>Промпт барои нусхабардорӣ</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.16 · ОҒОЗИ ЛОИҲАИ НАВ</span><span>шаблони универсалӣ</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Tech Lead ва ментори ман ҳастӣ.
+<b>Контекст:</b> Ман мехоҳам [номи лоиҳа] созам: [тавсиф дар 2–3 ҷумла].
+Корбарон: [кӣ]. Маҳдудиятҳо: [вақт, сервер, сатҳи дониши ман].
+<b>Вазифа:</b> Маро аз ҳамон 15 қадам гузарон: ғоя → талабот → нақша →
+технологияҳо → архитектура → интерфейс → Frontend → Backend → база →
+авторизатсия → тестҳо → debugging → амният → deployment → санҷиши ниҳоӣ.
+<b>Қоидаҳои кор:</b>
+- Ҳар дафъа танҳо БО ЯК қадам кор кун; дар охири қадам бигӯ, ки чӣ
+  тайёр аст, чӣ гуна санҷам ва чӣ commit кунам. Баъд интизори ман шав.
+- Пеш аз ҳар қадами код нақша нишон деҳ ва тасдиқи маро гир.
+- Ҳуҷҷатҳоро дар docs/ ва қоидаҳоро дар CLAUDE.md нигоҳ дор.
+- Амният ва тестҳо аз қадами аввал: валидатсия, параметрҳо дар SQL,
+  hash-и паролҳо, CSRF, тест барои ҳар функсия.
+- Dependency-и навро бе иҷозат илова накун; агар чизеро намедонӣ — бигӯ.
+<b>Оғоз:</b> қадами 1 — ба ман 3 савол дар бораи ғоя деҳ.</div>
+  </div>
+
+  <h2>Хатоҳои маъмули навкорон</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Гузаштан аз қадамҳои 1–5.</b> «Ғояро медонам, рост ба код». Баъд маълум мешавад, ки бекор кардани навбат, соатҳои корӣ ва нақшҳо фаромӯш шудаанд. <span class="fix">Ҳуҷҷатҳои кӯтоҳ, вале навишташуда — пеш аз коди аввал.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Қоидаи бизнес танҳо дар код.</b> Як тағйироти тасодуфӣ — ва ҳифз нест. <span class="fix">Код + маҳдудият дар база + тест.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Вақт бе минтақа.</b> <code>datetime.now()</code> бе минтақаи вақт дар ҳама ҷо. <span class="fix">Дар дохил UTC, намоиш — Asia/Dushanbe, тест бо TZ=UTC.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Як сессияи дароз барои ҳама кор.</b> Контекст пур мешавад ва агент қоидаҳои аввалро фаромӯш мекунад. <span class="fix"><code>/clear</code> байни қадамҳо; қоидаҳо дар CLAUDE.md.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Нашр бе нусхаи эҳтиётӣ.</b> «Баъдтар танзим мекунам» — то рӯзе ки диск вайрон шавад. <span class="fix">Backup ва санҷиши барқароркунӣ — қисми қадами 14, на «баъдтар».</span></div></div>
+    <div class="m"><div class="x">6</div><div><b>«Тайёр» бе далел.</b> Агент мегӯяд «ҳамааш кор мекунад» ва шумо бовар мекунед. <span class="fix">Натиҷаи тестҳо, diff ва санҷиши худатон — ягона далел.</span></div></div>
+  </div>
+
+  <h2>Санҷиши дониш</h2>
+  <div class="done">
+    <span class="label">Агар ба ин саволҳо ҷавоб дода тавонед, бобро аз худ кардаед</span>
+    <ul class="check">
+      <li>Чаро қадамҳои 1–5 қариб бе код мегузаранд ва чӣ натиҷа медиҳанд?</li>
+      <li>Race condition дар сабти навбат чист ва се қабати ҳифз аз он кадомҳоянд?</li>
+      <li>Чаро индекси UNIQUE қисман (<code>WHERE status = 'active'</code>) аст?</li>
+      <li>Authentication ва Authorization дар «Навбат» бо чӣ фарқ мекунанд? Барои ҳар кадом як тест гӯед.</li>
+      <li>Чаро ислоҳи «+5 соат» нодуруст аст ва ислоҳи дуруст чӣ гуна аст?</li>
+      <li>gunicorn, systemd ва Caddy ҳар кадом чӣ вазифа доранд?</li>
+      <li>Чаро барои нусхаи SQLite фармони <code>.backup</code> беҳтар аз <code>cp</code> аст?</li>
+      <li>Лоиҳа кай «тайёр» ҳисоб мешавад? Се далели ҳатмиро номбар кунед.</li>
+    </ul>
+  </div>
+
+  <h2>Супориши амалӣ</h2>
+  <div class="box task">
+    <span class="label">Супориш: варианти худатон</span>
+    <ol>
+      <li>Як вазифаи монандро интихоб кунед: сабт ба духтур дар клиникаи хурд, дарсҳои репетитор ё иҷораи толори варзишӣ.</li>
+      <li>Бо промпти 15.16 оғоз кунед ва ҳамаи 15 қадамро гузаред. Ҳар қадамро бо commit ва паёми равшан анҷом диҳед.</li>
+      <li>Ҳадди ақал як қоидаи бизнеси худро (масалан, «духтур дар як вақт — як бемор») дар се ҷо ҳифз кунед: код, база, тест.</li>
+      <li>Як хатои воқеиро бо промпти 15.12 ёбед ва ислоҳ кунед; тести регрессиониро нигоҳ доред.</li>
+      <li>Лоиҳаро дар сервер ё PaaS нашр кунед, нусхаи эҳтиётиро барқарор кунед ва tag-и <code>v1.0.0</code> гузоред.</li>
+    </ol>
+  </div>
+</section>

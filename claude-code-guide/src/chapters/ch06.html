@@ -1,1 +1,304 @@
+<section class="chapter">
+  <div class="chead">
+    <div class="num">06</div>
+    <div class="k">Боби 6</div>
+    <h1 id="ch6" data-n="06" data-run="Боби 6 · Сохтани вебсайт бо Claude Code">Сохтани вебсайт бо Claude Code</h1>
+    <p>Аз папкаи холӣ то сайти коркунанда: забонҳо ва қабатҳои веб, дизайн ва Responsive, база ва API, сабти ном ва панели admin, боргузории файлҳо ва санҷиши сайт дар браузер — ва чӣ гуна аз AI дизайни сифатнок, на шаблонӣ, талаб кардан.</p>
+    <div class="inside"><b>Дар ин боб:</b> Сохтан аз сифр · HTML, CSS, JavaScript, PHP, Python · Frontend ва Backend · UI/UX ва Responsive · База ва API · Сабти ном ва ворид шудан · Панели admin · Боргузории файлҳо · Дизайни ғайришаблонӣ · Санҷиш дар браузер</div>
+  </div>
 
+  <h2 id="ch6-start">Сохтани сайт аз сифр: тартиби дуруст</h2>
+  <p>Вақте ки сайтро аз сифр месозед, васваса калон аст: «Ба AI мегӯям, ки ҳамаашро созад». Натиҷаи чунин супориш — даҳҳо файл, ки шумо онҳоро нахондаед ва намефаҳмед. Сайти воқеӣ аз қабатҳо сохта мешавад ва ҳар қабат бояд пеш аз қабати навбатӣ кор кунад. Тартиби тавсияшаванда:</p>
+  <div class="diagram">
+    <div class="dcap">Тартиби сохтани сайт бо агент</div>
+    <div class="flow">
+      <div class="node dark">1. Скелет<small>папкаҳо, Git, CLAUDE.md</small></div><div class="arrow">→</div>
+      <div class="node pri">2. База<small>моделҳо, migration</small></div><div class="arrow">→</div>
+      <div class="node pri">3. Backend<small>routes, мантиқ, тестҳо</small></div><div class="arrow">→</div>
+      <div class="node sky">4. Frontend<small>шаблонҳо, CSS, JS</small></div><div class="arrow">→</div>
+      <div class="node warn">5. Санҷиш<small>браузер, E2E</small></div>
+    </div>
+  </div>
+  <p>Пеш аз ҳама <strong>скелети лоиҳа</strong>: папкаи холӣ, <code>git init</code>, муҳити Python (<code>python -m venv .venv</code>), файли <code>requirements.txt</code>, як саҳифаи «Салом», як тест ва <code>CLAUDE.md</code> бо стек ва фармонҳо. Ин скелет хурд аст, вале аз рӯзи аввал нишон медиҳад, ки лоиҳа сар мешавад, тестҳо кор мекунанд ва агент қоидаҳоро медонад.</p>
+  <pre class="long"><span class="c"># Сохтори лоиҳаи «Навбат» (Flask)</span>
+navbat/
+├── app/
+│   ├── __init__.py        <span class="c"># create_app(): танзими Flask</span>
+│   ├── models.py          <span class="c"># ҷадвалҳо: User, Service, Master, Booking</span>
+│   ├── services/          <span class="c"># мантиқи бизнес (ҳисоби вақтҳои холӣ ва ғ.)</span>
+│   ├── routes/            <span class="c"># саҳифаҳо ва API</span>
+│   ├── templates/         <span class="c"># шаблонҳои Jinja (HTML)</span>
+│   └── static/            <span class="c"># CSS, JS, тасвирҳо</span>
+├── tests/                 <span class="c"># pytest + Playwright</span>
+├── instance/              <span class="c"># база ва файлҳои боргузоришуда (берун аз Git)</span>
+├── requirements.txt
+├── .env.example           <span class="c"># номи тағйирёбандаҳо, бе қиматҳои воқеӣ</span>
+└── CLAUDE.md</pre>
+
+  <h2 id="ch6-langs">HTML, CSS, JavaScript, PHP ва Python</h2>
+  <p>Сайт аз якчанд забон иборат аст ва ҳар кадом вазифаи худро дорад. Барои идора кардани агент шумо бояд ҳадди ақал бидонед, ки кадом забон барои чист — то ки бифаҳмед, агент ҷавобро дар куҷо ва бо кадом забон навиштааст.</p>
+  <table>
+    <thead><tr><th style="width:16%">Забон</th><th style="width:20%">Дар куҷо иҷро мешавад</th><th>Вазифа</th></tr></thead>
+    <tbody>
+      <tr><td>HTML</td><td>Браузер</td><td>Сохтор ва мазмуни саҳифа: сарлавҳаҳо, матн, формаҳо, тугмаҳо. «Скелети» саҳифа.</td></tr>
+      <tr><td>CSS</td><td>Браузер</td><td>Намуди зоҳирӣ: рангҳо, шрифтҳо, фосилаҳо, ҷойгиршавӣ, мутобиқшавӣ ба экран.</td></tr>
+      <tr><td>JavaScript</td><td>Браузер (ва сервер бо Node.js)</td><td>Рафтор: клик, санҷиши форма, боркунии маълумот бе навсозии саҳифа.</td></tr>
+      <tr><td>PHP</td><td>Сервер</td><td>Сохтани саҳифаҳо дар сервер, кор бо база. Дар бисёр хостингҳо ва CMS (WordPress) истифода мешавад.</td></tr>
+      <tr><td>Python</td><td>Сервер</td><td>Backend бо Flask, Django ё FastAPI; инчунин скриптҳо, таҳлили маълумот ва ботҳо.</td></tr>
+    </tbody>
+  </table>
+  <p class="codecap">HTML ва CSS — сохтор ва намуд</p>
+<pre><span class="k">&lt;form</span> method=<span class="s">"post"</span> action=<span class="s">"/bookings"</span> class=<span class="s">"booking-form"</span><span class="k">&gt;</span>
+  <span class="k">&lt;label</span> for=<span class="s">"phone"</span><span class="k">&gt;</span>Рақами телефон<span class="k">&lt;/label&gt;</span>
+  <span class="k">&lt;input</span> id=<span class="s">"phone"</span> name=<span class="s">"phone"</span> type=<span class="s">"tel"</span> required<span class="k">&gt;</span>
+  <span class="k">&lt;button</span> type=<span class="s">"submit"</span><span class="k">&gt;</span>Сабт шудан<span class="k">&lt;/button&gt;</span>
+<span class="k">&lt;/form&gt;</span>
+
+.booking-form { display: grid; gap: 12px; max-width: 420px; }
+.booking-form button { background: #1d4ed8; color: #fff; padding: 12px; border-radius: 8px; }</pre>
+  <p class="codecap">JavaScript — рафтор дар браузер</p>
+<pre><span class="k">const</span> form = document.querySelector(<span class="s">".booking-form"</span>);
+form.addEventListener(<span class="s">"submit"</span>, () =&gt; {
+  form.querySelector(<span class="s">"button"</span>).disabled = <span class="k">true</span>;   <span class="c">// пешгирии клики дукарата</span>
+});</pre>
+  <p class="codecap">Python (Flask) — route дар сервер</p>
+<pre><span class="k">@bp.get</span>(<span class="s">"/services"</span>)
+<span class="k">def</span> <span class="f">services</span>():
+    rows = db.execute(<span class="s">"SELECT id, name, price FROM services WHERE active = 1"</span>).fetchall()
+    <span class="k">return</span> render_template(<span class="s">"services.html"</span>, services=rows)</pre>
+  <p class="codecap">PHP (PDO) — дархости бехатар бо параметр</p>
+<pre><span class="c">// Қимати корбар ҳеҷ гоҳ ба сатри SQL часпонида намешавад</span>
+$stmt = $pdo-&gt;prepare(<span class="s">"SELECT * FROM bookings WHERE phone = ?"</span>);
+$stmt-&gt;execute([$phone]);
+$bookings = $stmt-&gt;fetchAll();</pre>
+  <p>Дар ин китоб лоиҳаи намунавӣ бо Python навишта шудааст, вале ҳамаи принсипҳо барои PHP, Node.js ва дигар забонҳо низ дурустанд. Ба агент ҳамеша забон ва framework-ро (framework — чаҳорчӯбаи тайёр барои сохтани барнома, масалан Flask ё Laravel) возеҳ гӯед — вагарна ӯ интихоби худро мекунад.</p>
+
+  <h2 id="ch6-frontback">Frontend ва Backend</h2>
+  <p><strong>Frontend</strong> — қисми сайт, ки корбар мебинад ва бо он кор мекунад: HTML, CSS ва JavaScript дар браузер. <strong>Backend</strong> — қисми серверӣ: мантиқ, база, ворид шудан, ҳисобҳо. Frontend мепурсад, Backend қарор медиҳад. Қоидаи асосӣ: <strong>ҳар санҷиши муҳим дар Backend</strong> аст. Агар JavaScript тугмаро барои вақти банд ғайрифаъол кунад, ин қулай аст — аммо сервер боз ҳам бояд санҷад, ки вақт холӣ аст, зеро корбари бадният метавонад браузерро умуман истифода набарад ва дархостро мустақиман фиристад.</p>
+  <div class="diagram">
+    <div class="dcap">Сабти навбат: кӣ чӣ кор мекунад</div>
+    <div class="flow">
+      <div class="node sky">Браузер<small>форма, санҷиши қулай</small></div><div class="arrow">→</div>
+      <div class="node pri">Flask route<small>қабули дархост</small></div><div class="arrow">→</div>
+      <div class="node pri">Валидатсия<small>маълумот дуруст аст?</small></div><div class="arrow">→</div>
+      <div class="node dark">Service<small>вақт холӣ аст?</small></div><div class="arrow">→</div>
+      <div class="node dark">SQLite<small>сабт</small></div>
+    </div>
+  </div>
+
+  <h2 id="ch6-design">UI/UX, Responsive ва дизайни ғайришаблонӣ</h2>
+  <p><strong>UX</strong> (User Experience — таҷрибаи корбар) ба савол ҷавоб медиҳад: «Корбар чӣ қадар осон ба ҳадафаш мерасад?» <strong>UI</strong> (User Interface — интерфейс) — «Сайт чӣ гуна менамояд?» Барои «Навбат» UX-и хуб маънои онро дорад, ки мизоҷ дар 3–4 қадам навбат мегирад: хизматрасонӣ → устод → вақт → тасдиқ. Ҳар қадами зиёдатӣ мизоҷонро гум мекунад.</p>
+  <p><strong>Responsive Design</strong> (тарҳи мутобиқшаванда) — тарҳе, ки ба андозаи экран худ ба худ мутобиқ мешавад. Аксари мизоҷони сартарошхона аз телефон ворид мешаванд, бинобар ин тарҳ бояд <strong>mobile-first</strong> бошад: аввал барои экрани 375 пиксел, баъд барои экранҳои калон. Тугмаҳо барои ангушт — на хурдтар аз 44×44 пиксел.</p>
+
+  <h3>Чаро AI дизайни «шаблонӣ» месозад</h3>
+  <p>Агар ба агент танҳо гӯед «саҳифаи зебо соз», ӯ ба «миёнаи» ҳазорҳо сайте, ки дидааст, бармегардад: градиенти бунафш, кортҳои якхела бо сояи калон, сарлавҳаи «Хуш омадед ба ояндаи…», се сутун бо нишонаҳо. Ин тарҳ бад нест — вале он ба ҳеҷ кас тааллуқ надорад ва корбарон онро фавран ҳамчун «сохтаи AI» мешиносанд. Барои гирифтани дизайни сифатнок ба агент он чизеро диҳед, ки дизайнери воқеӣ мегирад:</p>
+  <table>
+    <thead><tr><th style="width:26%">Чӣ додан</th><th>Намуна</th></tr></thead>
+    <tbody>
+      <tr><td>Шахсият ва аудитория</td><td>«Сартарошхонаи мардонаи классикӣ дар Душанбе; мизоҷон 20–45 сола; оҳанг — ором ва боэътимод, на "техно"».</td></tr>
+      <tr><td>Reference-ҳо</td><td>Скриншот ё истиноди 2–3 сайте, ки ба шумо писанд аст, бо шарҳ: «аз ин — типографика, аз он — фосилаҳо».</td></tr>
+      <tr><td>Design Tokens</td><td>Палитраи дақиқ (масалан, 2 ранги асосӣ + 1 аксент), шрифт, шкалаи фосилаҳо (4/8/16/24/32 px), радиусҳо.</td></tr>
+      <tr><td>Маҳдудиятҳо</td><td>«Бе градиентҳо, бе сояҳои калон, бе эмодзи; ҳадди аксар 2 вазни шрифт; контрасти матн ≥ 4.5:1».</td></tr>
+      <tr><td>Мазмуни воқеӣ</td><td>Номи хизматрасониҳо, нархҳо, суратҳои воқеӣ — на «Lorem ipsum» ва на «Хизматрасонии 1».</td></tr>
+      <tr><td>Ҳолатҳо</td><td>Loading, empty («Вақти холӣ нест»), error, success — барои ҳар саҳифа.</td></tr>
+    </tbody>
+  </table>
+  <div class="box warn">
+    <span class="label">Диққат: шрифт ва ҳарфҳои тоҷикӣ</span>
+    <p>Агар сайт бо забони тоҷикӣ бошад, шрифтро бо ибораи «Ғалла, ҷӯй, қанд, кӯҳ, ҳунарӣ» санҷед. Бисёр шрифтҳо ҳарфҳои ғ ӣ қ ӯ ҳ ҷ-ро надоранд ва браузер онҳоро бо шрифти дигар нишон медиҳад. Шрифтҳои боэътимод: Inter, Noto Sans, PT Sans, Roboto. Дар Google Fonts subset-и <code>cyrillic-ext</code>-ро фаъол кунед.</p>
+  </div>
+
+  <h2 id="ch6-db">Кор бо базаи маълумот</h2>
+  <p>Базаи маълумот — ҷое, ки сайт ҳама чизро нигоҳ медорад: корбарон, хизматрасониҳо, навбатҳо. Барои лоиҳаи хурд <strong>SQLite</strong> кофист: он як файл аст, сервери алоҳида лозим нест. Барои лоиҳаҳои калон ва бисёркорбара <strong>PostgreSQL</strong> ё <strong>MySQL</strong> истифода мешаванд. Се қоида ҳангоми кор бо база ва агент:</p>
+  <ol>
+    <li><strong>Аввал схема, баъд код.</strong> Аз агент талаб кунед, ки ҷадвалҳо, майдонҳо ва робитаҳоро ҳамчун ҳуҷҷат нишон диҳад ва шумо онро тасдиқ кунед.</li>
+    <li><strong>Ҳар тағйир — тавассути migration.</strong> Migration — файле, ки тағйири схемаро тавсиф мекунад ва дар Git нигоҳ дошта мешавад. Бе он база дар компютери шумо ва дар сервер фарқ мекунад.</li>
+    <li><strong>Танҳо дархостҳои параметрдор.</strong> Ҳеҷ гоҳ қимати корбарро ба сатри SQL «начаспонед» — ин роҳи SQL Injection аст (боби 10).</li>
+  </ol>
+<pre class="long"><span class="k">CREATE TABLE</span> bookings (
+  id          <span class="k">INTEGER PRIMARY KEY</span>,
+  user_id     <span class="k">INTEGER NOT NULL REFERENCES</span> users(id),
+  master_id   <span class="k">INTEGER NOT NULL REFERENCES</span> masters(id),
+  service_id  <span class="k">INTEGER NOT NULL REFERENCES</span> services(id),
+  starts_at   <span class="k">TEXT NOT NULL</span>,                 <span class="c">-- ISO 8601, вақти Душанбе</span>
+  status      <span class="k">TEXT NOT NULL DEFAULT</span> <span class="s">'active'</span>,
+  <span class="k">UNIQUE</span> (master_id, starts_at)              <span class="c">-- як устод — як навбат дар як вақт</span>
+);</pre>
+  <p>Диққат ба сатри охир: маҳдудияти <code>UNIQUE</code> кафолат медиҳад, ки ҳатто агар ду мизоҷ дар як сония як вақтро гиранд, база дуюмиро рад мекунад. Ин намунаи он аст, ки чӣ гуна қоидаи бизнес («як устод наметавонад ду мизоҷро якбора хизмат кунад») дар сатҳи база ҳифз мешавад, на танҳо дар код.</p>
+
+  <h2 id="ch6-api">API ва интегратсияҳо</h2>
+  <p><strong>API</strong> (Application Programming Interface) — «дари» барнома, ки тавассути он барномаҳои дигар бо он гап мезананд. Сайти «Навбат» метавонад API-и худро дошта бошад (масалан, <code>GET /api/slots?master=3&amp;date=2026-12-01</code> барои гирифтани вақтҳои холӣ бе навсозии саҳифа) ва API-ҳои бегонаро истифода барад: фиристодани SMS, огоҳӣ ба Telegram, пардохт.</p>
+  <ul>
+    <li><strong>Калидҳои API</strong> танҳо дар <code>.env</code> нигоҳ дошта мешаванд — на дар код, на дар промпт (боби 10).</li>
+    <li><strong>Хатоҳоро коркард кунед:</strong> хидмати бегона метавонад суст бошад ё кор накунад. Агар SMS нарасид, навбат бояд ба ҳар ҳол сабт шавад.</li>
+    <li><strong>Ҳуҷҷатҳоро санҷед:</strong> агент метавонад параметри API-ро «ихтироъ» кунад. Аз ӯ талаб кунед, ки ба ҳуҷҷати расмӣ истинод диҳад, ва онро худатон кушоед.</li>
+  </ul>
+
+  <h2 id="ch6-auth">Сабти ном ва ворид шудан</h2>
+  <p>Сабти ном (registration) ва ворид шудан (login) — қисмҳое, ки хатояшон аз ҳама гарон аст. Чанд қоидаи ҳатмӣ, ки бояд дар ҳар промпт ё дар <code>CLAUDE.md</code> бошанд:</p>
+  <table>
+    <thead><tr><th style="width:30%">Қоида</th><th>Чаро</th></tr></thead>
+    <tbody>
+      <tr><td>Паролҳо танҳо hash мешаванд</td><td>Hash — табдили якҷониба; ҳатто агар база дуздида шавад, паролҳо ошкор намешаванд. Барои Python: <code>argon2-cffi</code> ё <code>werkzeug.security</code>.</td></tr>
+      <tr><td>Сессия дар cookie-и бехатар</td><td>Байрақҳои <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code>.</td></tr>
+      <tr><td>Ҳифзи CSRF дар формаҳо</td><td>Масалан, Flask-WTF токенро ба ҳар форма худкор илова мекунад.</td></tr>
+      <tr><td>Паёми ягонаи хато</td><td>«Телефон ё парол нодуруст» — то ҳамлагар нафаҳмад, ки кадом рақам сабт шудааст.</td></tr>
+      <tr><td>Маҳдудияти кӯшишҳо</td><td>Масалан, 5 кӯшиш дар 15 дақиқа — ҳифз аз тахмини паролҳо.</td></tr>
+    </tbody>
+  </table>
+<pre><span class="k">from</span> argon2 <span class="k">import</span> PasswordHasher
+ph = PasswordHasher()
+
+stored = ph.hash(<span class="s">"Parol-baroi-misol-2026"</span>)   <span class="c"># дар база танҳо ҳамин сатр</span>
+ph.verify(stored, entered_password)            <span class="c"># хато → VerifyMismatchError</span></pre>
+
+  <h2 id="ch6-admin">Панели маъмурӣ (Admin)</h2>
+  <p>Панели admin — қисми сайт, ки соҳиби сартарошхона дар он хизматрасониҳо, устодон ва навбатҳоро идора мекунад. Хатари асосӣ — <strong>Authorization</strong> (иҷозат): ҳар саҳифа ва ҳар амали admin бояд дар сервер санҷад, ки корбар нақши <code>admin</code> дорад. Пинҳон кардани истинод аз меню ҳифз нест — корбар метавонад URL-ро дастӣ нависад.</p>
+<pre><span class="k">def</span> <span class="f">admin_required</span>(view):
+    <span class="k">@wraps</span>(view)
+    <span class="k">def</span> <span class="f">wrapper</span>(*args, **kwargs):
+        <span class="k">if not</span> current_user.is_authenticated:
+            <span class="k">return</span> redirect(url_for(<span class="s">"auth.login"</span>))
+        <span class="k">if</span> current_user.role != <span class="s">"admin"</span>:
+            abort(<span class="s">403</span>)                          <span class="c"># ворид шудааст, вале иҷозат надорад</span>
+        <span class="k">return</span> view(*args, **kwargs)
+    <span class="k">return</span> wrapper</pre>
+  <p>Инчунин барои admin <strong>журнали амалҳо</strong> (audit log) муфид аст: кӣ, кай ва чӣ тағйир дод. Агар нархи хизматрасонӣ ногаҳон тағйир ёбад, шумо медонед, ки кӣ ин корро кардааст.</p>
+
+  <h2 id="ch6-upload">Боргузории файлҳо ва тасвирҳо</h2>
+  <p>Боргузории файлҳо (масалан, сурати устод ё намунаҳои мӯйсарорӣ) яке аз нуқтаҳои хатарноктарини сайт аст. Ҳамлагар метавонад ба ҷои сурат скрипт фиристад, файли хеле калон барои пур кардани диск ё файл бо номи <code>../../app.py</code> барои навиштан болои коди шумо. Қоидаҳои ҳатмӣ:</p>
+  <ul class="check">
+    <li><strong>Намудро санҷед</strong> — на аз рӯи номи файл, балки аз рӯи мазмун (масалан, бо китобхонаи Pillow тасвирро кушода санҷед). Рӯйхати сафед: <code>jpg</code>, <code>png</code>, <code>webp</code>.</li>
+    <li><strong>Андозаро маҳдуд кунед</strong> — масалан, 5 МБ (дар Flask: <code>MAX_CONTENT_LENGTH</code>).</li>
+    <li><strong>Номи тасодуфӣ диҳед</strong> — <code>uuid4().hex + ".webp"</code>; номи корбарро ҳеҷ гоҳ ҳамчун роҳ истифода набаред.</li>
+    <li><strong>Берун аз папкаи иҷрошаванда нигоҳ доред</strong> — масалан, дар <code>instance/uploads/</code>, на дар ҷое, ки сервер файлҳоро ҳамчун код иҷро карда метавонад.</li>
+    <li><strong>Тасвирро аз нав кор кунед</strong> — андозаро хурд ва ба WebP табдил диҳед; ин метамаълумоти пинҳонро низ тоза мекунад.</li>
+  </ul>
+
+  <h2 id="ch6-browser">Санҷиши сайт дар браузер</h2>
+  <p>Агент метавонад тестҳо нависад ва сар диҳад, аммо чашми шумо дар браузер ҷои онро намегирад. <strong>DevTools</strong> (асбобҳои барномасоз, <code>F12</code> дар Chrome) — дӯсти беҳтарини шумост:</p>
+  <table>
+    <thead><tr><th style="width:24%">Ҷадвалча</th><th>Чӣ санҷидан</th></tr></thead>
+    <tbody>
+      <tr><td>Console</td><td>Хатоҳои JavaScript (сурх). Сайти тайёр набояд хато дошта бошад.</td></tr>
+      <tr><td>Network</td><td>Дархостҳо ва ҷавобҳо: кодҳои 4xx/5xx, файлҳои вазнин, дархостҳои суст.</td></tr>
+      <tr><td>Device Toolbar</td><td>Ҳолати Responsive: 375px, 768px, 1280px; гардиши экран.</td></tr>
+      <tr><td>Application</td><td>Cookie-ҳо: оё сессия байрақҳои <code>HttpOnly</code> ва <code>Secure</code> дорад?</td></tr>
+      <tr><td>Lighthouse</td><td>Баҳои суръат, дастрасӣ (accessibility), SEO ва амалияҳои беҳтарин.</td></tr>
+    </tbody>
+  </table>
+  <p>Агар дар браузер хато бинед, скриншот гиред ва онро бевосита ба Claude Code гузоред (бо кашидан ё <code>Ctrl+V</code>; дар Windows <code>Alt+V</code>). Матни хатои Console-ро пурра нусха кунед. Агент бо тасвир ва матни дақиқ хеле беҳтар кор мекунад, назар ба тавсифи «чизе нодуруст менамояд».</p>
+
+  <h2>Вазъияти амалӣ</h2>
+  <div class="box case">
+    <span class="label">Сурати «бегуноҳ»</span>
+    <p>Дар версияи аввали «Навбат» устодон метавонистанд сурати худро бор кунанд. Агент функсияро тез сохт: файл бо номи аслиаш дар <code>static/uploads/</code> нигоҳ дошта мешуд. Ҳангоми Code Review Рустам савол дод: «Агар касе файл бо номи <code>photo.html</code> бор кунад, чӣ мешавад?» Ҷавоб: файл дар суроғаи сайт кушода мешуд ва метавонист JavaScript-и бегонаро дар домени сартарошхона иҷро кунад.</p>
+    <p>Ислоҳ — як промпти дақиқ: «Танҳо jpg/png/webp, санҷиш бо Pillow, ҳадди аксар 5 МБ, номи тасодуфӣ, табдил ба WebP, нигоҳдорӣ дар <code>instance/uploads/</code> ва нишон додан тавассути route-и алоҳида. Барои ҳар ҳолати рад тест навис». Агент онро дар 10 дақиқа иҷро кард — вале ин саволро бояд инсон медод.</p>
+  </div>
+
+  <h2>Дастури қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Скелетро созед.</b> Git, муҳити Python, Flask, як саҳифа, як тест, <code>CLAUDE.md</code>. Commit.</li>
+    <li><b>Схемаи базаро тасдиқ кунед.</b> Ҷадвалҳо, майдонҳо, робитаҳо, маҳдудиятҳо (<code>UNIQUE</code>, <code>NOT NULL</code>). Migration ва seed бо маълумоти санҷишӣ.</li>
+    <li><b>Мантиқ ва тестҳо.</b> Ҳисоби вақтҳои холӣ, сабти навбат — ҳамчун функсияҳо бо тестҳо, бе интерфейс.</li>
+    <li><b>Routes.</b> Саҳифаҳо ва API бо валидатсия; ҳар route бо тест.</li>
+    <li><b>Дизайн.</b> Design Tokens, reference-ҳо, маҳдудиятҳо — баъд шаблонҳо, саҳифа ба саҳифа.</li>
+    <li><b>Сабти ном ва admin.</b> Hash, сессия, CSRF, нақшҳо; тест барои 401/403.</li>
+    <li><b>Боргузории файлҳо</b> бо ҳамаи санҷишҳо.</li>
+    <li><b>Санҷиш дар браузер.</b> DevTools, телефони воқеӣ, Lighthouse. Хатоҳоро бо скриншот ба агент баргардонед.</li>
+  </ol>
+
+  <h2>Нодуруст ва дуруст</h2>
+  <div class="cols">
+    <div class="card bad"><h4>Нодуруст</h4>
+<pre>Сайти зебо барои сартарошхона
+соз, бо навбатгирӣ ва admin.</pre>
+      <p class="small">Технология, услуб, амният ва тартиб маълум нестанд. Натиҷа — дизайни шаблонӣ ва коде, ки ҳамаи қабатҳо дар як ҷо омехтаанд.</p></div>
+    <div class="card good"><h4>Дуруст</h4>
+<pre>Саҳифаи интихоби вақтро соз
+(Flask + Jinja). Design Tokens
+дар static/css/tokens.css.
+Mobile-first, бе градиентҳо.
+Ҳолатҳо: loading, empty, error.
+Маълумот аз get_free_slots().
+Аввал нақша нишон деҳ.</pre>
+      <p class="small">Як саҳифа, стек, услуб, ҳолатҳо, манбаи маълумот ва нақша пеш аз код.</p></div>
+  </div>
+
+  <h2>Промпт барои нусхабардорӣ</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 6.1 · СКЕЛЕТИ ЛОИҲА</span><span>рӯзи аввал</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior Python Engineer ҳастӣ.
+<b>Вазифа:</b> Скелети лоиҳаи «[ном]»-ро бо Flask соз — бе функсияҳои бизнес.
+<b>Талабот:</b>
+- Сохтор: app/ (create_app, routes/, services/, templates/, static/), tests/, instance/.
+- requirements.txt бо версияҳои собит; танҳо Flask, pytest ва [...].
+- Як саҳифаи "/" ва як тест, ки онро месанҷад.
+- .env.example (танҳо номи тағйирёбандаҳо), .gitignore (.env, instance/, .venv/).
+- CLAUDE.md: стек, сохтор, фармонҳо (сар додан, тестҳо), қоидаҳо.
+<b>Санҷиш:</b> фармонҳои сар додан ва pytest-ро иҷро кун ва натиҷаро нишон деҳ.
+Аввал нақша — баъд аз тасдиқи ман код.</div>
+  </div>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 6.2 · ДИЗАЙНИ ҒАЙРИШАБЛОНӢ</span><span>як саҳифа</span></div>
+    <div class="pb"><b>Нақш:</b> Ту UI/UX дизайнер ва Frontend Engineer ҳастӣ.
+<b>Вазифа:</b> саҳифаи [номи саҳифа]-ро соз ё нав кун.
+<b>Шахсият:</b> [тавсифи бизнес, аудитория, оҳанг].
+<b>Reference-ҳо:</b> [скриншотҳо ё истинодҳо] — аз [ин] типографика, аз [он] фосилаҳо.
+<b>Design Tokens:</b> танҳо аз static/css/tokens.css; ранги нав илова накун.
+<b>Маҳдудиятҳо:</b> бе градиентҳо ва сояҳои калон, бе эмодзи, ҳадди аксар
+2 вазни шрифт, контрасти матн ≥ 4.5:1, тугмаҳо ≥ 44px, mobile-first.
+<b>Мазмун:</b> матнҳо ва нархҳои воқеӣ аз [манбаъ], на матни пуркунанда.
+<b>Ҳолатҳо:</b> loading, empty, error, success.
+<b>Натиҷа:</b> скриншоти 375px ва 1280px ё фармон барои санҷиш.
+Мантиқи бизнес ва routes-ро тағйир надеҳ.</div>
+  </div>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 6.3 · БОРГУЗОРИИ БЕХАТАРИ ТАСВИР</span><span>uploads</span></div>
+    <div class="pb">Функсияи боргузории [сурати устод]-ро соз ё ислоҳ кун.
+<b>Талабот:</b>
+- Танҳо jpg, png, webp; намудро аз рӯи мазмун бо Pillow санҷ, на аз рӯи ном.
+- Ҳадди аксар 5 МБ (MAX_CONTENT_LENGTH).
+- Номи тасодуфӣ (uuid4), табдил ба WebP, андозаи ҳадди аксар 1200px.
+- Нигоҳдорӣ дар instance/uploads/, нишон додан тавассути route-и алоҳида.
+- Танҳо корбари воридшуда бо нақши [admin/master].
+<b>Тестҳо:</b> файли дуруст; файли .html бо номи .jpg; файли 6 МБ;
+корбари бе иҷозат. Натиҷаи pytest-ро нишон деҳ.</div>
+  </div>
+
+  <h2>Хатоҳои маъмули навкорон</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Тамоми сайт дар як промпт.</b> Даҳҳо файли нофаҳмо ва хатоҳои пинҳон. <span class="fix">Қабат ба қабат: скелет → база → мантиқ → routes → дизайн.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Санҷиш танҳо дар Frontend.</b> «Тугма ғайрифаъол аст — пас бехатар аст». <span class="fix">Ҳар санҷиши муҳим дар сервер.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>«Саҳифаи зебо соз».</b> Натиҷа — дизайни шаблонӣ. <span class="fix">Reference-ҳо, tokens, маҳдудиятҳо ва мазмуни воқеӣ.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Пинҳон кардани admin ба ҷои ҳифз.</b> <span class="fix">Санҷиши нақш дар ҳар route-и admin.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Санҷиш танҳо дар компютер.</b> Дар телефон тугмаҳо хурд ва ҷадвалҳо аз экран мебароянд. <span class="fix">Ҳар саҳифа — дар телефони воқеӣ.</span></div></div>
+  </div>
+
+  <h2>Санҷиши дониш</h2>
+  <div class="done">
+    <span class="label">Агар ба ин саволҳо ҷавоб дода тавонед, бобро аз худ кардаед</span>
+    <ul class="check">
+      <li>Тартиби сохтани сайт бо агентро аз скелет то санҷиш номбар кунед.</li>
+      <li>HTML, CSS, JavaScript, PHP ва Python ҳар кадом барои чист ва дар куҷо иҷро мешаванд?</li>
+      <li>Чаро санҷиши муҳим бояд дар Backend бошад, на танҳо дар Frontend?</li>
+      <li>Барои гирифтани дизайни ғайришаблонӣ ба агент чӣ додан лозим аст?</li>
+      <li>Маҳдудияти <code>UNIQUE</code> дар ҷадвали навбатҳо чӣ мушкилро ҳал мекунад?</li>
+      <li>Панҷ қоидаи сабти ном ва ворид шуданро гӯед.</li>
+      <li>Панҷ қоидаи боргузории бехатари файлҳоро номбар кунед.</li>
+      <li>Дар DevTools кадом ҷадвалчаҳоро барои санҷиши сайт истифода мебаред?</li>
+    </ul>
+  </div>
+
+  <h2>Супориши амалӣ</h2>
+  <div class="box task">
+    <span class="label">Супориш</span>
+    <ol>
+      <li>Бо промпти 6.1 скелети лоиҳаи хурдро созед (масалан, «китоби меҳмонон» ё «рӯйхати хизматрасониҳо»).</li>
+      <li>Як ҷадвал ва як саҳифаи рӯйхатро илова кунед; схемаро пеш аз код тасдиқ кунед.</li>
+      <li>Бо промпти 6.2 ду версияи дизайнро муқоиса кунед: яке бо промпти «зебо соз», дигаре бо reference ва tokens.</li>
+      <li>Сайтро дар DevTools дар 375px ва 1280px санҷед ва ҳисоботи Lighthouse гиред.</li>
+      <li>Ду мушкили ёфтшударо бо скриншот ба агент баргардонед ва ислоҳро санҷед.</li>
+    </ol>
+  </div>
+</section>

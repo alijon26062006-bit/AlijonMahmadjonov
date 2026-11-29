@@ -1,1 +1,283 @@
+<section class="chapter">
+  <div class="chead">
+    <div class="num">09</div>
+    <div class="k">Боби 9</div>
+    <h1 id="ch9" data-n="09" data-run="Боби 9 · Git ва GitHub">Git ва GitHub</h1>
+    <p>Назорати версияҳо — тугмаи «бекор кардан»-и шумо барои тамоми лоиҳа. Commit, branch, merge ва pull request, нуқтаҳои барқароркунӣ пеш аз тағйироти калон, бекор кардани тағйироти ноком ва кор бо Claude Code дар Git.</p>
+    <div class="inside"><b>Дар ин боб:</b> Git ва GitHub чист · Сабти версияҳо · Commit, Branch, Merge, Pull Request · Нуқтаҳои барқароркунӣ · Бекор кардани тағйирот · Git diff бо Claude Code · Чаро бе Git кор кардан мумкин нест · Фармонҳои амалӣ</div>
+  </div>
 
+  <h2 id="ch9-what">Git ва GitHub чист</h2>
+  <p><strong>Git</strong> — системаи назорати версияҳо (version control system). Он ҳар тағйироти лоиҳаро ҳамчун «акс»-и пурра нигоҳ медорад, ва шумо метавонед ҳамеша бинед, ки <em>кӣ</em>, <em>кай</em>, <em>чӣ</em> ва <em>чаро</em> тағйир дод, ва ба ҳар ҳолати қаблӣ баргардед. Git дар компютери шумо кор мекунад ва ба интернет ниёз надорад.</p>
+  <p><strong>GitHub</strong> — хидмати онлайн, ки репозиторийҳои (repository — анбори лоиҳа бо тамоми таърихи он) Git-ро дар интернет нигоҳ медорад ва барои ҳамкорӣ имкон медиҳад: Pull Request, баррасии код (Code Review), вазифаҳо (Issues) ва санҷиши худкор (CI — GitHub Actions). Git — асбоб аст; GitHub — ҷое, ки нусхаи лоиҳа дар он ҷо нигоҳ дошта мешавад ва даста дар атрофи он кор мекунад. Хидматҳои монанд низ ҳастанд (GitLab, Bitbucket), вале принсипҳо якхелаанд.</p>
+  <div class="box info">
+    <span class="label">Ташбеҳ</span>
+    <p>Git — мисли бозии компютерӣ бо «нуқтаҳои сабт» (save points). Пеш аз ҷанги душвор шумо бозиро сабт мекунед; агар бохтед — аз ҳамон нуқта бармегардед, на аз ибтидо. Commit — ҳамин нуқтаи сабт аст. Branch — бозии мувозӣ, ки дар он шумо роҳи дигарро меозмоед, бе он ки бозии асосиро вайрон кунед.</p>
+  </div>
+
+  <h2 id="ch9-versions">Чӣ гуна версияҳои лоиҳа сабт мешаванд</h2>
+  <p>Дар Git файлҳо аз се «минтақа» мегузаранд. Фаҳмидани ин се минтақа 80% нофаҳмиҳои навкоронро бартараф мекунад:</p>
+  <div class="diagram">
+    <div class="dcap">Се минтақаи Git</div>
+    <div class="flow">
+      <div class="node">Working directory<small>файлҳое, ки шумо ва агент тағйир медиҳед</small></div><div class="arrow t">git add</div>
+      <div class="node sky">Staging area<small>тағйироте, ки ба commit-и навбатӣ мераванд</small></div><div class="arrow t">git commit</div>
+      <div class="node pri">Repository<small>таърихи commit-ҳо (.git)</small></div><div class="arrow t">git push</div>
+      <div class="node dark">GitHub<small>нусхаи дурдаст (remote)</small></div>
+    </div>
+  </div>
+<pre class="long"><span class="c"># Оғози лоиҳа (як бор)</span>
+git init                                  <span class="c"># папкаро ба репозиторий табдил медиҳад</span>
+git add .                                 <span class="c"># ҳамаи файлҳоро ба staging илова мекунад</span>
+git commit -m <span class="s">"chore: оғози лоиҳаи Навбат"</span>  <span class="c"># нуқтаи аввалини сабт</span>
+
+<span class="c"># Кори ҳаррӯза</span>
+git status                                <span class="c"># чӣ тағйир ёфт? чӣ дар staging аст?</span>
+git diff                                  <span class="c"># тағйироти ҳанӯз ба staging наомада</span>
+git add routes.py templates/book.html     <span class="c"># танҳо файлҳои лозимӣ</span>
+git commit -m <span class="s">"feat(booking): формаи интихоби слот"</span>
+git log --oneline -10                     <span class="c"># 10 commit-и охирин</span></pre>
+
+  <h3>Commit-и хуб чӣ гуна аст</h3>
+  <p><strong>Commit</strong> бояд <strong>як</strong> тағйироти мантиқиро дар бар гирад ва паёми он бигӯяд <em>чӣ</em> ва <em>чаро</em>. Стандарти паҳнгашта — <strong>Conventional Commits</strong>: пешванде, ки намуди тағйиротро нишон медиҳад.</p>
+  <table>
+    <thead><tr><th style="width:18%">Пешванд</th><th>Маъно</th><th style="width:44%">Намуна</th></tr></thead>
+    <tbody>
+      <tr><td><code>feat:</code></td><td>Функсияи нав</td><td><code>feat(booking): огоҳӣ ба Telegram ҳангоми сабт</code></td></tr>
+      <tr><td><code>fix:</code></td><td>Ислоҳи хато</td><td><code>fix(slots): шанбе ҳамчун рӯзи истироҳат</code></td></tr>
+      <tr><td><code>refactor:</code></td><td>Беҳтар кардани сохтор бе тағйири рафтор</td><td><code>refactor(db): пайваст дар як функсия</code></td></tr>
+      <tr><td><code>test:</code></td><td>Тестҳо</td><td><code>test(booking): тести double booking</code></td></tr>
+      <tr><td><code>docs:</code></td><td>Ҳуҷҷатҳо</td><td><code>docs: дастури насб дар README</code></td></tr>
+      <tr><td><code>style:</code> / <code>chore:</code></td><td>Формат; корҳои хизматрасонӣ</td><td><code>chore: навсозии requirements.txt</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="ch9-branch">Commit, Branch, Merge ва Pull Request</h2>
+  <p><strong>Branch</strong> (шоха) — хати мустақили рушд. Шохаи асосӣ (одатан <code>main</code>) бояд ҳамеша дар ҳолати корӣ бошад. Ҳар функсия ё ислоҳ дар шохаи алоҳида сохта мешавад. <strong>Merge</strong> (муттаҳидсозӣ) — ҳамроҳ кардани тағйироти як шоха ба шохаи дигар. <strong>Pull Request</strong> (PR) — дархост дар GitHub барои merge, ки дар он тағйиротро дидан, муҳокима кардан ва бо CI санҷидан мумкин аст.</p>
+  <div class="diagram">
+    <div class="dcap">Ҷараёни кор бо шохаҳо</div>
+    <div class="flow">
+      <div class="node dark">main<small>ҳамеша коркунанда</small></div><div class="arrow">→</div>
+      <div class="node sky">feat/telegram-notify<small>шохаи нав: git switch -c</small></div><div class="arrow">→</div>
+      <div class="node pri">3–5 commit<small>қадамҳои хурд</small></div><div class="arrow">→</div>
+      <div class="node warn">Pull Request<small>diff, review, CI</small></div><div class="arrow">→</div>
+      <div class="node dark">merge ба main<small>шоха нест карда мешавад</small></div>
+    </div>
+  </div>
+<pre class="long"><span class="c"># 1. Шохаи нав аз main-и навтарин</span>
+git switch main
+git pull                                   <span class="c"># тағйироти дигаронро аз GitHub гирифтан</span>
+git switch -c <span class="s">feat/telegram-notify</span>          <span class="c"># сохтан ва гузаштан ба шохаи нав</span>
+
+<span class="c"># 2. Кор бо агент, санҷиш, commit-ҳои хурд</span>
+pytest -q && git add -A && git commit -m <span class="s">"feat(notify): огоҳӣ ба Telegram"</span>
+
+<span class="c"># 3. Фиристодан ба GitHub</span>
+git push -u origin <span class="s">feat/telegram-notify</span>
+
+<span class="c"># 4. Pull Request: дар сайти GitHub ё бо GitHub CLI (gh)</span>
+gh pr create --title <span class="s">"Огоҳӣ ба Telegram"</span> --body <span class="s">"Чӣ ва чаро; чӣ гуна санҷидан"</span></pre>
+  <div class="box tip">
+    <span class="label">Claude Code ва Git</span>
+    <p>Claude Code метавонад бо дархости шумо бо забони одӣ шоха созад, commit кунад ва бо <code>gh pr create</code> Pull Request кушояд (агар GitHub CLI насб ва ворид шуда бошад). Масалан: «Тағйиротро бо паёми мувофиқи Conventional Commits commit кун». Аммо қарор, ки <em>кай</em> commit кардан ва <em>чӣ</em> ба <code>main</code> рафтан, бояд аз они шумо бошад. Фармони <code>/install-github-app</code> Claude GitHub App ва танзими GitHub Actions-ро барои кор бо PR-ҳо насб мекунад.</p>
+  </div>
+  <p>Агар ду шоха як сатрро ба таври гуногун тағйир дода бошанд, ҳангоми merge <strong>conflict</strong> (зиддият) пайдо мешавад. Git ҷойи зиддиятро бо аломатҳои <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code>, <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> қайд мекунад. Аз агент хоҳиш кардан мумкин аст, ки зиддиятро шарҳ диҳад ва ҳалли пешниҳодӣ нишон диҳад — вале натиҷаро ҳатман худатон бинед ва тестҳоро сар диҳед.</p>
+
+  <h2 id="ch9-restore">Нуқтаҳои барқароркунӣ пеш аз тағйироти калон</h2>
+  <p>Пеш аз ҳар тағйироти ҷиддӣ — refactoring, навсозии китобхонаҳо, migration-и база, тағйири дизайн — нуқтаи барқароркунӣ созед. Ин ба шумо озодӣ медиҳад: шумо метавонед ба агент кори калонро бовар кунед, зеро медонед, ки дар як сония бармегардед.</p>
+  <table>
+    <thead><tr><th style="width:24%">Усул</th><th style="width:36%">Фармон</th><th>Кай истифода бурдан</th></tr></thead>
+    <tbody>
+      <tr><td>Commit</td><td><code>git commit -m "..."</code></td><td>Ҳамеша пеш аз вазифаи нав: ҳолати ҷорӣ сабт шавад</td></tr>
+      <tr><td>Branch</td><td><code>git switch -c try/new-design</code></td><td>Таҷриба: агар нашуд, шохаро партофтан мумкин аст</td></tr>
+      <tr><td>Tag</td><td><code>git tag v1.0-before-migration</code></td><td>Нуқтаи муҳим бо номи доимӣ (версия, пеш аз нашр)</td></tr>
+      <tr><td>Stash</td><td><code>git stash</code> / <code>git stash pop</code></td><td>Тағйироти нотамомро муваққатан канор гузоштан</td></tr>
+      <tr><td>Нусхаи база</td><td><code>cp navbat.db backups/navbat-2026-12-01.db</code></td><td>Пеш аз migration: Git маълумоти базаро нигоҳ намедорад</td></tr>
+    </tbody>
+  </table>
+  <div class="box warn">
+    <span class="label">Диққат: /rewind ҷои Git-ро намегирад</span>
+    <p>Claude Code нуқтаҳои назоратӣ (checkpoints) дорад: фармони <code>/rewind</code> ё ду бор <code>Esc</code> (дар сатри холӣ) имкон медиҳад, ки код ва/ё сӯҳбатро ба ҳолати қаблӣ баргардонед. Ин хеле қулай аст, аммо <strong>маҳдудиятҳо</strong> дорад: тағйироте, ки тавассути фармонҳои Bash (масалан, <code>rm</code>, <code>mv</code>, migration-и база) ба вуҷуд омадаанд, пайгирӣ намешаванд; танҳо файлҳое, ки бо асбобҳои таҳрири худи Claude тағйир ёфтаанд, барқарор мешаванд. Ҳуҷҷатҳои расмӣ ба таври возеҳ мегӯянд: checkpoints ивазкунандаи назорати версияҳо нестанд.</p>
+  </div>
+
+  <h2 id="ch9-undo">Бекор кардани тағйироти ноком</h2>
+  <p>Ҳар ҳолат фармони худро дорад. Интихоби нодуруст метавонад кори ҳақиқиро нест кунад — бинобар ин ҷадвали зеринро бодиққат омӯзед.</p>
+  <table class="long">
+    <thead><tr><th style="width:30%">Ҳолат</th><th style="width:32%">Фармон</th><th>Чӣ мешавад</th></tr></thead>
+    <tbody>
+      <tr><td>Агент файлро вайрон кард, ҳанӯз commit нашудааст</td><td><code>git restore routes.py</code></td><td>Файл ба ҳолати commit-и охирин бармегардад</td></tr>
+      <tr><td>Ҳамаи тағйироти commit-нашударо партофтан</td><td><code>git restore .</code></td><td>Ҳамаи файлҳои пайгиришаванда бармегарданд. <span class="pill bad">Бебозгашт</span></td></tr>
+      <tr><td>Файлҳои нави пайгиринашавандаро дидан</td><td><code>git clean -n</code></td><td>Танҳо <em>нишон медиҳад</em>, ки чӣ нест мешуд</td></tr>
+      <tr><td>Commit-и хато аллакай дар GitHub аст</td><td><code>git revert &lt;hash&gt;</code></td><td>Commit-и нав месозад, ки тағйиротро бекор мекунад. Таърих ҳифз мешавад. <span class="pill ok">Бехатар</span></td></tr>
+      <tr><td>Commit-и охиринро бекор кардан, тағйиротро нигоҳ доштан</td><td><code>git reset --soft HEAD~1</code></td><td>Commit нест мешавад, файлҳо дар staging мемонанд</td></tr>
+      <tr><td>Ба commit-и қаблӣ баргаштан ва ҳама чизи баъдиро партофтан</td><td><code>git reset --hard &lt;hash&gt;</code></td><td>Тағйироти commit-нашуда <strong>бебозгашт</strong> нест мешаванд. <span class="pill bad">Хатарнок</span></td></tr>
+      <tr><td>«Ман чизеро гум кардам!»</td><td><code>git reflog</code></td><td>Таърихи ҳамаи ҳаракатҳои HEAD — commit-ҳои «гумшуда»-ро ёфтан мумкин аст</td></tr>
+    </tbody>
+  </table>
+<pre><span class="c"># Наҷот бо reflog: баъд аз reset --hard-и хато</span>
+git reflog                       <span class="c"># a1b2c3d HEAD@{1}: commit: feat(booking): ...</span>
+git switch -c rescue a1b2c3d     <span class="c"># шохаи нав аз commit-и «гумшуда»</span></pre>
+  <div class="box danger">
+    <span class="label">Хатар: фармонҳое, ки бе тасдиқи шумо иҷро нашаванд</span>
+    <p><code>git reset --hard</code>, <code>git clean -fd</code>, <code>git push --force</code> (махсусан ба <code>main</code>) ва <code>git branch -D</code> метавонанд кори воқеиро бебозгашт нест кунанд. Ба агент иҷозат надиҳед, ки онҳоро худсарона иҷро кунад. Дар <code>.claude/settings.json</code> метавонед қоидаи манъ гузоред — қоидаи <code>deny</code> дар ҳама ҳолатҳо бартарӣ дорад (боби 10):</p>
+<pre style="margin-bottom:0">{ <span class="s">"permissions"</span>: { <span class="s">"deny"</span>: [ <span class="s">"Bash(git push --force *)"</span>, <span class="s">"Bash(git reset --hard *)"</span> ] } }</pre>
+  </div>
+
+  <h2 id="ch9-diff">Аз Claude Code хоҳиш кардани санҷиши Git diff</h2>
+  <p><strong>Diff</strong> — фарқи байни ду ҳолати файлҳо: сатрҳои ҳазфшуда (бо <code>-</code>) ва иловашуда (бо <code>+</code>). Хондани diff — муҳимтарин малакаи назорат аст. Аммо агар тағйирот калон бошад, агент метавонад ба шумо кӯмак кунад: diff-ро шарҳ диҳад, тағйироти нолозимро ёбад ва хатарҳоро нишон диҳад. Беҳтарин натиҷа дар <strong>сессияи нав</strong> (баъд аз <code>/clear</code>) ба даст меояд: агенте, ки кодро навиштааст, хатоҳои худро камтар мебинад.</p>
+<pre><span class="c"># Фармонҳо барои дидани тағйирот</span>
+git diff                     <span class="c"># тағйироти commit-нашуда</span>
+git diff --stat              <span class="c"># танҳо рӯйхати файлҳо ва миқдори сатрҳо</span>
+git diff main...HEAD         <span class="c"># ҳамаи тағйироти шохаи ҷорӣ нисбат ба main</span>
+git show &lt;hash&gt;              <span class="c"># як commit-и мушаххас</span></pre>
+  <p>Дар Claude Code фармони <code>/diff</code> низ ҳаст, ва <code>/review</code> (ҳамон <code>/code-review</code>) тағйиротро баррасӣ мекунад; <code>/security-review</code> тағйироти шохаро аз ҷиҳати амният месанҷад. Аммо промпти дақиқ бо меъёрҳои шумо аксар вақт натиҷаи беҳтар медиҳад.</p>
+
+  <h2 id="ch9-why">Чаро бе назорати версияҳо кор кардан мумкин нест</h2>
+  <p>Бе AI барномасоз дар як соат чанд сатр тағйир медиҳад ва ҳар тағйирро дар хотир дорад. Агент дар як дақиқа метавонад 15 файлро тағйир диҳад. Бе Git шумо на медонед, ки чӣ тағйир ёфт, на метавонед ба ҳолати кордори дирӯза баргардед, на метавонед ду тағйироти мустақилро аз ҳам ҷудо кунед. Се сабаби асосӣ:</p>
+  <ol>
+    <li><strong>Бехатарӣ.</strong> Ҳар хатои агент — як <code>git restore</code> аз наҷот. Бе Git — соатҳо кор барои барқарор кардан аз хотир.</li>
+    <li><strong>Назорат.</strong> <code>git diff</code> ягона роҳи боэътимоди дидани он чизест, ки агент воқеан кард — на он чи ки ӯ гуфт.</li>
+    <li><strong>Ҳамкорӣ ва таърих.</strong> Шумо (ва ҳамкорони шумо) пас аз шаш моҳ мефаҳмед, ки чаро ин сатр ин хел навишта шудааст.</li>
+  </ol>
+
+  <h3>.gitignore: чӣ ба Git намеравад</h3>
+  <p>Файли <code>.gitignore</code> ба Git мегӯяд, ки кадом файлҳоро пайгирӣ накунад. Аввалин қоида: <strong>сирҳо ҳеҷ гоҳ ба Git намераванд</strong>. Сир, ки як бор ба GitHub фиристода шуд, ҳатто баъд аз нест кардан дар таърих мемонад — онро бояд иваз кард (боби 10).</p>
+<pre><span class="c"># .gitignore барои лоиҳаи «Навбат» (Python/Flask)</span>
+.env
+*.db
+*.sqlite3
+.venv/
+__pycache__/
+instance/
+uploads/
+backups/
+.DS_Store
+CLAUDE.local.md          <span class="c"># қайдҳои шахсии шумо барои Claude</span></pre>
+
+  <h2 id="ch9-commands">Фармонҳои амалӣ бо шарҳ</h2>
+  <table class="long">
+    <thead><tr><th style="width:38%">Фармон</th><th>Шарҳ</th></tr></thead>
+    <tbody>
+      <tr><td><code>git clone &lt;url&gt;</code></td><td>Нусха гирифтани репозиторий аз GitHub ба компютер</td></tr>
+      <tr><td><code>git status</code></td><td>Ҳолати ҷорӣ: файлҳои тағйирёфта, staging, шохаи ҷорӣ</td></tr>
+      <tr><td><code>git add &lt;файл&gt;</code> / <code>git add -A</code></td><td>Илова кардан ба staging (як файл / ҳама)</td></tr>
+      <tr><td><code>git commit -m "..."</code></td><td>Сабти нуқтаи нав бо паём</td></tr>
+      <tr><td><code>git log --oneline --graph</code></td><td>Таърихи commit-ҳо бо нақшаи шохаҳо</td></tr>
+      <tr><td><code>git switch &lt;шоха&gt;</code> / <code>-c</code></td><td>Гузаштан ба шоха / сохтани шохаи нав</td></tr>
+      <tr><td><code>git branch</code></td><td>Рӯйхати шохаҳо</td></tr>
+      <tr><td><code>git merge &lt;шоха&gt;</code></td><td>Ҳамроҳ кардани шоха ба шохаи ҷорӣ</td></tr>
+      <tr><td><code>git pull</code> / <code>git push</code></td><td>Гирифтан аз GitHub / фиристодан ба GitHub</td></tr>
+      <tr><td><code>git diff</code> / <code>--stat</code></td><td>Дидани тағйирот</td></tr>
+      <tr><td><code>git restore &lt;файл&gt;</code></td><td>Бекор кардани тағйироти commit-нашуда</td></tr>
+      <tr><td><code>git revert &lt;hash&gt;</code></td><td>Бекор кардани commit бо commit-и нав (бехатар)</td></tr>
+      <tr><td><code>git stash</code> / <code>pop</code></td><td>Канор гузоштан / баргардонидани тағйироти нотамом</td></tr>
+      <tr><td><code>git tag v1.0</code></td><td>Номи доимӣ барои commit</td></tr>
+      <tr><td><code>git reflog</code></td><td>Таърихи ҳамаи амалҳо — шабакаи бехатарӣ</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Вазъияти амалӣ</h2>
+  <div class="box case">
+    <span class="label">Refactoring-и «хурд», ки се рӯзро гирифт</span>
+    <p>Зарина ба агент гуфт: «Коди лоиҳаро тоза ва беҳтар кун». Агент 23 файлро тағйир дод: номҳоро иваз кард, функсияҳоро ҷудо кард, сохтори папкаҳоро нав кард. Сайт кушода шуд, вале сабти навбат кор намекард. Лоиҳа дар Git набуд. Зарина намедонист, ки кадоме аз 23 тағйирот сабаб аст, ва нусхаи кории дирӯза надошт. Барқарор кардан се рӯз вақт гирифт.</p>
+    <p>Пас аз ин ҳодиса Зарина қоида гузошт: пеш аз ҳар вазифа — <code>git status</code> тоза ва commit; ҳар refactoring — дар шохаи алоҳида; ҳар қадам — commit-и худ. Вақте ки бори дигар агент чизеро вайрон кард, вай бо <code>git diff</code> дар ду дақиқа тағйироти мушкилро ёфт ва бо <code>git restore</code> онро бекор кард.</p>
+  </div>
+
+  <h2>Дастури қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Git-ро насб ва танзим кунед.</b> <code>git config --global user.name "Номи шумо"</code> ва <code>user.email</code>. Санҷиш: <code>git --version</code>.</li>
+    <li><b>Репозиторий созед</b> (<code>git init</code>) ва пеш аз commit-и аввал <code>.gitignore</code> нависед.</li>
+    <li><b>Commit-и аввал</b> ва репозиторий дар GitHub; <code>git push -u origin main</code>.</li>
+    <li><b>Пеш аз ҳар вазифа бо агент:</b> <code>git status</code> бояд тоза бошад; шохаи нав созед.</li>
+    <li><b>Баъд аз ҳар қадами муваффақ:</b> тестҳо → <code>git diff</code> → commit бо паёми Conventional Commits.</li>
+    <li><b>Агар агент чизеро вайрон кард:</b> <code>git restore</code> барои файлҳо ё <code>git revert</code> барои commit-ҳо.</li>
+    <li><b>Пеш аз merge:</b> diff-и тамоми шохаро (<code>git diff main...HEAD</code>) бо агент дар сессияи нав баррасӣ кунед.</li>
+    <li><b>Pull Request</b> кушоед, CI-ро интизор шавед, баъд merge кунед ва шохаро нест кунед.</li>
+  </ol>
+
+  <h2>Нодуруст ва дуруст</h2>
+  <div class="cols">
+    <div class="card bad"><h4>Нодуруст</h4>
+<pre>Ҳамаи тағйиротро commit ва ба
+main push кун. Агар хато бошад,
+push --force кун.</pre>
+      <p class="small">Бе санҷиш, бе diff, бевосита ба <code>main</code> ва бо иҷозат барои аз нав навиштани таърих. Як хато — ва кори ҳамкорон нест мешавад.</p></div>
+    <div class="card good"><h4>Дуруст</h4>
+<pre>git diff-ро бин ва рӯйхати файлҳоро
+бо як ҷумла барои ҳар кадом нишон деҳ.
+Агар ҳамааш ба вазифа марбут бошад,
+pytest-ро сар деҳ ва дар шохаи
+feat/slots commit кун. Push накун —
+ман худам месанҷам.</pre>
+      <p class="small">Назорат, шохаи алоҳида, далели тестҳо ва қарори push бо шумо.</p></div>
+  </div>
+
+  <h2>Промпт барои нусхабардорӣ</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 9.1 · БАРРАСИИ DIFF</span><span>пеш аз commit</span></div>
+    <div class="pb"><b>Нақш:</b> Ту reviewer-и бодиққат ҳастӣ.
+<b>Вазифа:</b> git status ва git diff-ро иҷро кун ва тағйироти commit-нашударо
+баррасӣ кун. Вазифаи ман буд: [тавсифи вазифа].
+<b>Ҳисобот:</b>
+1. Рӯйхати файлҳои тағйирёфта ва як ҷумла барои ҳар кадом.
+2. Тағйироте, ки ба вазифа алоқа надоранд (агар бошанд).
+3. Хатарҳо: хатоҳои эҳтимолӣ, амният, тестҳои тағйирёфта ё нестшуда.
+4. Агар ҳама чиз дуруст бошад — паёми commit мувофиқи Conventional Commits
+   пешниҳод кун.
+<b>Маҳдудият:</b> ҳеҷ файлро тағйир надеҳ ва commit накун.</div>
+  </div>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 9.2 · НУҚТАИ БАРҚАРОРКУНӢ</span><span>пеш аз тағйироти калон</span></div>
+    <div class="pb">Пеш аз оғози [refactoring / migration / навсозӣ] нуқтаи барқароркунӣ соз:
+1. git status-ро нишон деҳ. Агар тағйироти commit-нашуда бошанд, рӯйхати
+   онҳоро нишон деҳ ва бипурс, ки бо онҳо чӣ кунем.
+2. Шохаи нав соз: [refactor/db-layer].
+3. Агар база тағйир ёбад: нусхаи [navbat.db]-ро ба backups/ бо сана гузор.
+4. Ба ман бигӯ, ки чӣ гуна ба ҳолати ҷорӣ баргардем (фармонҳои дақиқ).
+Танҳо баъд аз ин кори асосиро оғоз мекунем.</div>
+  </div>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 9.3 · PULL REQUEST</span><span>бо gh</span></div>
+    <div class="pb">Тамоми тағйироти шохаи ҷориро нисбат ба main баррасӣ кун
+(git diff main...HEAD ва git log main..HEAD). Агар ҳама тестҳо гузаранд
+(pytest -q — натиҷаро нишон деҳ), шохаро push кун ва бо gh pr create
+Pull Request кушо. Тавсифи PR: чӣ тағйир ёфт ва чаро; чӣ гуна санҷидан;
+хатарҳо. Ба main мустақиман push накун ва --force истифода набар.</div>
+  </div>
+
+  <h2>Хатоҳои маъмули навкорон</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Кор бе Git.</b> «Лоиҳа хурд аст, лозим нест». <span class="fix">Ҳатто лоиҳаи як-файла — <code>git init</code> аз рӯзи аввал.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Як commit-и бузург дар охири рӯз.</b> 40 файл, паёми «update». <span class="fix">Commit баъд аз ҳар қадами санҷидашуда.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Кор мустақиман дар <code>main</code>.</b> <span class="fix">Ҳар функсия — шохаи алоҳида; <code>main</code> ҳамеша коркунанда.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b><code>.env</code> дар GitHub.</b> Калидҳо ифшо шуданд. <span class="fix"><code>.gitignore</code> пеш аз commit-и аввал; агар сир ифшо шуд — фавран иваз кунед.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b><code>reset --hard</code> бе фаҳмидан.</b> Кори нотамом нест шуд. <span class="fix">Аввал <code>git stash</code> ё commit; барои наҷот — <code>git reflog</code>.</span></div></div>
+    <div class="m"><div class="x">6</div><div><b>Бовар ба <code>/rewind</code> ҳамчун backup.</b> Тағйироти фармонҳои Bash барнамегарданд. <span class="fix">Git — асоси бехатарӣ; checkpoints — танҳо қулайӣ.</span></div></div>
+  </div>
+
+  <h2>Санҷиши дониш</h2>
+  <div class="done">
+    <span class="label">Агар ба ин саволҳо ҷавоб дода тавонед, бобро аз худ кардаед</span>
+    <ul class="check">
+      <li>Фарқи Git ва GitHub чист?</li>
+      <li>Се минтақаи Git-ро номбар кунед ва фармонеро, ки файлро аз як минтақа ба дигаре мегузаронад.</li>
+      <li>Commit-и хуб чӣ гуна аст? Панҷ пешванди Conventional Commits-ро гӯед.</li>
+      <li>Branch, merge ва Pull Request чӣ гуна бо ҳам алоқаманданд?</li>
+      <li>Фарқи <code>git revert</code> ва <code>git reset --hard</code> чист? Кадомаш барои commit-и дар GitHub буда бехатар аст?</li>
+      <li>Чаро <code>/rewind</code> ивазкунандаи Git нест?</li>
+      <li>Агар сир ба GitHub рафта бошад, чӣ бояд кард?</li>
+    </ul>
+  </div>
+
+  <h2>Супориши амалӣ</h2>
+  <div class="box task">
+    <span class="label">Супориш</span>
+    <ol>
+      <li>Папкаи нав созед, <code>git init</code> кунед, <code>.gitignore</code> нависед ва commit-и аввалро кунед.</li>
+      <li>Шохаи <code>feat/hello</code> созед ва аз Claude Code хоҳиш кунед, ки файли <code>app.py</code>-и одии Flask созад. Бо промпти 9.1 diff-ро баррасӣ ва commit кунед.</li>
+      <li>Қасдан дар файл чизеро вайрон кунед ва бо <code>git restore</code> баргардонед.</li>
+      <li>Commit-и «хато» кунед ва онро бо <code>git revert</code> бекор кунед. <code>git log --oneline</code>-ро бинед: чӣ тағйир ёфт?</li>
+      <li>Шохаро ба <code>main</code> merge кунед. Агар GitHub дошта бошед — репозиторий созед, push кунед ва PR кушоед.</li>
+    </ol>
+  </div>
+</section>
