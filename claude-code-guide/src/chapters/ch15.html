@@ -1,1 +1,387 @@
+<section class="chapter">
+  <div class="chead">
+    <div class="num">15</div>
+    <div class="k">Боби 15</div>
+    <h1 id="ch15" data-n="15" data-run="Боби 15 · Лоиҳаи амалӣ аз аввал то охир">Лоиҳаи амалӣ аз аввал то охир</h1>
+    <p>Ҳамаи он чиро, ки дар бобҳои қаблӣ омӯхтем, дар як лоиҳаи воқеӣ ҷамъ мекунем: барномаи вебии «Навбат» барои сабти онлайн ба сартарошхона — аз ғоя то сервери кории бо HTTPS, бо 15 қадам ва 15 промпти тайёр.</p>
+    <div class="inside"><b>Дар ин боб:</b> Ғоя · Талабот · Нақша · Технологияҳо · Архитектура · Интерфейс · Frontend · Backend · Базаи маълумот · Авторизатсия · Тестҳо · Debugging · Амният · Deployment · Санҷиши ниҳоӣ</div>
+  </div>
 
+  <p class="lead">Дар ин боб мо як барномаи хурд, вале пурраро месозем. Хурд — то ки онро дар чанд рӯз ба охир расонидан мумкин бошад. Пурра — то ки ҳамаи қисмҳои маҳсулоти воқеӣ дар он бошанд: корбарон ва нақшҳо, база ва транзаксияҳо, формаҳо ва ҳифзи онҳо, тестҳо, амният, сервер ва нусхаи эҳтиётӣ.</p>
+
+  <p>Лоиҳа <strong>«Навбат»</strong> ном дорад. Мизоҷ (клиент) хизматро интихоб мекунад (масалан, «Мӯйгирии мардона»), устоеро интихоб мекунад ва вақти холиро дар ҷадвал мебинад, баъд бо як тугма навбат мегирад. Маъмур (admin) хизматҳо, устоҳо, соатҳои корӣ ва ҳамаи навбатҳоро идора мекунад. Ин вазифа содда ба назар мерасад, вале дар дохили он мушкилоти ҷиддӣ пинҳон аст: ду мизоҷ набояд як вақтро гиранд, вақт бояд бо минтақаи соатии Душанбе дуруст нишон дода шавад, мизоҷ набояд навбати каси дигарро бекор кунад. Маҳз ҳамин мушкилот лоиҳаро барои омӯзиш арзишманд мекунанд.</p>
+
+  <div class="diagram">
+    <div class="dcap">15 қадами лоиҳа: аз ғоя то нашр</div>
+    <div class="flow">
+      <div class="node dark">1. Ғоя</div><div class="arrow">→</div>
+      <div class="node dark">2. Талабот</div><div class="arrow">→</div>
+      <div class="node dark">3. Нақша</div><div class="arrow">→</div>
+      <div class="node dark">4. Технологияҳо</div><div class="arrow">→</div>
+      <div class="node dark">5. Архитектура</div>
+    </div>
+    <div class="down">↓</div>
+    <div class="flow">
+      <div class="node pri">6. Интерфейс</div><div class="arrow">→</div>
+      <div class="node pri">7. Frontend</div><div class="arrow">→</div>
+      <div class="node pri">8. Backend</div><div class="arrow">→</div>
+      <div class="node pri">9. База</div><div class="arrow">→</div>
+      <div class="node pri">10. Авторизатсия</div>
+    </div>
+    <div class="down">↓</div>
+    <div class="flow">
+      <div class="node sky">11. Тестҳо</div><div class="arrow">→</div>
+      <div class="node sky">12. Debugging</div><div class="arrow">→</div>
+      <div class="node sky">13. Амният</div><div class="arrow">→</div>
+      <div class="node warn">14. Deployment</div><div class="arrow">→</div>
+      <div class="node warn">15. Санҷиши ниҳоӣ</div>
+    </div>
+  </div>
+
+  <p>Қадамҳои 1–5 <strong>фикр ва ҳуҷҷат</strong> мебошанд: дар онҳо қариб код навишта намешавад, вале ҳамаи қарорҳои асосӣ қабул мешаванд. Қадамҳои 6–10 — <strong>сохтан</strong>. Қадамҳои 11–15 — <strong>исбот кардани сифат</strong> ва нашр. Ба ҳар қадам як промпти тайёр ҳамроҳ аст. Промптҳоро бо тартиб истифода баред, байни қадамҳо <code>/clear</code> кунед ва баъд аз ҳар қадами муваффақ commit созед.</p>
+
+  <h3>Технологияҳои лоиҳа</h3>
+  <table>
+    <thead><tr><th style="width:24%">Қабат</th><th style="width:34%">Интихоб</th><th>Сабаб</th></tr></thead>
+    <tbody>
+      <tr><td>Забон</td><td>Python 3.12</td><td>Хонданӣ, барои навкорон қулай, AI онро хеле хуб медонад.</td></tr>
+      <tr><td>Framework</td><td>Flask</td><td>Хурд ва фаҳмо: ҳар қисмро худатон мебинед, «ҷодуи пинҳон» кам аст.</td></tr>
+      <tr><td>Базаи маълумот</td><td>SQLite (модули <code>sqlite3</code>)</td><td>Як файл, сервери алоҳида лозим нест; барои як сартарошхона кофист.</td></tr>
+      <tr><td>Саҳифаҳо</td><td>Jinja + HTML/CSS + JavaScript-и одӣ</td><td>Бе build ва бе framework-и Frontend; саҳифаҳо дар сервер сохта мешаванд.</td></tr>
+      <tr><td>Амният</td><td>Flask-WTF (CSRF), argon2-cffi</td><td>Ҳифзи формаҳо аз CSRF ва hash-и бехатари паролҳо.</td></tr>
+      <tr><td>Тестҳо</td><td>pytest + Playwright</td><td>Unit, integration ва E2E дар як муҳит.</td></tr>
+      <tr><td>Нашр</td><td>VPS-и Linux: gunicorn + Caddy + systemd</td><td>Caddy сертификати HTTPS-ро худкор мегирад ва нав мекунад.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Сохтори ниҳоии файлҳо</h3>
+  <p>Ин ҷадвал нишон медиҳад, ки лоиҳа дар охир чӣ гуна менамояд. Онро ҳоло ҳифз кардан лозим нест — дар қадами 5 мо ин сохторро бо ёрии агент месозем ва дар <code>CLAUDE.md</code> сабт мекунем.</p>
+  <table class="long">
+    <thead><tr><th style="width:38%">Роҳ</th><th>Вазифа</th></tr></thead>
+    <tbody>
+      <tr><td><code>navbat/__init__.py</code></td><td>Функсияи <code>create_app()</code>: танзимот, blueprint-ҳо, CSRF</td></tr>
+      <tr><td><code>navbat/db.py</code></td><td>Пайвасти SQLite, фармони <code>init-db</code></td></tr>
+      <tr><td><code>navbat/schema.sql</code></td><td>Ҷадвалҳо, индексҳо ва маҳдудиятҳо</td></tr>
+      <tr><td><code>navbat/auth.py</code></td><td>Сабти ном, ворид шудан, баромадан, декораторҳои нақш</td></tr>
+      <tr><td><code>navbat/booking.py</code></td><td>Саҳифаҳои мизоҷ ва API-и вақтҳои холӣ</td></tr>
+      <tr><td><code>navbat/admin.py</code></td><td>Панели маъмур</td></tr>
+      <tr><td><code>navbat/services/slots.py</code></td><td>Мантиқи бизнес: ҳисоби вақтҳои холӣ ва сабти навбат</td></tr>
+      <tr><td><code>navbat/templates/</code></td><td>Қолабҳои Jinja: <code>base.html</code>, <code>booking/</code>, <code>admin/</code>, <code>auth/</code></td></tr>
+      <tr><td><code>navbat/static/</code></td><td><code>css/app.css</code> ва <code>js/booking.js</code></td></tr>
+      <tr><td><code>tests/</code></td><td><code>conftest.py</code>, unit, integration ва <code>e2e/</code></td></tr>
+      <tr><td><code>docs/</code></td><td><code>IDEA.md</code>, <code>REQUIREMENTS.md</code>, <code>PLAN.md</code>, <code>DECISIONS.md</code>, <code>DEPLOY.md</code></td></tr>
+      <tr><td><code>deploy/</code></td><td><code>Caddyfile</code>, <code>navbat.service</code>, <code>backup.sh</code></td></tr>
+      <tr><td><code>.env.example</code>, <code>requirements.txt</code></td><td>Номҳои тағйирёбандаҳои муҳит (бе қимат) ва вобастагиҳо</td></tr>
+      <tr><td><code>CLAUDE.md</code>, <code>README.md</code></td><td>Қоидаҳо барои агент ва дастур барои одамон</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Модели маълумот</h3>
+  <p>Панҷ ҷадвал кофист. Диққат диҳед ба ҷадвали <code>bookings</code>: маҳз дар он қоидаи асосии лоиҳа — «як усто дар як вақт танҳо як мизоҷ» — на танҳо дар код, балки дар худи база ҳифз мешавад.</p>
+  <table>
+    <thead><tr><th style="width:20%">Ҷадвал</th><th>Майдонҳои асосӣ</th><th style="width:32%">Қайд</th></tr></thead>
+    <tbody>
+      <tr><td><code>users</code></td><td>id, name, phone, email, password_hash, role</td><td><code>role</code>: <code>client</code> ё <code>admin</code>; email — UNIQUE</td></tr>
+      <tr><td><code>services</code></td><td>id, title, duration_min, price_diram, is_active</td><td>Давомнокӣ — бутун ва ба 30 тақсимшаванда</td></tr>
+      <tr><td><code>masters</code></td><td>id, name, is_active</td><td>Устоҳои сартарошхона</td></tr>
+      <tr><td><code>working_hours</code></td><td>master_id, weekday, start_time, end_time</td><td>Ҷадвали ҳафтаинаи ҳар усто</td></tr>
+      <tr><td><code>bookings</code></td><td>id, client_id, master_id, service_id, start_at, end_at, status</td><td>Индекси UNIQUE барои (master_id, start_at)</td></tr>
+    </tbody>
+  </table>
+
+  <!-- =============================== ҚАДАМИ 1 =============================== -->
+  <h2 id="ch15-s1">Қадами 1. Ташаккули ғоя</h2>
+  <p>Ҳар лоиҳа аз мушкил оғоз мешавад, на аз технология. Мушкили мо: соҳиби сартарошхона навбатҳоро дар дафтар менависад, мизоҷон занг мезананд, вақте ки усто банд аст, телефон ҷавоб намедиҳад ва мизоҷ ба ҷои дигар меравад. Баъзан ду нафар ба як вақт навишта мешаванд. Ғояи мо: <strong>мизоҷ худаш вақти холиро мебинад ва дар як дақиқа навбат мегирад</strong>; соҳиби сартарошхона ҳамаи навбатҳоро дар як ҷо мебинад.</p>
+  <p>Дар ин қадам AI ба шумо на ҳамчун барномасоз, балки ҳамчун ҳамсуҳбат кӯмак мекунад: саволҳо медиҳад, ки шумо ба онҳо фикр накарда будед, ва ғояро ба ҳуҷҷати кӯтоҳ табдил медиҳад. Натиҷаи қадам — файли <code>docs/IDEA.md</code> дар як-ду саҳифа: мушкил, корбарон, арзиш ва ҳудуди версияи аввал (MVP — Minimum Viable Product, хурдтарин версияе, ки аллакай фоида меорад).</p>
+  <ul class="check">
+    <li>Мушкил дар як ҷумла навишта шудааст ва бе технология фаҳмо аст.</li>
+    <li>Ду нақши корбар (мизоҷ ва маъмур) ва ниёзҳои онҳо маълуманд.</li>
+    <li>Рӯйхати он чи ба MVP дохил <em>намешавад</em> мавҷуд аст (пардохти онлайн, SMS, барномаи мобилӣ).</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.1 · ҒОЯ</span><span>мусоҳиба, бе код</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Product Manager-и ботаҷриба ҳастӣ.
+<b>Контекст:</b> Ман мехоҳам барномаи вебии «Навбат» созам: сабти онлайн ба
+сартарошхона. Мизоҷ хизмат, усто ва вақти холиро интихоб мекунад; маъмур
+хизматҳо, устоҳо, соатҳои корӣ ва навбатҳоро идора мекунад.
+<b>Вазифа:</b> Ба ман кӯмак кун, ки ғояро равшан кунам. Ҳоло ҳеҷ код НАНАВИС
+ва ҳеҷ файлро ба ҷуз docs/IDEA.md насоз.
+<b>Тартиб:</b>
+1. Ба ман саволҳо деҳ — якбора на бештар аз 3 савол — дар бораи мизоҷон,
+   соҳиби сартарошхона, бекор кардани навбат, дер омадан, рӯзҳои истироҳат.
+2. Агар ҷавобам норавшан бошад, дақиқ пурс.
+3. Баъд docs/IDEA.md-ро навис: мушкил (1 ҷумла), корбарон ва ниёзҳо,
+   арзиши асосӣ, MVP (5–7 функсия), «ба MVP дохил намешавад», 3 хатари асосӣ.
+<b>Натиҷа:</b> матни пурраи docs/IDEA.md ва рӯйхати саволҳое, ки кушода монданд.</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 2 =============================== -->
+  <h2 id="ch15-s2">Қадами 2. Навиштани супориши техникӣ</h2>
+  <p>Ғоя мегӯяд «чӣ ва барои кӣ». <strong>Супориши техникӣ</strong> (Requirements, талабот) мегӯяд «чӣ гуна мефаҳмем, ки тайёр аст». Ҳар функсия ҳамчун <strong>User Story</strong> (ҳикояи корбар) навишта мешавад: «Ҳамчун мизоҷ, ман мехоҳам вақтҳои холии устоеро бинам, то ки вақти қулайро интихоб кунам». Ба ҳар User Story <strong>Acceptance Criteria</strong> (меъёрҳои қабул) илова мешавад — шартҳои санҷишпазир, ки баъдтар бевосита ба тестҳо табдил меёбанд.</p>
+  <p>Инчунин талаботи ғайрифунксионалиро нависед: вақтҳо дар минтақаи <code>Asia/Dushanbe</code> нишон дода мешаванд; саҳифа дар телефон бо интернети суст зуд кушода мешавад; паролҳо танҳо ҳамчун hash нигоҳ дошта мешаванд; маълумоти мизоҷ (телефон) танҳо ба маъмур намоён аст.</p>
+  <pre><span class="c">## US-03: Гирифтани навбат</span>
+Ҳамчун <span class="f">мизоҷ</span>, ман мехоҳам вақти холиро интихоб карда навбат гирам.
+
+<span class="k">Acceptance Criteria</span>
+- <span class="s">Агар</span> вақт холӣ бошад, навбат сабт мешавад ва ман саҳифаи тасдиқро мебинам.
+- <span class="s">Агар</span> дар ҳамин лаҳза каси дигар ин вақтро гирифта бошад, ман паёми
+  «Ин вақт аллакай банд аст» ва рӯйхати навшудаи вақтҳоро мебинам.
+- Вақтҳои гузашта ва берун аз соатҳои кории усто нишон дода намешаванд.
+- Як мизоҷ дар як рӯз зиёда аз 2 навбати фаъол гирифта наметавонад.</pre>
+  <ul class="check">
+    <li>Ҳар функсияи MVP ҳамчун User Story бо меъёрҳои санҷишпазир навишта шудааст.</li>
+    <li>Ҳолатҳои номуваффақ (вақт банд шуд, усто бемор аст) тавсиф шудаанд.</li>
+    <li>Талаботи ғайрифунксионалӣ (вақт, суръат, амният) бо рақам ва шарт навишта шудаанд.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.2 · ТАЛАБОТ</span><span>docs/REQUIREMENTS.md</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Business Analyst ҳастӣ.
+<b>Контекст:</b> @docs/IDEA.md-ро пурра хон.
+<b>Вазифа:</b> docs/REQUIREMENTS.md-ро навис. Код НАНАВИС.
+<b>Талабот ба ҳуҷҷат:</b>
+1. Нақшҳо: меҳмон, мизоҷ, маъмур — бо рӯйхати амалҳои ҳар кадом.
+2. User Stories (US-01, US-02 …) барои ҳамаи функсияҳои MVP; ба ҳар яке
+   3–5 Acceptance Criteria дар шакли «Агар … , пас …».
+3. Ҳолатҳои канорӣ: ду мизоҷ як вақтро мегиранд; навбат дар вақти гузашта;
+   бекор кардан камтар аз 2 соат пеш; усто ғайрифаъол шуд.
+4. Талаботи ғайрифунксионалӣ: минтақаи вақт Asia/Dushanbe, mobile-first,
+   паролҳо бо Argon2, CSRF дар ҳамаи формаҳо, ҳифзи маълумоти шахсӣ.
+5. Бахши «Берун аз доира» (out of scope).
+<b>Натиҷа:</b> ҳуҷҷат ва дар охир рӯйхати 5 саволе, ки бояд ман ҳал кунам.</div>
+  </div>
+  <div class="box tip">
+    <span class="label">Маслиҳат: commit аз рӯзи аввал</span>
+    <p>Ҳуҷҷатҳо низ қисми лоиҳаанд. Пеш аз қадами 3 репозиторийи Git созед ва <code>docs/</code>-ро commit кунед: <code>git init</code>, <code>git add docs</code>, <code>git commit -m "docs: ғоя ва талабот"</code>. Аз ҳамин лаҳза ҳар қадами муваффақ бо commit анҷом меёбад.</p>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 3 =============================== -->
+  <h2 id="ch15-s3">Қадами 3. Таҳлил ва банақшагирӣ</h2>
+  <p>Акнун талабот ҳаст ва мо метавонем кори бузургро ба қисмҳои хурд тақсим кунем. Нақшаи хуб аз <strong>марҳилаҳо (milestones)</strong> иборат аст ва ҳар марҳила натиҷаи намоён дорад: «скелети кории барнома», «мизоҷ вақтҳои холиро мебинад», «мизоҷ навбат мегирад», «маъмур навбатҳоро идора мекунад», «нашр». Ҳар марҳила ба вазифаҳо тақсим мешавад, ки ҳар кадомаш дар як сессияи Claude Code иҷро ва санҷида мешавад.</p>
+  <p>Ин қадамро дар <strong>Plan Mode</strong> иҷро кунед (<code>Shift+Tab</code> то «plan mode on» ё фармони <code>/plan</code>). Дар ин ҳолат агент танҳо мехонад ва нақша месозад, ҳеҷ файлро тағйир намедиҳад. Нақшаро бодиққат хонед: оё тартиб мантиқӣ аст? Оё ҳар вазифа тест дорад? Оё вазифае ҳаст, ки аз ҳад калон аст? Нақшаро ислоҳ кунед ва танҳо баъд онро ба <code>docs/PLAN.md</code> сабт кунед.</p>
+  <ul class="check">
+    <li>Нақша аз 4–6 марҳила иборат аст ва ҳар марҳила натиҷаи санҷишпазир дорад.</li>
+    <li>Ҳар вазифа хурд аст: як-ду файл ва тестҳои худ.</li>
+    <li>Хатарҳо (минтақаи вақт, ду мизоҷ дар як вақт) дар нақша ҷой доранд.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.3 · НАҚША</span><span>Plan Mode</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Tech Lead ҳастӣ.
+<b>Контекст:</b> @docs/IDEA.md ва @docs/REQUIREMENTS.md.
+<b>Вазифа:</b> Нақшаи таҳияи MVP-ро тартиб деҳ. Ҳеҷ файлро тағйир надеҳ.
+<b>Талабот ба нақша:</b>
+1. 4–6 марҳила; барои ҳар яке — натиҷаи намоён ва чӣ гуна онро санҷидан.
+2. Ҳар марҳила ба вазифаҳо тақсим шавад; ҳар вазифа: файлҳои эҳтимолӣ,
+   User Stories-и марбут (US-xx), тестҳое, ки бояд навишта шаванд.
+3. Ҳар вазифа бояд дар як сессия иҷро шавад (на бештар аз 3–4 файл).
+4. Хатарҳои техникӣ ва роҳи кам кардани онҳо (минтақаи вақт, сабти
+   ҳамзамони як вақт, ҳифзи формаҳо).
+5. Рӯйхати қарорҳое, ки ман бояд қабул кунам.
+<b>Натиҷа:</b> нақша дар Markdown. Баъд аз тасдиқи ман онро ба docs/PLAN.md
+сабт кун ва дигар чизеро тағйир надеҳ.</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 4 =============================== -->
+  <h2 id="ch15-s4">Қадами 4. Интихоби технологияҳо</h2>
+  <p>Технологияро бояд аз рӯи талабот интихоб кард, на аз рӯи мӯд. Барои «Навбат» талабот содда аст: як сартарошхона, даҳҳо навбат дар рӯз, як сервери хурд. Flask ва SQLite барои ин кофӣ ҳастанд ва ду бартарии муҳим доранд: онҳо содда ҳастанд (шумо ҳар қисмро мефаҳмед) ва AI онҳоро хеле хуб медонад. Агар баъдтар лоиҳа калон шавад, SQLite-ро ба PostgreSQL иваз кардан мумкин аст — барои ҳамин дар код SQL-ро дар як ҷо (дар <code>db.py</code> ва <code>services/</code>) нигоҳ медорем.</p>
+  <p>Ҳар қарорро дар <code>docs/DECISIONS.md</code> ҳамчун <strong>ADR</strong> (Architecture Decision Record — сабти қарори меъморӣ) нависед: чӣ интихоб кардем, кадом вариантҳоро дида баромадем ва чаро. Баъд аз се моҳ шумо ё агент маҳз ҳамин ҳуҷҷатро хонда мефаҳмед, ки чаро лоиҳа чунин сохта шудааст.</p>
+  <table>
+    <thead><tr><th style="width:20%">Савол</th><th>Вариантҳо</th><th style="width:38%">Қарор ва сабаб</th></tr></thead>
+    <tbody>
+      <tr><td>Framework</td><td>Flask, Django, FastAPI</td><td>Flask: хурд, саҳифаҳои сервер бо Jinja, барои омӯзиш шаффоф</td></tr>
+      <tr><td>База</td><td>SQLite, PostgreSQL</td><td>SQLite: як файл, нусхаи эҳтиётии осон; бори кам</td></tr>
+      <tr><td>Frontend</td><td>JavaScript-и одӣ, React</td><td>JS-и одӣ: танҳо як ҷои интерактивӣ (интихоби вақт)</td></tr>
+      <tr><td>Hash-и парол</td><td>Argon2, bcrypt</td><td>Argon2id тавассути argon2-cffi — тавсияи OWASP</td></tr>
+      <tr><td>Нашр</td><td>VPS, PaaS</td><td>VPS + Caddy; PaaS ҳамчун алтернатива дар DEPLOY.md</td></tr>
+    </tbody>
+  </table>
+  <ul class="check">
+    <li>Ҳар технология аз рӯи талабот асоснок шудааст.</li>
+    <li>Версияҳо дар <code>requirements.txt</code> қайд мешаванд; ҳар китобхона дар PyPI санҷида шудааст.</li>
+    <li>Қарорҳо дар <code>docs/DECISIONS.md</code> сабт ва commit шудаанд.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.4 · ТЕХНОЛОГИЯҲО</span><span>Plan Mode, ADR</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Software Architect ҳастӣ.
+<b>Контекст:</b> @docs/REQUIREMENTS.md ва @docs/PLAN.md. Маҳдудиятҳо: як
+сартарошхона, то 100 навбат дар рӯз, як VPS-и хурд, таҳиягари навкор.
+<b>Вазифа:</b> Барои ин қабатҳо 2–3 вариант муқоиса кун: framework, база,
+Frontend, hash-и парол, ҳифзи CSRF, тестҳо, нашр.
+<b>Талабот:</b>
+- Барои ҳар вариант: афзалият, камбудӣ, мувофиқат ба маҳдудиятҳои мо.
+- Танҳо китобхонаҳои маъруф ва фаъол; номи дақиқи пакет дар PyPI-ро
+  нишон деҳ. Агар мутмаин набошӣ, ки пакет вуҷуд дорад — бигӯ.
+- Тавсияи ниҳоӣ бо асос. Пешфарзи ман: Flask, SQLite, Jinja, Flask-WTF,
+  argon2-cffi, pytest, Playwright.
+<b>Натиҷа:</b> баъд аз тасдиқи ман docs/DECISIONS.md (формати ADR) ва
+requirements.txt бо версияҳои мушаххас. Дигар файлҳоро тағйир надеҳ.</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 5 =============================== -->
+  <h2 id="ch15-s5">Қадами 5. Сохтани архитектура</h2>
+  <p>Дар ин қадам мо <strong>скелети</strong> барномаро месозем: сохтори папкаҳо, функсияи <code>create_app()</code> (Application Factory — функсияе, ки барномаро бо танзимоти лозимӣ месозад), пайвасти база, схемаи холӣ, танзими pytest ва <code>CLAUDE.md</code>. Ҳеҷ функсияи бизнес ҳанӯз нест. Скелет бояд сар шавад, як саҳифаи «Салом» нишон диҳад ва як тести оддӣ гузарад.</p>
+  <p>Чаро аввал скелет? Зеро ҳар сессияи минбаъдаи агент ба ҳамин сохтор такя мекунад. Агар сохтор равшан бошад, агент кодро дар ҷои дуруст менависад. Танзимот (масалан, <code>SECRET_KEY</code>) аз тағйирёбандаҳои муҳит (Environment Variables) хонда мешавад — на дар код. Файли <code>.env.example</code> номи тағйирёбандаҳоро бе қиматҳои воқеӣ нигоҳ медорад; худи <code>.env</code> ба <code>.gitignore</code> илова мешавад.</p>
+  <p class="codecap">CLAUDE.md — порчаи қоидаҳои лоиҳа</p>
+  <pre class="long"><span class="c"># CLAUDE.md — «Навбат»</span>
+<span class="k">## Стек</span>
+Python 3.12 · Flask · SQLite (sqlite3) · Jinja · Flask-WTF · argon2-cffi · pytest · Playwright
+<span class="k">## Фармонҳо</span>
+- <span class="s">flask --app navbat run --debug</span>   — сервери маҳаллӣ
+- <span class="s">flask --app navbat init-db</span>       — сохтани база аз schema.sql
+- <span class="s">pytest -q</span>                        — ҳамаи тестҳо
+<span class="k">## Қоидаҳои ҳатмӣ</span>
+- SQL танҳо бо параметрҳо (?) — ҳеҷ гоҳ f-string ё пайвасти сатрҳо.
+- Мантиқи бизнес танҳо дар navbat/services/; route-ҳо онро даъват мекунанд.
+- Ҳамаи вақтҳо дар база UTC (ISO 8601); намоиш — Asia/Dushanbe.
+- Сирҳо танҳо дар .env; .env ба Git намеравад.
+- Барои ҳар функсияи нав — тест. Тестҳои мавҷударо бе иҷозат тағйир надеҳ.
+- Dependency-и навро бе иҷозат илова накун.
+- Дар охири ҳар вазифа: рӯйхати файлҳои тағйирёфта ва натиҷаи pytest.</pre>
+  <ul class="check">
+    <li><code>flask --app navbat run</code> саҳифаи асосиро нишон медиҳад.</li>
+    <li><code>pytest -q</code> ҳадди ақал як тести сабз дорад.</li>
+    <li><code>.env</code> дар <code>.gitignore</code> аст; <code>.env.example</code> мавҷуд аст.</li>
+    <li><code>CLAUDE.md</code> стек, фармонҳо ва қоидаҳоро дар бар мегирад.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.5 · АРХИТЕКТУРА</span><span>скелети лоиҳа</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior Python Engineer ҳастӣ.
+<b>Контекст:</b> @docs/DECISIONS.md ва @docs/PLAN.md (марҳилаи 1).
+<b>Вазифа:</b> Скелети лоиҳаро соз — БЕ функсияҳои бизнес:
+- navbat/__init__.py бо create_app(test_config=None); танзимот аз
+  тағйирёбандаҳои муҳит (SECRET_KEY, DATABASE); CSRFProtect фаъол.
+- navbat/db.py: get_db() бо sqlite3.Row, close_db, фармони «init-db»,
+  PRAGMA foreign_keys = ON.
+- navbat/schema.sql — ҳоло холӣ бо шарҳ; templates/base.html; static/css/app.css.
+- tests/conftest.py бо fixture-ҳои app ва client (базаи муваққатӣ).
+- Як route «/» ва як тест барои он.
+- .env.example, .gitignore (.env, instance/, __pycache__), README.md.
+- CLAUDE.md: стек, фармонҳо, сохтори папкаҳо, қоидаҳои ҳатмӣ.
+<b>Маҳдудият:</b> танҳо пакетҳо аз requirements.txt.
+<b>Аввал</b> нақшаи файлҳоро нишон деҳ ва интизори тасдиқ шав.
+<b>Натиҷа:</b> рӯйхати файлҳо, натиҷаи «pytest -q» ва фармони сар додан.</div>
+  </div>
+  <div class="box warn">
+    <span class="label">Диққат: Plan Mode барои қадамҳои 3–5</span>
+    <p>Қадамҳои 3, 4 ва 5 қарорҳоеро дар бар мегиранд, ки тағйир додани онҳо баъдтар гарон аст. Онҳоро ҳамеша дар Plan Mode оғоз кунед, нақшаро хонед ва танҳо баъд иҷозат диҳед. Ислоҳи нақша дар ин ҷо чанд дақиқа вақт мегирад; ислоҳи архитектура дар қадами 12 — чанд рӯз.</p>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 6 =============================== -->
+  <h2 id="ch15-s6">Қадами 6. Тарҳрезии интерфейс</h2>
+  <p>Пеш аз навиштани қолабҳо мо муайян мекунем, ки корбар чӣ мебинад. Саҳифаҳои MVP: асосӣ (хизматҳо), интихоби усто ва вақт, тасдиқ, «Навбатҳои ман», ворид/сабти ном ва панели маъмур (навбатҳои имрӯза, хизматҳо, устоҳо, соатҳои корӣ). Аксари мизоҷон аз телефон ворид мешаванд, бинобар ин тарҳ <strong>mobile-first</strong> аст: аввал экрани 375 пиксел, баъд экранҳои калон.</p>
+  <p>Ба ҷои тасвирҳои тасодуфӣ мо <strong>Design Tokens</strong> (қиматҳои асосии тарҳ: рангҳо, андозаи шрифт, фосилаҳо) муайян мекунем ва онҳоро ҳамчун тағйирёбандаҳои CSS менависем. Барои ҳар саҳифа ҳолатҳоро низ муайян кунед: <em>вақтҳо бор шуда истодаанд</em>, <em>вақти холӣ нест</em>, <em>хато рух дод</em>, <em>навбат сабт шуд</em>. Агент бе ин рӯйхат одатан танҳо ҳолати «ҳама чиз хуб»-ро месозад.</p>
+  <ul class="check">
+    <li>Рӯйхати саҳифаҳо бо URL ва ҳолатҳои ҳар кадом тасдиқ шудааст.</li>
+    <li>Прототипи статикии HTML дар телефон ва компютер санҷида шудааст.</li>
+    <li>Рангҳо контрасти кофӣ доранд; шрифт ҳарфҳои ғ ӣ қ ӯ ҳ ҷ-ро дуруст нишон медиҳад.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.6 · ИНТЕРФЕЙС</span><span>прототипи статикӣ</span></div>
+    <div class="pb"><b>Нақш:</b> Ту UI/UX Designer ҳастӣ, ки mobile-first ва accessibility-ро медонӣ.
+<b>Контекст:</b> @docs/REQUIREMENTS.md. Аудитория: мизоҷони сартарошхона,
+асосан бо телефон. Услуб: тоза, ором, бе ороишҳои зиёдатӣ.
+<b>Вазифа:</b>
+1. Рӯйхати саҳифаҳо бо URL ва барои ҳар саҳифа ҳолатҳо: loading, empty,
+   error, success.
+2. Design Tokens дар navbat/static/css/app.css (:root): 1 ранги асосӣ,
+   1 аксент, рангҳои хато/муваффақият, шкалаи фосилаҳо (4px), радиусҳо.
+   Контрасти матн ≥ 4.5:1. Шрифт бо дастгирии кириллицаи тоҷикӣ.
+3. Прототипи статикии HTML (бе логика) дар prototype/: саҳифаи интихоби
+   вақт ва панели навбатҳои маъмур — дар 375px ва 1280px.
+<b>Маҳдудият:</b> бе framework-и CSS ва бе тасвирҳои беруна; навигатсия
+бо клавиатура; label барои ҳар майдон.
+<b>Натиҷа:</b> рӯйхати файлҳо ва чӣ гуна прототипро дар браузер кушоям.</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 7 =============================== -->
+  <h2 id="ch15-s7">Қадами 7. Таҳияи Frontend</h2>
+  <p>Акнун прототипро ба қолабҳои Jinja табдил медиҳем. <code>base.html</code> сарлавҳа, менюи мобилӣ ва ҷои паёмҳо (flash) дорад; ҳар саҳифа аз он мерос мегирад. Ягона ҷои интерактивӣ — интихоби вақт: вақте мизоҷ рӯз ва усторо интихоб мекунад, JavaScript аз сервер рӯйхати вақтҳои холиро мегирад (<code>GET /api/slots</code>) ва тугмаҳоро месозад.</p>
+  <p>Дар ин қадам API-и воқеӣ ҳанӯз нест, бинобар ин маълумоти санҷишӣ (mock) истифода мебарем — вале <strong>дар ҳамон шакле, ки API баъдтар бармегардонад</strong>. Ин имкон медиҳад, ки Frontend ва Backend мустақилона сохта шаванд ва баъд бе тағйирот пайваст шаванд. Ду қоидаи амниятӣ аз ҳозир: JavaScript дар файли алоҳида (на дар дохили HTML), то баъдтар Content-Security-Policy-и сахтро истифода барем; ва маълумотро ба саҳифа танҳо бо <code>textContent</code> илова кунем, на бо <code>innerHTML</code>.</p>
+  <pre><span class="c">// navbat/static/js/booking.js — порча</span>
+<span class="k">async function</span> <span class="f">loadSlots</span>(masterId, day) {
+  <span class="k">const</span> box = document.getElementById(<span class="s">"slots"</span>);
+  box.textContent = <span class="s">"Вақтҳо бор шуда истодаанд…"</span>;
+  <span class="k">const</span> res = <span class="k">await</span> fetch(<span class="s">`/api/slots?master_id=${masterId}&amp;day=${day}`</span>);
+  <span class="k">if</span> (!res.ok) { box.textContent = <span class="s">"Хато рух дод. Бори дигар кӯшиш кунед."</span>; <span class="k">return</span>; }
+  <span class="k">const</span> { slots } = <span class="k">await</span> res.json();
+  box.replaceChildren();
+  <span class="k">if</span> (slots.length === <span class="s">0</span>) { box.textContent = <span class="s">"Дар ин рӯз вақти холӣ нест."</span>; <span class="k">return</span>; }
+  <span class="k">for</span> (<span class="k">const</span> s <span class="k">of</span> slots) {
+    <span class="k">const</span> b = document.createElement(<span class="s">"button"</span>);
+    b.type = <span class="s">"button"</span>; b.textContent = s.label;   <span class="c">// textContent — на innerHTML</span>
+    b.dataset.start = s.start_at;
+    box.append(b);
+  }
+}</pre>
+  <ul class="check">
+    <li>Ҳамаи саҳифаҳо аз <code>base.html</code> мерос мегиранд ва дар 375px дуруст менамоянд.</li>
+    <li>Ҳолатҳои loading, empty ва error дар интихоби вақт кор мекунанд.</li>
+    <li>Дар HTML скрипти дохилӣ (inline) нест; маълумот бо <code>textContent</code> илова мешавад.</li>
+    <li>Дар Console-и браузер хато нест.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.7 · FRONTEND</span><span>қолабҳо ва JS</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Frontend Engineer ҳастӣ (HTML, CSS, JavaScript-и одӣ, Jinja).
+<b>Контекст:</b> CLAUDE.md, прототип дар prototype/, tokens дар app.css.
+<b>Вазифа:</b> Прототипро ба қолабҳои Jinja табдил деҳ:
+- templates/base.html (header, менюи мобилӣ, flash-паёмҳо, блоки content).
+- templates/booking/: services.html, choose.html (усто, рӯз, вақт), done.html.
+- static/js/booking.js: GET /api/slots?master_id=&amp;day= → тугмаҳои вақт;
+  ҳолатҳои loading/empty/error. Ҳоло route-и /api/slots маълумоти mock
+  бармегардонад дар шакли {"slots": [{"start_at": "...", "label": "10:00"}]}.
+<b>Талабот:</b> скрипт танҳо дар файли алоҳида (inline script нест);
+маълумот бо textContent; ҳар форма {{ csrf_token() }} дорад; label ва
+фокуси намоён; танҳо tokens аз app.css.
+<b>Маҳдудият:</b> мантиқи бизнес ва база НАНАВИС.
+<b>Натиҷа:</b> рӯйхати файлҳо, скриншоти 375px ва 1280px ё тавсифи
+он чи бояд бинам, ва натиҷаи «pytest -q».</div>
+  </div>
+
+  <!-- =============================== ҚАДАМИ 8 =============================== -->
+  <h2 id="ch15-s8">Қадами 8. Таҳияи Backend</h2>
+  <p>Backend — мағзи «Навбат»: ҳисоби вақтҳои холӣ ва сабти навбат бо ҳамаи қоидаҳо. Ин мантиқро дар модули алоҳида — <code>navbat/services/slots.py</code> — менависем ва route-ҳо танҳо онро даъват мекунанд. Сабаб: функсияҳои тоза (бе Flask ва бе HTTP) осон бо unit тестҳо санҷида мешаванд. Ҳисоби вақтҳо чунин аст: соатҳои кории усто дар он рӯз ба қисмҳои 30-дақиқагӣ тақсим мешаванд; аз онҳо вақтҳое хориҷ мешаванд, ки бо навбатҳои фаъол бархӯрд доранд, вақтҳое, ки барои давомнокии хизмат ҷой надоранд, ва вақтҳои гузашта.</p>
+  <p>Дар ин қадам база ҳанӯз пурра пайваст нест: service-ҳо маълумотро тавассути функсияҳои хурд мегиранд, ки дар тестҳо бо маълумоти тайёр иваз мешаванд. Ҳамаи вақтҳо дар дохили барнома дар <strong>UTC</strong> нигоҳ дошта мешаванд ва танҳо ҳангоми намоиш ба <code>Asia/Dushanbe</code> табдил меёбанд (модули стандартии <code>zoneinfo</code>). Ин қоида моро дар қадами 12 аз хатои ҷиддӣ наҷот медиҳад.</p>
+  <pre><span class="c"># navbat/services/slots.py — порча</span>
+<span class="k">from</span> datetime <span class="k">import</span> datetime, timedelta
+<span class="k">from</span> zoneinfo <span class="k">import</span> ZoneInfo
+
+TZ = ZoneInfo(<span class="s">"Asia/Dushanbe"</span>)
+STEP = timedelta(minutes=<span class="s">30</span>)
+
+<span class="k">def</span> <span class="f">free_slots</span>(work_start, work_end, busy, duration, now):
+    <span class="s">"""Вақтҳои холӣ: ҳамаи datetime-ҳо бо минтақаи вақт (aware)."""</span>
+    slots, t = [], work_start
+    <span class="k">while</span> t + duration &lt;= work_end:
+        end = t + duration
+        overlaps = any(b_start &lt; end <span class="k">and</span> b_end &gt; t <span class="k">for</span> b_start, b_end <span class="k">in</span> busy)
+        <span class="k">if</span> t &gt; now <span class="k">and not</span> overlaps:
+            slots.append(t)
+        t += STEP
+    <span class="k">return</span> slots</pre>
+  <ul class="check">
+    <li>Мантиқи вақтҳо дар <code>services/slots.py</code> аст ва аз Flask вобаста нест.</li>
+    <li>Unit тестҳо ҳолатҳои канориро мепӯшонанд: охири рӯз, хизмати дароз, вақти гузашта.</li>
+    <li><code>/api/slots</code> параметрҳоро месанҷад ва дар хатои вуруд 400 бармегардонад.</li>
+  </ul>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 15.8 · BACKEND</span><span>Plan Mode, мантиқи вақтҳо</span></div>
+    <div class="pb"><b>Нақш:</b> Ту Senior Backend Engineer (Python, Flask) ҳастӣ.
+<b>Контекст:</b> CLAUDE.md, @docs/REQUIREMENTS.md (US-02, US-03), @navbat/booking.py.
+<b>Вазифа:</b>
+1. navbat/services/slots.py: free_slots(...) — қадами 30 дақиқа; хориҷ
+   кардани бархӯрдҳо бо навбатҳои фаъол, вақтҳои гузашта ва вақтҳое, ки
+   давомнокии хизмат намеғунҷад. Ҳамаи datetime-ҳо aware, дар дохил UTC,
+   намоиш — Asia/Dushanbe (zoneinfo).
+2. GET /api/slots?master_id=&amp;day=&amp;service_id= — валидатсияи параметрҳо
+   (ҳамаашон бутун/сана; дар хато 400 бо паёми фаҳмо), ҷавоби JSON дар
+   ҳамон шакле, ки booking.js интизор аст.
+3. Unit тестҳо барои free_slots: рӯзи холӣ, рӯзи пурра банд, хизмати 60
+   дақиқа дар охири рӯз, вақти гузашта, бархӯрди қисман.
+<b>Маҳдудият:</b> ҳоло ба база пайваст НАШАВ — маълумотро тавассути
+функсияҳои хурд гир, ки дар тестҳо иваз мешаванд. Шаблонҳоро тағйир надеҳ.
+<b>Тартиб:</b> аввал нақша ва рӯйхати тестҳо; баъд аз тасдиқ — код.
+<b>Натиҷа:</b> git diff --stat ва натиҷаи пурраи «pytest -q».</div>
+  </div>
+  <div class="box tip">
+    <span class="label">Маслиҳат: /clear байни қадамҳо</span>
+    <p>Баъд аз ҳар қадам commit кунед ва контекстро бо <code>/clear</code> тоза кунед. Агент дар сессияи нав қоидаҳоро аз <code>CLAUDE.md</code> ва ҳуҷҷатҳо мехонад, на аз таърихи дароз ва «ифлоси» сӯҳбати қаблӣ. Агар сессия дар миёнаи қадам хеле дароз шуда бошад, <code>/compact</code>-ро бо дастур истифода баред, масалан: <code>/compact танҳо қарорҳо ва файлҳои тағйирёфтаро нигоҳ дор</code>.</p>
+  </div>

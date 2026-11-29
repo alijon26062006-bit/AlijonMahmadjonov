@@ -1,1 +1,326 @@
+<section class="chapter">
+  <div class="chead">
+    <div class="num">02</div>
+    <div class="k">Боби 2</div>
+    <h1 id="ch2" data-n="02" data-run="Боби 2 · Шиносоӣ бо Claude Code">Шиносоӣ бо Claude Code</h1>
+    <p>Claude Code чист ва чӣ гуна кор мекунад, онро чӣ тавр насб ва танзим кардан лозим аст, терминал ва папкаҳо чӣ гунаанд, иҷозатҳоро чӣ гуна бехатар медиҳем ва корро чӣ тавр тамом карда, баъд аз нав идома медиҳем.</p>
+    <div class="inside"><b>Дар ин боб:</b> Claude Code чист · Насб ва танзими аввалин · Terminal, CLI, папкаҳо ва файлҳо · Кушодани лоиҳа · Иҷозатҳо ва ҳолатҳои кор · Анҷом ва идомаи кор · Санҷиши версия ва имкониятҳо</div>
+  </div>
 
+  <h2 id="ch2-what">Claude Code чист ва чӣ гуна кор мекунад</h2>
+  <p><strong>Claude Code</strong> — AI-агенти барномасозӣ аз ширкати Anthropic аст, ки бевосита дар папкаи лоиҳаи шумо кор мекунад. Шумо онро дар терминал (ва инчунин дар муҳаррирҳои код ва дигар муҳитҳо) сар медиҳед, вазифаро бо забони одӣ менависед ва агент худаш файлҳоро мехонад, тағйир медиҳад, фармонҳоро иҷро мекунад ва натиҷаро месанҷад.</p>
+  <p>Фарқи асосии Claude Code аз чатботи одӣ дар он аст, ки он <strong>асбобҳо</strong> (tools) дорад. Асбоб — ин амали мушаххасест, ки агент метавонад иҷро кунад. Масалан:</p>
+  <table>
+    <thead><tr><th style="width:30%">Асбоб</th><th>Чӣ кор мекунад</th><th style="width:28%">Оё иҷозат лозим аст?</th></tr></thead>
+    <tbody>
+      <tr><td>Хондани файлҳо</td><td>Мундариҷаи файлҳо ва папкаҳоро мебинад, дар код ҷустуҷӯ мекунад</td><td>Одатан не — танҳо хондан</td></tr>
+      <tr><td>Таҳрири файлҳо</td><td>Файлҳоро месозад ва тағйир медиҳад</td><td>Вобаста ба ҳолати иҷозат</td></tr>
+      <tr><td>Иҷрои фармонҳо (Bash)</td><td>Фармонҳоро дар терминал иҷро мекунад: тестҳо, насби пакетҳо, Git</td><td>Ҳа, барои аксари фармонҳо</td></tr>
+      <tr><td>Ҷустуҷӯ дар веб</td><td>Ҳуҷҷатҳо ва маълумоти навро меёбад</td><td>Вобаста ба танзимот</td></tr>
+    </tbody>
+  </table>
+  <p>Ҳар бор, ки шумо вазифа медиҳед, Claude Code давраи агентро оғоз мекунад: вазифаро таҳлил мекунад, файлҳои лозимиро мехонад, нақша месозад, амал мекунад (масалан, файлро тағйир медиҳад), натиҷаро мебинад (масалан, тестро сар медиҳад) ва агар лозим бошад, давраро такрор мекунад. Шумо ҳар як амалро дар экран мебинед. Агар агент ба самти нодуруст равад, шумо метавонед бо тугмаи <code>Esc</code> онро фавран қатъ кунед ва супориши дақиқтар диҳед.</p>
+
+  <div class="diagram">
+    <div class="dcap">Claude Code байни шумо ва лоиҳа</div>
+    <div class="flow">
+      <div class="node dark">Шумо<small>вазифа ва қарорҳо</small></div><div class="arrow">↔</div>
+      <div class="node pri">Claude Code<small>агент дар терминал</small></div><div class="arrow">↔</div>
+      <div class="node sky">Асбобҳо<small>хондан, таҳрир, фармонҳо</small></div><div class="arrow">↔</div>
+      <div class="node">Лоиҳаи шумо<small>файлҳо, Git, тестҳо</small></div>
+    </div>
+  </div>
+
+  <div class="box info">
+    <span class="label">Муҳим</span>
+    <p>Claude Code танҳо дар он папкае кор мекунад, ки шумо онро дар он сар додаед (ва папкаҳое, ки шумо иловатан иҷозат медиҳед). Аз ин рӯ, ҳамеша пеш аз оғоз санҷед, ки дар кадом папка ҳастед. Сар додани агент дар папкаи хонагӣ (home) ё дар решаи диск — хатои ҷиддӣ аст.</p>
+  </div>
+
+  <h2 id="ch2-install">Насб ва танзими аввалин</h2>
+  <p>Барои истифодаи Claude Code ба шумо се чиз лозим аст: компютере, ки талаботи системаро қонеъ мекунад, пайвасти интернет ва ҳисоб (account) дар Anthropic.</p>
+
+  <h3>Талаботи система</h3>
+  <table>
+    <thead><tr><th style="width:30%">Ҷанба</th><th>Талабот</th></tr></thead>
+    <tbody>
+      <tr><td>Системаи амалиётӣ</td><td>macOS 13 ва навтар; Windows 10 (1809) ва навтар; Ubuntu 20.04+ ё Debian 10+</td></tr>
+      <tr><td>Хотираи оперативӣ</td><td>Ҳадди ақал 4 GB</td></tr>
+      <tr><td>Шабака</td><td>Пайвасти доимии интернет</td></tr>
+      <tr><td>Дар Windows</td><td>Git for Windows тавсия дода мешавад</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Ҳисоб (account)</h3>
+  <p>Барои кор бо Claude Code ба шумо ё <strong>нақшаи пулакии Claude</strong> (масалан, Pro, Max, Team ё Enterprise) лозим аст, ё ҳисоб дар <strong>Claude Console</strong> (барои кор тавассути API, ки аз рӯи истифода пардохт мешавад). Нақшаи ройгони claude.ai ба Claude Code дохил намешавад. Шартҳо ва тарифҳо тағйир меёбанд — ҳамеша онҳоро дар сайти расмии Anthropic санҷед.</p>
+
+  <h3>Насб</h3>
+  <p>Роҳи тавсияшуда — <strong>насбкунандаи расмӣ</strong> (native installer). Он Claude Code-ро насб мекунад ва баъдтар худкор нав мекунад. Фармонро дар терминал нусхабардорӣ кунед ва иҷро намоед:</p>
+  <p class="codecap">macOS, Linux, WSL</p>
+<pre>curl -fsSL https://claude.ai/install.sh | bash</pre>
+  <p class="codecap">Windows (PowerShell)</p>
+<pre>irm https://claude.ai/install.ps1 | iex</pre>
+  <p>Роҳҳои дигар низ ҳастанд:</p>
+<pre><span class="c"># macOS: Homebrew</span>
+brew install --cask claude-code
+
+<span class="c"># Windows: WinGet</span>
+winget install Anthropic.ClaudeCode
+
+<span class="c"># Тавассути npm (Node.js 22+ лозим аст; бе sudo иҷро кунед)</span>
+npm install -g @anthropic-ai/claude-code@latest</pre>
+  <div class="box warn">
+    <span class="label">Диққат</span>
+    <p>Насб тавассути Homebrew ё WinGet ба таври пешфарз худкор нав намешавад — шумо бояд худатон навсозӣ кунед. Фармони насбро ҳамеша аз сайти расмӣ (<code>code.claude.com/docs</code>) гиред, на аз форумҳо ё видеоҳои шубҳанок: скрипте, ки тавассути <code>curl … | bash</code> иҷро мешавад, ба компютери шумо дастрасии пурра дорад.</p>
+  </div>
+
+  <h3>Ворид шудан</h3>
+  <p>Баъд аз насб дар терминал <code>claude</code>-ро нависед. Дар оғози аввал браузер кушода мешавад ва шумо ба ҳисоби худ ворид мешавед. Дар дохили сессия фармонҳои <code>/login</code> ва <code>/logout</code> низ ҳастанд. Барои санҷидани ҳолати ворид шудан аз терминал: <code>claude auth status</code>.</p>
+
+  <h2 id="ch2-terminal">Terminal, CLI, папкаҳо ва файлҳо</h2>
+  <p>Агар шумо ҳеҷ гоҳ бо терминал кор накарда бошед, ин бахш барои шумост. Тарсидан лозим нест: барои оғоз танҳо 6–7 фармон кифоя аст.</p>
+  <p><strong>Terminal</strong> (терминал) — барномаест, ки дар он шумо ба компютер бо навиштани фармонҳо супориш медиҳед, на бо пахш кардани тугмаҳо. <strong>CLI</strong> (Command Line Interface — интерфейси сатри фармон) — барномаҳое, ки бо ҳамин роҳ идора мешаванд. Claude Code, Git, npm, python — ҳамаашон CLI мебошанд.</p>
+  <p>Дар macOS барномаи <em>Terminal</em>, дар Windows — <em>PowerShell</em> ё <em>Windows Terminal</em>, дар Linux — терминали системаро истифода баред.</p>
+
+  <h3>Папкаҳо ва роҳҳо (paths)</h3>
+  <p>Ҳамаи файлҳои компютер дар дарахти папкаҳо ҷойгиранд. <strong>Роҳ</strong> (path) — суроғаи файл ё папка дар ин дарахт аст. Роҳ метавонад <strong>мутлақ</strong> (absolute — аз решаи диск: <code>/home/ali/projects/navbat</code> ё <code>C:\Users\Ali\projects\navbat</code>) ё <strong>нисбӣ</strong> (relative — аз папкаи ҷорӣ: <code>src/app.py</code>) бошад. Аломати <code>.</code> маънои «папкаи ҷорӣ» ва <code>..</code> маънои «папкаи болоӣ»-ро дорад.</p>
+
+  <table>
+    <thead><tr><th style="width:22%">macOS / Linux</th><th style="width:22%">Windows (PowerShell)</th><th>Чӣ мекунад</th></tr></thead>
+    <tbody>
+      <tr><td><code>pwd</code></td><td><code>pwd</code></td><td>Нишон медиҳад, ки шумо ҳозир дар кадом папка ҳастед</td></tr>
+      <tr><td><code>ls</code></td><td><code>ls</code> ё <code>dir</code></td><td>Рӯйхати файлҳо ва папкаҳо дар папкаи ҷорӣ</td></tr>
+      <tr><td><code>cd projects</code></td><td><code>cd projects</code></td><td>Гузаштан ба папкаи <code>projects</code></td></tr>
+      <tr><td><code>cd ..</code></td><td><code>cd ..</code></td><td>Як папка ба боло баргаштан</td></tr>
+      <tr><td><code>mkdir navbat</code></td><td><code>mkdir navbat</code></td><td>Сохтани папкаи нав</td></tr>
+      <tr><td><code>cat README.md</code></td><td><code>type README.md</code></td><td>Нишон додани мундариҷаи файл</td></tr>
+      <tr><td><code>clear</code></td><td><code>cls</code></td><td>Тоза кардани экрани терминал</td></tr>
+    </tbody>
+  </table>
+
+<pre><span class="c"># Намуна: сохтани папкаи лоиҳа ва гузаштан ба он</span>
+<span class="p">$</span> pwd
+/home/ali
+<span class="p">$</span> mkdir -p projects/navbat
+<span class="p">$</span> cd projects/navbat
+<span class="p">$</span> pwd
+/home/ali/projects/navbat</pre>
+  <div class="box tip">
+    <span class="label">Маслиҳат</span>
+    <p>Тугмаи <code>Tab</code> номи файл ё папкаро худкор пурра мекунад, тирчаҳои боло/поён фармонҳои қаблиро бармегардонанд. Ин ду одат хатоҳои навиштанро якбора кам мекунанд.</p>
+  </div>
+
+  <h2 id="ch2-start">Кушодани лоиҳа ва оғози Claude Code</h2>
+  <p>Тартиби дуруст ҳамеша якхела аст: аввал ба папкаи лоиҳа гузаред, баъд агентро сар диҳед.</p>
+<pre><span class="p">$</span> cd ~/projects/navbat
+<span class="p">$</span> git status           <span class="c"># санҷед, ки лоиҳа дар Git аст ва тағйироти номаълум нест</span>
+<span class="p">$</span> claude               <span class="c"># сессияи интерактивӣ</span></pre>
+  <p>Чанд тарзи дигари оғоз:</p>
+  <table>
+    <thead><tr><th style="width:36%">Фармон</th><th>Маъно</th></tr></thead>
+    <tbody>
+      <tr><td><code>claude</code></td><td>Сессияи нави интерактивӣ дар папкаи ҷорӣ</td></tr>
+      <tr><td><code>claude "сохтори лоиҳаро шарҳ деҳ"</code></td><td>Сессияи нав бо промпти аввалин</td></tr>
+      <tr><td><code>claude -p "…"</code></td><td>Як дархости ғайриинтерактивӣ: ҷавоб медиҳад ва мебарояд (барои скриптҳо)</td></tr>
+      <tr><td><code>claude -c</code></td><td>Идомаи сӯҳбати охирин дар ҳамин папка</td></tr>
+      <tr><td><code>claude -r</code></td><td>Интихоби яке аз сессияҳои қаблӣ барои идома</td></tr>
+    </tbody>
+  </table>
+  <p>Дар дохили сессия чанд имконияти муҳим ҳаст: бо <code>@</code> ба файл ё папка ишора мекунед (<code>@src/app.py</code>) — агент онро ҳатман мехонад. Скриншотро метавонед ба равзана кашида оред ё бо <code>Ctrl+V</code> (дар Windows — <code>Alt+V</code>) гузоред. Агар сатр бо <code>!</code> оғоз шавад, он ҳамчун фармони терминал иҷро мешавад ва натиҷааш ба сӯҳбат илова мегардад. Барои сатри нав дар промпт <code>\</code> ва баъд <code>Enter</code>-ро пахш кунед.</p>
+
+  <h2 id="ch2-permissions">Иҷозатҳо ва ҳолатҳои кор</h2>
+  <p>Claude Code метавонад файлҳоро тағйир диҳад ва фармонҳо иҷро кунад — аз ин рӯ системаи <strong>иҷозатҳо</strong> (permissions) дорад. Вақте агент мехоҳад амали эҳтимолан хатарнокро иҷро кунад, аз шумо мепурсад. Шумо метавонед иҷозат диҳед (як бор ё барои ҳамин намуди амал) ё рад кунед.</p>
+  <h3>Ҳолатҳои иҷозат (permission modes)</h3>
+  <table>
+    <thead><tr><th style="width:24%">Ҳолат</th><th>Рафтор</th><th style="width:30%">Кай истифода бурдан</th></tr></thead>
+    <tbody>
+      <tr><td><code>default</code></td><td>Барои таҳрир ва фармонҳо иҷозат мепурсад</td><td>Оғози кор, навкорон, лоиҳаҳои муҳим</td></tr>
+      <tr><td><code>acceptEdits</code></td><td>Таҳрири файлҳоро бе пурсиш қабул мекунад</td><td>Вақте ки нақша тасдиқ шудааст ва шумо diff-ро баъд мехонед</td></tr>
+      <tr><td><code>plan</code></td><td>Танҳо мехонад ва нақша месозад; файлҳоро тағйир намедиҳад</td><td>Таҳлил ва банақшагирӣ (боби 5)</td></tr>
+      <tr><td><code>auto</code></td><td>Амалҳоро як системаи санҷишӣ (classifier) баррасӣ мекунад</td><td>Вақте ки шумо ба танзимот ва лоиҳа боварӣ доред</td></tr>
+      <tr><td><code>dontAsk</code></td><td>Ҳар чизе, ки бояд пурсида мешуд, рад мешавад</td><td>Муҳитҳои автоматии маҳдуд</td></tr>
+      <tr><td><code>bypassPermissions</code></td><td>Ҳеҷ чизро намепурсад</td><td>Танҳо дар контейнер ё VM-и ҷудогона</td></tr>
+    </tbody>
+  </table>
+  <p>Тугмаи <code>Shift+Tab</code> байни ҳолатҳо мегузаронад (<code>default</code> → <code>acceptEdits</code> → <code>plan</code> ва ғайра). Ҳолати ҷорӣ дар поёни экран навишта мешавад. Ҳолатро ҳангоми оғоз низ интихоб кардан мумкин аст: <code>claude --permission-mode plan</code>. Дар версияҳои нав сессияҳои интерактивӣ метавонанд ба таври пешфарз дар ҳолати <code>auto</code> оғоз шаванд — ҳолати ҷориро ҳамеша дар экран санҷед.</p>
+
+  <div class="box danger">
+    <span class="label">Хатар</span>
+    <p>Ҳолати <code>bypassPermissions</code> (ё парчами <code>--dangerously-skip-permissions</code>) ҳамаи санҷишҳоро хомӯш мекунад. Ҳуҷҷатҳои расмӣ онро танҳо барои муҳитҳои ҷудогона (контейнер, VM, dev container бе интернет) тавсия медиҳанд. Дар компютери шахсии худ, ки дар он файлҳо, паролҳо ва ҳисобҳои шумо ҳастанд, онро ҳеҷ гоҳ истифода набаред.</p>
+  </div>
+
+  <h3>Ба пурсиши иҷозат чӣ гуна ҷавоб додан</h3>
+  <p>Вақте агент иҷозат мепурсад, ба се чиз нигоҳ кунед: <strong>чӣ</strong> кор мекунад (фармони дақиқ), <strong>дар куҷо</strong> (кадом файл ё папка) ва <strong>чаро</strong> (оё ин ба вазифа алоқа дорад?). Фармонҳои хондан ва тест (<code>npm run test</code>, <code>git status</code>) одатан бехатаранд. Фармонҳое, ки чизеро нест мекунанд, ба интернет мефиристанд ё системаро тағйир медиҳанд (<code>rm</code>, <code>git push</code>, <code>curl … | bash</code>, насби пакетҳои ношинос) — танҳо баъд аз фаҳмидани пурра.</p>
+
+  <h3>Қоидаҳои доимӣ дар settings.json</h3>
+  <p>Барои он ки ҳар бор як чизро напурсад, қоидаҳоро дар файли танзимот нависед. Файли <code>.claude/settings.json</code> дар лоиҳа бо даста мубодила мешавад (ба Git дохил мешавад), <code>.claude/settings.local.json</code> — танзимоти шахсии шумо барои ҳамин лоиҳа, <code>~/.claude/settings.json</code> — барои ҳамаи лоиҳаҳои шумо.</p>
+<pre class="long">{
+  <span class="s">"permissions"</span>: {
+    <span class="s">"allow"</span>: [
+      <span class="s">"Bash(npm run test *)"</span>,
+      <span class="s">"Bash(npm run lint)"</span>,
+      <span class="s">"Bash(git status)"</span>,
+      <span class="s">"Bash(git diff *)"</span>
+    ],
+    <span class="s">"deny"</span>: [
+      <span class="s">"Read(./.env)"</span>,
+      <span class="s">"Read(./.env.*)"</span>,
+      <span class="s">"Read(./secrets/**)"</span>
+    ]
+  }
+}</pre>
+  <p>Қоидаи <code>deny</code> ҳамеша бартарӣ дорад: агар дар ягон сатҳ манъ шуда бошад, <code>allow</code> онро бекор карда наметавонад. Қоидаҳоро бо фармони <code>/permissions</code> дидан ва таҳрир кардан мумкин аст, ва <code>/status</code> нишон медиҳад, ки кадом файлҳои танзимот бор шудаанд.</p>
+
+  <h2 id="ch2-sessions">Анҷом ва идомаи кор</h2>
+  <p>Кор бо агент аз сессияҳо иборат аст. Сессия — як сӯҳбат бо таърихи худ. Донистани он ки сессияро чӣ гуна тамом, тоза, фишурда ва идома додан лозим аст, ҳам сифат ва ҳам хароҷотро беҳтар мекунад.</p>
+  <table>
+    <thead><tr><th style="width:30%">Фармон</th><th>Кай истифода бурдан</th></tr></thead>
+    <tbody>
+      <tr><td><code>/exit</code></td><td>Баромадан аз сессия. Инчунин <code>Ctrl+D</code> ду бор ё <code>Ctrl+C</code> ду бор (вақте агент кор намекунад).</td></tr>
+      <tr><td><code>claude -c</code></td><td>Фардо ҳамон корро идома додан — сӯҳбати охирин дар ҳамин папка.</td></tr>
+      <tr><td><code>claude -r</code> / <code>/resume</code></td><td>Интихоби сессияи мушаххас аз рӯйхат.</td></tr>
+      <tr><td><code>/rename</code></td><td>Ба сессия ном додан, то баъдтар осон ёфт шавад.</td></tr>
+      <tr><td><code>/clear</code></td><td>Сӯҳбати нави холӣ. Байни вазифаҳое, ки ба ҳам алоқаманд нестанд, ҳатман истифода баред.</td></tr>
+      <tr><td><code>/compact [дастур]</code></td><td>Таърихи сӯҳбатро фишурда мекунад, вақте контекст пур мешавад, вале вазифа ҳанӯз тамом нашудааст.</td></tr>
+      <tr><td><code>/rewind</code> ё <code>Esc</code> 2×</td><td>Бозгашт ба нуқтаи қаблӣ (checkpoint): код ва/ё сӯҳбат.</td></tr>
+      <tr><td><code>/export</code></td><td>Сабти сӯҳбат ба файл.</td></tr>
+    </tbody>
+  </table>
+  <div class="box warn">
+    <span class="label">Маҳдудиятҳои /rewind</span>
+    <p><code>/rewind</code> танҳо тағйиротеро бармегардонад, ки агент бо асбобҳои таҳрири файл кардааст. Тағйироте, ки тавассути фармонҳои терминал (масалан, <code>rm</code>, скрипти migration ё <code>git</code>) рух додаанд, баргардонида намешаванд. Checkpoint-ҳо ҷои Git-ро намегиранд — пеш аз ҳар кори ҷиддӣ commit кунед (боби 9).</p>
+  </div>
+
+  <h2 id="ch2-version">Санҷиши версия ва имкониятҳои ҷорӣ</h2>
+  <p>Claude Code хеле зуд нав мешавад: фармонҳо илова мешаванд, номҳо тағйир меёбанд, баъзеашон нест мешаванд. Аз ин рӯ, ба ҳеҷ манбаъ — аз ҷумла ба ин китоб ва ба худи AI — бе санҷиш бовар накунед. Ин фармонҳо ба шумо ҳақиқати ҷориро нишон медиҳанд:</p>
+<pre><span class="p">$</span> claude --version      <span class="c"># версияи насбшуда</span>
+<span class="p">$</span> claude update         <span class="c"># навсозӣ то версияи охирин</span>
+<span class="p">$</span> claude doctor         <span class="c"># санҷиши насб ва танзимот (танҳо хондан)</span>
+
+<span class="c"># Дар дохили сессия:</span>
+/help                    <span class="c"># рӯйхати фармонҳои ҳамин версия</span>
+/status                  <span class="c"># версия, модел, ҳисоб, танзимоти боршуда</span>
+/doctor                  <span class="c"># санҷиш бо пешниҳоди ислоҳ</span></pre>
+  <p>Агар AI ба шумо фармоне пешниҳод кунад, ки дар <code>/help</code> нест, — эҳтимол он вуҷуд надорад ё дар версияи шумо дигар хел кор мекунад. Манбаи ниҳоии ҳақиқат — ҳуҷҷатҳои расмӣ дар <code>code.claude.com/docs</code>.</p>
+
+  <h3>Ҷадвали фармонҳои асосӣ</h3>
+  <table class="long">
+    <thead><tr><th style="width:28%">Фармон / тугма</th><th>Вазифа</th></tr></thead>
+    <tbody>
+      <tr><td><code>/help</code></td><td>Ҳамаи фармонҳои дастрас</td></tr>
+      <tr><td><code>/init</code></td><td>Сохтани файли аввалини <code>CLAUDE.md</code> барои лоиҳа (боби 11)</td></tr>
+      <tr><td><code>/memory</code></td><td>Таҳрири файлҳои <code>CLAUDE.md</code></td></tr>
+      <tr><td><code>/model</code></td><td>Интихоби модел (боби 14)</td></tr>
+      <tr><td><code>/permissions</code></td><td>Дидан ва таҳрири қоидаҳои иҷозат</td></tr>
+      <tr><td><code>/config</code></td><td>Танзимоти Claude Code</td></tr>
+      <tr><td><code>/context</code></td><td>Чӣ қадар ва бо чӣ контекст пур шудааст</td></tr>
+      <tr><td><code>/usage</code></td><td>Истифода ва маҳдудиятҳо (номи дигар: <code>/cost</code>)</td></tr>
+      <tr><td><code>/plan</code></td><td>Гузариш ба банақшагирӣ (боби 5)</td></tr>
+      <tr><td><code>/review</code></td><td>Code Review-и тағйирот</td></tr>
+      <tr><td><code>/security-review</code></td><td>Санҷиши амниятии тағйироти branch (боби 10)</td></tr>
+      <tr><td><code>Esc</code></td><td>Қатъ кардани агент дар ҳамон лаҳза</td></tr>
+      <tr><td><code>Shift+Tab</code></td><td>Иваз кардани ҳолати иҷозат</td></tr>
+      <tr><td><code>Ctrl+R</code></td><td>Ҷустуҷӯ дар таърихи промптҳо</td></tr>
+      <tr><td><code>Ctrl+G</code></td><td>Кушодани промпт дар муҳаррири матн</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Вазъияти амалӣ</h2>
+  <div class="box case">
+    <span class="label">Папкаи нодуруст</span>
+    <p>Зарина Claude Code-ро насб кард ва фавран дар терминал <code>claude</code> навишт, бе он ки ба папкаи лоиҳа гузарад. Терминал дар папкаи хонагӣ (<code>/home/zarina</code>) буд. Вай навишт: «Ҳамаи файлҳои кӯҳнаи нолозимро тоза кун». Агент ба ҷои папкаи лоиҳа папкаи хонагиро меомӯзад ва пешниҳод мекунад, ки якчанд папкаро нест кунад. Хушбахтона, ҳолати <code>default</code> пеш аз ҳар амал иҷозат пурсид ва Зарина фаҳмид, ки чизе нодуруст аст.</p>
+    <p>Сабақ: (1) ҳамеша аввал <code>cd</code> ба папкаи лоиҳа ва <code>pwd</code>; (2) дар оғоз ҳолати <code>default</code>-ро нигоҳ доред; (3) супоришҳои норавшан, ба монанди «нолозимро тоза кун», нанависед — дақиқ гӯед, ки кадом файлҳо ва дар кадом папка.</p>
+  </div>
+
+  <h2>Дастури қадам ба қадам</h2>
+  <ol class="steps">
+    <li><b>Насб кунед.</b> Фармони расмиро аз <code>code.claude.com/docs</code> барои системаи худ иҷро кунед.</li>
+    <li><b>Насбро санҷед.</b> <code>claude --version</code> ва <code>claude doctor</code>. Агар хато бошад, матни онро пурра хонед.</li>
+    <li><b>Папкаи лоиҳаро созед ё кушоед.</b> <code>mkdir</code>, <code>cd</code>, <code>pwd</code> — боварӣ ҳосил кунед, ки дар ҷои дуруст ҳастед.</li>
+    <li><b>Git-ро омода кунед.</b> <code>git init</code> (агар лоиҳа нав бошад) ё <code>git status</code> — тағйироти номаълумро пеш аз оғоз commit кунед.</li>
+    <li><b>Claude Code-ро сар диҳед ва ворид шавед.</b> <code>claude</code>, баъд дастурҳои браузерро иҷро кунед.</li>
+    <li><b>Бо саволи бехатар оғоз кунед.</b> «Сохтори ин лоиҳаро шарҳ деҳ, ҳеҷ чизро тағйир надеҳ».</li>
+    <li><b>Иҷозатҳоро танзим кунед.</b> Фармонҳои бехатари такроршавандаро (тестҳо, lint) ба <code>allow</code>, файлҳои махфиро ба <code>deny</code> илова кунед.</li>
+    <li><b>Корро дуруст тамом кунед.</b> Тағйиротро санҷед, commit кунед, <code>/exit</code>. Фардо — <code>claude -c</code>.</li>
+  </ol>
+
+  <h2>Нодуруст ва дуруст</h2>
+  <div class="cols">
+    <div class="card bad"><h4>Нодуруст</h4>
+<pre>$ claude --dangerously-skip-permissions
+&gt; Ҳама чизро худат ҳал кун,
+  аз ман напурс.</pre>
+      <p class="small">Агент бе ягон назорат дар компютери шахсӣ кор мекунад. Як фармони хато — ва файлҳо ё маълумот гум мешаванд.</p></div>
+    <div class="card good"><h4>Дуруст</h4>
+<pre>$ cd ~/projects/navbat
+$ git status
+$ claude
+&gt; Сохтори лоиҳаро шарҳ деҳ.
+  Ҳоло ҳеҷ файлро тағйир надеҳ.</pre>
+      <p class="small">Папка санҷида шуд, Git тоза аст, ҳолати <code>default</code>, вазифаи аввал — танҳо хондан.</p></div>
+  </div>
+
+  <h2>Промпт барои нусхабардорӣ</h2>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 2.1 · ШИНОСОӢ БО ЛОИҲА</span><span>сессияи аввал</span></div>
+    <div class="pb"><b>Нақш:</b> Ту барномасози ботаҷриба ҳастӣ, ки ба лоиҳаи нав омадааст.
+<b>Вазифа:</b> Ин лоиҳаро омӯз ва ба ман шарҳ деҳ. Ҳеҷ файлро тағйир надеҳ
+ва ҳеҷ фармоне иҷро накун, ки чизеро тағйир медиҳад.
+<b>Ба ман бигӯ:</b>
+1. Лоиҳа чӣ кор мекунад (2–3 ҷумла).
+2. Забонҳо, framework-ҳо ва версияҳои асосӣ — аз рӯи файлҳои воқеӣ
+   (package.json, requirements.txt, composer.json ва ғайра).
+3. Сохтори папкаҳо: ҳар папкаи асосӣ барои чист.
+4. Чӣ гуна лоиҳаро маҳаллӣ сар додан ва тестҳоро иҷро кардан мумкин аст.
+5. Чизҳое, ки норавшан ё шубҳанок менамоянд.
+<b>Қоида:</b> Агар чизеро аз файлҳо дида натавонӣ — навис «маълум нест»,
+тахмин накун.</div>
+  </div>
+  <div class="prompt">
+    <div class="ph"><span>ПРОМПТ 2.2 · ТАНЗИМИ ИҶОЗАТҲО</span><span>бехатарии лоиҳа</span></div>
+    <div class="pb"><b>Вазифа:</b> Барои ин лоиҳа файли .claude/settings.json пешниҳод кун.
+<b>Талабот:</b>
+- allow: танҳо фармонҳои бехатари такроршаванда, ки дар лоиҳа воқеан
+  ҳастанд (тест, lint, build, git status, git diff). Аз package.json
+  ё файлҳои дигари лоиҳа санҷ, ки чунин фармонҳо вуҷуд доранд.
+- deny: хондани .env, .env.*, папкаҳои сирҳо ва калидҳо.
+- Синтаксиси қоидаҳо: масалан "Bash(npm run test *)", "Read(./.env)".
+Аввал танҳо матни файлро нишон деҳ ва шарҳ деҳ, ки ҳар қоида чаро
+лозим аст. Файлро танҳо баъд аз тасдиқи ман соз.</div>
+  </div>
+
+  <h2>Хатоҳои маъмули навкорон</h2>
+  <div class="mistakes">
+    <div class="m"><div class="x">1</div><div><b>Оғоз дар папкаи нодуруст.</b> Агент папкаи хонагӣ ё тамоми дискро мебинад. <span class="fix">Ҳамеша <code>cd</code> ба лоиҳа ва <code>pwd</code> пеш аз <code>claude</code>.</span></div></div>
+    <div class="m"><div class="x">2</div><div><b>Иҷозат додан бе хондан.</b> «Yes, yes, yes» — то он даме, ки фармони хатарнок мегузарад. <span class="fix">Ҳар пурсишро хонед: чӣ, дар куҷо, чаро.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Истифодаи <code>bypassPermissions</code> барои «суръат».</b> <span class="fix">Танҳо дар контейнери ҷудогона; дар компютери шахсӣ — ҳеҷ гоҳ.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Як сессияи беохир.</b> Даҳ вазифаи гуногун дар як сӯҳбат — агент ҷузъиёти аввалро «гум мекунад». <span class="fix"><code>/clear</code> байни вазифаҳо.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Бовар ба фармонҳои «хаёлӣ».</b> AI фармонеро пешниҳод мекунад, ки дар версияи шумо нест. <span class="fix"><code>/help</code> ва ҳуҷҷатҳои расмӣ.</span></div></div>
+    <div class="m"><div class="x">6</div><div><b>Умед ба <code>/rewind</code> ба ҷои Git.</b> Тағйироти фармонҳои терминал баргардонида намешаванд. <span class="fix">Commit пеш аз ҳар кори ҷиддӣ.</span></div></div>
+  </div>
+
+  <h2>Санҷиши дониш</h2>
+  <div class="done">
+    <span class="label">Агар ба ин саволҳо ҷавоб дода тавонед, бобро аз худ кардаед</span>
+    <ul class="check">
+      <li>Claude Code аз чатботи одӣ бо кадом «асбобҳо» фарқ мекунад?</li>
+      <li>Роҳи тавсияшудаи насб барои системаи шумо кадом аст ва чаро скриптро танҳо аз сайти расмӣ гирифтан лозим аст?</li>
+      <li>Фарқи роҳи мутлақ ва нисбӣ чист? <code>pwd</code>, <code>cd ..</code> ва <code>ls</code> чӣ мекунанд?</li>
+      <li>Шаш ҳолати иҷозатро номбар кунед. Кадомаш барои таҳлил аст ва кадомаш танҳо барои контейнер?</li>
+      <li>Дар <code>settings.json</code> қоидаи <code>allow</code> ва <code>deny</code> чӣ гуна навишта мешавад ва кадомаш бартарӣ дорад?</li>
+      <li>Фарқи <code>/clear</code>, <code>/compact</code>, <code>claude -c</code> ва <code>/rewind</code> чист?</li>
+      <li>Чаро <code>/rewind</code> ҷои Git-ро намегирад?</li>
+    </ul>
+  </div>
+
+  <h2>Супориши амалӣ</h2>
+  <div class="box task">
+    <span class="label">Супориш</span>
+    <ol>
+      <li>Claude Code-ро насб кунед ва натиҷаи <code>claude --version</code> ва <code>claude doctor</code>-ро нигоҳ доред.</li>
+      <li>Папкаи <code>~/projects/sandbox</code> созед, дар он <code>git init</code> кунед ва файли <code>README.md</code> бо як сатр илова намоед.</li>
+      <li>Claude Code-ро дар ин папка сар диҳед, бо <code>Shift+Tab</code> ба ҳолати <code>plan</code> гузаред ва промпти 2.1-ро иҷро кунед.</li>
+      <li>Бо промпти 2.2 файли <code>.claude/settings.json</code> созед ва бо <code>/permissions</code> санҷед, ки қоидаҳо бор шудаанд.</li>
+      <li>Бо <code>/exit</code> бароед, баъд бо <code>claude -c</code> баргардед ва бинед, ки сӯҳбат идома дорад.</li>
+    </ol>
+  </div>
+</section>
