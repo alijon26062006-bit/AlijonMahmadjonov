@@ -5,7 +5,7 @@
   <h1 id="s2" data-n="02" data-run="Марҳилаи 2 · Архитектура ва базаи маълумот">Архитектура ва базаи маълумот</h1>
   <div class="goal"><b>Ҳадаф</b>Сохтори техникии лоиҳаро пеш аз навиштани код муайян кардан: стек, қабатҳо, сохтори папкаҳо, модели маълумот (ERD), схемаи база ва қоидаҳое, ки AI-агент дар тамоми лоиҳа риоя мекунад.</div>
   <div class="inside">
-    <div><b>Натиҷа</b>ARCHITECTURE.md, schema.prisma, CLAUDE.md, лоиҳаи холии кордор</div>
+    <div><b>Натиҷа</b>ARCHITECTURE.md, schema.prisma, CLAUDE.md, лоиҳаи холии коркунанда</div>
     <div><b>Вақти тахминӣ</b>1–2 рӯз</div>
     <div><b>Нақши шумо</b>Интихоби стек, тасдиқи модели маълумот</div>
     <div><b>Нақши AI</b>Пешниҳоди вариантҳо, сохтани скелети лоиҳа</div>
@@ -82,7 +82,7 @@
 
   <h2>Вазифаҳо қадам ба қадам</h2>
   <ol class="steps">
-    <li><b>Стекро интихоб ва асоснок кунед.</b> Барои ҳар қабат интихоб ва сабаби онро дар <code>docs/ARCHITECTURE.md</code> нависед. Технологияҳои маъмулро афзалият диҳед — AI онҳоро беҳтар медонад.</li>
+    <li><b>Стекро интихоб ва асоснок кунед.</b> Барои ҳар қабат интихоб ва сабаби онро дар <code>docs/ARCHITECTURE.md</code> нависед. Ба технологияҳои маъмул афзалият диҳед — AI онҳоро беҳтар медонад.</li>
     <li><b>Сохтори папкаҳоро муайян кунед.</b> Ҳар қабат ҷои худро дорад. Сохторро дар CLAUDE.md нависед.</li>
     <li><b>Объектҳо ва робитаҳоро аз User Stories ҷудо кунед.</b> ERD кашед ва онро бо PRD муқоиса кунед: оё ҳар User Story бо ин модел иҷрошаванда аст?</li>
     <li><b>Схемаи базаро нависед.</b> Намудҳои дуруст (пул — <code>Decimal</code> ё бутун дар дирам, на <code>Float</code>), маҳдудиятҳои <code>unique</code>, индексҳо барои майдонҳои ҷустуҷӯ, <code>createdAt/updatedAt</code>.</li>
@@ -115,7 +115,7 @@
 <pre class="long"><span class="k">model</span> <span class="f">User</span> {
   id           String   @id @default(cuid())
   email        String   <span class="s">@unique</span>
-  passwordHash String                         <span class="c">// ҳеҷ гоҳ паролро нигоҳ надоред!</span>
+  passwordHash String                         <span class="c">// ҳеҷ гоҳ худи паролро нигоҳ надоред!</span>
   role         Role     @default(CUSTOMER)
   orders       Order[]
   createdAt    DateTime @default(now())
@@ -154,7 +154,7 @@
       <tr><td>Prisma / Drizzle</td><td>ORM: схемаи типизатсияшуда, migration-ҳо, дархостҳои бехатар аз SQL Injection.</td></tr>
       <tr><td>Docker Compose</td><td>Сар додани PostgreSQL дар компютери худ бо як фармон.</td></tr>
       <tr><td>dbdiagram.io, Mermaid</td><td>Кашидани ERD; Mermaid мустақиман дар Markdown ва GitHub кор мекунад.</td></tr>
-      <tr><td>ESLint, Prettier, TypeScript strict</td><td>Сифати код ва хатоҳоро пеш аз иҷро дидан.</td></tr>
+      <tr><td>ESLint, Prettier, TypeScript strict</td><td>Назорати сифати код ва ёфтани хатоҳо пеш аз иҷро.</td></tr>
       <tr><td>ADR (Architecture Decision Records)</td><td>Файлҳои кӯтоҳ дар <code>docs/adr/</code>: чӣ қарор кардем ва чаро.</td></tr>
     </tbody>
   </table>
@@ -164,7 +164,7 @@
     <div class="m"><div class="x">1</div><div><b>Пул дар <code>Float</code>.</b> <code>0.1 + 0.2 = 0.30000000000000004</code>. Дар ҳисобҳои молиявӣ ин хатои ҷиддӣ аст. <span class="fix">Бутун дар воҳиди хурдтарин (дирам) ё <code>Decimal</code>.</span></div></div>
     <div class="m"><div class="x">2</div><div><b>Бе индексҳо.</b> Бо 100 китоб ҳама чиз тез аст; бо 100 000 — ҷустуҷӯ сонияҳо давом мекунад. <span class="fix">Барои ҳар майдоне, ки бо он ҷустуҷӯ ё филтр мекунед, индекс.</span></div></div>
     <div class="m"><div class="x">3</div><div><b>Тағйири база бе migration.</b> Тағйир додани ҷадвалҳо бо даст дар база. Дар сервер ва компютерҳои дигар схема фарқ мекунад. <span class="fix">Ҳар тағйир — танҳо тавассути migration, ки дар Git аст.</span></div></div>
-    <div class="m"><div class="x">4</div><div><b>Архитектураи «барои оянда».</b> Микросервисҳо, Kubernetes ва 5 база барои лоиҳае, ки ҳанӯз корбар надорад. <span class="fix">Оддӣ оғоз кунед; вақте мушкили воқеӣ пайдо шуд — миқёс диҳед.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Архитектураи «барои оянда».</b> Микросервисҳо, Kubernetes ва 5 база барои лоиҳае, ки ҳанӯз корбар надорад. <span class="fix">Оддӣ оғоз кунед; вақте мушкили воқеӣ пайдо шуд — миқёсро васеъ кунед.</span></div></div>
     <div class="m"><div class="x">5</div><div><b>Нагузоштани қоидаҳо дар CLAUDE.md.</b> Агент дар ҳар сессия сохтори навро ихтироъ мекунад. <span class="fix">Сохтор, фармонҳо ва қоидаҳо — дар CLAUDE.md.</span></div></div>
   </div>
 

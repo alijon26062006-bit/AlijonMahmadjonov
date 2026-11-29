@@ -16,16 +16,16 @@
   <h2>Ҳадафи марҳила</h2>
   <div class="box goal">
     <span class="label">Ҳадаф</span>
-    <p>Ҳар саҳифа <code>title</code>, <code>description</code> ва Open Graph-и беназир дорад; саҳифаҳои китоб маълумоти сохтории Schema.org доранд; Lighthouse дар режими мобилӣ дар ҳамаи категорияҳо ≥ 90 нишон медиҳад; LCP &lt; 2,5 с, INP &lt; 200 мс, CLS &lt; 0,1.</p>
+    <p>Ҳар саҳифа <code>title</code>, <code>description</code> ва Open Graph-и беназир дорад; саҳифаҳои китоб маълумоти сохтории Schema.org доранд; Lighthouse дар ҳолати мобилӣ дар ҳамаи категорияҳо ≥ 90 нишон медиҳад; LCP &lt; 2,5 с, INP &lt; 200 мс, CLS &lt; 0,1.</p>
   </div>
 
   <h2>Шарҳи муфассал</h2>
-  <p><strong>SEO (Search Engine Optimization)</strong> — оптимизатсия барои системаҳои ҷустуҷӯ. Мақсад: вақте касе дар Google «китоби Шоҳнома харидан Душанбе» менависад, саҳифаи шумо дар натиҷаҳои аввал бошад. Google вебсайтро тавассути «робот» (crawler) мехонад: ӯ HTML-ро таҳлил мекунад, истинодҳоро пайгирӣ менамояд ва мефаҳмад, ки ҳар саҳифа дар бораи чист. Вазифаи мо — ба ин робот кори худро осон кардан.</p>
-  <p><strong>Performance</strong> (суръат) бо SEO бевосита алоқаманд аст: Google суръатро ҳамчун омили рейтинг истифода мебарад. Аммо муҳимтар — корбарон: таҳқиқотҳо нишон медиҳанд, ки бо ҳар сонияи иловагии боршавӣ қисми назарраси меҳмонон мераванд, хусусан дар интернети мобилии суст.</p>
+  <p><strong>SEO (Search Engine Optimization)</strong> — оптимизатсия барои системаҳои ҷустуҷӯ. Мақсад: вақте касе дар Google «китоби Шоҳнома харидан Душанбе» менависад, саҳифаи шумо дар натиҷаҳои аввал бошад. Google вебсайтро тавассути «робот» (crawler) мехонад: ӯ HTML-ро таҳлил мекунад, истинодҳоро пайгирӣ менамояд ва мефаҳмад, ки ҳар саҳифа дар бораи чист. Вазифаи мо — осон кардани кори ин робот.</p>
+  <p><strong>Performance</strong> (суръат) бо SEO бевосита алоқаманд аст: Google суръатро ҳамчун омили рейтинг истифода мебарад. Аммо муҳимтар — корбарон: таҳқиқот нишон медиҳад, ки бо ҳар сонияи иловагии боршавӣ қисми назарраси меҳмонон сайтро тарк мекунад, хусусан дар интернети мобилии суст.</p>
 
   <h3>Core Web Vitals — се ченаки асосии Google</h3>
   <table>
-    <thead><tr><th style="width:14%">Ченак</th><th>Чӣро чен мекунад</th><th style="width:15%">Хуб</th><th style="width:30%">Чӣ беҳтар мекунад</th></tr></thead>
+    <thead><tr><th style="width:14%">Ченак</th><th>Чиро чен мекунад</th><th style="width:15%">Хуб</th><th style="width:30%">Чӣ беҳтар мекунад</th></tr></thead>
     <tbody>
       <tr><td>LCP</td><td>Largest Contentful Paint: кай калонтарин унсури саҳифа (масалан, муқова) намоён мешавад</td><td>&lt; 2,5 с</td><td>SSR, тасвирҳои оптимизатсияшуда, <code>priority</code> барои тасвири асосӣ, CDN</td></tr>
       <tr><td>INP</td><td>Interaction to Next Paint: саҳифа ба клик чӣ қадар зуд ҷавоб медиҳад</td><td>&lt; 200 мс</td><td>JavaScript-и камтар, Server Components, кори вазнин дар сервер</td></tr>
@@ -36,7 +36,7 @@
   <h3>SEO-и техникӣ: чеклисти асосӣ</h3>
   <ul>
     <li><strong>Title ва Meta Description</strong> — беназир барои ҳар саҳифа. Title то ~60 аломат, description то ~155. Калимаи калидӣ дар аввал.</li>
-    <li><strong>URL-ҳои хонданӣ</strong> — <code>/books/shohnoma-firdavsi</code>. Қисми охир (slug) бояд кӯтоҳ, фаҳмо ва доимӣ бошад — тағйири URL рейтингро гум мекунад.</li>
+    <li><strong>URL-ҳои хонданӣ</strong> — <code>/books/shohnoma-firdavsi</code>. Қисми охир (slug) бояд кӯтоҳ, фаҳмо ва доимӣ бошад — тағйири URL боиси аз даст рафтани рейтинг мешавад.</li>
     <li><strong>Сарлавҳаҳо</strong> — як <code>&lt;h1&gt;</code> дар ҳар саҳифа, иерархияи мантиқии <code>h2</code>, <code>h3</code>.</li>
     <li><strong>sitemap.xml</strong> — рӯйхати ҳамаи саҳифаҳо барои робот; <strong>robots.txt</strong> — чӣ хонда шавад ва чӣ не (масалан, <code>/admin</code>, <code>/cart</code> — не).</li>
     <li><strong>Canonical URL</strong> — агар як саҳифа бо якчанд URL кушода шавад (филтрҳо), версияи асосиро нишон диҳед.</li>
@@ -108,9 +108,9 @@
   <div class="mistakes">
     <div class="m"><div class="x">1</div><div><b>Як title барои ҳамаи саҳифаҳо.</b> «Китобхона.tj» дар ҳар саҳифа — Google саҳифаҳоро фарқ карда наметавонад. <span class="fix">Title-и беназир аз маълумоти саҳифа.</span></div></div>
     <div class="m"><div class="x">2</div><div><b>Каталог танҳо бо CSR.</b> Робот саҳифаи холӣ мебинад. <span class="fix">SSR ё SSG барои ҳамаи саҳифаҳои оммавӣ.</span></div></div>
-    <div class="m"><div class="x">3</div><div><b>Оптимизатсия «бо ҳис».</b> Тағйирот бе ченкунӣ — баъзан сусттар мешавад. <span class="fix">Чен кунед → тағйир диҳед → боз чен кунед.</span></div></div>
+    <div class="m"><div class="x">3</div><div><b>Оптимизатсия «бо ҳис».</b> Тағйирот бе ченкунӣ — баъзан сайт ҳатто сусттар мешавад. <span class="fix">Чен кунед → тағйир диҳед → боз чен кунед.</span></div></div>
     <div class="m"><div class="x">4</div><div><b>Кэш кардани маълумоти шахсӣ.</b> Корбари B сабади корбари A-ро мебинад. <span class="fix">Саҳифаҳои шахсӣ: <code>Cache-Control: private, no-store</code>.</span></div></div>
-    <div class="m"><div class="x">5</div><div><b>Санҷиш танҳо дар компютери тез.</b> Дар Wi-Fi-и офис ҳама чиз тез аст. <span class="fix">Lighthouse бо режими mobile ва throttling, плюс телефони воқеӣ дар 4G.</span></div></div>
+    <div class="m"><div class="x">5</div><div><b>Санҷиш танҳо дар компютери тез.</b> Дар Wi-Fi-и офис ҳама чиз тез аст. <span class="fix">Lighthouse дар ҳолати mobile ва бо throttling, инчунин телефони воқеӣ дар 4G.</span></div></div>
   </div>
 
   <h2>Промпт барои Claude Code</h2>

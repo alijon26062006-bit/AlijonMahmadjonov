@@ -96,7 +96,7 @@
 
 <span class="k">export async function</span> <span class="f">POST</span>(req: Request) {
   <span class="k">if</span> (!(<span class="k">await</span> rateLimit(req, <span class="s">"register"</span>, { max: <span class="s">5</span>, windowSec: <span class="s">900</span> })))
-    <span class="k">return</span> apiError(<span class="s">429</span>, <span class="s">"Кӯшишҳо зиёданд. Баъдтар такрор кунед."</span>);
+    <span class="k">return</span> apiError(<span class="s">429</span>, <span class="s">"Кӯшишҳо аз ҳад зиёданд. Баъдтар такрор кунед."</span>);
 
   <span class="c">// 1. Валидатсия: ба вуруд бовар накунед</span>
   <span class="k">const</span> parsed = registerSchema.safeParse(<span class="k">await</span> req.json().catch(() =&gt; ({})));
@@ -162,7 +162,7 @@ lib/validators/ ва lib/http.ts-ро хон.
 - Rate limit: 5 кӯшиш / 15 дақиқа барои ҳар IP+email.
 - Ёрирасонҳо: requireUser(), requireRole("ADMIN").
 <b>Талабот:</b> валидатсия бо Zod; select-и дақиқ (passwordHash ҳеҷ гоҳ
-бармегардад); формати ягонаи хато; бе stack trace дар ҷавоб.
+барнамегардад); формати ягонаи хато; бе stack trace дар ҷавоб.
 <b>Тестҳо:</b> integration тестҳо барои: муваффақият, email-и такрорӣ (409),
 пароли нодуруст (401), rate limit (429), /me бе сессия (401).
 <b>Маҳдудият:</b> бе иҷозат dependency илова накун (ҷуз @node-rs/argon2).

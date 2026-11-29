@@ -16,7 +16,7 @@
   <h2>Ҳадафи марҳила</h2>
   <div class="box goal">
     <span class="label">Ҳадаф</span>
-    <p>Вебсайт дар <code>https://kitobkhona.tj</code> кор мекунад; deploy аз <code>main</code> худкор ва бехатар аст; база ҳар рӯз нусхабардорӣ мешавад ва барқароркунӣ санҷида шудааст; хатоҳо ва қатъшавиҳо фавран ба шумо хабар дода мешаванд; ва шумо медонед, ки дар ҳолати мушкил чӣ гуна дар 5 дақиқа ба версияи қаблӣ баргардед.</p>
+    <p>Вебсайт дар <code>https://kitobkhona.tj</code> кор мекунад; deploy аз <code>main</code> худкор ва бехатар аст; база ҳар рӯз нусхабардорӣ мешавад ва барқароркунӣ санҷида шудааст; дар бораи хатоҳо ва қатъшавиҳо фавран ба шумо хабар дода мешавад; ва шумо медонед, ки дар ҳолати мушкил чӣ гуна дар 5 дақиқа ба версияи қаблӣ баргардед.</p>
   </div>
 
   <h2>Шарҳи муфассал</h2>
@@ -38,7 +38,7 @@
   <table>
     <thead><tr><th style="width:20%">Вариант</th><th>Афзалиятҳо</th><th>Камбудиҳо</th><th style="width:22%">Барои кӣ</th></tr></thead>
     <tbody>
-      <tr><td>Vercel / Netlify</td><td>Deploy аз GitHub бо як клик, SSL ва CDN худкор, preview барои ҳар PR</td><td>Нархи миқёс; база алоҳида лозим</td><td>Оғози зуд, Next.js</td></tr>
+      <tr><td>Vercel / Netlify</td><td>Deploy аз GitHub бо як клик, SSL ва CDN худкор, preview барои ҳар PR</td><td>Бо афзоиши трафик гарон мешавад; базаи алоҳида лозим</td><td>Оғози зуд, Next.js</td></tr>
       <tr><td>Railway / Render / Fly.io</td><td>Барнома + база дар як ҷо, содда</td><td>Назорати камтар</td><td>Лоиҳаҳои хурду миёна</td></tr>
       <tr><td>VPS + Docker</td><td>Назорати пурра, нархи пешгӯишаванда, сервер дар минтақа</td><td>Шумо барои навсозӣ, амният ва backup масъулед</td><td>Таҷрибаноктарон, талаботи маҳаллӣ</td></tr>
     </tbody>
@@ -152,10 +152,10 @@ find /backups -name <span class="s">"*.sql.gz"</span> -mtime +30 -delete        
 
   <h2>Хатоҳои маъмул</h2>
   <div class="mistakes">
-    <div class="m"><div class="x">1</div><div><b>Deploy-и дастӣ бо FTP/SSH «бо даст».</b> Ҳар deploy каме фарқ мекунад; рӯзе қадаме фаромӯш мешавад. <span class="fix">Танҳо тавассути CI/CD.</span></div></div>
+    <div class="m"><div class="x">1</div><div><b>Deploy-и дастӣ тавассути FTP/SSH.</b> Ҳар deploy каме фарқ мекунад; рӯзе қадаме фаромӯш мешавад. <span class="fix">Танҳо тавассути CI/CD.</span></div></div>
     <div class="m"><div class="x">2</div><div><b>Backup бе санҷиш.</b> Рӯзи бӯҳрон маълум мешавад, ки файлҳо холӣ ё вайрон буданд. <span class="fix">Машқи барқароркунӣ ҳар моҳ.</span></div></div>
     <div class="m"><div class="x">3</div><div><b>Launch дар рӯзи ҷумъа бегоҳ.</b> Хато рух медиҳад, ҳеҷ кас дастрас нест. <span class="fix">Launch дар аввали ҳафта, субҳ, бо нақшаи бозгашт.</span></div></div>
-    <div class="m"><div class="x">4</div><div><b>Пайваст кардани AI-агент ба production.</b> Як фармони хато — ва маълумоти воқеӣ нест. <span class="fix">Агент танҳо бо development/staging; production — тавассути CI.</span></div></div>
+    <div class="m"><div class="x">4</div><div><b>Пайваст кардани AI-агент ба production.</b> Як фармони нодуруст — ва маълумоти воқеӣ нест мешавад. <span class="fix">Агент танҳо бо development/staging; production — тавассути CI.</span></div></div>
     <div class="m"><div class="x">5</div><div><b>«Launch — охир аст».</b> Баъд аз нашр касе логҳо ва хатоҳоро намебинад. <span class="fix">Ҳафтаи аввал — назорати ҳаррӯза; баъд — ҳар ҳафта.</span></div></div>
   </div>
 
@@ -174,10 +174,10 @@ Vercel]. Домен: [kitobkhona.tj]. База: [PostgreSQL идорашаван
 4. scripts/backup.sh ва scripts/restore.sh + дастури санҷиши барқароркунӣ.
 5. Sentry (сервер+клиент) бо пинҳон кардани маълумоти шахсӣ.
 6. docs/RUNBOOK.md: deploy, rollback (≤ 5 дақиқа), барқарор кардани база,
-   ротатсияи сирҳо, чӣ кор кардан ҳангоми қатъшавӣ.
+   ивазкунии (rotation) сирҳо, чӣ кор кардан ҳангоми қатъшавӣ.
 <b>Маҳдудиятҳои қатъӣ:</b> ҳеҷ сир дар файлҳо — танҳо номҳои тағйирёбандаҳо
 дар .env.example. Ҳеҷ фармон бар зидди production иҷро НАКУН.
-<b>Натиҷа:</b> рӯйхати файлҳо, чӣ бояд ман дастӣ танзим кунам (DNS, сирҳо,
+<b>Натиҷа:</b> рӯйхати файлҳо, чиро ман бояд дастӣ танзим кунам (DNS, сирҳо,
 ҳисобҳо) ва чеклисти Launch.</div>
   </div>
 

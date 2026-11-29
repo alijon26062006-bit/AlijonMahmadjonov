@@ -6,14 +6,14 @@
   <!-- 1. GIT -->
   <div class="concept flow-ok">
     <div class="ch"><h2 id="c-git">Git ва GitHub</h2><span class="tj">системаи назорати версияҳо</span></div>
-    <p><strong>Git</strong> — барномае, ки ҳар тағйироти лоиҳаро ҳамчун «акс» (commit) нигоҳ медорад. Шумо ҳамеша метавонед бинед, ки кӣ, кай ва чӣ тағйир дод, ва ба ҳар ҳолати қаблӣ баргардед. <strong>GitHub</strong> — хидмати онлайн, ки репозиторийи Git-ро дар интернет нигоҳ медорад ва ҳамкорӣ (Pull Request, Code Review, CI) медиҳад. Git — асбоб аст; GitHub — ҷое, ки он дар он ҷо зиндагӣ мекунад.</p>
+    <p><strong>Git</strong> — барномае, ки ҳар тағйироти лоиҳаро ҳамчун «акс» (commit) нигоҳ медорад. Шумо ҳамеша метавонед бинед, ки кӣ, кай ва чӣ тағйир дод, ва ба ҳар ҳолати қаблӣ баргардед. <strong>GitHub</strong> — хидмати онлайн, ки репозиторийи Git-ро дар интернет нигоҳ медорад ва барои ҳамкорӣ (Pull Request, Code Review, CI) имкон медиҳад. Git — асбоб аст; GitHub — ҷое, ки репозиторийҳо дар он ҷо нигоҳ дошта мешаванд.</p>
     <div class="analogy"><b>Ташбеҳ:</b> Git — мисли «таърихи тағйирот» дар Google Docs, вале барои тамоми лоиҳа ва бо имкони сохтани «шохаҳо» (branch) — нусхаҳои мувозӣ, ки дар онҳо бехатар таҷриба кардан мумкин аст.</div>
     <table>
       <thead><tr><th style="width:24%">Мафҳум</th><th>Маъно</th></tr></thead>
       <tbody>
         <tr><td>Repository (repo)</td><td>Папкаи лоиҳа бо тамоми таърихи тағйирот</td></tr>
         <tr><td>Commit</td><td>Сабти тағйирот бо паём: «чӣ ва чаро»</td></tr>
-        <tr><td>Branch</td><td>Шохаи мустақили кор; <code>main</code> — шохаи асосӣ ва ҳамеша кордор</td></tr>
+        <tr><td>Branch</td><td>Шохаи мустақили кор; <code>main</code> — шохаи асосӣ ва ҳамеша коркунанда</td></tr>
         <tr><td>Merge</td><td>Муттаҳид кардани як branch бо дигаре</td></tr>
         <tr><td>Pull Request (PR)</td><td>Дархост барои merge дар GitHub бо имкони review ва CI</td></tr>
         <tr><td>Push / Pull</td><td>Фиристодан ба GitHub / гирифтан аз GitHub</td></tr>
@@ -22,7 +22,7 @@
     </table>
 <pre><span class="c"># Фармонҳои ҳаррӯза</span>
 git status                      <span class="c"># чӣ тағйир ёфт?</span>
-git diff                        <span class="c"># тағйиротҳо сатр ба сатр</span>
+git diff                        <span class="c"># тағйирот сатр ба сатр</span>
 git add -A && git commit -m <span class="s">"fix(cart): миқдор аз 10 зиёд намешавад"</span>
 git log --oneline -10           <span class="c"># 10 commit-и охирин</span>
 git restore .                   <span class="c"># бекор кардани тағйироти commit-нашуда</span>
@@ -48,7 +48,7 @@ git revert &lt;hash&gt;               <span class="c"># бехатар беко�
     <div class="ch"><h2 id="c-db">Database</h2><span class="tj">базаи маълумот</span></div>
     <p><strong>Базаи маълумот</strong> — системаи махсус барои нигоҳдорӣ, ҷустуҷӯ ва тағйири маълумот ба таври боэътимод. Базаҳои <strong>релятсионӣ</strong> (PostgreSQL, MySQL) маълумотро дар <strong>ҷадвалҳо</strong> бо сатрҳо (сабтҳо) ва сутунҳо (майдонҳо) нигоҳ медоранд ва байни ҷадвалҳо робита (relation) месозанд. Базаҳои <strong>NoSQL</strong> (MongoDB, Redis) маълумотро ҳамчун ҳуҷҷатҳо ё ҷуфтҳои «калид-қимат» нигоҳ медоранд.</p>
     <div class="analogy"><b>Ташбеҳ:</b> База — бойгонии муназзам бо ҷевонҳо (ҷадвалҳо), папкаҳо (сатрҳо) ва варақаҳои стандартӣ (сутунҳо). <strong>Primary Key</strong> — рақами беназири ҳар папка; <strong>Foreign Key</strong> — истинод ба папка дар ҷевони дигар; <strong>Index</strong> — феҳристи алифбоӣ барои ёфтани зуд.</div>
-    <p>Хусусиятҳои муҳим: <strong>транзаксияҳо</strong> (ё ҳама, ё ҳеҷ), <strong>маҳдудиятҳо</strong> (<code>UNIQUE</code>, <code>NOT NULL</code>, <code>FOREIGN KEY</code>), ки маълумоти нодурустро худи база рад мекунад, ва <strong>migration</strong>-ҳо — тағйироти схемаи база ҳамчун файлҳо дар Git.</p>
+    <p>Хусусиятҳои муҳим: <strong>транзаксияҳо</strong> (ё ҳама, ё ҳеҷ), <strong>маҳдудиятҳо</strong> (<code>UNIQUE</code>, <code>NOT NULL</code>, <code>FOREIGN KEY</code>), ки бо ёрии онҳо худи база маълумоти нодурустро рад мекунад, ва <strong>migration</strong>-ҳо — тағйироти схемаи база ҳамчун файлҳо дар Git.</p>
     <div class="ai"><b>Дар Vibe Coding:</b> Аз агент талаб кунед, ки ҳар тағйири схема танҳо тавассути migration бошад ва пеш аз иҷро SQL-и migration-ро нишон диҳад. Агентро ҳеҷ гоҳ ба базаи production пайваст накунед.</div>
   </div>
 
@@ -63,11 +63,11 @@ git revert &lt;hash&gt;               <span class="c"># бехатар беко�
   stock       <span class="k">INTEGER NOT NULL DEFAULT</span> <span class="s">0</span>
 );
 <span class="k">SELECT</span> title, price_diram <span class="k">FROM</span> books
-<span class="k">WHERE</span> stock &gt; <span class="s">0</span> <span class="k">ORDER BY</span> price_diram <span class="k">LIMIT</span> <span class="s">10</span>;     <span class="c">-- 10 китоби арзонтарини дар анбор</span>
+<span class="k">WHERE</span> stock &gt; <span class="s">0</span> <span class="k">ORDER BY</span> price_diram <span class="k">LIMIT</span> <span class="s">10</span>;     <span class="c">-- 10 китоби арзонтарини мавҷуд дар анбор</span>
 <span class="k">UPDATE</span> books <span class="k">SET</span> stock = stock - <span class="s">1</span> <span class="k">WHERE</span> id = <span class="s">5</span> <span class="k">AND</span> stock &gt; <span class="s">0</span>;
 <span class="k">SELECT</span> u.email, <span class="k">COUNT</span>(o.id) <span class="k">AS</span> orders                <span class="c">-- JOIN: ду ҷадвал якҷоя</span>
 <span class="k">FROM</span> users u <span class="k">LEFT JOIN</span> orders o <span class="k">ON</span> o.user_id = u.id <span class="k">GROUP BY</span> u.email;</pre>
-    <div class="ai"><b>Дар Vibe Coding:</b> Вақте агент SQL-и хом менависад, ду чизро санҷед: оё <code>DELETE</code>/<code>UPDATE</code> шарти <code>WHERE</code> дорад (бе он ҳамаи сатрҳо тағйир меёбанд!) ва оё қиматҳои корбар ҳамчун параметр дода мешаванд (нигаред SQL Injection).</div>
+    <div class="ai"><b>Дар Vibe Coding:</b> Вақте агент SQL-и хом менависад, ду чизро санҷед: оё <code>DELETE</code>/<code>UPDATE</code> шарти <code>WHERE</code> дорад (бе он ҳамаи сатрҳо тағйир меёбанд!) ва оё қиматҳои корбар ҳамчун параметр дода мешаванд (нигаред ба SQL Injection).</div>
   </div>
 
   <!-- 5. AUTHENTICATION -->
@@ -147,7 +147,7 @@ git revert &lt;hash&gt;               <span class="c"># бехатар беко�
     <div class="ch"><h2 id="c-csrf">CSRF</h2><span class="tj">Cross-Site Request Forgery — дархости қалбакӣ</span></div>
     <p><strong>CSRF</strong> — ҳамлае, ки дар он сайти бегона браузери корбари <em>воридшуда</em>-ро маҷбур мекунад ба сайти шумо дархост фиристад. Браузер cookie-и сессияро худкор илова мекунад, ва сервер фикр мекунад, ки худи корбар амалро иҷро кард: суроғаро иваз кард, фармоиш дод, паролро тағйир дод.</p>
     <div class="analogy"><b>Ташбеҳ:</b> Касе ба шумо варақаи тайёри «супориши бонкӣ» медиҳад ва мегӯяд «ин ҷо имзо кунед». Шумо имзо мекунед — ва пул ба ҳисоби ӯ меравад. Имзо ҳақиқӣ аст, вале ният — не.</div>
-    <p>Ҳифз: cookie бо <code>SameSite=Lax</code> ё <code>Strict</code> (браузер онро ба дархостҳои аз сайтҳои бегона намефиристад); <strong>CSRF-токен</strong> дар формаҳо; санҷиши сарлавҳаи <code>Origin</code>; ва ҳеҷ гоҳ тағйир додани маълумот бо <code>GET</code>. Server Actions-и Next.js санҷиши Origin-ро худкор доранд, вале endpoints-и худи шумо бояд санҷида шаванд.</p>
+    <p>Ҳифз: cookie бо <code>SameSite=Lax</code> ё <code>Strict</code> (браузер онро бо дархостҳое, ки аз сайтҳои бегона меоянд, намефиристад); <strong>CSRF-токен</strong> дар формаҳо; санҷиши сарлавҳаи <code>Origin</code>; ва ҳеҷ гоҳ тағйир додани маълумот бо <code>GET</code>. Server Actions-и Next.js санҷиши Origin-ро худкор доранд, вале endpoints-и худи шумо бояд санҷида шаванд.</p>
     <div class="ai"><b>Дар Vibe Coding:</b> Аз агент пурсед: «Кадом endpoints маълумотро тағйир медиҳанд ва чӣ гуна онҳо аз CSRF ҳифз шудаанд?» — ва ҷавобро бо cookie-ҳои воқеӣ дар DevTools санҷед.</div>
   </div>
 
@@ -166,7 +166,7 @@ git revert &lt;hash&gt;               <span class="c"># бехатар беко�
   <div class="concept">
     <div class="ch"><h2 id="c-cache">Caching</h2><span class="tj">кэш — нигоҳдории натиҷаҳои тайёр</span></div>
     <p><strong>Кэш</strong> — нигоҳ доштани нусхаи маълумот дар ҷои наздиктар ё тезтар, то ҳар дафъа аз нав ҳисоб ё аз дур бор накунем. Сатҳҳо: <strong>браузер</strong> (CSS, JS, тасвирҳо), <strong>CDN</strong> (нусхаҳо дар серверҳои наздик ба корбар), <strong>барнома</strong> (натиҷаи дархостҳои вазнин дар хотира ё Redis), <strong>база</strong> (кэши дохилӣ).</p>
-    <div class="analogy"><b>Ташбеҳ:</b> Ошпаз шӯрборо субҳ дар деги калон мепазад ва тамоми рӯз аз он мекашад (кэш), на ин ки барои ҳар меҳмон аз нав пазад. Аммо агар дорухат тағйир ёбад, дегро бояд нав кунад — ин <strong>invalidation</strong> (бекор кардани кэш) аст, қисми душвортарини кэш.</div>
+    <div class="analogy"><b>Ташбеҳ:</b> Ошпаз шӯрборо субҳ дар деги калон мепазад ва тамоми рӯз аз он мекашад (кэш), на ин ки барои ҳар меҳмон аз нав пазад. Аммо агар дорухат тағйир ёбад, шӯрборо бояд аз нав пазад — ин <strong>invalidation</strong> (бекор кардани кэш) аст, қисми душвортарини кэш.</div>
 <pre><span class="c"># Файлҳои статикӣ бо hash дар ном — абадан кэш</span>
 Cache-Control: public, max-age=31536000, immutable
 <span class="c"># Саҳифаи каталог — 60 сония дар CDN, баъд дар замина нав мешавад</span>
