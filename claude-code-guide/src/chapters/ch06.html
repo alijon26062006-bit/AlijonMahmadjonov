@@ -49,6 +49,7 @@ navbat/
   </table>
   <p class="codecap">HTML ва CSS — сохтор ва намуд</p>
 <pre><span class="k">&lt;form</span> method=<span class="s">"post"</span> action=<span class="s">"/bookings"</span> class=<span class="s">"booking-form"</span><span class="k">&gt;</span>
+  &lt;input type=<span class="s">"hidden"</span> name=<span class="s">"csrf_token"</span> value=<span class="s">"{{ csrf_token() }}"</span>&gt;
   <span class="k">&lt;label</span> for=<span class="s">"phone"</span><span class="k">&gt;</span>Рақами телефон<span class="k">&lt;/label&gt;</span>
   <span class="k">&lt;input</span> id=<span class="s">"phone"</span> name=<span class="s">"phone"</span> type=<span class="s">"tel"</span> required<span class="k">&gt;</span>
   <span class="k">&lt;button</span> type=<span class="s">"submit"</span><span class="k">&gt;</span>Сабт шудан<span class="k">&lt;/button&gt;</span>
@@ -87,7 +88,7 @@ $bookings = $stmt-&gt;fetchAll();</pre>
   </div>
 
   <h2 id="ch6-design">UI/UX, Responsive ва дизайни ғайришаблонӣ</h2>
-  <p><strong>UX</strong> (User Experience — таҷрибаи корбар) ба савол ҷавоб медиҳад: «Корбар чӣ қадар осон ба ҳадафаш мерасад?» <strong>UI</strong> (User Interface — интерфейс) — «Сайт чӣ гуна менамояд?» Барои «Навбат» UX-и хуб маънои онро дорад, ки мизоҷ дар 3–4 қадам навбат мегирад: хизматрасонӣ → устод → вақт → тасдиқ. Ҳар қадами зиёдатӣ мизоҷонро гум мекунад.</p>
+  <p><strong>UX</strong> (User Experience — таҷрибаи корбар) ба савол ҷавоб медиҳад: «Корбар чӣ қадар осон ба ҳадафаш мерасад?» <strong>UI</strong> (User Interface — интерфейс) — «Сайт чӣ гуна менамояд?» Барои «Навбат» UX-и хуб маънои онро дорад, ки мизоҷ дар 3–4 қадам навбат мегирад: хизматрасонӣ → усто → вақт → тасдиқ. Ҳар қадами зиёдатӣ мизоҷонро гум мекунад.</p>
   <p><strong>Responsive Design</strong> (тарҳи мутобиқшаванда) — тарҳе, ки ба андозаи экран худ ба худ мутобиқ мешавад. Аксари мизоҷони сартарошхона аз телефон ворид мешаванд, бинобар ин тарҳ бояд <strong>mobile-first</strong> бошад: аввал барои экрани 375 пиксел, баъд барои экранҳои калон. Тугмаҳо барои ангушт — на хурдтар аз 44×44 пиксел.</p>
 
   <h3>Чаро AI дизайни «шаблонӣ» месозад</h3>
@@ -120,17 +121,18 @@ $bookings = $stmt-&gt;fetchAll();</pre>
   user_id     <span class="k">INTEGER NOT NULL REFERENCES</span> users(id),
   master_id   <span class="k">INTEGER NOT NULL REFERENCES</span> masters(id),
   service_id  <span class="k">INTEGER NOT NULL REFERENCES</span> services(id),
-  starts_at   <span class="k">TEXT NOT NULL</span>,                 <span class="c">-- ISO 8601, вақти Душанбе</span>
-  status      <span class="k">TEXT NOT NULL DEFAULT</span> <span class="s">'active'</span>,
-  <span class="k">UNIQUE</span> (master_id, starts_at)              <span class="c">-- як устод — як навбат дар як вақт</span>
-);</pre>
-  <p>Диққат ба сатри охир: маҳдудияти <code>UNIQUE</code> кафолат медиҳад, ки ҳатто агар ду мизоҷ дар як сония як вақтро гиранд, база дуюмиро рад мекунад. Ин намунаи он аст, ки чӣ гуна қоидаи бизнес («як устод наметавонад ду мизоҷро якбора хизмат кунад») дар сатҳи база ҳифз мешавад, на танҳо дар код.</p>
+  start_at   <span class="k">TEXT NOT NULL</span>,                 <span class="c">-- ISO 8601, вақти Душанбе</span>
+  status      <span class="k">TEXT NOT NULL DEFAULT</span> <span class="s">'active'</span>
+);
+<span class="c">-- як усто — як навбати фаъол дар як вақт (индекси қисмӣ: навбати бекоршуда вақтро озод мекунад)</span>
+<span class="k">CREATE UNIQUE INDEX</span> one_active_booking <span class="k">ON</span> bookings(master_id, start_at) <span class="k">WHERE</span> status = <span class="s">'active'</span>;</pre>
+  <p>Диққат ба сатри охир: индекси <code>UNIQUE</code> кафолат медиҳад, ки ҳатто агар ду мизоҷ дар як сония <em>ҳамон як</em> вақтро гиранд, база дуюмиро рад мекунад. Ин намунаи он аст, ки чӣ гуна қоидаи бизнес («як усто наметавонад ба ду мизоҷ якбора хизмат кунад») дар сатҳи база ҳифз мешавад, на танҳо дар код. Аммо индекс танҳо вақтҳои комилан якхеларо манъ мекунад: агар як навбат соати 10:00 (60 дақиқа) ва дигаре 10:15 бошад, онҳо бо ҳам бархӯрд мекунанд — ин ҳолатро бояд дар қабати service санҷид.</p>
 
   <h2 id="ch6-api">API ва интегратсияҳо</h2>
   <p><strong>API</strong> (Application Programming Interface) — «дари» барнома, ки тавассути он барномаҳои дигар бо он гап мезананд. Сайти «Навбат» метавонад API-и худро дошта бошад (масалан, <code>GET /api/slots?master=3&amp;date=2026-12-01</code> барои гирифтани вақтҳои холӣ бе навсозии саҳифа) ва API-ҳои бегонаро истифода барад: фиристодани SMS, огоҳӣ ба Telegram, пардохт.</p>
   <ul>
     <li><strong>Калидҳои API</strong> танҳо дар <code>.env</code> нигоҳ дошта мешаванд — на дар код, на дар промпт (боби 10).</li>
-    <li><strong>Хатоҳоро коркард кунед:</strong> хидмати бегона метавонад суст бошад ё кор накунад. Агар SMS нарасид, навбат бояд ба ҳар ҳол сабт шавад.</li>
+    <li><strong>Хатоҳоро коркард кунед:</strong> хизмати бегона метавонад суст бошад ё кор накунад. Агар SMS нарасид, навбат бояд ба ҳар ҳол сабт шавад.</li>
     <li><strong>Ҳуҷҷатҳоро санҷед:</strong> агент метавонад параметри API-ро «ихтироъ» кунад. Аз ӯ талаб кунед, ки ба ҳуҷҷати расмӣ истинод диҳад, ва онро худатон кушоед.</li>
   </ul>
 
@@ -139,9 +141,9 @@ $bookings = $stmt-&gt;fetchAll();</pre>
   <table>
     <thead><tr><th style="width:30%">Қоида</th><th>Чаро</th></tr></thead>
     <tbody>
-      <tr><td>Паролҳо танҳо hash мешаванд</td><td>Hash — табдили якҷониба; ҳатто агар база дуздида шавад, паролҳо ошкор намешаванд. Барои Python: <code>argon2-cffi</code> ё <code>werkzeug.security</code>.</td></tr>
+      <tr><td>Паролҳо танҳо hash карда мешаванд</td><td>Hash — табдили якҷониба; ҳатто агар база дуздида шавад, паролҳо ошкор намешаванд. Барои Python: <code>argon2-cffi</code> ё <code>werkzeug.security</code>.</td></tr>
       <tr><td>Сессия дар cookie-и бехатар</td><td>Байрақҳои <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code>.</td></tr>
-      <tr><td>Ҳифзи CSRF дар формаҳо</td><td>Масалан, Flask-WTF токенро ба ҳар форма худкор илова мекунад.</td></tr>
+      <tr><td>Ҳифзи CSRF дар формаҳо</td><td>Масалан, Flask-WTF (CSRFProtect) токенро дар ҳар дархости POST месанҷад; дар шаблон <code>{{ csrf_token() }}</code> ё <code>form.hidden_tag()</code>-ро ба форма илова кунед.</td></tr>
       <tr><td>Паёми ягонаи хато</td><td>«Телефон ё парол нодуруст» — то ҳамлагар нафаҳмад, ки кадом рақам сабт шудааст.</td></tr>
       <tr><td>Маҳдудияти кӯшишҳо</td><td>Масалан, 5 кӯшиш дар 15 дақиқа — ҳифз аз тахмини паролҳо.</td></tr>
     </tbody>
@@ -153,7 +155,7 @@ stored = ph.hash(<span class="s">"Parol-baroi-misol-2026"</span>)   <span class=
 ph.verify(stored, entered_password)            <span class="c"># хато → VerifyMismatchError</span></pre>
 
   <h2 id="ch6-admin">Панели маъмурӣ (Admin)</h2>
-  <p>Панели admin — қисми сайт, ки соҳиби сартарошхона дар он хизматрасониҳо, устодон ва навбатҳоро идора мекунад. Хатари асосӣ — <strong>Authorization</strong> (иҷозат): ҳар саҳифа ва ҳар амали admin бояд дар сервер санҷад, ки корбар нақши <code>admin</code> дорад. Пинҳон кардани истинод аз меню ҳифз нест — корбар метавонад URL-ро дастӣ нависад.</p>
+  <p>Панели admin — қисми сайт, ки соҳиби сартарошхона дар он хизматрасониҳо, устоҳо ва навбатҳоро идора мекунад. Хатари асосӣ — <strong>Authorization</strong> (иҷозат): ҳар саҳифа ва ҳар амали admin бояд дар сервер санҷад, ки корбар нақши <code>admin</code> дорад. Пинҳон кардани истинод аз меню ҳифз нест — корбар метавонад URL-ро дастӣ нависад.</p>
 <pre><span class="k">def</span> <span class="f">admin_required</span>(view):
     <span class="k">@wraps</span>(view)
     <span class="k">def</span> <span class="f">wrapper</span>(*args, **kwargs):
@@ -166,13 +168,13 @@ ph.verify(stored, entered_password)            <span class="c"># хато → Ve
   <p>Инчунин барои admin <strong>журнали амалҳо</strong> (audit log) муфид аст: кӣ, кай ва чӣ тағйир дод. Агар нархи хизматрасонӣ ногаҳон тағйир ёбад, шумо медонед, ки кӣ ин корро кардааст.</p>
 
   <h2 id="ch6-upload">Боргузории файлҳо ва тасвирҳо</h2>
-  <p>Боргузории файлҳо (масалан, сурати устод ё намунаҳои мӯйсарорӣ) яке аз нуқтаҳои хатарноктарини сайт аст. Ҳамлагар метавонад ба ҷои сурат скрипт фиристад, файли хеле калон барои пур кардани диск ё файл бо номи <code>../../app.py</code> барои навиштан болои коди шумо. Қоидаҳои ҳатмӣ:</p>
+  <p>Боргузории файлҳо (масалан, сурати усто ё намунаҳои мӯйсароӣ) яке аз нуқтаҳои хатарноктарини сайт аст. Ҳамлагар метавонад ба ҷои сурат скрипт фиристад, файли хеле калон барои пур кардани диск ё файл бо номи <code>../../app.py</code> барои навиштан болои коди шумо. Қоидаҳои ҳатмӣ:</p>
   <ul class="check">
     <li><strong>Намудро санҷед</strong> — на аз рӯи номи файл, балки аз рӯи мазмун (масалан, бо китобхонаи Pillow тасвирро кушода санҷед). Рӯйхати сафед: <code>jpg</code>, <code>png</code>, <code>webp</code>.</li>
     <li><strong>Андозаро маҳдуд кунед</strong> — масалан, 5 МБ (дар Flask: <code>MAX_CONTENT_LENGTH</code>).</li>
     <li><strong>Номи тасодуфӣ диҳед</strong> — <code>uuid4().hex + ".webp"</code>; номи корбарро ҳеҷ гоҳ ҳамчун роҳ истифода набаред.</li>
     <li><strong>Берун аз папкаи иҷрошаванда нигоҳ доред</strong> — масалан, дар <code>instance/uploads/</code>, на дар ҷое, ки сервер файлҳоро ҳамчун код иҷро карда метавонад.</li>
-    <li><strong>Тасвирро аз нав кор кунед</strong> — андозаро хурд ва ба WebP табдил диҳед; ин метамаълумоти пинҳонро низ тоза мекунад.</li>
+    <li><strong>Тасвирро аз нав коркард кунед</strong> — андозаро хурд ва ба WebP табдил диҳед; ин метамаълумоти пинҳонро низ тоза мекунад.</li>
   </ul>
 
   <h2 id="ch6-browser">Санҷиши сайт дар браузер</h2>
@@ -192,7 +194,7 @@ ph.verify(stored, entered_password)            <span class="c"># хато → Ve
   <h2>Вазъияти амалӣ</h2>
   <div class="box case">
     <span class="label">Сурати «бегуноҳ»</span>
-    <p>Дар версияи аввали «Навбат» устодон метавонистанд сурати худро бор кунанд. Агент функсияро тез сохт: файл бо номи аслиаш дар <code>static/uploads/</code> нигоҳ дошта мешуд. Ҳангоми Code Review Рустам савол дод: «Агар касе файл бо номи <code>photo.html</code> бор кунад, чӣ мешавад?» Ҷавоб: файл дар суроғаи сайт кушода мешуд ва метавонист JavaScript-и бегонаро дар домени сартарошхона иҷро кунад.</p>
+    <p>Дар версияи аввали «Навбат» устоҳо метавонистанд сурати худро бор кунанд. Агент функсияро тез сохт: файл бо номи аслиаш дар <code>static/uploads/</code> нигоҳ дошта мешуд. Ҳангоми Code Review Рустам савол дод: «Агар касе файл бо номи <code>photo.html</code> бор кунад, чӣ мешавад?» Ҷавоб: файл дар суроғаи сайт кушода мешуд ва метавонист JavaScript-и бегонаро дар домени сартарошхона иҷро кунад.</p>
     <p>Ислоҳ — як промпти дақиқ: «Танҳо jpg/png/webp, санҷиш бо Pillow, ҳадди аксар 5 МБ, номи тасодуфӣ, табдил ба WebP, нигоҳдорӣ дар <code>instance/uploads/</code> ва нишон додан тавассути route-и алоҳида. Барои ҳар ҳолати рад тест навис». Агент онро дар 10 дақиқа иҷро кард — вале ин саволро бояд инсон медод.</p>
   </div>
 
@@ -203,7 +205,7 @@ ph.verify(stored, entered_password)            <span class="c"># хато → Ve
     <li><b>Мантиқ ва тестҳо.</b> Ҳисоби вақтҳои холӣ, сабти навбат — ҳамчун функсияҳо бо тестҳо, бе интерфейс.</li>
     <li><b>Routes.</b> Саҳифаҳо ва API бо валидатсия; ҳар route бо тест.</li>
     <li><b>Дизайн.</b> Design Tokens, reference-ҳо, маҳдудиятҳо — баъд шаблонҳо, саҳифа ба саҳифа.</li>
-    <li><b>Сабти ном ва admin.</b> Hash, сессия, CSRF, нақшҳо; тест барои 401/403.</li>
+    <li><b>Сабти ном ва admin.</b> Hash, сессия, CSRF, нақшҳо; тест барои redirect ба login ва 403.</li>
     <li><b>Боргузории файлҳо</b> бо ҳамаи санҷишҳо.</li>
     <li><b>Санҷиш дар браузер.</b> DevTools, телефони воқеӣ, Lighthouse. Хатоҳоро бо скриншот ба агент баргардонед.</li>
   </ol>
@@ -255,7 +257,7 @@ Mobile-first, бе градиентҳо.
   </div>
   <div class="prompt">
     <div class="ph"><span>ПРОМПТ 6.3 · БОРГУЗОРИИ БЕХАТАРИ ТАСВИР</span><span>uploads</span></div>
-    <div class="pb">Функсияи боргузории [сурати устод]-ро соз ё ислоҳ кун.
+    <div class="pb">Функсияи боргузории [сурати усто]-ро соз ё ислоҳ кун.
 <b>Талабот:</b>
 - Танҳо jpg, png, webp; намудро аз рӯи мазмун бо Pillow санҷ, на аз рӯи ном.
 - Ҳадди аксар 5 МБ (MAX_CONTENT_LENGTH).
@@ -298,7 +300,7 @@ Mobile-first, бе градиентҳо.
       <li>Як ҷадвал ва як саҳифаи рӯйхатро илова кунед; схемаро пеш аз код тасдиқ кунед.</li>
       <li>Бо промпти 6.2 ду версияи дизайнро муқоиса кунед: яке бо промпти «зебо соз», дигаре бо reference ва tokens.</li>
       <li>Сайтро дар DevTools дар 375px ва 1280px санҷед ва ҳисоботи Lighthouse гиред.</li>
-      <li>Ду мушкили ёфтшударо бо скриншот ба агент баргардонед ва ислоҳро санҷед.</li>
+      <li>Ду мушкили ёфташударо бо скриншот ба агент баргардонед ва ислоҳро санҷед.</li>
     </ol>
   </div>
 </section>

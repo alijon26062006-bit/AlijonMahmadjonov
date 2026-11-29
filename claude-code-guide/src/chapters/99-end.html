@@ -31,7 +31,7 @@
       <tr><td><code>Shift+Tab</code></td><td>Гузариш байни ҳолатҳои иҷозат: default → acceptEdits → plan</td></tr>
       <tr><td><code>/plan [тавсиф]</code></td><td>Гузариш ба Plan Mode</td></tr>
       <tr><td><code>Esc</code></td><td>Қатъ кардани агент дар ҳамон лаҳза</td></tr>
-      <tr><td><code>Esc</code> 2× ё <code>/rewind</code></td><td>Бозгашти код ва/ё сӯҳбат ба checkpoint-и қаблӣ (тағйироти Bash бозгардонида намешаванд)</td></tr>
+      <tr><td><code>Esc</code> 2× (дар промпти холӣ) ё <code>/rewind</code></td><td>Бозгашти код ва/ё сӯҳбат ба checkpoint-и қаблӣ (тағйироти Bash бозгардонида намешаванд)</td></tr>
       <tr><td><code>/clear</code></td><td>Сӯҳбати нав бо контексти тоза</td></tr>
       <tr><td><code>/compact [дастур]</code></td><td>Фишурдани таърихи сӯҳбат бо таваҷҷуҳ ба мавзӯи додашуда</td></tr>
       <tr><td><code>/context</code></td><td>Чӣ контекстро пур кардааст</td></tr>
@@ -48,14 +48,14 @@
       <tr><td><code>/exit</code></td><td>Баромадан аз сессия</td></tr>
       <tr><td><code>@файл</code></td><td>Дохил кардани файл ба промпт</td></tr>
       <tr><td><code>!фармон</code></td><td>Иҷрои фармони терминал дар дохили сессия</td></tr>
-      <tr><td><code>Ctrl+V</code> / кашидан</td><td>Гузоштани скриншот ё тасвир ба промпт</td></tr>
+      <tr><td><code>Ctrl+V</code> (Windows: <code>Alt+V</code>) / кашидан</td><td>Гузоштани скриншот ё тасвир ба промпт</td></tr>
       <tr><td><code>Ctrl+G</code></td><td>Кушодани промпт ё нақша дар муҳаррир</td></tr>
     </tbody>
   </table>
 
   <div class="box warn">
     <span class="label">Фармонҳое, ки дар манбаъҳои кӯҳна вомехӯранд</span>
-    <p>Дар мақолаҳо ва видеоҳои кӯҳна метавонед <code>/vim</code>, <code>/pr-comments</code> ё «ёддошти зуд бо аломати #»-ро бинед. Дар версияи ҷорӣ <code>/vim</code> ва <code>/pr-comments</code> хориҷ шудаанд, ва ёддошти зуд бо <code>#</code> дар ҳуҷҷатҳо нест. Барои ёддошт <code>/memory</code> ё таҳрири бевоситаи <code>CLAUDE.md</code>-ро истифода баред.</p>
+    <p>Дар мақолаҳо ва видеоҳои кӯҳна метавонед <code>/vim</code>, <code>/pr-comments</code> ё «ёддошти зуд бо аломати #»-ро бинед. Дар версияи ҷорӣ <code>/vim</code> ва <code>/pr-comments</code> хориҷ шудаанд ва ёддошти зуд бо <code>#</code> дар ҳуҷҷатҳо нест. Барои ёддошт <code>/memory</code> ё таҳрири бевоситаи <code>CLAUDE.md</code>-ро истифода баред.</p>
   </div>
 </section>
 
@@ -79,7 +79,7 @@
       <tr><td>Context window</td><td>Равзанаи контекст — ҳаҷми матне, ки модел ҳамзамон «дар хотир» дорад</td></tr>
       <tr><td>CSRF</td><td>Ҳамла бо дархости қалбакӣ аз номи корбари воридшуда</td></tr>
       <tr><td>Debugging</td><td>Ёфтан ва ислоҳ кардани сабаби хато</td></tr>
-      <tr><td>Definition of Done</td><td>Рӯйхати шартҳое, ки ҳар вазифа барои «тайёр» ҳисобидан бояд иҷро кунад</td></tr>
+      <tr><td>Definition of Done</td><td>Рӯйхати шартҳое, ки ҳар вазифа барои «тайёр» ҳисобида шудан бояд иҷро кунад</td></tr>
       <tr><td>Deployment</td><td>Ҷойгир кардани барнома дар сервер барои корбарон</td></tr>
       <tr><td>Diff</td><td>Фарқи байни ду версияи код, сатр ба сатр</td></tr>
       <tr><td>E2E Test</td><td>Тести роҳи пурраи корбар дар браузери воқеӣ</td></tr>
@@ -93,7 +93,7 @@
       <tr><td>Merge</td><td>Муттаҳид кардани тағйироти як branch ба дигаре</td></tr>
       <tr><td>Migration</td><td>Файли тағйири сохтори база, ки дар Git нигоҳ дошта мешавад</td></tr>
       <tr><td>MVP</td><td>Хурдтарин версияи маҳсулот, ки ба корбар арзиши воқеӣ медиҳад</td></tr>
-      <tr><td>Password Hashing</td><td>Табдили парол ба сатри якҷониба (Argon2, bcrypt) барои нигоҳдории бехатар</td></tr>
+      <tr><td>Password Hashing</td><td>Табдили якҷонибаи парол ба сатр (Argon2, bcrypt) барои нигоҳдории бехатар</td></tr>
       <tr><td>Plan Mode</td><td>Ҳолате, ки дар он Claude Code танҳо таҳлил ва нақша мекунад, бе тағйири файлҳо</td></tr>
       <tr><td>Prompt</td><td>Супориши матнӣ ба AI</td></tr>
       <tr><td>Pull Request</td><td>Дархости муттаҳид кардани тағйирот дар GitHub бо имкони review</td></tr>
@@ -117,7 +117,7 @@
   <div class="eyebrow" style="text-align:center">Хотима</div>
   <h1 id="final" data-toc="Хотима">Шумо роҳбар ҳастед</h1>
   <p class="lead" style="max-width:138mm;margin:0 auto 6mm">Дар ин китоб шумо омӯхтед, ки AI-агент на ҷодугар аст ва на ҷои барномасоз. Он иҷрокунандаи тавоно аст, ки ба роҳбари доно ниёз дорад: касе, ки медонад чӣ бояд сохт, вазифаро равшан тақсим мекунад, ҳар натиҷаро месанҷад ва барои маҳсулот масъулиятро ба дӯш мегирад.</p>
-  <p style="max-width:125mm;margin:0 auto 12mm">Аз лоиҳаи хурд оғоз кунед. Ҳар қадамро бо Git сабт кунед, ҳар функсияро бо тест санҷед, ҳар кодеро, ки намефаҳмед, бипурсед. Пас аз чанд лоиҳа шумо мебинед, ки на танҳо тезтар кор мекунед — балки беҳтар барномасозӣ мекунед.</p>
+  <p style="max-width:125mm;margin:0 auto 12mm">Аз лоиҳаи хурд оғоз кунед. Ҳар қадамро бо Git сабт кунед, ҳар функсияро бо тест санҷед, дар бораи ҳар коде, ки намефаҳмед, бипурсед. Пас аз чанд лоиҳа шумо мебинед, ки на танҳо тезтар кор мекунед — балки беҳтар барномасозӣ мекунед.</p>
   <div class="quote" style="display:inline-block;text-align:left">AI суръат медиҳад. Раванд сифат медиҳад.<br>Масъулият ҳамеша аз они шумост.</div>
   <div style="margin-top:20mm">
     <div style="font:800 15pt 'Inter Display';color:var(--ink)">Averix | @aliubnabdullo</div>

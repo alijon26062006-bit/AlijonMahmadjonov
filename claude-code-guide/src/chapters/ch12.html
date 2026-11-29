@@ -4,7 +4,7 @@
     <div class="k">Боби 12</div>
     <h1 id="ch12" data-n="12" data-run="Боби 12 · Тестирование ва санҷиши сифат">Тестирование ва санҷиши сифат</h1>
     <p>Чӣ гуна исбот кардан мумкин аст, ки барнома воқеан кор мекунад: намудҳои тестҳо, санҷиши Frontend, Backend ва база, тестҳои роҳҳои муҳим, кори агент бо тестҳо ва меъёрҳои «тайёр».</p>
-    <div class="inside"><b>Дар ин боб:</b> Unit, Integration, E2E · Санҷиши Frontend ва Backend · Санҷиши база · Сабти ном, ворид, пардохт · Агент тестҳоро иҷро мекунад · «Ҳамааш тайёр» далел нест · Acceptance Criteria ва Definition of Done</div>
+    <div class="inside"><b>Дар ин боб:</b> Unit, Integration, E2E · Санҷиши Frontend ва Backend · Санҷиши база · Сабти ном, воридшавӣ, пардохт · Агент тестҳоро иҷро мекунад · «Ҳамааш тайёр» далел нест · Acceptance Criteria ва Definition of Done</div>
   </div>
 
   <h2 id="ch12-why">Чаро тест ва чаро махсусан бо AI</h2>
@@ -22,7 +22,7 @@
   <table>
     <thead><tr><th style="width:16%">Намуд</th><th>Чӣ месанҷад</th><th style="width:34%">Намуна дар «Навбат»</th></tr></thead>
     <tbody>
-      <tr><td>Unit</td><td>Як функсия ё модул ба таври алоҳида, бе база ва шабака</td><td>Функсияи ҳисоби вақтҳои холии устод</td></tr>
+      <tr><td>Unit</td><td>Як функсия ё модул ба таври алоҳида, бе база ва шабака</td><td>Функсияи ҳисоби вақтҳои холии усто</td></tr>
       <tr><td>Integration</td><td>Якҷоя кор кардани қисмҳо: route, валидатсия, база</td><td>POST <code>/book</code> сабтро дар база месозад</td></tr>
       <tr><td>E2E</td><td>Роҳи пурраи корбар дар браузери воқеӣ (End-to-End — аз аввал то охир)</td><td>Мизоҷ хизматрасонӣ, вақт интихоб мекунад ва тасдиқ мегирад</td></tr>
     </tbody>
@@ -43,19 +43,19 @@
     <span class="k">assert</span> free_slots(day=datetime(<span class="s">2026</span>, <span class="s">12</span>, <span class="s">6</span>), busy=[], closed_weekdays={<span class="s">6</span>}) == []</pre>
   <div class="box info">
     <span class="label">Номи тестҳо</span>
-    <p>Номи тест бояд рафторро тавсиф кунад, на кодро. <code>test_ruzi_istirohat_vaqt_nadorad</code> беҳтар аз <code>test_slots_2</code> аст: вақте тест ноком мешавад, аз номаш маълум мешавад, ки кадом қоида вайрон шуд. Дар Python номи функсия бояд бо ҳарфҳои лотинӣ бошад — ҳарфҳои кириллӣ ҷоиз ҳастанд, вале одатан истифода намешаванд, бинобар ин транслитератсия ё англисӣ беҳтар аст.</p>
+    <p>Номи тест бояд рафторро тавсиф кунад, на кодро. <code>test_ruzi_istirohat_vaqt_nadorad</code> беҳтар аз <code>test_slots_2</code> аст: вақте тест ноком мешавад, аз номаш маълум мешавад, ки кадом қоида вайрон шуд. Python 3 номҳоро бо ҳарфҳои кириллӣ низ қабул мекунад, вале ин маъмул нест, бинобар ин транслитератсия ё англисӣ беҳтар аст.</p>
   </div>
 
   <h2 id="ch12-front-back">Санҷиши Frontend ва Backend</h2>
   <p><strong>Backend</strong>-ро бо тестҳои integration месанҷем: дархости HTTP ба route фиристода, ҷавоб ва ҳолати базаро тафтиш мекунем. Flask барои ин <code>test_client</code> дорад — «браузери хаёлӣ», ки дархостҳоро бе сервери воқеӣ мефиристад.</p>
 <pre class="long"><span class="c"># tests/test_booking.py — integration</span>
-<span class="k">def</span> <span class="f">test_sabt_dar_vaqti_guzashta_rad_meshavad</span>(client, db_session):
+<span class="k">def</span> <span class="f">test_sabt_dar_vaqti_guzashta_rad_meshavad</span>(client, db):
     resp = client.post(<span class="s">"/book"</span>, data={
         <span class="s">"service_id"</span>: <span class="s">1</span>, <span class="s">"master_id"</span>: <span class="s">1</span>, <span class="s">"start"</span>: <span class="s">"2020-01-01T10:00"</span>,
         <span class="s">"phone"</span>: <span class="s">"+992900000000"</span>})
     <span class="k">assert</span> resp.status_code == <span class="s">400</span>
     <span class="k">assert</span> <span class="s">"Вақти гузашта"</span> <span class="k">in</span> resp.get_data(as_text=<span class="k">True</span>)
-    <span class="k">assert</span> db_session.execute(<span class="s">"SELECT COUNT(*) FROM appointments"</span>).fetchone()[<span class="s">0</span>] == <span class="s">0</span></pre>
+    <span class="k">assert</span> db.execute(<span class="s">"SELECT COUNT(*) FROM bookings"</span>).fetchone()[<span class="s">0</span>] == <span class="s">0</span></pre>
   <p><strong>Frontend</strong>-ро дар ду сатҳ месанҷем. Сатҳи аввал — шаблонҳо: оё саҳифа бо маълумоти дуруст сохта мешавад (бо ҳамон <code>test_client</code>). Сатҳи дуюм — рафтор дар браузер: JavaScript, формаҳо, паёмҳои хато, ҳолати мобилӣ. Барои ин <strong>Playwright</strong> — китобхонае, ки браузери воқеиро идора мекунад — истифода мешавад.</p>
   <p class="codecap">tests/e2e/test_booking_flow.py — E2E бо Playwright</p>
 <pre class="long"><span class="k">from</span> playwright.sync_api <span class="k">import</span> Page, expect
@@ -84,49 +84,51 @@
   <ul>
     <li><strong>Базаи ҷудо барои тестҳо.</strong> Барои SQLite ин метавонад файли муваққатӣ ё базаи дар хотира (<code>:memory:</code>) бошад. Танзимот тавассути тағйирёбандаи муҳит (environment variable) дода мешавад.</li>
     <li><strong>Fixtures</strong> — функсияҳои pytest, ки пеш аз тест муҳитро тайёр мекунанд (база, маълумоти намунавӣ) ва баъд тоза мекунанд. Ҳар тест бояд аз тестҳои дигар мустақил бошад.</li>
-    <li><strong>Migrations</strong> — тестҳо базаро бо ҳамон скриптҳои схема месозанд, ки production. Ин кафолат медиҳад, ки схемаи тест ва схемаи воқеӣ як хеланд.</li>
+    <li><strong>Migrations</strong> — тестҳо базаро бо ҳамон скриптҳои схема месозанд, ки дар production истифода мешаванд. Ин кафолат медиҳад, ки схемаи тест ва схемаи воқеӣ якхелаанд.</li>
     <li><strong>Маҳдудиятҳо (constraints)</strong> — санҷед, ки худи база маълумоти нодурустро рад мекунад: <code>UNIQUE</code>, <code>NOT NULL</code>, <code>FOREIGN KEY</code>.</li>
   </ul>
-<pre class="long"><span class="c"># tests/conftest.py — fixture-и базаи санҷишӣ</span>
+<pre class="long"><span class="c"># tests/conftest.py — fixture-ҳои худи лоиҳа: app, client, db ва live_server_url (сервери тестӣ)</span>
+<span class="c"># дар ҳамин файл навишта мешаванд; init_db ва seed_test_data — функсияҳои лоиҳа</span>
 <span class="k">import</span> pytest, sqlite3
 <span class="k">from</span> navbat <span class="k">import</span> create_app
+<span class="k">from</span> navbat.db <span class="k">import</span> init_db, seed_test_data
 
 <span class="p">@pytest.fixture</span>
 <span class="k">def</span> <span class="f">app</span>(tmp_path):
     app = create_app({<span class="s">"TESTING"</span>: <span class="k">True</span>, <span class="s">"DATABASE"</span>: str(tmp_path / <span class="s">"test.db"</span>),
-                      <span class="s">"WTF_CSRF_ENABLED"</span>: <span class="k">False</span>})   <span class="c"># CSRF танҳо дар тестҳои integration хомӯш</span>
+                      <span class="s">"WTF_CSRF_ENABLED"</span>: <span class="k">False</span>})   <span class="c"># CSRF дар ин fixture хомӯш; барои тести «CSRF нест» fixture-и алоҳида бо WTF_CSRF_ENABLED=True лозим аст</span>
     <span class="k">with</span> app.app_context():
         init_db()            <span class="c"># ҳамон schema.sql, ки дар production</span>
-        seed_test_data()     <span class="c"># 2 устод, 3 хизматрасонӣ</span>
+        seed_test_data()     <span class="c"># 2 усто, 3 хизматрасонӣ</span>
     <span class="k">yield</span> app
 
 <span class="k">def</span> <span class="f">test_yak_vaqt_du_bor_band_karda_nameshavad</span>(db):
-    db.execute(<span class="s">"INSERT INTO appointments (master_id, start) VALUES (1, '2026-12-01 10:00')"</span>)
-    <span class="k">with</span> pytest.raises(sqlite3.IntegrityError):    <span class="c"># UNIQUE(master_id, start)</span>
-        db.execute(<span class="s">"INSERT INTO appointments (master_id, start) VALUES (1, '2026-12-01 10:00')"</span>)</pre>
+    db.execute(<span class="s">"INSERT INTO bookings (master_id, start_at) VALUES (1, '2026-12-01 10:00')"</span>)
+    <span class="k">with</span> pytest.raises(sqlite3.IntegrityError):    <span class="c"># UNIQUE(master_id, start_at)</span>
+        db.execute(<span class="s">"INSERT INTO bookings (master_id, start_at) VALUES (1, '2026-12-01 10:00')"</span>)</pre>
 
-  <h2 id="ch12-critical">Санҷиши сабти ном, ворид, пардохт ва роҳҳои муҳим</h2>
+  <h2 id="ch12-critical">Санҷиши сабти ном, воридшавӣ, пардохт ва роҳҳои муҳим</h2>
   <p>На ҳамаи функсияҳо як хел муҳиманд. Роҳҳое, ки ба пул, маълумоти шахсӣ ва дастрасӣ алоқа доранд, бояд ҳамеша бо тестҳои пурра пӯшонида шаванд — на танҳо «роҳи хушбахт», балки ҳолатҳои хато ва ҳамла низ.</p>
   <table class="long">
     <thead><tr><th style="width:22%">Роҳ</th><th>Ҳолатҳое, ки бояд санҷида шаванд</th></tr></thead>
     <tbody>
       <tr><td>Сабти ном</td><td>Муваффақ; email/телефони такрорӣ; пароли кӯтоҳ; майдонҳои холӣ; парол дар база ҳамчун hash нигоҳ дошта мешавад, на матн</td></tr>
       <tr><td>Ворид шудан</td><td>Муваффақ; пароли нодуруст; корбари номавҷуд (паёми ягона: «Телефон ё парол нодуруст»); маҳдудияти кӯшишҳо; баромадан сессияро нест мекунад</td></tr>
-      <tr><td>Дастрасӣ</td><td>Мизоҷ ба <code>/admin</code> ворид шуда наметавонад (403); мизоҷ сабти каси дигарро намебинад; бе ворид — ба саҳифаи ворид</td></tr>
+      <tr><td>Дастрасӣ</td><td>Мизоҷ ба <code>/admin</code> ворид шуда наметавонад (403); мизоҷ сабти каси дигарро намебинад; бе ворид шудан — ба саҳифаи воридшавӣ</td></tr>
       <tr><td>Сабт</td><td>Вақти банд; вақти гузашта; рӯзи истироҳат; ду сабти ҳамзамон барои як вақт (танҳо яке муваффақ)</td></tr>
       <tr><td>Пардохт</td><td>Муваффақ; рад шуд; webhook бо имзои нодуруст рад мешавад; webhook-и такрорӣ сабтро ду бор тасдиқ намекунад</td></tr>
-      <tr><td>Бекоркунӣ</td><td>Мизоҷ то 2 соат пеш метавонад; баъд — не; вақт боз холӣ мешавад</td></tr>
+      <tr><td>Бекоркунӣ</td><td>Мизоҷ то 2 соат пеш аз вақти сабт бекор карда метавонад; баъдтар — не; вақт боз холӣ мешавад</td></tr>
     </tbody>
   </table>
   <div class="box warn">
     <span class="label">Пардохтҳоро бо пули воқеӣ тест накунед</span>
-    <p>Аксари провайдерҳои пардохт ҳолати санҷишӣ (sandbox ё test mode) доранд. Дар тестҳои автоматӣ провайдерро бо «mock» (объекти тақлидӣ) иваз кунед ва дар staging бо ҳолати санҷишии провайдер кор кунед. Агенти AI-ро ҳеҷ гоҳ ба калидҳои пардохти воқеӣ дастрас накунед.</p>
+    <p>Аксари провайдерҳои пардохт ҳолати санҷишӣ (sandbox ё test mode) доранд. Дар тестҳои автоматӣ провайдерро бо «mock» (объекти тақлидӣ) иваз кунед ва дар staging бо ҳолати санҷишии провайдер кор кунед. Ба агенти AI ҳеҷ гоҳ дастрасӣ ба калидҳои пардохти воқеӣ надиҳед.</p>
   </div>
 
   <h2 id="ch12-agent-runs">Ба Claude Code супоридани иҷрои тестҳо</h2>
   <p>Claude Code метавонад тестҳоро худаш сар диҳад, натиҷаро хонад ва хатоҳоро ислоҳ кунад. Ин яке аз қавитарин имкониятҳои агент аст — агар дуруст истифода шавад. Се қоида:</p>
   <ol>
-    <li><strong>Фармони дақиқро диҳед.</strong> Дар CLAUDE.md нависед: <code>pytest -q</code> барои ҳама, <code>pytest tests/test_booking.py -q</code> барои як модул. Агент фармонро тахмин намекунад.</li>
+    <li><strong>Фармони дақиқро диҳед.</strong> Дар CLAUDE.md нависед: <code>pytest -q</code> барои ҳама, <code>pytest tests/test_booking.py -q</code> барои як модул. То агент фармонро тахмин накунад.</li>
     <li><strong>Натиҷаи воқеиро талаб кунед.</strong> «Фармон ва натиҷаи пурраи онро нишон деҳ» — на «тестҳо гузаштанд».</li>
     <li><strong>Тағйири тестҳоро манъ кунед.</strong> Агар тест ноком шавад, агент метавонад ба ҷои ислоҳи код тестро «осонтар» кунад. Қоида: «Тестҳои мавҷударо тағйир надеҳ; агар фикр мекунӣ, ки тест нодуруст аст — бигӯ ва сабабашро шарҳ деҳ».</li>
   </ol>
@@ -162,7 +164,7 @@
       <li>Ҳамаи Acceptance Criteria-и вазифа бо тестҳо пӯшонида шудаанд.</li>
       <li><code>ruff check .</code> ва <code>pytest -q</code> бе хато; натиҷа нишон дода шудааст.</li>
       <li>Тестҳои мавҷуда тағйир наёфтаанд (ё тағйир бо иҷозат ва сабаб).</li>
-      <li>Diff хонда шуда; файлҳои берун аз ҳудуди вазифа тағйир наёфтаанд.</li>
+      <li>Diff хонда шудааст; файлҳои берун аз ҳудуди вазифа тағйир наёфтаанд.</li>
       <li>Функсия дар браузер ва дар экрани 375px бо даст санҷида шудааст.</li>
       <li>Ҳолатҳои хато паёмҳои фаҳмои тоҷикӣ доранд.</li>
       <li>Ҳуҷҷатҳо (README, CLAUDE.md, docs/) навсозӣ шудаанд, агар лозим бошад.</li>
@@ -183,8 +185,8 @@
     <li><b>Фармонҳои тестро дар CLAUDE.md муайян кунед</b> ва базаи санҷишии ҷудоро танзим намоед.</li>
     <li><b>Аз агент хоҳиш кунед, ки аввал тестҳоро нависад</b> ва нишон диҳад, ки онҳо ноком мешаванд.</li>
     <li><b>Баъд кодро нависад</b>, то тестҳо гузаранд, бе тағйири худи тестҳо.</li>
-    <li><b>Натиҷаро худатон иҷро кунед:</b> <code>pytest -q</code>, баъд <code>git diff</code>-и файлҳои тест.</li>
-    <li><b>Роҳҳои муҳимро бо E2E пӯшонед</b> — сабти ном, ворид, сабт, пардохт.</li>
+    <li><b>Тестҳоро худатон иҷро кунед:</b> <code>pytest -q</code>, баъд <code>git diff</code>-и файлҳои тест.</li>
+    <li><b>Роҳҳои муҳимро бо E2E пӯшонед</b> — сабти ном, воридшавӣ, сабт, пардохт.</li>
     <li><b>Аз рӯи DoD санҷед</b> ва танҳо баъд вазифаро «тайёр» эълон кунед.</li>
   </ol>
 
@@ -220,7 +222,7 @@
   <div class="prompt">
     <div class="ph"><span>ПРОМПТ 12.2 · ХОЛИГИҲОИ ТЕСТҲО</span><span>санҷиши пӯшиш</span></div>
     <div class="pb">Лоиҳаро таҳлил кун ва ҷадвал деҳ: кадом route-ҳо ва қоидаҳои бизнес
-тест доранд ва кадомҳо не. Барои роҳҳои муҳим (сабти ном, ворид, сабт,
+тест доранд ва кадомҳо не. Барои роҳҳои муҳим (сабти ном, воридшавӣ, сабт,
 бекоркунӣ, пардохт, дастрасии admin) санҷ: оё ҳолатҳои хато ва 403/404
 низ санҷида мешаванд? Агар pytest-cov насб бошад, coverage-ро низ нишон деҳ.
 Ҳеҷ чизро тағйир надеҳ. Дар охир рӯйхати 10 тести муҳимтарини норасо
@@ -228,7 +230,7 @@
   </div>
   <div class="prompt">
     <div class="ph"><span>ПРОМПТ 12.3 · E2E БАРОИ РОҲИ АСОСӢ</span><span>Playwright</span></div>
-    <div class="pb">Барои роҳи «[мизоҷ хизматрасонӣ, устод ва вақт интихоб карда сабт
+    <div class="pb">Барои роҳи «[мизоҷ хизматрасонӣ, усто ва вақт интихоб карда сабт
 мешавад]» тести E2E бо Playwright (Python) навис:
 - Селекторҳо танҳо get_by_role / get_by_label / get_by_text.
 - Бе time.sleep; интизорӣ бо expect(...).to_be_visible().

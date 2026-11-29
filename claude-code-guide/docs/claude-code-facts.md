@@ -81,3 +81,15 @@ Specific prompts; tell Claude what it can't see; short CLAUDE.md; give Claude a 
 ask for evidence; paste screenshots; plan mode for reviewable changes; subagents for research;
 course-correct early with Esc; after two failed corrections → /clear + better prompt;
 /clear between unrelated tasks.
+
+## Additional verified details (same doc check, used in chapters 2, 5, 9–11, 14)
+- `auto` mode: a classifier reviews actions. `dontAsk`: anything that would prompt is denied (not in the Shift+Tab cycle).
+- Plan approval prompt offers: "Yes, and use auto mode", "Yes, manually approve edits", "No, keep planning".
+  Shift+Tab at the approval prompt approves the plan — press Esc first to just leave. Ctrl+G edits the plan.
+- bypassPermissions: docs say only in isolated containers, VMs or dev containers without internet access.
+- `/init` on an existing CLAUDE.md suggests improvements instead of overwriting.
+- `/install-github-app` installs the Claude GitHub App and optional GitHub Actions setup.
+- costs.md: prefer CLI tools (gh, aws) over MCP where possible; a "Compact instructions" section in CLAUDE.md
+  is suggested; model aliases track the latest recommended version; `opusplan` = Opus in plan mode, Sonnet for execution.
+- `/context` shows a context-window grid. Double Esc opens rewind only when the prompt is empty.
+- Image paste: Ctrl+V (Alt+V on Windows/WSL; Cmd+V in iTerm2), drag-and-drop, or a file path.

@@ -8,7 +8,7 @@
   </div>
 
   <h2 id="ch9-what">Git ва GitHub чист</h2>
-  <p><strong>Git</strong> — системаи назорати версияҳо (version control system). Он ҳар тағйироти лоиҳаро ҳамчун «акс»-и пурра нигоҳ медорад, ва шумо метавонед ҳамеша бинед, ки <em>кӣ</em>, <em>кай</em>, <em>чӣ</em> ва <em>чаро</em> тағйир дод, ва ба ҳар ҳолати қаблӣ баргардед. Git дар компютери шумо кор мекунад ва ба интернет ниёз надорад.</p>
+  <p><strong>Git</strong> — системаи назорати версияҳо (version control system). Он ҳар commit-ро ҳамчун «акс»-и пурраи лоиҳа нигоҳ медорад, ва шумо метавонед ҳамеша бинед, ки <em>кӣ</em>, <em>кай</em>, <em>чӣ</em> ва <em>чаро</em> тағйир дод, ва ба ҳар ҳолати қаблӣ баргардед. Git дар компютери шумо кор мекунад ва ба интернет ниёз надорад.</p>
   <p><strong>GitHub</strong> — хидмати онлайн, ки репозиторийҳои (repository — анбори лоиҳа бо тамоми таърихи он) Git-ро дар интернет нигоҳ медорад ва барои ҳамкорӣ имкон медиҳад: Pull Request, баррасии код (Code Review), вазифаҳо (Issues) ва санҷиши худкор (CI — GitHub Actions). Git — асбоб аст; GitHub — ҷое, ки нусхаи лоиҳа дар он ҷо нигоҳ дошта мешавад ва даста дар атрофи он кор мекунад. Хидматҳои монанд низ ҳастанд (GitLab, Bitbucket), вале принсипҳо якхелаанд.</p>
   <div class="box info">
     <span class="label">Ташбеҳ</span>
@@ -92,7 +92,7 @@ gh pr create --title <span class="s">"Огоҳӣ ба Telegram"</span> --body <s
       <tr><td>Branch</td><td><code>git switch -c try/new-design</code></td><td>Таҷриба: агар нашуд, шохаро партофтан мумкин аст</td></tr>
       <tr><td>Tag</td><td><code>git tag v1.0-before-migration</code></td><td>Нуқтаи муҳим бо номи доимӣ (версия, пеш аз нашр)</td></tr>
       <tr><td>Stash</td><td><code>git stash</code> / <code>git stash pop</code></td><td>Тағйироти нотамомро муваққатан канор гузоштан</td></tr>
-      <tr><td>Нусхаи база</td><td><code>cp navbat.db backups/navbat-2026-12-01.db</code></td><td>Пеш аз migration: Git маълумоти базаро нигоҳ намедорад</td></tr>
+      <tr><td>Нусхаи база</td><td><code>sqlite3 navbat.db ".backup backups/navbat-2026-12-01.db"</code></td><td>Пеш аз migration: Git маълумоти базаро нигоҳ намедорад</td></tr>
     </tbody>
   </table>
   <div class="box warn">
@@ -105,7 +105,7 @@ gh pr create --title <span class="s">"Огоҳӣ ба Telegram"</span> --body <s
   <table class="long">
     <thead><tr><th style="width:30%">Ҳолат</th><th style="width:32%">Фармон</th><th>Чӣ мешавад</th></tr></thead>
     <tbody>
-      <tr><td>Агент файлро вайрон кард, ҳанӯз commit нашудааст</td><td><code>git restore routes.py</code></td><td>Файл ба ҳолати commit-и охирин бармегардад</td></tr>
+      <tr><td>Агент файлро вайрон кард, ҳанӯз commit нашудааст</td><td><code>git restore routes.py</code></td><td>Файл ба ҳолати охирини staging бармегардад (агар <code>git add</code> нашуда бошад — ба commit-и охирин). Барои бекор кардани staging низ: <code>git restore --staged --worktree routes.py</code></td></tr>
       <tr><td>Ҳамаи тағйироти commit-нашударо партофтан</td><td><code>git restore .</code></td><td>Ҳамаи файлҳои пайгиришаванда бармегарданд. <span class="pill bad">Бебозгашт</span></td></tr>
       <tr><td>Файлҳои нави пайгиринашавандаро дидан</td><td><code>git clean -n</code></td><td>Танҳо <em>нишон медиҳад</em>, ки чӣ нест мешуд</td></tr>
       <tr><td>Commit-и хато аллакай дар GitHub аст</td><td><code>git revert &lt;hash&gt;</code></td><td>Commit-и нав месозад, ки тағйиротро бекор мекунад. Таърих ҳифз мешавад. <span class="pill ok">Бехатар</span></td></tr>
@@ -120,7 +120,7 @@ git switch -c rescue a1b2c3d     <span class="c"># шохаи нав аз commit
   <div class="box danger">
     <span class="label">Хатар: фармонҳое, ки бе тасдиқи шумо иҷро нашаванд</span>
     <p><code>git reset --hard</code>, <code>git clean -fd</code>, <code>git push --force</code> (махсусан ба <code>main</code>) ва <code>git branch -D</code> метавонанд кори воқеиро бебозгашт нест кунанд. Ба агент иҷозат надиҳед, ки онҳоро худсарона иҷро кунад. Дар <code>.claude/settings.json</code> метавонед қоидаи манъ гузоред — қоидаи <code>deny</code> дар ҳама ҳолатҳо бартарӣ дорад (боби 10):</p>
-<pre style="margin-bottom:0">{ <span class="s">"permissions"</span>: { <span class="s">"deny"</span>: [ <span class="s">"Bash(git push --force *)"</span>, <span class="s">"Bash(git reset --hard *)"</span> ] } }</pre>
+<pre style="margin-bottom:0">{ <span class="s">"permissions"</span>: { <span class="s">"deny"</span>: [ <span class="s">"Bash(git push --force*)"</span>, <span class="s">"Bash(git push -f*)"</span>, <span class="s">"Bash(git push * --force*)"</span>, <span class="s">"Bash(git reset --hard*)"</span> ] } }</pre>
   </div>
 
   <h2 id="ch9-diff">Аз Claude Code хоҳиш кардани санҷиши Git diff</h2>
@@ -135,13 +135,13 @@ git show &lt;hash&gt;              <span class="c"># як commit-и мушахх
   <h2 id="ch9-why">Чаро бе назорати версияҳо кор кардан мумкин нест</h2>
   <p>Бе AI барномасоз дар як соат чанд сатр тағйир медиҳад ва ҳар тағйирро дар хотир дорад. Агент дар як дақиқа метавонад 15 файлро тағйир диҳад. Бе Git шумо на медонед, ки чӣ тағйир ёфт, на метавонед ба ҳолати кории дирӯза баргардед, на метавонед ду тағйироти мустақилро аз ҳам ҷудо кунед. Се сабаби асосӣ:</p>
   <ol>
-    <li><strong>Бехатарӣ.</strong> Ҳар хатои агент — як <code>git restore</code> аз наҷот. Бе Git — соатҳо кор барои барқарор кардан аз хотир.</li>
+    <li><strong>Бехатарӣ.</strong> Ҳар хатои агентро як <code>git restore</code> бартараф мекунад. Бе Git — соатҳо кор барои барқарор кардан аз хотир.</li>
     <li><strong>Назорат.</strong> <code>git diff</code> ягона роҳи боэътимоди дидани он чизест, ки агент воқеан кард — на он чи ки ӯ гуфт.</li>
     <li><strong>Ҳамкорӣ ва таърих.</strong> Шумо (ва ҳамкорони шумо) пас аз шаш моҳ мефаҳмед, ки чаро ин сатр ин хел навишта шудааст.</li>
   </ol>
 
   <h3>.gitignore: чӣ ба Git намеравад</h3>
-  <p>Файли <code>.gitignore</code> ба Git мегӯяд, ки кадом файлҳоро пайгирӣ накунад. Аввалин қоида: <strong>сирҳо ҳеҷ гоҳ ба Git намераванд</strong>. Сир, ки як бор ба GitHub фиристода шуд, ҳатто баъд аз нест кардан дар таърих мемонад — онро бояд иваз кард (боби 10).</p>
+  <p>Файли <code>.gitignore</code> ба Git мегӯяд, ки кадом файлҳоро пайгирӣ накунад. Аввалин қоида: <strong>сирҳо ҳеҷ гоҳ ба Git намераванд</strong>. Сире, ки як бор ба GitHub фиристода шуд, ҳатто баъд аз нест кардан дар таърих мемонад — онро бояд иваз кард (боби 10).</p>
 <pre><span class="c"># .gitignore барои лоиҳаи «Навбат» (Python/Flask)</span>
 .env
 *.db
@@ -152,7 +152,8 @@ instance/
 uploads/
 backups/
 .DS_Store
-CLAUDE.local.md          <span class="c"># қайдҳои шахсии шумо барои Claude</span></pre>
+<span class="c"># қайдҳои шахсии шумо барои Claude</span>
+CLAUDE.local.md</pre>
 
   <h2 id="ch9-commands">Фармонҳои амалӣ бо шарҳ</h2>
   <table class="long">
@@ -187,7 +188,7 @@ CLAUDE.local.md          <span class="c"># қайдҳои шахсии шумо 
   <ol class="steps">
     <li><b>Git-ро насб ва танзим кунед.</b> <code>git config --global user.name "Номи шумо"</code> ва <code>user.email</code>. Санҷиш: <code>git --version</code>.</li>
     <li><b>Репозиторий созед</b> (<code>git init</code>) ва пеш аз commit-и аввал <code>.gitignore</code> нависед.</li>
-    <li><b>Commit-и аввал</b> ва репозиторий дар GitHub; <code>git push -u origin main</code>.</li>
+    <li><b>Commit-и аввал</b> ва репозиторий дар GitHub; <code>git remote add origin &lt;url&gt;</code>, <code>git branch -M main</code>, <code>git push -u origin main</code>.</li>
     <li><b>Пеш аз ҳар вазифа бо агент:</b> <code>git status</code> бояд тоза бошад; шохаи нав созед.</li>
     <li><b>Баъд аз ҳар қадами муваффақ:</b> тестҳо → <code>git diff</code> → commit бо паёми Conventional Commits.</li>
     <li><b>Агар агент чизеро вайрон кард:</b> <code>git restore</code> барои файлҳо ё <code>git revert</code> барои commit-ҳо.</li>
@@ -263,7 +264,7 @@ Pull Request кушо. Тавсифи PR: чӣ тағйир ёфт ва чаро
       <li>Се минтақаи Git-ро номбар кунед ва фармонеро, ки файлро аз як минтақа ба дигаре мегузаронад.</li>
       <li>Commit-и хуб чӣ гуна аст? Панҷ пешванди Conventional Commits-ро гӯед.</li>
       <li>Branch, merge ва Pull Request чӣ гуна бо ҳам алоқаманданд?</li>
-      <li>Фарқи <code>git revert</code> ва <code>git reset --hard</code> чист? Кадомаш барои commit-и дар GitHub буда бехатар аст?</li>
+      <li>Фарқи <code>git revert</code> ва <code>git reset --hard</code> чист? Кадомаш барои commit-е, ки аллакай дар GitHub аст, бехатар аст?</li>
       <li>Чаро <code>/rewind</code> ивазкунандаи Git нест?</li>
       <li>Агар сир ба GitHub рафта бошад, чӣ бояд кард?</li>
     </ul>

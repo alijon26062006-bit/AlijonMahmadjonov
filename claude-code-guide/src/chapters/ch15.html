@@ -85,7 +85,7 @@
       <tr><td><code>services</code></td><td>id, title, duration_min, price_diram, is_active</td><td>Давомнокӣ — бутун ва ба 30 тақсимшаванда</td></tr>
       <tr><td><code>masters</code></td><td>id, name, is_active</td><td>Устоҳои сартарошхона</td></tr>
       <tr><td><code>working_hours</code></td><td>master_id, weekday, start_time, end_time</td><td>Ҷадвали ҳафтаинаи ҳар усто</td></tr>
-      <tr><td><code>bookings</code></td><td>id, client_id, master_id, service_id, start_at, end_at, status</td><td>Индекси UNIQUE барои (master_id, start_at)</td></tr>
+      <tr><td><code>bookings</code></td><td>id, client_id, master_id, service_id, start_at, end_at, status</td><td>Индекси қисмии UNIQUE барои (master_id, start_at), танҳо барои status = 'active'</td></tr>
     </tbody>
   </table>
 
@@ -268,7 +268,7 @@ Python 3.12 · Flask · SQLite (sqlite3) · Jinja · Flask-WTF · argon2-cffi ·
   <!-- =============================== ҚАДАМИ 6 =============================== -->
   <h2 id="ch15-s6">Қадами 6. Тарҳрезии интерфейс</h2>
   <p>Пеш аз навиштани қолабҳо мо муайян мекунем, ки корбар чӣ мебинад. Саҳифаҳои MVP: асосӣ (хизматҳо), интихоби усто ва вақт, тасдиқ, «Навбатҳои ман», ворид/сабти ном ва панели маъмур (навбатҳои имрӯза, хизматҳо, устоҳо, соатҳои корӣ). Аксари мизоҷон аз телефон ворид мешаванд, бинобар ин тарҳ <strong>mobile-first</strong> аст: аввал экрани 375 пиксел, баъд экранҳои калон.</p>
-  <p>Ба ҷои тасвирҳои тасодуфӣ мо <strong>Design Tokens</strong> (қиматҳои асосии тарҳ: рангҳо, андозаи шрифт, фосилаҳо) муайян мекунем ва онҳоро ҳамчун тағйирёбандаҳои CSS менависем. Барои ҳар саҳифа ҳолатҳоро низ муайян кунед: <em>вақтҳо бор шуда истодаанд</em>, <em>вақти холӣ нест</em>, <em>хато рух дод</em>, <em>навбат сабт шуд</em>. Агент бе ин рӯйхат одатан танҳо ҳолати «ҳама чиз хуб»-ро месозад.</p>
+  <p>Ба ҷои қиматҳои тасодуфӣ мо <strong>Design Tokens</strong> (қиматҳои асосии тарҳ: рангҳо, андозаи шрифт, фосилаҳо) муайян мекунем ва онҳоро ҳамчун тағйирёбандаҳои CSS менависем. Барои ҳар саҳифа ҳолатҳоро низ муайян кунед: <em>вақтҳо бор шуда истодаанд</em>, <em>вақти холӣ нест</em>, <em>хато рух дод</em>, <em>навбат сабт шуд</em>. Агент бе ин рӯйхат одатан танҳо ҳолати «ҳама чиз хуб»-ро месозад.</p>
   <ul class="check">
     <li>Рӯйхати саҳифаҳо бо URL ва ҳолатҳои ҳар кадом тасдиқ шудааст.</li>
     <li>Прототипи статикии HTML дар телефон ва компютер санҷида шудааст.</li>
@@ -297,10 +297,10 @@ Python 3.12 · Flask · SQLite (sqlite3) · Jinja · Flask-WTF · argon2-cffi ·
   <p>Акнун прототипро ба қолабҳои Jinja табдил медиҳем. <code>base.html</code> сарлавҳа, менюи мобилӣ ва ҷои паёмҳо (flash) дорад; ҳар саҳифа аз он мерос мегирад. Ягона ҷои интерактивӣ — интихоби вақт: вақте мизоҷ рӯз ва усторо интихоб мекунад, JavaScript аз сервер рӯйхати вақтҳои холиро мегирад (<code>GET /api/slots</code>) ва тугмаҳоро месозад.</p>
   <p>Дар ин қадам API-и воқеӣ ҳанӯз нест, бинобар ин маълумоти санҷишӣ (mock) истифода мебарем — вале <strong>дар ҳамон шакле, ки API баъдтар бармегардонад</strong>. Ин имкон медиҳад, ки Frontend ва Backend мустақилона сохта шаванд ва баъд бе тағйирот пайваст шаванд. Ду қоидаи амниятӣ аз ҳозир: JavaScript дар файли алоҳида (на дар дохили HTML), то баъдтар Content-Security-Policy-и сахтро истифода барем; ва маълумотро ба саҳифа танҳо бо <code>textContent</code> илова кунем, на бо <code>innerHTML</code>.</p>
   <pre><span class="c">// navbat/static/js/booking.js — порча</span>
-<span class="k">async function</span> <span class="f">loadSlots</span>(masterId, day) {
+<span class="k">async function</span> <span class="f">loadSlots</span>(masterId, serviceId, day) {
   <span class="k">const</span> box = document.getElementById(<span class="s">"slots"</span>);
   box.textContent = <span class="s">"Вақтҳо бор шуда истодаанд…"</span>;
-  <span class="k">const</span> res = <span class="k">await</span> fetch(<span class="s">`/api/slots?master_id=${masterId}&amp;day=${day}`</span>);
+  <span class="k">const</span> res = <span class="k">await</span> fetch(<span class="s">`/api/slots?master_id=${masterId}&amp;service_id=${serviceId}&amp;day=${day}`</span>);
   <span class="k">if</span> (!res.ok) { box.textContent = <span class="s">"Хато рух дод. Бори дигар кӯшиш кунед."</span>; <span class="k">return</span>; }
   <span class="k">const</span> { slots } = <span class="k">await</span> res.json();
   box.replaceChildren();
@@ -325,7 +325,7 @@ Python 3.12 · Flask · SQLite (sqlite3) · Jinja · Flask-WTF · argon2-cffi ·
 <b>Вазифа:</b> Прототипро ба қолабҳои Jinja табдил деҳ:
 - templates/base.html (header, менюи мобилӣ, flash-паёмҳо, блоки content).
 - templates/booking/: services.html, choose.html (усто, рӯз, вақт), done.html.
-- static/js/booking.js: GET /api/slots?master_id=&amp;day= → тугмаҳои вақт;
+- static/js/booking.js: GET /api/slots?master_id=&amp;service_id=&amp;day= → тугмаҳои вақт;
   ҳолатҳои loading/empty/error. Ҳоло route-и /api/slots маълумоти mock
   бармегардонад дар шакли {"slots": [{"start_at": "...", "label": "10:00"}]}.
 <b>Талабот:</b> скрипт танҳо дар файли алоҳида (inline script нест);
@@ -389,7 +389,7 @@ STEP = timedelta(minutes=<span class="s">30</span>)
   <!-- =============================== ҚАДАМИ 9 =============================== -->
   <h2 id="ch15-s9">Қадами 9. Пайваст кардани базаи маълумот</h2>
   <p>Акнун service-ҳоро ба SQLite-и воқеӣ пайваст мекунем. Се қоида дар ин қадам ҳатмист. <strong>Якум:</strong> SQL танҳо бо параметрҳо (<code>?</code>) — ҳеҷ гоҳ бо f-string ё пайвасти сатрҳо, вагарна SQL Injection имконпазир мешавад. <strong>Дуюм:</strong> сабти навбат дар <strong>транзаксия</strong> иҷро мешавад: санҷиши «вақт холӣ аст?» ва навиштани навбат бояд як амали ягона бошанд. <strong>Сеюм:</strong> қоидаи асосии лоиҳа дар худи база ҳифз мешавад — бо индекси беназир (UNIQUE) барои ҷуфти (master_id, start_at).</p>
-  <p>Чаро индекс лозим аст, агар код аллакай месанҷад? Тасаввур кунед, ки ду мизоҷ дар як сония тугмаро пахш мекунанд. Ҳарду дархост «вақт холӣ аст» мебинанд ва ҳарду навбат менависанд — ин <strong>race condition</strong> (ҳолати мусобиқа) аст. Транзаксияи <code>BEGIN IMMEDIATE</code> дар SQLite навиштанро пай дар пай мекунад, ва индекси UNIQUE — хати охирини ҳифз аст: ҳатто агар коде хато кунад, база навбати дукаратаро қабул намекунад.</p>
+  <p>Чаро индекс лозим аст, агар код аллакай месанҷад? Тасаввур кунед, ки ду мизоҷ дар як сония тугмаро пахш мекунанд. Ҳарду дархост «вақт холӣ аст» мебинанд ва ҳарду навбат менависанд — ин <strong>race condition</strong> (ҳолати мусобиқа) аст. Транзаксияи <code>BEGIN IMMEDIATE</code> дар SQLite навиштанро пай дар пай мекунад ва индекси UNIQUE — хати охирини ҳифз аст: ҳатто агар коде хато кунад, база навбати дукаратаро қабул намекунад.</p>
   <p class="codecap">navbat/schema.sql — ҷадвали навбатҳо</p>
   <pre>CREATE TABLE bookings (
   id          INTEGER PRIMARY KEY,
@@ -411,8 +411,8 @@ CREATE INDEX ix_bookings_client ON bookings (client_id);</pre>
 
 <span class="k">def</span> <span class="f">create_booking</span>(db, client_id, master_id, service_id, start_at, end_at):
     <span class="c"># db: sqlite3.Connection бо isolation_level=None (транзаксияҳоро худамон идора мекунем)</span>
+    db.execute(<span class="s">"BEGIN IMMEDIATE"</span>)
     <span class="k">try</span>:
-        db.execute(<span class="s">"BEGIN IMMEDIATE"</span>)
         clash = db.execute(
             <span class="s">"SELECT 1 FROM bookings WHERE master_id = ? AND status = 'active' "</span>
             <span class="s">"AND start_at &lt; ? AND end_at &gt; ?"</span>,
@@ -459,7 +459,7 @@ grep -rn "execute(f" navbat (бояд холӣ бошад).</div>
   <!-- =============================== ҚАДАМИ 10 =============================== -->
   <h2 id="ch15-s10">Қадами 10. Авторизатсия ва ворид шудан</h2>
   <p>Ду мафҳумро фарқ кунед. <strong>Authentication</strong> (тасдиқи шахсият) ба савол ҷавоб медиҳад: «Ту кистӣ?» — сабти ном, ворид шудан, баромадан. <strong>Authorization</strong> (иҷозат) ба савол ҷавоб медиҳад: «Ба ту чӣ мумкин аст?» — мизоҷ танҳо навбатҳои худашро мебинад ва бекор мекунад, маъмур ҳамаро идора мекунад. Ҳарду дар сервер санҷида мешаванд; пинҳон кардани тугма дар саҳифа ҳифз нест.</p>
-  <p>Паролҳо бо <strong>Argon2id</strong> hash мешаванд (китобхонаи argon2-cffi). Баъд аз ворид шудан ID-и корбар дар сессияи Flask нигоҳ дошта мешавад. Cookie-и сессия бояд байрақҳои <code>HttpOnly</code> (JavaScript онро хонда наметавонад), <code>Secure</code> (танҳо тавассути HTTPS) ва <code>SameSite=Lax</code> дошта бошад. Ҳамаи формаҳо аз ҷониби <code>CSRFProtect</code>-и Flask-WTF ҳифз мешаванд. Ворид шудан маҳдудияти кӯшишҳо (rate limit) дорад, то паролро бо тахмин ёфтан ғайриимкон бошад.</p>
+  <p>Паролҳо бо <strong>Argon2id</strong> hash мешаванд (китобхонаи argon2-cffi). Баъд аз ворид шудан ID-и корбар дар сессияи Flask нигоҳ дошта мешавад. Cookie-и сессия бояд байрақҳои <code>HttpOnly</code> (JavaScript онро хонда наметавонад), <code>Secure</code> (танҳо тавассути HTTPS) ва <code>SameSite=Lax</code> дошта бошад. Ҳамаи формаҳо аз ҷониби <code>CSRFProtect</code>-и Flask-WTF ҳифз мешаванд. Ворид шудан маҳдудияти кӯшишҳо (rate limit) дорад, то ёфтани парол бо тахмин хеле душвор бошад.</p>
   <pre class="long"><span class="c"># navbat/auth.py — порча</span>
 <span class="k">from</span> argon2 <span class="k">import</span> PasswordHasher
 <span class="k">from</span> argon2.exceptions <span class="k">import</span> VerifyMismatchError
@@ -646,7 +646,7 @@ ph = PasswordHasher()                       <span class="c"># Argon2id бо па
 
   <!-- =============================== ҚАДАМИ 14 =============================== -->
   <h2 id="ch15-s14">Қадами 14. Ҷойгиркунии лоиҳа (Deployment)</h2>
-  <p>«Навбат»-ро дар як VPS-и хурди Linux ҷойгир мекунем. Се ҷузъ ба ҳам кор мекунанд: <strong>gunicorn</strong> — сервери Python, ки барномаи Flask-ро иҷро мекунад; <strong>systemd</strong> — хидмати Linux, ки gunicorn-ро ҳангоми оғози сервер сар медиҳад ва баъд аз хато аз нав сар мекунад; <strong>Caddy</strong> — reverse proxy (сервери миёнарав), ки дархостҳоро аз интернет қабул мекунад ва сертификати HTTPS-ро аз Let's Encrypt худкор мегирад ва нав мекунад. Ба ҷои VPS метавонед PaaS-ро (платформае, ки серверро барои шумо идора мекунад) интихоб кунед; барои SQLite он бояд диски доимӣ дошта бошад.</p>
+  <p>«Навбат»-ро дар як VPS-и хурди Linux ҷойгир мекунем. Се ҷузъ якҷоя кор мекунанд: <strong>gunicorn</strong> — сервери Python, ки барномаи Flask-ро иҷро мекунад; <strong>systemd</strong> — хидмати Linux, ки gunicorn-ро ҳангоми оғози сервер сар медиҳад ва баъд аз хато аз нав сар мекунад; <strong>Caddy</strong> — reverse proxy (сервери миёнарав), ки дархостҳоро аз интернет қабул мекунад ва сертификати HTTPS-ро аз Let's Encrypt худкор мегирад ва нав мекунад. Ба ҷои VPS метавонед PaaS-ро (платформае, ки серверро барои шумо идора мекунад) интихоб кунед; барои SQLite он бояд диски доимӣ дошта бошад.</p>
   <p>Агент файлҳои конфигуратсияро менависад, вале <strong>фармонҳоро дар сервер шумо иҷро мекунед</strong>, қадам ба қадам ва бо фаҳмиш. Агентро ба сервери production пайваст накунед ва калидҳои SSH-ро ба ӯ надиҳед.</p>
   <p class="codecap">deploy/Caddyfile</p>
   <pre>navbat.tj {
@@ -668,9 +668,9 @@ Restart=always
 [Install]
 WantedBy=multi-user.target</pre>
   <p class="codecap">Нусхаи эҳтиётии ҳаррӯза (crontab-и корбари navbat)</p>
-  <pre><span class="c"># ҳар рӯз соати 03:15: нусхаи бехатари SQLite (фармони .backup) ва нест кардани нусхаҳои аз 30 рӯз кӯҳна</span>
+  <pre><span class="c"># ҳар рӯз соати 03:15: нусхаи бехатари SQLite (фармони .backup) ва нест кардани нусхаҳои аз 30 рӯз кӯҳнатар</span>
 15 3 * * * sqlite3 /srv/navbat/instance/navbat.db ".backup '/srv/backups/navbat-$(date +\%F).db'" &amp;&amp; find /srv/backups -name 'navbat-*.db' -mtime +30 -delete</pre>
-  <p class="small">Фармони <code>.backup</code>-и SQLite нусхаи дурустро ҳатто вақте месозад, ки барнома ба база менависад; нусхабардории оддии файл (<code>cp</code>) дар ин лаҳза метавонад файли вайронро диҳад. Нусхаҳоро ҳадди ақал ба як ҷои дигар берун аз сервер низ фиристед.</p>
+  <p class="small">Фармони <code>.backup</code>-и SQLite нусхаи дурустро ҳатто вақте месозад, ки барнома ба база менависад; нусхабардории одии файл (<code>cp</code>) дар ин лаҳза метавонад файли вайронро диҳад. Нусхаҳоро ҳадди ақал ба як ҷои дигар берун аз сервер низ фиристед.</p>
   <ul class="check">
     <li>Сайт дар домен бо HTTPS кушода мешавад; HTTP ба HTTPS равона мешавад.</li>
     <li>Барнома аз номи корбари алоҳида (<code>navbat</code>), на аз <code>root</code>, кор мекунад.</li>
@@ -739,7 +739,7 @@ WantedBy=multi-user.target</pre>
   <div class="box case">
     <span class="label">Ду навбат дар 10:00</span>
     <p>Дар ҳафтаи аввали истифода соҳиби сартарошхона хабар дод: ду мизоҷ бо як вақт омаданд. Ин хато дар компютери таҳиягар ҳеҷ гоҳ рух намедод, зеро он ҷо танҳо як нафар месанҷид. Дар сервер ду мизоҷ дар як сония тугмаро пахш карданд: ҳарду дархост «вақт холӣ аст» диданд ва ҳарду навбат навиштанд.</p>
-    <p>Хушбахтона, раванди дуруст пешакӣ ҳифз сохта буд: дар қадами 9 мо индекси UNIQUE-ро дар база гузошта будем. Маълум шуд, ки дар яке аз migration-ҳо (тағйироти схемаи база) агент индексро тасодуфан нест карда буд — ва тести навбати дукарата дар CI ин тағйиротро бояд қатъ мекард, вале он тест ҳанӯз ба CI пайваст нашуда буд. Ислоҳ 20 дақиқа гирифт: индекс баргардонида шуд, тести ҳамзамонӣ бо ду thread илова шуд ва CI ҳатмӣ гардид. <strong>Хулоса:</strong> қоидаи муҳими бизнес бояд дар се ҷо ҳифз шавад — дар код, дар база ва дар тест, ки ҳар бор худкор иҷро мешавад.</p>
+    <p>Дар қадами 9 мо ҳифзи дуқабата гузошта будем: санҷиш дар транзаксияи BEGIN IMMEDIATE ва индекси UNIQUE. Маълум шуд, ки ҳангоми як refactoring агент санҷиши вақтро аз транзаксия берун бароварда ва дар яке аз migration-ҳо (тағйироти схемаи база) индексро тасодуфан нест карда буд — ва тести навбати дукарата дар CI ин тағйиротро бояд қатъ мекард, вале он тест ҳанӯз ба CI пайваст нашуда буд. Ислоҳ 20 дақиқа гирифт: индекс баргардонида шуд, тести ҳамзамонӣ бо ду thread илова шуд ва CI ҳатмӣ гардид. <strong>Хулоса:</strong> қоидаи муҳими бизнес бояд дар се ҷо ҳифз шавад — дар код, дар база ва дар тест, ки ҳар бор худкор иҷро мешавад.</p>
   </div>
 
   <h2>Дастури қадам ба қадам</h2>
@@ -751,7 +751,7 @@ WantedBy=multi-user.target</pre>
     <li><b>Нақшаро хонед ва тасдиқ кунед</b> — ё ислоҳ кунед.</li>
     <li><b>Натиҷаро санҷед.</b> <code>git diff</code>, <code>pytest -q</code>, санҷиш дар браузер (телефон ва компютер).</li>
     <li><b>Commit ва PR.</b> Паёми равшан; тағйиротро тавассути Pull Request ба <code>main</code> муттаҳид кунед.</li>
-    <li><b>Ҳуҷҷатҳоро нав кунед.</b> Агар қоида ё фармон тағйир ёфт — <code>CLAUDE.md</code> ва <code>README.md</code>.</li>
+    <li><b>Ҳуҷҷатҳоро нав кунед.</b> Агар қоида ё фармон тағйир ёфта бошад — <code>CLAUDE.md</code> ва <code>README.md</code>.</li>
   </ol>
 
   <h2>Нодуруст ва дуруст</h2>
@@ -787,7 +787,7 @@ WantedBy=multi-user.target</pre>
 - Ҳуҷҷатҳоро дар docs/ ва қоидаҳоро дар CLAUDE.md нигоҳ дор.
 - Амният ва тестҳо аз қадами аввал: валидатсия, параметрҳо дар SQL,
   hash-и паролҳо, CSRF, тест барои ҳар функсия.
-- Dependency-и навро бе иҷозат илова накун; агар чизеро намедонӣ — бигӯ.
+- Dependency-и навро бе иҷозат илова накун; агар чизеро надонӣ — бигӯ.
 <b>Оғоз:</b> қадами 1 — ба ман 3 савол дар бораи ғоя деҳ.</div>
   </div>
 

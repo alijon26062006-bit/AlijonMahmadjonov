@@ -51,7 +51,7 @@ SECRET_KEY = os.environ.get(<span class="s">"SECRET_KEY"</span>)
   <span class="s">"permissions"</span>: {
     <span class="s">"allow"</span>: [ <span class="s">"Bash(pytest *)"</span>, <span class="s">"Bash(git diff *)"</span> ],
     <span class="s">"deny"</span>:  [ <span class="s">"Read(./.env)"</span>, <span class="s">"Read(./.env.*)"</span>, <span class="s">"Read(./secrets/**)"</span>,
-               <span class="s">"Bash(rm -rf *)"</span>, <span class="s">"Bash(git push --force *)"</span> ]
+               <span class="s">"Bash(rm -rf*)"</span>, <span class="s">"Bash(rm -fr*)"</span>, <span class="s">"Bash(git push --force*)"</span>, <span class="s">"Bash(git push -f*)"</span> ]
   }
 }</pre>
   <p>Фармони <code>/permissions</code> қоидаҳои ҷориро нишон медиҳад, ва <code>/status</code> — аз кадом файлҳо танзимот бор шудаанд. Қоидаҳои шахсӣ, ки набояд ба Git раванд, дар <code>.claude/settings.local.json</code> навишта мешаванд.</p>
@@ -100,7 +100,7 @@ $st-&gt;execute([$_GET[<span class="s">'phone'</span>]]);</pre></div>
 <span class="c">// JavaScript: матн, на HTML</span>
 cell.textContent = client.name;</pre></div>
   </div>
-  <p><strong>Ҳифзи бисёрқабата:</strong> escape-и худкор (Jinja ва React онро ба таври пешфарз мекунанд — онро бо <code>|safe</code> ё <code>innerHTML</code> хомӯш накунед); агар HTML-и корбар воқеан лозим бошад — тоза кардан бо китобхонаи махсус (масалан, <code>bleach</code> дар Python, DOMPurify дар JavaScript); сарлавҳаи <strong>Content-Security-Policy</strong>, ки скриптҳои бегонаро манъ мекунад; cookie-и сессия бо байрақи <code>HttpOnly</code>, ки JavaScript онро хонда наметавонад.</p>
+  <p><strong>Ҳифзи бисёрқабата:</strong> escape-и худкор (Flask барои шаблонҳои .html дар Jinja ва React онро ба таври пешфарз мекунанд — онро бо <code>|safe</code> ё <code>innerHTML</code> хомӯш накунед); агар HTML-и корбар воқеан лозим бошад — тоза кардан бо китобхонаи махсус (масалан, <code>bleach</code> дар Python, DOMPurify дар JavaScript); сарлавҳаи <strong>Content-Security-Policy</strong>, ки скриптҳои бегонаро манъ мекунад; cookie-и сессия бо байрақи <code>HttpOnly</code>, ки JavaScript онро хонда наметавонад.</p>
 
   <h2 id="ch10-csrf">CSRF — Cross-Site Request Forgery</h2>
   <p><strong>CSRF</strong> (дархости қалбакӣ аз сайти бегона) — ҳамлае, ки дар он сайти ҳамлагар браузери корбари <em>воридшуда</em>-ро маҷбур мекунад, ки ба сайти шумо дархост фиристад. Браузер cookie-и сессияро худкор илова мекунад, ва сервер фикр мекунад, ки худи корбар амалро иҷро кард.</p>
@@ -115,7 +115,7 @@ csrf = CSRFProtect(app)
   ...
 &lt;/form&gt;
 
-<span class="c"># cookie-и сессия: браузер онро ба дархостҳои сайтҳои бегона намефиристад</span>
+<span class="c"># cookie-и сессия: бо SameSite=Lax браузер онро ба дархостҳои POST/fetch аз сайтҳои бегона намефиристад</span>
 app.config.update(SESSION_COOKIE_HTTPONLY=<span class="k">True</span>, SESSION_COOKIE_SECURE=<span class="k">True</span>,
                   SESSION_COOKIE_SAMESITE=<span class="s">"Lax"</span>)</pre>
   <p><strong>Ҳифз:</strong> CSRF-токен дар ҳар формае, ки маълумотро тағйир медиҳад; cookie бо <code>SameSite=Lax</code> ё <code>Strict</code>; ҳеҷ гоҳ тағйир додани маълумот бо дархости <code>GET</code>. Агар агент барои ислоҳи хатои «CSRF token is missing» пешниҳод кунад, ки ҳифзро хомӯш кунед — рад кунед ва токенро илова кунед.</p>
@@ -156,16 +156,17 @@ ph.verify(user.password_hash, form.password.data)  <span class="c"># ҳанго�
       <tr><td>Authentication</td><td>Ҳар endpoint-и шахсӣ сессия ё токенро месанҷад</td></tr>
       <tr><td>Authorization</td><td>Ҳар дархост: «оё ин захира ба ҳамин корбар тааллуқ дорад?»</td></tr>
       <tr><td>Валидатсияи вуруд</td><td>Намуд, дарозӣ, формат (телефон, сана); ҳудуди рақамҳо</td></tr>
-      <tr><td>Rate limiting</td><td>Маҳдуд кардани шумораи дархостҳо (масалан, 5 кӯшиши ворид дар 15 дақиқа)</td></tr>
+      <tr><td>Rate limiting</td><td>Маҳдуд кардани шумораи дархостҳо (масалан, 5 кӯшиши воридшавӣ дар 15 дақиқа)</td></tr>
       <tr><td>CORS</td><td>Танҳо доменҳои худатон, на <code>*</code></td></tr>
       <tr><td>Хатоҳои бехатар</td><td>Ба корбар — паёми умумӣ; stack trace — танҳо дар лог; <code>DEBUG=False</code> дар production</td></tr>
       <tr><td>HTTPS</td><td>Ҳамаи трафик рамзгузорӣ шудааст</td></tr>
     </tbody>
   </table>
   <h3>Файлҳои боргузоришаванда</h3>
-  <p>Агар корбарон метавонанд расм бор кунанд (масалан, сурати профили усто), ин яке аз хатарноктарин ҷойҳо аст: ҳамлагар метавонад ба ҷои расм скрипт ё файли вазнин бор кунад.</p>
-<pre><span class="k">from</span> werkzeug.utils <span class="k">import</span> secure_filename
-<span class="k">import</span> uuid
+  <p>Агар корбарон расм бор карда тавонанд (масалан, сурати профили усто), ин яке аз хатарноктарин ҷойҳо аст: ҳамлагар метавонад ба ҷои расм скрипт ё файли вазнин бор кунад.</p>
+<pre><span class="k">import</span> os, uuid
+<span class="k">from</span> PIL <span class="k">import</span> Image
+<span class="k">from</span> werkzeug.utils <span class="k">import</span> secure_filename
 ALLOWED = {<span class="s">"jpg"</span>, <span class="s">"jpeg"</span>, <span class="s">"png"</span>, <span class="s">"webp"</span>}
 app.config[<span class="s">"MAX_CONTENT_LENGTH"</span>] = <span class="s">2</span> * <span class="s">1024</span> * <span class="s">1024</span>     <span class="c"># 2 МБ ҳадди аксар</span>
 
@@ -174,7 +175,11 @@ app.config[<span class="s">"MAX_CONTENT_LENGTH"</span>] = <span class="s">2</spa
     <span class="k">if</span> ext <span class="k">not in</span> ALLOWED:
         <span class="k">raise</span> ValueError(<span class="s">"Танҳо JPG, PNG ё WEBP"</span>)
     <span class="c"># санҷиши мундариҷа (на танҳо ном): Pillow тасвирро месанҷад</span>
-    Image.open(file.stream).verify(); file.stream.seek(<span class="s">0</span>)
+    <span class="k">try</span>:
+        Image.open(file.stream).verify()
+    <span class="k">except</span> Exception:
+        <span class="k">raise</span> ValueError(<span class="s">"Файл тасвир нест"</span>)
+    file.stream.seek(<span class="s">0</span>)
     name = <span class="s">f"{uuid.uuid4().hex}.{ext}"</span>               <span class="c"># номи нав, на номи корбар</span>
     file.save(os.path.join(UPLOAD_DIR, name))         <span class="c"># берун аз папкаи коди барнома</span></pre>
   <p>Қоидаҳо: рӯйхати сафеди намудҳо; санҷиши мундариҷа, на танҳо пасванди ном; маҳдудияти андоза; номи тасодуфӣ; нигоҳдорӣ дар папкае, ки аз он код иҷро намешавад.</p>
@@ -196,7 +201,7 @@ app.config[<span class="s">"MAX_CONTENT_LENGTH"</span>] = <span class="s">2</spa
     <li><strong>Рӯйхати санҷиш</strong> (дар поён) — барои ҳар тағйироте, ки маълумот, ворид шудан ё файлҳоро дар бар мегирад.</li>
     <li><strong>Ҷустуҷӯи намунаҳои хатарнок</strong> бо <code>grep</code>:
 <pre><span class="c"># SQL бо f-string ё пайвасткунӣ, escape-и хомӯш, eval, debug</span>
-grep -rnE <span class="s">"execute\(f\"|execute\(\".*%|\|safe|innerHTML|eval\(|DEBUG *= *True"</span> --include=*.py --include=*.html --include=*.js .
+grep -rnE <span class="s">"execute\(f\"|execute\(\".*%|\| *safe|innerHTML|eval\(|DEBUG *= *True"</span> --include=*.py --include=*.html --include=*.js .
 grep -rnE <span class="s">"(SECRET|TOKEN|PASSWORD|API_KEY) *= *\"[^\"]+\""</span> .   <span class="c"># сирҳо дар код</span></pre></li>
     <li><strong>Фармони <code>/security-review</code></strong> дар Claude Code — баррасии амниятии тағйироти шохаи ҷорӣ нисбат ба шохаи асосӣ.</li>
     <li><strong>Баррасӣ дар сессияи нав</strong> бо промпти аудит (промпти 10.2) аз рӯи рӯйхати <strong>OWASP Top 10</strong> — рӯйхати даҳ хатари маъмултарини барномаҳои веб, ки ташкилоти OWASP нашр мекунад.</li>
@@ -216,7 +221,7 @@ grep -rnE <span class="s">"(SECRET|TOKEN|PASSWORD|API_KEY) *= *\"[^\"]+\""</span
   </table>
 
   <h2 id="ch10-danger">Фармонҳои хатарнок ва нест кардани файлҳо</h2>
-  <p>Агент фармонҳоро дар терминали шумо бо ҳуқуқҳои шумо иҷро мекунад. Фармоне, ки шумо бе хондан тасдиқ кардед, ҳамон тавр иҷро мешавад, ки гӯё худатон навиштед. Фармонҳое, ки ҳамеша бояд бодиққат хонда шаванд:</p>
+  <p>Агент фармонҳоро дар терминали шумо бо ҳуқуқҳои шумо иҷро мекунад. Фармоне, ки шумо бе хондан тасдиқ кардед, ҳамон тавр иҷро мешавад, ки гӯё худатон навишта бошед. Фармонҳое, ки ҳамеша бояд бодиққат хонда шаванд:</p>
   <table>
     <thead><tr><th style="width:34%">Фармон</th><th>Хатар</th></tr></thead>
     <tbody>
@@ -229,7 +234,7 @@ grep -rnE <span class="s">"(SECRET|TOKEN|PASSWORD|API_KEY) *= *\"[^\"]+\""</span
     </tbody>
   </table>
   <h3>Ҳолатҳои иҷозат (permission modes)</h3>
-  <p>Claude Code якчанд ҳолати иҷозат дорад: <code>default</code> (барои амалҳо иҷозат мепурсад), <code>acceptEdits</code> (таҳрири файлҳоро худкор қабул мекунад), <code>plan</code> (танҳо таҳлил, бе тағйир), <code>auto</code> (амалҳоро тафтишгари махсус месанҷад), <code>dontAsk</code> ва <code>bypassPermissions</code>. Ҳолатро бо <code>Shift+Tab</code> ё <code>--permission-mode</code> иваз кардан мумкин аст. Дар версияҳои нав ҷаласаҳои интерактивӣ ба таври пешфарз дар ҳолати <code>auto</code> оғоз мешаванд — ҳолати ҷориро дар сатри поёнии терминал санҷед.</p>
+  <p>Claude Code якчанд ҳолати иҷозат дорад: <code>default</code> (барои амалҳо иҷозат мепурсад), <code>acceptEdits</code> (таҳрири файлҳоро худкор қабул мекунад), <code>plan</code> (танҳо таҳлил, бе тағйир), <code>auto</code> (амалҳоро тафтишгари махсус месанҷад), <code>dontAsk</code> ва <code>bypassPermissions</code>. Ҳолатро бо <code>Shift+Tab</code> ё <code>--permission-mode</code> иваз кардан мумкин аст. Дар версияҳои нав сессияҳои интерактивӣ ба таври пешфарз дар ҳолати <code>auto</code> оғоз мешаванд — ҳолати ҷориро дар сатри поёнии терминал санҷед.</p>
   <div class="box danger">
     <span class="label">Хатар: bypassPermissions</span>
     <p>Ҳолати <code>bypassPermissions</code> (ё байрақи <code>--dangerously-skip-permissions</code>) ҳамаи санҷишҳоро хомӯш мекунад. Ҳуҷҷатҳои расмӣ мегӯянд: онро танҳо дар муҳитҳои ҷудогона — контейнер, мошини виртуалӣ (VM) ё dev container бе дастрасӣ ба интернет — истифода баред. Ҳеҷ гоҳ дар компютери асосии худ бо файлҳои шахсӣ ва калидҳо. Қоидаҳои <code>deny</code> дар ҳама ҳолатҳо амал мекунанд — онҳоро барои фармонҳои хатарнок нависед.</p>
@@ -350,7 +355,7 @@ uploads/ берун аз папкаи код; танҳо нақши admin. Те�
       <li>Фарқи Authentication ва Authorization чист? IDOR чист?</li>
       <li>Чаро MD5 ва SHA-256 барои паролҳо мувофиқ нестанд?</li>
       <li>Панҷ қоидаи боргузории бехатари файлҳоро гӯед.</li>
-      <li>Кадом фармонҳоро ҳеҷ гоҳ бе хондан тасдиқ кардан мумкин нест? <code>bypassPermissions</code> кай иҷозат аст?</li>
+      <li>Кадом фармонҳоро ҳеҷ гоҳ бе хондан тасдиқ кардан мумкин нест? <code>bypassPermissions</code> кай раво аст?</li>
       <li>Қоидаи 3-2-1 чист ва чаро backup бояд санҷида шавад?</li>
     </ul>
   </div>
