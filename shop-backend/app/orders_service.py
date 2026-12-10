@@ -97,6 +97,28 @@ def extract_delivery(order_obj: dict) -> dict | None:
 
 # ---------------- placing orders ----------------
 
+# product types whose supplier call carries Idempotency-Key = our order id: safe to repeat after a timeout
+RETRY_SAFE = {"topup", "gift_card", "game_key", "steam_topup", "steam_gift", "manual"}
+
+
+def supplier_call(order: Order):
+    """The supplier request for this order, rebuilt from order.request (used to place and to safely retry)."""
+    r, key, t = order.request, order.public_id, order.product_type
+    s = get_supplier()
+    if t == "topup":
+        return lambda: s.topup_order(r["category_id"], r["offer_id"], r["fields"], key)
+    if t == "gift_card":
+        return lambda: s.giftcard_order(r["category_id"], r["card_id"], int(r["quantity"]), key)
+    if t == "game_key":
+        return lambda: s.gamekey_order(r["game_id"], r["key_id"], int(r["quantity"]), key)
+    if t == "steam_topup":
+        return lambda: s.steam_topup_order(r["steam_login"], r["currency"], r["amount"], key)
+    if t == "steam_gift":
+        return lambda: s.steam_gift_order(r["invite_url"], int(r["sub_id"]), int(r["app_id"]), r["region"], key)
+    if t == "manual":
+        return lambda: s.manual_order(r["manual_service_id"], r["product_id"], r.get("fields") or {}, key)
+    raise ValueError(f"no supplier call for {t}")
+
 def _check_limits(db: Session, user_id: int, price: Decimal) -> None:
     if not sales_enabled(db):
         raise OrderError("Продажи временно приостановлены. Попробуйте позже.", 503)
@@ -233,13 +255,133 @@ def place_topup(db: Session, user_id: int, category_id: str, offer_id: str, fiel
         raise OrderError(f"Цена изменилась: теперь ${price}. Проверьте и подтвердите заказ ещё раз.", 409, "price_changed")
     title = f"{data.get('name', category_id)} • {offer.get('name', offer_id)}"
     request = {"category_id": category_id, "offer_id": str(offer_id), "fields": clean}
-    order = _create_and_debit(db, user_id, "topup", title, request, cost, price, ctx)
+    return _place(db, user_id, "topup", title, request, cost, price, ctx)
+
+
+def _place(db: Session, user_id: int, product_type: str, title: str, request: dict, cost: Decimal,
+           price: Decimal, ctx: OrderCtx) -> Order:
+    order = _create_and_debit(db, user_id, product_type, title, request, cost, price, ctx)
     if ctx.is_test:
         return order
-    return _after_supplier_call(
-        db, order.id,
-        lambda: get_supplier().topup_order(category_id, str(offer_id), clean, order.public_id),
-        retry_safe=True)
+    return _after_supplier_call(db, order.id, supplier_call(order), retry_safe=True)
+
+
+def _catalog(loader, what: str = "Товар"):
+    try:
+        return loader()
+    except SupplierError as e:
+        if e.status == 404:
+            raise OrderError(f"{what} не найден", 404)
+        raise OrderError("Каталог временно недоступен, попробуйте через минуту", 502)
+
+
+def _check_price(price: Decimal, expected_price: Decimal | None) -> None:
+    if expected_price is not None and price != expected_price.quantize(CENT):
+        raise OrderError(f"Цена изменилась: теперь ${price}. Проверьте и подтвердите заказ ещё раз.", 409, "price_changed")
+
+
+def _stock_offer(offers: list[dict], id_key: str, offer_id: str, quantity: int) -> dict:
+    offer = next((o for o in offers if str(o.get(id_key)) == str(offer_id)), None)
+    if offer is None or int(offer.get("stock") or 0) <= 0:
+        raise OrderError("Этого товара сейчас нет в наличии. Обновите страницу.", 409, "offer_unavailable")
+    lo = int(offer.get("min_order_quantity") or 1)
+    hi = min(int(offer.get("max_order_quantity") or 100), int(offer.get("stock") or 0), 100)
+    if not (lo <= quantity <= hi):
+        raise OrderError(f"Количество: от {lo} до {hi}", 422)
+    return offer
+
+
+def place_giftcard(db: Session, user_id: int, category_id: str, card_id: str, quantity: int,
+                   expected_price: Decimal | None = None, ctx: OrderCtx = WEB) -> Order:
+    data = _catalog(lambda: get_supplier().giftcard_offers(category_id))
+    offer = _stock_offer(data.get("offers", []), "card_id", card_id, quantity)
+    unit_cost = d(offer["price_usd"])
+    price = sell_price(unit_cost, markup_for(db, user_id)) * quantity
+    _check_price(price, expected_price)
+    title = f"{data.get('name', category_id)} • {offer.get('name', card_id)}" + (f" × {quantity}" if quantity > 1 else "")
+    request = {"category_id": category_id, "card_id": str(card_id), "quantity": quantity}
+    return _place(db, user_id, "gift_card", title, request, unit_cost * quantity, price, ctx)
+
+
+def place_gamekey(db: Session, user_id: int, game_id: str, key_id: str, quantity: int,
+                  expected_price: Decimal | None = None, ctx: OrderCtx = WEB) -> Order:
+    data = _catalog(lambda: get_supplier().gamekey_offers(game_id), "Игра")
+    offer = _stock_offer(data.get("keys", []), "key_id", key_id, quantity)
+    unit_cost = d(offer["price_usd"])
+    price = sell_price(unit_cost, markup_for(db, user_id)) * quantity
+    _check_price(price, expected_price)
+    name = data.get("GameName") or data.get("name") or game_id
+    title = f"Ключ • {name} • {offer.get('name', key_id)}" + (f" × {quantity}" if quantity > 1 else "")
+    request = {"game_id": game_id, "key_id": str(key_id), "quantity": quantity}
+    return _place(db, user_id, "game_key", title, request, unit_cost * quantity, price, ctx)
+
+
+STEAM_CURRENCIES = ("USD", "RUB", "UAH", "KZT")
+
+
+def steam_nominal_usd(currency: str, amount: Decimal, rates: dict) -> Decimal:
+    """USD the supplier bills for `amount` in `currency` (rounded UP to a cent, as the supplier does)."""
+    if currency == "USD":
+        return amount.quantize(CENT, rounding=ROUND_CEILING)
+    rate = d(rates[currency])
+    if rate <= 0:
+        raise OrderError("Курс валюты недоступен, попробуйте позже", 502)
+    return (amount / rate).quantize(CENT, rounding=ROUND_CEILING)
+
+
+def place_steam_topup(db: Session, user_id: int, login: str, currency: str, amount: Decimal,
+                      expected_price: Decimal | None = None, ctx: OrderCtx = WEB) -> Order:
+    if currency not in STEAM_CURRENCIES:
+        raise OrderError("Валюта: USD, RUB, UAH или KZT", 422)
+    places = 2 if currency == "USD" else 4
+    if amount <= 0 or amount != amount.quantize(Decimal(1).scaleb(-places)):
+        raise OrderError(f"Сумма в {currency}: больше нуля, не больше {places} знаков после точки", 422)
+    rates = _catalog(lambda: get_supplier().steam_rates()).get("rates") or {}
+    nominal = steam_nominal_usd(currency, amount, rates)
+    price = sell_price(nominal, markup_for(db, user_id))
+    _check_price(price, expected_price)
+    amount_s = f"{amount:.{places}f}"
+    title = f"Steam • пополнение {amount_s} {currency} • {login}"
+    request = {"steam_login": login, "currency": currency, "amount": amount_s}
+    # cost = nominal USD: the supplier's plan discount can only make it lower
+    return _place(db, user_id, "steam_topup", title, request, nominal, price, ctx)
+
+
+def place_steam_gift(db: Session, user_id: int, app_id: int, sub_id: int, region: str, invite_url: str,
+                     expected_price: Decimal | None = None, ctx: OrderCtx = WEB) -> Order:
+    data = _catalog(lambda: get_supplier().steam_gift_game(app_id), "Игра")
+    offer = next((o for o in data.get("offers", []) if int(o.get("sub_id", -1)) == int(sub_id)), None)
+    reg = next((r for r in (offer or {}).get("regions", []) if str(r.get("region")) == region), None)
+    if offer is None or reg is None:
+        raise OrderError("Это издание или регион больше недоступны. Обновите страницу.", 409, "offer_unavailable")
+    cost = d(reg["price"])
+    price = sell_price(cost, markup_for(db, user_id))
+    _check_price(price, expected_price)
+    title = f"Steam гифт • {offer.get('name', sub_id)} • {region}"
+    request = {"invite_url": invite_url, "sub_id": int(sub_id), "app_id": int(app_id), "region": region}
+    return _place(db, user_id, "steam_gift", title, request, cost, price, ctx)
+
+
+def place_manual(db: Session, user_id: int, service_id: str, product_id: str, fields: dict[str, str],
+                 expected_price: Decimal | None = None, ctx: OrderCtx = WEB) -> Order:
+    data = _catalog(lambda: get_supplier().manual_offers(service_id), "Услуга")
+    offer = next((o for o in data.get("items", []) if str(o.get("id")) == str(product_id)), None)
+    if offer is None:
+        raise OrderError("Эта услуга больше недоступна. Обновите страницу.", 409, "offer_unavailable")
+    clean: dict[str, str] = {}
+    for f in data.get("fields") or []:
+        code = f.get("code")
+        val = str(fields.get(code, "")).strip()
+        if not val:
+            raise OrderError(f"Заполните поле «{f.get('name') or code}»", 422)
+        clean[code] = val[:256]
+    cost = d(offer["price_usd"])
+    price = sell_price(cost, markup_for(db, user_id))
+    _check_price(price, expected_price)
+    cat = (data.get("category") or {}).get("name") or service_id
+    title = f"{cat} • {offer.get('name', product_id)}"
+    request = {"manual_service_id": service_id, "product_id": str(product_id), "fields": clean}
+    return _place(db, user_id, "manual", title, request, cost, price, ctx)
 
 
 def place_telegram_stars(db: Session, user_id: int, username: str, quantity: int,
@@ -300,13 +442,10 @@ def sync_order(db: Session, order_id: int) -> Order:
         db.commit()
         return order
     if order.supplier_order_id is None:
-        if order.product_type == "topup" and order.needs_check:
-            req = order.request
+        if order.product_type in RETRY_SAFE and order.needs_check:
+            call = supplier_call(order)
             db.commit()  # release the lock during the network call
-            return _after_supplier_call(
-                db, order.id,
-                lambda: get_supplier().topup_order(req["category_id"], req["offer_id"], req["fields"], order.public_id),
-                retry_safe=True)
+            return _after_supplier_call(db, order.id, call, retry_safe=True)
         order.needs_review = True  # cannot be checked automatically
         db.commit()
         _alert_review(order)

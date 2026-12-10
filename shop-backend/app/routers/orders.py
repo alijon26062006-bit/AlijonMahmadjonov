@@ -10,11 +10,14 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import current_user
 from ..models import LedgerEntry, Order, User
-from ..orders_service import (OrderError, place_telegram_premium, place_telegram_stars, place_topup,
+from ..orders_service import (OrderError, place_gamekey, place_giftcard, place_manual, place_steam_gift,
+                              place_steam_topup, place_telegram_premium, place_telegram_stars, place_topup,
                               sync_order)
+from ..supplier import SupplierError, get_supplier
 
 router = APIRouter(prefix="/api", tags=["orders"])
 TG_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{4,31}$")
+INVITE_RE = re.compile(r"^(https?://)?s\.team/p/[A-Za-z0-9-]+(/[A-Za-z0-9]+)?/?$")
 STATUS_RU = {"new": "processing", "processing": "processing", "completed": "completed",
              "refunded": "refunded", "failed": "refunded"}
 
@@ -56,6 +59,84 @@ class StarsIn(TgBase):
 
 class PremiumIn(TgBase):
     months: int
+
+
+class QtyIn(BaseModel):
+    quantity: int = Field(1, ge=1, le=100)
+    expected_price: Decimal | None = Field(default=None, ge=0)
+
+
+class GiftCardIn(QtyIn):
+    category_id: str = Field(min_length=1, max_length=128)
+    card_id: str = Field(min_length=1, max_length=128)
+
+
+class GameKeyIn(QtyIn):
+    game_id: str = Field(min_length=1, max_length=128)
+    key_id: str = Field(min_length=1, max_length=128)
+
+
+class SteamTopupIn(BaseModel):
+    login: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    currency: str = Field(pattern=r"^(USD|RUB|UAH|KZT)$")
+    amount: Decimal = Field(gt=0, le=10_000_000)
+    expected_price: Decimal | None = Field(default=None, ge=0)
+
+
+class SteamGiftIn(BaseModel):
+    app_id: int = Field(gt=0)
+    sub_id: int = Field(gt=0)
+    region: str = Field(min_length=1, max_length=16)
+    invite_url: str = Field(max_length=200)
+    expected_price: Decimal | None = Field(default=None, ge=0)
+
+    @field_validator("invite_url")
+    @classmethod
+    def _inv(cls, v: str) -> str:
+        v = v.strip()
+        if not INVITE_RE.match(v):
+            raise ValueError("Ссылка-приглашение Steam вида https://s.team/p/xxxx-xxxx")
+        return v if v.startswith("http") else "https://" + v
+
+
+class ManualIn(BaseModel):
+    service_id: str = Field(min_length=1, max_length=128)
+    product_id: str = Field(min_length=1, max_length=128)
+    fields: dict[str, str] = Field(default_factory=dict)
+    expected_price: Decimal | None = Field(default=None, ge=0)
+
+
+def _run(fn):
+    try:
+        return order_out(fn())
+    except OrderError as e:
+        raise _http(e)
+
+
+@router.post("/orders/giftcard", status_code=201)
+def order_giftcard(data: GiftCardIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _run(lambda: place_giftcard(db, user.id, data.category_id, data.card_id, data.quantity, data.expected_price))
+
+
+@router.post("/orders/gamekey", status_code=201)
+def order_gamekey(data: GameKeyIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _run(lambda: place_gamekey(db, user.id, data.game_id, data.key_id, data.quantity, data.expected_price))
+
+
+@router.post("/orders/steam-topup", status_code=201)
+def order_steam_topup(data: SteamTopupIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _run(lambda: place_steam_topup(db, user.id, data.login, data.currency, data.amount, data.expected_price))
+
+
+@router.post("/orders/steam-gift", status_code=201)
+def order_steam_gift(data: SteamGiftIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _run(lambda: place_steam_gift(db, user.id, data.app_id, data.sub_id, data.region, data.invite_url,
+                                         data.expected_price))
+
+
+@router.post("/orders/manual", status_code=201)
+def order_manual(data: ManualIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _run(lambda: place_manual(db, user.id, data.service_id, data.product_id, data.fields, data.expected_price))
 
 
 @router.post("/orders/topup", status_code=201)
@@ -117,6 +198,55 @@ def my_order(public_id: str, user: User = Depends(current_user), db: Session = D
     if o.status in ("new", "processing") and not o.needs_review and stale:
         o = sync_order(db, o.id)
     return order_out(o)
+
+
+def _my_manual(db: Session, user: User, public_id: str) -> Order:
+    o = db.scalar(select(Order).where(Order.public_id == public_id, Order.user_id == user.id,
+                                      Order.is_test.is_(False)))
+    if o is None or o.product_type != "manual":
+        raise HTTPException(404, "Заказ не найден")
+    if not o.supplier_order_id:
+        raise HTTPException(409, "Чат появится, когда заказ примут в работу")
+    return o
+
+
+def _chat_out(r: dict) -> dict:
+    msgs = []
+    for m in r.get("messages", []):
+        who = str(m.get("sender") or "").lower()
+        body = m.get("body") or ""
+        if not body and (m.get("image_url") or m.get("image_urls")):
+            body = "[изображение]"  # images from the operator are not passed on (other site)
+        msgs.append({"author": "user" if who in ("partner", "buyer", "client", "customer", "user", "you", "me") else "support",
+                     "body": body, "created_at": m.get("created_at")})
+    return {"messages": msgs, "read_only": bool(r.get("chat_read_only") or r.get("chat_frozen"))}
+
+
+@router.get("/orders/{public_id}/chat")
+def order_chat(public_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    o = _my_manual(db, user, public_id)
+    try:
+        return _chat_out(get_supplier().manual_chat(o.supplier_order_id))
+    except SupplierError:
+        raise HTTPException(502, "Чат временно недоступен, попробуйте через минуту")
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/orders/{public_id}/chat")
+def order_chat_send(public_id: str, data: ChatIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    o = _my_manual(db, user, public_id)
+    text = data.message.strip()
+    if not text:
+        raise HTTPException(422, "Напишите сообщение")
+    try:
+        get_supplier().manual_chat_send(o.supplier_order_id, text)
+        return _chat_out(get_supplier().manual_chat(o.supplier_order_id))
+    except SupplierError as e:
+        raise HTTPException(409 if e.status in (400, 403, 409, 422) else 502,
+                            "Чат закрыт для сообщений" if e.status in (400, 403, 409, 422) else "Чат временно недоступен")
 
 
 @router.get("/balance")

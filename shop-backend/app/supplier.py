@@ -3,6 +3,7 @@
 The API key is read from settings (.env) and is never logged or returned to clients.
 """
 import logging
+import re
 import time
 from typing import Any
 
@@ -11,6 +12,9 @@ import httpx
 from .config import get_settings
 
 log = logging.getLogger("supplier")
+
+
+_SEG_RE = re.compile(r"[A-Za-z0-9_.:@-]{1,128}")
 
 
 class SupplierError(Exception):
@@ -100,6 +104,85 @@ class SupplierClient:
         return self._req("POST", "/topups/order", headers={"Idempotency-Key": idempotency_key},
                          json={"category_id": category_id, "offer_id": offer_id, "fields": fields})
 
+    def _paged(self, path: str, extra: dict | None = None) -> list[dict]:
+        items, cursor = [], None
+        for _ in range(50):  # safety cap on pages
+            params = {"limit": "500", **(extra or {})}
+            if cursor:
+                params["cursor"] = cursor
+            data = self._req("GET", path, params=params)
+            items.extend(data.get("items", []))
+            meta = data.get("meta") or {}
+            cursor = meta.get("next_cursor")
+            if not meta.get("has_more") or not cursor:
+                break
+        return items
+
+    # ---- gift cards ----
+    def giftcard_categories(self) -> list[dict]:
+        return self._paged("/giftcards")
+
+    def giftcard_offers(self, category_id: str) -> dict:
+        return self._req("GET", "/giftcards/cards", params={"category_id": category_id})
+
+    def giftcard_order(self, category_id: str, card_id: str, quantity: int, idempotency_key: str) -> dict:
+        return self._req("POST", "/giftcards/order", headers={"Idempotency-Key": idempotency_key},
+                         json={"category_id": category_id, "card_id": card_id, "quantity": quantity})
+
+    # ---- game keys ----
+    def gamekey_categories(self) -> list[dict]:
+        return self._paged("/gamekeys")
+
+    def gamekey_offers(self, game_id: str) -> dict:
+        return self._req("GET", "/gamekeys/keys", params={"game_id": game_id})
+
+    def gamekey_regions(self, game_id: str) -> dict:
+        return self._req("GET", "/gamekeys/region-restriction", params={"game_id": game_id})
+
+    def gamekey_order(self, game_id: str, key_id: str, quantity: int, idempotency_key: str) -> dict:
+        return self._req("POST", "/gamekeys/order", headers={"Idempotency-Key": idempotency_key},
+                         json={"game_id": game_id, "key_id": key_id, "quantity": quantity})
+
+    # ---- Steam wallet top-up ----
+    def steam_rates(self) -> dict:
+        return self._req("GET", "/steam-topup/rates")
+
+    def steam_check_login(self, login: str) -> dict:
+        return self._req("POST", "/steam-topup/check-login", json={"steamLogin": login})
+
+    def steam_topup_order(self, login: str, currency: str, amount: str, idempotency_key: str) -> dict:
+        return self._req("POST", "/steam-topup/order", headers={"Idempotency-Key": idempotency_key},
+                         json={"steamLogin": login, "currency": currency, "amount": amount})
+
+    # ---- Steam gifts (games list: max 1 request / 3 min — always cached) ----
+    def steam_gift_games(self) -> list[dict]:
+        return self._req("GET", "/steam-gifts/games").get("games", [])
+
+    def steam_gift_game(self, appid: int) -> dict:
+        return self._req("GET", f"/steam-gifts/games/{int(appid)}")
+
+    def steam_gift_order(self, invite_url: str, sub_id: int, app_id: int, region: str, idempotency_key: str) -> dict:
+        return self._req("POST", "/steam-gifts/order", headers={"Idempotency-Key": idempotency_key},
+                         json={"invite_url": invite_url, "sub_id": sub_id, "app_id": app_id, "region": region})
+
+    # ---- manual services ----
+    def manual_services(self) -> list[dict]:
+        return self._req("GET", "/manual-services").get("items", [])
+
+    def manual_offers(self, service_id: str) -> dict:
+        return self._req("GET", f"/manual-services/{_seg(service_id)}/offers")
+
+    def manual_order(self, service_id: str, product_id: str, fields: dict[str, str], idempotency_key: str) -> dict:
+        return self._req("POST", "/manual-services/order", headers={"Idempotency-Key": idempotency_key},
+                         json={"manual_service_id": service_id, "product_id": product_id, "fields": fields})
+
+    def manual_chat(self, supplier_order_id: str) -> dict:
+        return self._req("GET", f"/manual-services/orders/{_seg(supplier_order_id)}/chat")
+
+    def manual_chat_send(self, supplier_order_id: str, body: str) -> dict:
+        # multipart/form-data (text only; (None, value) makes httpx send a plain form field)
+        return self._req("POST", f"/manual-services/orders/{_seg(supplier_order_id)}/chat", files={"body": (None, body)})
+
     # ---- telegram ----
     def telegram_stars(self) -> dict:
         return self._req("GET", "/telegram/stars")
@@ -116,7 +199,15 @@ class SupplierClient:
 
     # ---- orders ----
     def get_order(self, supplier_order_id: str) -> dict:
-        return self._req("GET", f"/orders/{supplier_order_id}")
+        return self._req("GET", f"/orders/{_seg(supplier_order_id)}")
+
+
+def _seg(value) -> str:
+    """One safe URL path segment (ids come from users / the supplier: no slashes, no dots-only)."""
+    v = str(value)
+    if not _SEG_RE.fullmatch(v) or set(v) <= {"."}:
+        raise SupplierError("Не найдено", status=404, code="not_found")
+    return v
 
 
 class TTLCache:
