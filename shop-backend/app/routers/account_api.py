@@ -29,7 +29,7 @@ def key_out(k: ApiKey) -> dict:
 
 def _require_access(db: Session, user: User) -> None:
     if not api_allowed(db, user):
-        raise HTTPException(403, "API для вашего аккаунта пока не включён. Напишите в поддержку.")
+        raise HTTPException(403, "API для вашего аккаунта отключён. Напишите в поддержку.")
 
 
 @router.get("")

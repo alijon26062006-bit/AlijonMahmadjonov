@@ -49,7 +49,12 @@ def generate(is_test: bool) -> tuple[str, str, str]:
 
 
 def api_allowed(db: Session, user: User) -> bool:
-    return user.role == "admin" or bool(user.api_enabled) or api_access_mode(db) == "all"
+    # per-client switch wins (True/False); None = follow the shop-wide mode (open to all by default)
+    if user.role == "admin":
+        return True
+    if user.api_enabled is not None:
+        return bool(user.api_enabled)
+    return api_access_mode(db) == "all"
 
 
 def parse_allowlist(text: str | None) -> list[ipaddress._BaseNetwork]:
@@ -100,7 +105,7 @@ def authenticate(request: Request, db: Session) -> ApiClient:
     if user is None or user.is_blocked:
         raise ApiError(403, "forbidden", "Аккаунт заблокирован. Напишите в поддержку.")
     if not api_allowed(db, user):
-        raise ApiError(403, "api_disabled", "API для этого аккаунта не включён. Напишите в поддержку.")
+        raise ApiError(403, "api_disabled", "API для этого аккаунта отключён. Напишите в поддержку.")
     ip = request.client.host if request.client else ""
     nets = parse_allowlist(key.ip_allowlist)
     if nets:

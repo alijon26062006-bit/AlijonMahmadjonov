@@ -3682,7 +3682,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       $('shHook').onopen=function(){
         $('hookNote').textContent='';$('hookLive').hidden=true;
         L.api('GET','/api/account/api').then(function(d){
-          if(!d.allowed){$('hookNote').textContent='Webhook работает вместе с API. Для вашего аккаунта API пока не включён — напишите в поддержку.';return}
+          if(!d.allowed){$('hookNote').textContent='Webhook работает вместе с API. Для вашего аккаунта API отключён — напишите в поддержку.';return}
           $('hookUrl').value=d.webhook.url||'';hookShow(d.webhook);
         }).catch(function(e){$('hookNote').textContent=e.message});
       };
@@ -4079,7 +4079,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     function load(){
       L.api('GET','/api/account/api').then(function(d){
         if(d.docs_url)$('lvDocs').setAttribute('href',d.docs_url);
-        if(!d.allowed){$('lvApiNote').textContent='API для вашего аккаунта пока не включён. Напишите в поддержку — включим доступ.';$('lvApiBody').hidden=true;return}
+        if(!d.allowed){$('lvApiNote').textContent='API для вашего аккаунта отключён. Напишите в поддержку, чтобы узнать причину.';$('lvApiBody').hidden=true;return}
         $('lvApiNote').textContent='Ключ передаётся в заголовке X-API-Key. Адрес API: '+d.base_url;$('lvApiBody').hidden=false;
         $('lvKeys').innerHTML=d.keys.length?d.keys.map(keyRow).join(''):'<p class="lv-note">Ключей пока нет. Создайте первый.</p>';
       }).catch(function(e){$('lvApiNote').textContent=e.message});

@@ -71,8 +71,8 @@ API_MODE_KEY = "api_access_mode"
 
 
 def api_access_mode(db: Session) -> str:
-    """'approval' — only clients the admin switched on; 'all' — every registered client."""
-    return "all" if _get(db, API_MODE_KEY) == "all" else "approval"
+    """'all' (default) — every registered client; 'approval' — only clients the admin switched on."""
+    return "approval" if _get(db, API_MODE_KEY) == "approval" else "all"
 
 
 def set_api_access_mode(db: Session, mode: str) -> None:

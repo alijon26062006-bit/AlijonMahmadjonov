@@ -72,15 +72,31 @@ def api(client, key, method, path, **kw):
 TOPUP = {"type": "topup", "category_id": "pubg", "offer_id": "60uc", "fields": FIELDS}
 
 
-def test_access_needs_admin_approval(client):
-    setup_dev(client, enable=False)
-    assert client.get("/api/account/api").json()["allowed"] is False
-    assert client.post("/api/account/api/keys", json={"name": "x"}).status_code == 403
+def test_api_open_to_all_by_default_admin_can_close(client):
+    uid = setup_dev(client, enable=False)
+    d = client.get("/api/account/api").json()
+    assert d["allowed"] is True and d["access_mode"] == "all"  # any client can sell our goods in their shop
+    assert client.post("/api/account/api/keys", json={"name": "x"}).status_code == 201
     as_admin(client)
+    # the admin may switch the whole shop to "approval only"…
+    assert client.put("/api/admin/settings/api", json={"mode": "approval"}).json()["mode"] == "approval"
+    client.cookies.clear()
+    client.post("/api/auth/login", json={"email": "dev@example.com", "password": "password123"})
+    assert client.get("/api/account/api").json()["allowed"] is False
+    assert client.post("/api/account/api/keys", json={"name": "y"}).status_code == 403
+    # …and then open it for one client
+    as_admin(client)
+    client.put(f"/api/admin/users/{uid}/api", json={"api_enabled": True})
+    client.cookies.clear()
+    client.post("/api/auth/login", json={"email": "dev@example.com", "password": "password123"})
+    assert client.get("/api/account/api").json()["allowed"] is True
+    # back to "follow the shop mode" (null)
+    as_admin(client)
+    client.put(f"/api/admin/users/{uid}/api", json={"api_enabled": None})
     assert client.put("/api/admin/settings/api", json={"mode": "all"}).json()["mode"] == "all"
     client.cookies.clear()
     client.post("/api/auth/login", json={"email": "dev@example.com", "password": "password123"})
-    assert client.post("/api/account/api/keys", json={"name": "x"}).status_code == 201
+    assert client.get("/api/account/api").json()["allowed"] is True
 
 
 def test_key_shown_once_hash_stored_and_revocable(client):

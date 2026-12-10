@@ -245,7 +245,7 @@ def block_user(user_id: int, data: BlockIn, me: User = Depends(admin_user), db: 
 
 
 class UserApiIn(BaseModel):
-    api_enabled: bool
+    api_enabled: bool | None = Field(description="true/false — включить/выключить клиенту; null — как в общем режиме")
     markup_percent: Decimal | None = Field(default=None, ge=0, le=500, description="null = общая наценка магазина")
 
 
@@ -272,7 +272,7 @@ def get_api_mode(db: Session = Depends(get_db)):
 
 @router.put("/settings/api")
 def put_api_mode(data: ApiModeIn, db: Session = Depends(get_db)):
-    """approval — API only for clients you switched on; all — for every registered client."""
+    """all — for every registered client (default); approval — only for clients you switched on."""
     set_api_access_mode(db, data.mode)
     return {"mode": api_access_mode(db)}
 

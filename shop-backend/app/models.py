@@ -25,7 +25,8 @@ class User(Base):
     balance: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
     # developer API: access switched on by the admin (or for everyone, see settings)
-    api_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # None = as the shop-wide API mode says; True/False = the admin's choice for this client
+    api_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
     # personal markup (e.g. wholesale clients); NULL = the shop's default markup
     markup_percent: Mapped[Decimal | None] = mapped_column(Numeric(7, 3), nullable=True)
     webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
