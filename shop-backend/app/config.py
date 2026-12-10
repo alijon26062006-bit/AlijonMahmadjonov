@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     tg_admin_chat_id: str = ""
     supplier_low_balance_usd: Decimal = Decimal("50")
 
+    # ---- developer API ----
+    api_rate_per_minute: int = 60
+    max_api_keys_per_user: int = 10
+    public_base_url: str = "http://localhost:8000"  # used in docs / emails
+
     admin_emails: str = ""
     cors_origins: str = "http://localhost:5173"
     cookie_secure: bool = False

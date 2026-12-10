@@ -11,17 +11,20 @@ Money safety rules:
 """
 import logging
 import secrets
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_CEILING, Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .ledger import InsufficientFunds, credit, debit, lock_user
 from .models import LedgerEntry, Order
 from .money import CENT, d, q4, sell_price
 from .notify import esc, notify
-from .settings_store import get_limits, get_markup, sales_enabled
+from .settings_store import get_limits, markup_for, sales_enabled
+from .webhooks import enqueue_order
 from .supplier import SupplierError, get_supplier
 
 log = logging.getLogger("orders")
@@ -31,10 +34,31 @@ FAILED = {"refunded", "refund", "cancelled", "canceled", "failed", "error", "rej
 FINAL = {"completed", "refunded", "failed"}
 
 
+CODE_BY_STATUS = {400: "bad_request", 402: "insufficient_balance", 404: "not_found", 409: "conflict",
+                  422: "invalid_field", 429: "rate_limited", 502: "upstream_unavailable", 503: "sales_paused"}
+
+
 class OrderError(Exception):
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, code: str | None = None):
         super().__init__(message)
         self.status = status
+        self.code = code or CODE_BY_STATUS.get(status, "error")
+
+
+class DuplicateRequest(Exception):
+    """An order with this client_ref already exists (two identical API requests at the same moment)."""
+
+
+@dataclass
+class OrderCtx:
+    source: str = "web"  # web | api
+    is_test: bool = False  # sandbox: no money, no supplier
+    client_ref: str | None = None
+    body_hash: str | None = None
+
+
+WEB = OrderCtx()
+TEST_FAIL_WORD = "test_fail"  # in sandbox, an order containing this value ends as «refunded»
 
 
 def new_public_id() -> str:
@@ -78,27 +102,40 @@ def _check_limits(db: Session, user_id: int, price: Decimal) -> None:
         raise OrderError("Продажи временно приостановлены. Попробуйте позже.", 503)
     lim = get_limits(db)
     if price > lim["max_order_usd"]:
-        raise OrderError(f"Сумма заказа больше лимита ${lim['max_order_usd']}. Напишите в поддержку.", 400)
+        raise OrderError(f"Сумма заказа больше лимита ${lim['max_order_usd']}. Напишите в поддержку.", 400,
+                         "limit_exceeded")
     since = datetime.now(timezone.utc) - timedelta(days=1)
     spent = db.scalar(select(func.coalesce(func.sum(Order.price), 0)).where(
-        Order.user_id == user_id, Order.created_at >= since, Order.status.in_(("new", "processing", "completed"))))
+        Order.user_id == user_id, Order.created_at >= since, Order.is_test.is_(False),
+        Order.status.in_(("new", "processing", "completed"))))
     if d(spent) + price > lim["daily_user_usd"]:
-        raise OrderError("Превышен дневной лимит покупок. Напишите в поддержку.", 400)
+        raise OrderError("Превышен дневной лимит покупок. Напишите в поддержку.", 400, "limit_exceeded")
 
 
 def _create_and_debit(db: Session, user_id: int, product_type: str, title: str, request: dict,
-                      cost: Decimal, price: Decimal) -> Order:
-    _check_limits(db, user_id, price)
+                      cost: Decimal, price: Decimal, ctx: OrderCtx = WEB) -> Order:
+    if not ctx.is_test:
+        _check_limits(db, user_id, price)
     user = lock_user(db, user_id)
     order = Order(public_id=new_public_id(), user_id=user_id, product_type=product_type, title=title,
-                  request=request, cost=q4(cost), price=q4(price), status="new")
+                  request=request, cost=q4(cost), price=q4(price), status="new", source=ctx.source,
+                  is_test=ctx.is_test, client_ref=ctx.client_ref, client_body_hash=ctx.body_hash)
     db.add(order)
+    if ctx.is_test:
+        order.status = "processing"
+    else:
+        try:
+            debit(db, user, price, "order", ref=order.public_id, note=title)
+        except InsufficientFunds:
+            db.rollback()
+            raise OrderError("Недостаточно средств на балансе. Пополните баланс.", 402)
     try:
-        debit(db, user, price, "order", ref=order.public_id, note=title)
-    except InsufficientFunds:
+        db.commit()
+    except IntegrityError:
         db.rollback()
-        raise OrderError("Недостаточно средств на балансе. Пополните баланс.", 402)
-    db.commit()
+        if ctx.client_ref:
+            raise DuplicateRequest()
+        raise
     return order
 
 
@@ -106,11 +143,13 @@ def _refund_locked(db: Session, order: Order, reason: str) -> None:
     """Caller holds the lock on `order`. Refunds once, then marks the order final."""
     if order.status in FINAL:
         return
-    user = lock_user(db, order.user_id)
-    credit(db, user, order.price, "refund", ref=order.public_id, note=reason[:255])
+    if not order.is_test:  # sandbox orders never took money
+        user = lock_user(db, order.user_id)
+        credit(db, user, order.price, "refund", ref=order.public_id, note=reason[:255])
     order.status = "refunded"
     order.error = reason[:255]
     order.needs_check = False
+    enqueue_order(db, order)
 
 
 def _alert_review(order: Order) -> None:
@@ -156,6 +195,7 @@ def _after_supplier_call(db: Session, order_id: int, call, retry_safe: bool) -> 
     else:
         order.status = st
         order.delivery = extract_delivery(obj)
+        enqueue_order(db, order)
     db.commit()
     return order
 
@@ -170,11 +210,11 @@ def _fresh_offers(category_id: str) -> dict:
 
 
 def place_topup(db: Session, user_id: int, category_id: str, offer_id: str, fields: dict[str, str],
-                expected_price: Decimal | None = None) -> Order:
+                expected_price: Decimal | None = None, ctx: OrderCtx = WEB) -> Order:
     data = _fresh_offers(category_id)  # always fresh price at order time
     offer = next((o for o in data.get("offers", []) if str(o.get("offer_id")) == str(offer_id)), None)
     if offer is None:
-        raise OrderError("Этот пакет больше недоступен. Обновите страницу.", 409)
+        raise OrderError("Этот пакет больше недоступен. Обновите страницу.", 409, "offer_unavailable")
     clean: dict[str, str] = {}
     for f in data.get("fields", []):
         key = f.get("key")
@@ -188,12 +228,14 @@ def place_topup(db: Session, user_id: int, category_id: str, offer_id: str, fiel
                 raise OrderError(f"Выберите значение из списка в поле «{f.get('label') or key}»", 422)
         clean[key] = val[:128]
     cost = d(offer["price_usd"])
-    price = sell_price(cost, get_markup(db))
+    price = sell_price(cost, markup_for(db, user_id))
     if expected_price is not None and price != expected_price.quantize(CENT):
-        raise OrderError(f"Цена изменилась: теперь ${price}. Проверьте и подтвердите заказ ещё раз.", 409)
+        raise OrderError(f"Цена изменилась: теперь ${price}. Проверьте и подтвердите заказ ещё раз.", 409, "price_changed")
     title = f"{data.get('name', category_id)} • {offer.get('name', offer_id)}"
     request = {"category_id": category_id, "offer_id": str(offer_id), "fields": clean}
-    order = _create_and_debit(db, user_id, "topup", title, request, cost, price)
+    order = _create_and_debit(db, user_id, "topup", title, request, cost, price, ctx)
+    if ctx.is_test:
+        return order
     return _after_supplier_call(
         db, order.id,
         lambda: get_supplier().topup_order(category_id, str(offer_id), clean, order.public_id),
@@ -201,7 +243,7 @@ def place_topup(db: Session, user_id: int, category_id: str, offer_id: str, fiel
 
 
 def place_telegram_stars(db: Session, user_id: int, username: str, quantity: int,
-                         expected_price: Decimal | None = None) -> Order:
+                         expected_price: Decimal | None = None, ctx: OrderCtx = WEB) -> Order:
     try:
         q = get_supplier().telegram_stars()
     except SupplierError:
@@ -209,18 +251,20 @@ def place_telegram_stars(db: Session, user_id: int, username: str, quantity: int
     if not (int(q["min_amount"]) <= quantity <= int(q["max_amount"])):
         raise OrderError(f"Количество звёзд: от {q['min_amount']} до {q['max_amount']}", 422)
     cost = (d(q["price_per_star"]) * quantity).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
-    price = sell_price(cost, get_markup(db))
+    price = sell_price(cost, markup_for(db, user_id))
     if expected_price is not None and price != expected_price.quantize(CENT):
-        raise OrderError(f"Цена изменилась: теперь ${price}. Подтвердите заказ ещё раз.", 409)
+        raise OrderError(f"Цена изменилась: теперь ${price}. Подтвердите заказ ещё раз.", 409, "price_changed")
     request = {"telegram_username": username, "quantity": quantity}
     order = _create_and_debit(db, user_id, "telegram_stars", f"Telegram Stars • {quantity} зв. • @{username}",
-                              request, cost, price)
+                              request, cost, price, ctx)
+    if ctx.is_test:
+        return order
     return _after_supplier_call(db, order.id, lambda: get_supplier().telegram_stars_buy(username, quantity),
                                 retry_safe=False)
 
 
 def place_telegram_premium(db: Session, user_id: int, username: str, months: int,
-                           expected_price: Decimal | None = None) -> Order:
+                           expected_price: Decimal | None = None, ctx: OrderCtx = WEB) -> Order:
     try:
         q = get_supplier().telegram_premium()
     except SupplierError:
@@ -229,12 +273,14 @@ def place_telegram_premium(db: Session, user_id: int, username: str, months: int
     if plan is None:
         raise OrderError("Срок Premium: 3, 6 или 12 месяцев", 422)
     cost = d(plan["price_usd"])
-    price = sell_price(cost, get_markup(db))
+    price = sell_price(cost, markup_for(db, user_id))
     if expected_price is not None and price != expected_price.quantize(CENT):
-        raise OrderError(f"Цена изменилась: теперь ${price}. Подтвердите заказ ещё раз.", 409)
+        raise OrderError(f"Цена изменилась: теперь ${price}. Подтвердите заказ ещё раз.", 409, "price_changed")
     request = {"telegram_username": username, "months": months}
     order = _create_and_debit(db, user_id, "telegram_premium", f"Telegram Premium • {months} мес. • @{username}",
-                              request, cost, price)
+                              request, cost, price, ctx)
+    if ctx.is_test:
+        return order
     return _after_supplier_call(db, order.id, lambda: get_supplier().telegram_premium_buy(username, months),
                                 retry_safe=False)
 
@@ -249,6 +295,10 @@ def sync_order(db: Session, order_id: int) -> Order:
         return order
     order.sync_attempts += 1
     order.last_sync_at = datetime.now(timezone.utc)
+    if order.is_test:
+        _finish_test_order(db, order)
+        db.commit()
+        return order
     if order.supplier_order_id is None:
         if order.product_type == "topup" and order.needs_check:
             req = order.request
@@ -281,8 +331,25 @@ def sync_order(db: Session, order_id: int) -> Order:
         order.status = st
         order.needs_check = False
         order.delivery = extract_delivery(obj) or order.delivery
+        enqueue_order(db, order)
     db.commit()
     return order
+
+
+def _finish_test_order(db: Session, order: Order) -> None:
+    """Sandbox: a test order is «processing» for a few seconds, then completed (or refunded on test_fail)."""
+    created = order.created_at if order.created_at.tzinfo else order.created_at.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) - created < timedelta(seconds=3):
+        return
+    values = [str(v) for v in order.request.values() if not isinstance(v, dict)]
+    values += [str(v) for v in (order.request.get("fields") or {}).values()]
+    if any(TEST_FAIL_WORD in v.lower() for v in values):
+        order.status, order.error = "refunded", "Тестовый заказ: возврат (test_fail)"
+    else:
+        order.status = "completed"
+        if order.product_type == "topup":
+            order.delivery = None
+    enqueue_order(db, order)
 
 
 def sync_pending(db: Session, limit: int = 50) -> int:

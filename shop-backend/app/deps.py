@@ -21,3 +21,11 @@ def admin_user(user: User = Depends(current_user)) -> User:
     if user.role != "admin":
         raise HTTPException(403, "Только для администратора")
     return user
+
+
+def optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
+    """The logged-in user if there is one (used to show personal prices), else None."""
+    token = request.cookies.get(COOKIE_NAME)
+    uid = read_token(token) if token else None
+    user = db.get(User, uid) if uid else None
+    return user if user is not None and not user.is_blocked else None

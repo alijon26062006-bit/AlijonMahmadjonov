@@ -24,6 +24,12 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), default="user")  # user | admin
     balance: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("0"))
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    # developer API: access switched on by the admin (or for everyone, see settings)
+    api_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # personal markup (e.g. wholesale clients); NULL = the shop's default markup
+    markup_percent: Mapped[Decimal | None] = mapped_column(Numeric(7, 3), nullable=True)
+    webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    webhook_secret: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     ledger: Mapped[list["LedgerEntry"]] = relationship(back_populates="user")
@@ -49,7 +55,8 @@ class LedgerEntry(Base):
 
 class Order(Base):
     __tablename__ = "orders"
-    __table_args__ = (Index("ix_orders_user_created", "user_id", "created_at"),)
+    __table_args__ = (Index("ix_orders_user_created", "user_id", "created_at"),
+                      UniqueConstraint("user_id", "is_test", "client_ref", name="uq_order_client_ref"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     public_id: Mapped[str] = mapped_column(String(32), unique=True)
@@ -69,6 +76,12 @@ class Order(Base):
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
     error: Mapped[str | None] = mapped_column(String(255), nullable=True)
     sync_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str] = mapped_column(String(8), default="web", server_default="web")  # web | api
+    # sandbox order from a test API key: no money moves, nothing is sent to the supplier
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # the API client's own request id (Idempotency-Key): repeating a request never creates a 2nd order
+    client_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    client_body_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
@@ -116,6 +129,43 @@ class IncomingTransfer(Base):
     payment_id: Mapped[int | None] = mapped_column(ForeignKey("payments.id"), nullable=True)
     note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     raw: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ApiKey(Base):
+    """Developer API key. Only a SHA-256 hash is stored; the key itself is shown once."""
+
+    __tablename__ = "api_keys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(64))
+    prefix: Mapped[str] = mapped_column(String(16))  # shown in the list: sk_live_AbCd…
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False)
+    ip_allowlist: Mapped[str | None] = mapped_column(String(500), nullable=True)  # comma separated
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class WebhookDelivery(Base):
+    """Outbox: written in the same transaction as the order change, sent by the background job."""
+
+    __tablename__ = "webhook_deliveries"
+    __table_args__ = (UniqueConstraint("order_id", "event", name="uq_webhook_order_event"),
+                      Index("ix_webhook_due", "status", "next_try_at"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
+    event: Mapped[str] = mapped_column(String(32))  # order.completed | order.refunded | ping
+    payload: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | sent | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_error: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

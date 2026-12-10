@@ -20,7 +20,7 @@ from app.db import Base  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
 from app.supplier import SupplierClient, set_supplier  # noqa: E402
-from app import notify as notify_mod, payments_service  # noqa: E402
+from app import apikeys, notify as notify_mod, payments_service  # noqa: E402
 
 SUPPLIER = "https://supplier.test"
 API_KEY = "fc_test_secret_key_value"
@@ -49,6 +49,7 @@ def client(engine, mock):
     payments_service.watch_status.clear()
     notify_mod.sent_log = []  # capture admin notifications instead of sending
     notify_mod._last_sent.clear()
+    apikeys.reset_rate_limits()
     auth_router._FAILS.clear()
     with TestClient(create_app()) as c:
         yield c

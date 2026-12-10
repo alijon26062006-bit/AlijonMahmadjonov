@@ -13,7 +13,8 @@ from ..payments_service import (PaymentError, assign_transfer, aware, get_watche
                                 watch_status)
 from ..routers.payments import payment_out
 from ..orders_service import FINAL, _lock_order, _refund_locked, admin_adjust_balance, sync_order
-from ..settings_store import (get_limits, get_markup, sales_enabled, set_limits, set_markup,
+from ..settings_store import (api_access_mode, get_limits, get_markup, sales_enabled, set_api_access_mode,
+                              set_limits, set_markup,
                               set_sales_enabled)
 from ..supplier import SupplierError, cache, get_supplier
 
@@ -93,7 +94,8 @@ def admin_order_out(o: Order) -> dict:
             "profit": f"{(o.price - o.cost):.4f}", "supplier_order_id": o.supplier_order_id,
             "needs_check": o.needs_check, "needs_review": o.needs_review, "error": o.error,
             "request": o.request, "supplier_response": o.supplier_response, "delivery": o.delivery,
-            "sync_attempts": o.sync_attempts, "created_at": o.created_at.isoformat()}
+            "sync_attempts": o.sync_attempts, "source": o.source, "is_test": o.is_test,
+            "client_ref": o.client_ref, "created_at": aware(o.created_at).isoformat()}
 
 
 def _get_order(db: Session, public_id: str) -> Order:
@@ -105,8 +107,14 @@ def _get_order(db: Session, public_id: str) -> Order:
 
 @router.get("/orders")
 def admin_orders(page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100), status: str | None = None,
-                 needs_review: bool | None = None, db: Session = Depends(get_db)):
-    cond = []
+                 needs_review: bool | None = None, user_id: int | None = None, test: bool = False,
+                 q: str | None = Query(None, max_length=64), db: Session = Depends(get_db)):
+    cond = [Order.is_test.is_(test)]
+    if user_id:
+        cond.append(Order.user_id == user_id)
+    if q:
+        like = f"%{q.strip()}%"
+        cond.append(or_(Order.public_id.ilike(like), Order.title.ilike(like), Order.supplier_order_id.ilike(like)))
     if status:
         cond.append(Order.status == status)
     if needs_review is not None:
@@ -180,7 +188,9 @@ def adjust_balance(user_id: int, data: BalanceIn, db: Session = Depends(get_db))
 
 def user_out(u: User) -> dict:
     return {"id": u.id, "email": u.email, "username": u.username, "role": u.role,
-            "balance": f"{u.balance:.4f}", "is_blocked": u.is_blocked, "created_at": aware(u.created_at).isoformat()}
+            "balance": f"{u.balance:.4f}", "is_blocked": u.is_blocked, "api_enabled": u.api_enabled,
+            "markup_percent": str(u.markup_percent) if u.markup_percent is not None else None,
+            "webhook_url": u.webhook_url, "created_at": aware(u.created_at).isoformat()}
 
 
 @router.get("/users")
@@ -232,6 +242,39 @@ def block_user(user_id: int, data: BlockIn, me: User = Depends(admin_user), db: 
     u.is_blocked = data.blocked
     db.commit()
     return user_out(u)
+
+
+class UserApiIn(BaseModel):
+    api_enabled: bool
+    markup_percent: Decimal | None = Field(default=None, ge=0, le=500, description="null = общая наценка магазина")
+
+
+@router.put("/users/{user_id}/api")
+def user_api(user_id: int, data: UserApiIn, db: Session = Depends(get_db)):
+    """Switch the developer API on/off for a client and set a personal markup (e.g. wholesale)."""
+    u = db.get(User, user_id)
+    if u is None:
+        raise HTTPException(404, "Пользователь не найден")
+    u.api_enabled = data.api_enabled
+    u.markup_percent = data.markup_percent
+    db.commit()
+    return user_out(u)
+
+
+class ApiModeIn(BaseModel):
+    mode: str = Field(pattern="^(approval|all)$")
+
+
+@router.get("/settings/api")
+def get_api_mode(db: Session = Depends(get_db)):
+    return {"mode": api_access_mode(db)}
+
+
+@router.put("/settings/api")
+def put_api_mode(data: ApiModeIn, db: Session = Depends(get_db)):
+    """approval — API only for clients you switched on; all — for every registered client."""
+    set_api_access_mode(db, data.mode)
+    return {"mode": api_access_mode(db)}
 
 
 # ---------- payments ----------
@@ -310,12 +353,12 @@ def stats(days: int | None = Query(None, ge=1, le=3650), db: Session = Depends(g
 
     days=None — all time; days=1 — last 24 hours, etc."""
     since = datetime.now(timezone.utc) - timedelta(days=days) if days else None
-    oc = [Order.status == "completed"] + ([Order.created_at >= since] if since else [])
+    oc = [Order.status == "completed", Order.is_test.is_(False)] + ([Order.created_at >= since] if since else [])
     n, revenue, cost = db.execute(select(func.count(), func.coalesce(func.sum(Order.price), 0),
                                          func.coalesce(func.sum(Order.cost), 0)).where(*oc)).one()
     pc = [Payment.status == "completed"] + ([Payment.completed_at >= since] if since else [])
     pn, ptotal = db.execute(select(func.count(), func.coalesce(func.sum(Payment.credited), 0)).where(*pc)).one()
-    review = db.scalar(select(func.count()).select_from(Order).where(Order.needs_review.is_(True),
+    review = db.scalar(select(func.count()).select_from(Order).where(Order.needs_review.is_(True), Order.is_test.is_(False),
                                                                       Order.status.in_(("new", "processing"))))
     unmatched = db.scalar(select(func.count()).select_from(IncomingTransfer)
                           .where(IncomingTransfer.status == "unmatched"))

@@ -65,3 +65,25 @@ def get_limits(db: Session) -> dict[str, Decimal]:
 def set_limits(db: Session, max_order_usd: Decimal, daily_user_usd: Decimal) -> None:
     _set(db, MAX_ORDER_KEY, str(max_order_usd))
     _set(db, DAILY_KEY, str(daily_user_usd))
+
+
+API_MODE_KEY = "api_access_mode"
+
+
+def api_access_mode(db: Session) -> str:
+    """'approval' — only clients the admin switched on; 'all' — every registered client."""
+    return "all" if _get(db, API_MODE_KEY) == "all" else "approval"
+
+
+def set_api_access_mode(db: Session, mode: str) -> None:
+    _set(db, API_MODE_KEY, "all" if mode == "all" else "approval")
+
+
+def markup_for(db: Session, user_id: int | None) -> Decimal:
+    """The client's personal markup if the admin set one, otherwise the shop's markup."""
+    if user_id is not None:
+        from .models import User
+        u = db.get(User, user_id)
+        if u is not None and u.markup_percent is not None:
+            return Decimal(u.markup_percent)
+    return get_markup(db)

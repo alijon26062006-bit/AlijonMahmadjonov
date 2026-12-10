@@ -86,7 +86,7 @@ def order_premium(data: PremiumIn, user: User = Depends(current_user), db: Sessi
 def my_orders(page: int = Query(1, ge=1), limit: int = Query(10, ge=1, le=100),
               status: str | None = None, type: str | None = None, q: str | None = Query(None, max_length=64),
               user: User = Depends(current_user), db: Session = Depends(get_db)):
-    cond = [Order.user_id == user.id]
+    cond = [Order.user_id == user.id, Order.is_test.is_(False)]
     if status == "processing":
         cond.append(Order.status.in_(("new", "processing")))
     elif status == "refunded":
@@ -106,7 +106,8 @@ def my_orders(page: int = Query(1, ge=1), limit: int = Query(10, ge=1, le=100),
 
 @router.get("/orders/{public_id}")
 def my_order(public_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    o = db.scalar(select(Order).where(Order.public_id == public_id, Order.user_id == user.id))
+    o = db.scalar(select(Order).where(Order.public_id == public_id, Order.user_id == user.id,
+                                      Order.is_test.is_(False)))
     if o is None:
         raise HTTPException(404, "Заказ не найден")
     stale = o.last_sync_at is None or o.last_sync_at.replace(tzinfo=o.last_sync_at.tzinfo or timezone.utc) \

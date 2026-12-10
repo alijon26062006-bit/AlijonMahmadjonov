@@ -11,7 +11,9 @@ from . import db as dbmod
 from .notify import esc, notify
 from .orders_service import sync_pending
 from .payments_service import check_all
-from .routers import admin, auth, catalog, orders, payments
+from .dev_api import create_dev_app
+from .routers import account_api, admin, auth, catalog, orders, payments
+from .webhooks import send_due
 from .supplier import SupplierError, get_supplier
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -60,6 +62,8 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(_loop("order sync", s.order_sync_interval_seconds,
                                                lambda: _with_db(sync_pending))))
         tasks.append(asyncio.create_task(_loop("supplier balance", 900, _check_supplier_balance)))
+    if s.order_sync_enabled:
+        tasks.append(asyncio.create_task(_loop("webhooks", 10, lambda: _with_db(send_due))))
     if s.payment_check_enabled:
         tasks.append(asyncio.create_task(_loop("payment check", s.payment_check_interval_seconds,
                                                lambda: _with_db(check_all))))
@@ -78,7 +82,10 @@ def create_app() -> FastAPI:
     app.include_router(catalog.router)
     app.include_router(orders.router)
     app.include_router(payments.router)
+    app.include_router(account_api.router)
     app.include_router(admin.router)
+
+    app.mount("/api/v1", create_dev_app())
 
     @app.get("/api/health")
     def health():
