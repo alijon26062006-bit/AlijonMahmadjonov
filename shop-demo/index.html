@@ -1222,6 +1222,36 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
 .pr-go{width:calc(100% - 24px);margin:12px 12px 0;height:46px}
 .pr-sum .form-msg{margin:12px 12px 0}
 
+[hidden]{display:none!important}
+/* live site (window.SHOP from /api/boot.js): demo-only parts hidden, live-only parts shown */
+html.live [data-demo]{display:none!important}
+html:not(.live) [data-live]{display:none!important}
+.lv-busy{opacity:.55;pointer-events:none;transition:opacity .2s}
+.lv-note{margin:10px 0 0;font-size:13px;color:#64748b;line-height:1.5}
+.lv-err{color:#dc2626}
+.lv-keys{display:grid;gap:10px;margin:14px 0}
+.lv-key{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:12px 14px;border:1px solid #e8ebf0;border-radius:14px;background:#fff}
+.lv-key b{font-size:14px;color:#0f172a;overflow-wrap:anywhere}.lv-key code{font-size:12px;color:#475569;overflow-wrap:anywhere}
+.lv-key small{grid-column:1/-1;font-size:12px;color:#64748b}
+.lv-key .chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#efecfd;color:#6d4bff;margin-left:6px}
+.lv-key .chip.test{background:#fef3c7;color:#92400e}
+.lv-new{display:grid;gap:10px;margin-top:6px}
+.lv-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lv-row .inp{flex:1;min-width:160px}
+.lv-chk{display:flex;gap:8px;align-items:center;font-size:14px;color:#334155}
+.lv-once{margin-top:12px;padding:12px 14px;border-radius:14px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:13px;color:#166534;display:grid;gap:8px}
+.lv-once code{font-size:13px;color:#0f172a;overflow-wrap:anywhere;background:#fff;border-radius:8px;padding:8px 10px;border:1px solid #dcfce7}
+.lv-btn{border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;background:#efecfd;color:#6d4bff;cursor:pointer}
+.lv-btn:hover{background:#e4ddff}.lv-btn.danger{background:#fef2f2;color:#dc2626}
+.lv-btn:disabled{opacity:.5;cursor:default}
+.pr-r select.inp{min-width:0;flex:1}
+.pr-ok{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#f0fdf4;color:#166534;font-size:14px}
+.tk-thread{display:grid;gap:10px;max-height:46vh;overflow:auto;margin:6px 0 12px}
+.tk-m{padding:10px 12px;border-radius:14px;background:#f1f5f9;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.tk-m.support{background:#efecfd}
+.tk-m small{display:block;margin-top:4px;font-size:12px;color:#64748b}
+.tk.click{cursor:pointer}.tk.click:hover{border-color:#c4b5fd}
+.tk em.answered{background:#dcfce7;color:#166534}.tk em.closed{background:#f1f5f9;color:#64748b}
 </style>
 
 <!-- Icons: Lucide (ISC License) -->
@@ -1723,7 +1753,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       </div>
     </div>
     <div class="auth-body">
-      <div class="seg" role="tablist" aria-label="Версия панели">
+      <div class="seg" role="tablist" aria-label="Версия панели" data-demo>
         <button type="button" role="tab" aria-selected="true">Панель V2</button>
         <button type="button" role="tab" aria-selected="false">Перенос</button>
         <button type="button" role="tab" aria-selected="false">Панель V1</button>
@@ -1759,13 +1789,13 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       <a class="back" href="#top"><svg class="ico"><use href="#i-back"/></svg>На главную</a>
       <div class="auth-title">
         <span class="tile"><svg class="ico"><use href="#i-gift"/></svg></span>
-        <div><h1>Получить пробный период</h1><p>5 дней Gold — полный доступ, карта не нужна</p></div>
+        <div data-demo><h1>Получить пробный период</h1><p>5 дней Gold — полный доступ, карта не нужна</p></div><div data-live><h1>Регистрация</h1><p>Создайте аккаунт — это бесплатно</p></div>
       </div>
     </div>
     <div class="auth-body">
       <form id="signupForm" novalidate>
-        <span class="tarif-l" id="su-plan-l">Тариф</span>
-        <div class="sel">
+        <span class="tarif-l" id="su-plan-l" data-demo>Тариф</span>
+        <div class="sel" data-demo>
           <button class="sel-btn" id="su-plan" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="su-plan-l su-plan-v"><span id="su-plan-v">Пробный период</span><svg class="ico"><use href="#i-down"/></svg></button>
           <ul class="sel-list" id="su-plan-list" role="listbox" aria-labelledby="su-plan-l" tabindex="-1" hidden>
             <li role="option" id="pl-trial" data-v="trial" aria-selected="true">Пробный период</li>
@@ -1793,7 +1823,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
         <button class="auth-btn" type="submit">Создать аккаунт</button>
         <p class="form-msg" id="su-msg" role="status" hidden></p>
       </form>
-      <div class="incl-box">
+      <div class="incl-box" data-demo>
         <h2>что входит</h2>
         <ul class="incl" id="su-incl"></ul>
       </div>
@@ -1803,7 +1833,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
 
 
 <div id="v-app" class="app" hidden>
-  <header class="sup-head"><a class="sup-back" href="#app"><svg class="ico"><use href="#i-chevl"/></svg>Вернуться в панель</a><div class="a-lang" role="group" aria-label="Язык"><button type="button" aria-pressed="true">RU</button><button type="button" aria-pressed="false" data-soon="Английская версия появится на следующем шаге">EN</button></div><span class="sup-user">demo_reseller</span></header>
+  <header class="sup-head"><a class="sup-back" href="#app"><svg class="ico"><use href="#i-chevl"/></svg>Вернуться в панель</a><div class="a-lang" role="group" aria-label="Язык"><button type="button" aria-pressed="true">RU</button><button type="button" aria-pressed="false" data-soon="Английская версия появится на следующем шаге">EN</button></div><span class="sup-user" data-k="username">demo_reseller</span></header>
   <header class="app-head">
     <button class="a-btn a-burger" id="appBurger" type="button" aria-label="Открыть меню кабинета" aria-expanded="false" aria-controls="appMenu"><svg class="ico"><use href="#i-menu"/></svg></button>
     <div class="a-right">
@@ -1811,8 +1841,8 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
         <button type="button" aria-pressed="true">RU</button>
         <button type="button" aria-pressed="false" data-soon="Английская версия появится на следующем шаге">EN</button>
       </div>
-      <button class="a-btn a-bell" type="button" aria-label="Уведомления: 3 новых" data-soon="Уведомления появятся на шаге с сервером"><svg class="ico"><use href="#i-bell"/></svg><b>3</b></button>
-      <button class="a-btn a-moon" type="button" aria-label="Тёмная тема" data-soon="Тёмная тема появится позже"><svg class="ico"><use href="#i-moon"/></svg></button>
+      <button data-demo class="a-btn a-bell" type="button" aria-label="Уведомления: 3 новых" data-soon="Уведомления появятся на шаге с сервером"><svg class="ico"><use href="#i-bell"/></svg><b>3</b></button>
+      <button data-demo class="a-btn a-moon" type="button" aria-label="Тёмная тема" data-soon="Тёмная тема появится позже"><svg class="ico"><use href="#i-moon"/></svg></button>
     </div>
   </header>
 
@@ -1828,15 +1858,15 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     </section>
 
     <section class="a-card a-prof">
-      <h2 class="a-name">demo_reseller</h2>
-      <a class="a-mail" href="#" data-soon="Это пример: здесь будет почта клиента">demo@example.com</a>
+      <h2 class="a-name" data-k="username">demo_reseller</h2>
+      <a class="a-mail" href="#" data-soon="Это пример: здесь будет почта клиента" data-k="email">demo@example.com</a>
       <h3 class="a-cap">Краткая сводка</h3>
       <div class="a-stats">
-        <div class="a-stat"><span>Всего потрачено</span><b>$1,248.5320</b><small>За всё время</small></div>
-        <div class="a-stat"><span>Всего заказов</span><b>214</b><small>Создано</small></div>
-        <div class="a-stat"><span>Баланс</span><b>$58.4100</b><small>Доступно сейчас</small></div>
+        <div class="a-stat"><span>Всего потрачено</span><b data-k="spent">$1,248.5320</b><small>За всё время</small></div>
+        <div class="a-stat"><span>Всего заказов</span><b data-k="orders">214</b><small>Создано</small></div>
+        <div class="a-stat"><span>Баланс</span><b data-k="balance">$58.4100</b><small>Доступно сейчас</small></div>
       </div>
-      <div class="a-subcard">
+      <div class="a-subcard" data-demo>
         <div class="a-sub-top"><div><span>Подписка</span><b>Bronze</b></div><strong>$3.99</strong></div>
         <div class="a-sub-row">
           <span class="a-active"><i><svg class="ico"><use href="#i-check"/></svg></i>Активна</span>
@@ -1849,8 +1879,8 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       <h2>Быстрые действия</h2>
       <a class="a-qi" href="#orders"><span><b>Заказы</b><small>История заказов и статусы обработки.</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
       <a class="a-qi" href="#topups"><span><b>Пополнение игр и сервисов</b><small>Каталог и API</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
-      <a class="a-qi" href="#cards"><span><b>Подарочные карты и коды</b><small>Коды и ваучеры</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
-      <a class="a-qi" href="#steam"><span><b>Пополнить Steam</b><small>Пополнение по логину</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
+      <a class="a-qi" href="#cards" data-demo><span><b>Подарочные карты и коды</b><small>Коды и ваучеры</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
+      <a class="a-qi" href="#steam" data-demo><span><b>Пополнить Steam</b><small>Пополнение по логину</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
     </section>
 
     <section class="a-card a-orders">
@@ -1889,7 +1919,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
         <input class="o-search" id="tSearch" type="search" autocomplete="off" placeholder="Комментарий или id (tx…)" aria-label="Поиск транзакций по комментарию или номеру">
         <div class="o-sels">
           <div class="o-f"><span class="o-l" id="tKiL">Тип движения</span><div class="o-sel" id="tKi"></div></div>
-          <div class="o-f"><span class="o-l" id="tStL">Статус</span><div class="o-sel" id="tSt"></div></div>
+          <div class="o-f" data-demo><span class="o-l" id="tStL">Статус</span><div class="o-sel" id="tSt"></div></div>
         </div>
         <nav class="o-pager" id="tPager" aria-label="Страницы транзакций"></nav>
       </div>
@@ -2104,11 +2134,11 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       <p class="a-sub">Доступные средства и информация по оплатам.</p>
     </section>
     <section class="b-card">
-      <p class="b-sum">$58.4100</p>
+      <p class="b-sum" data-k="balance">$58.4100</p>
       <p class="b-lbl">Доступно</p>
       <button class="b-top" type="button" data-sheet="shTopup">Пополнить</button>
-      <div class="b-st"><span>Всего потрачено</span><b>$1,248.5320</b><small>За всё время</small></div>
-      <div class="b-st"><span>Всего заказов</span><b>214</b><small>Создано</small></div>
+      <div class="b-st"><span>Всего потрачено</span><b data-k="spent">$1,248.5320</b><small>За всё время</small></div>
+      <div class="b-st"><span>Всего заказов</span><b data-k="orders">214</b><small>Создано</small></div>
     </section>
     <section class="a-card a-quick b-quick">
       <h2>Быстрые действия</h2>
@@ -2149,19 +2179,19 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
   <main class="app-main" id="appProfilePage" hidden>
     <section class="a-hero a-hero-sm">
       <h1>Профиль</h1>
-      <p class="a-sub">Подписка, баланс и Partner API в одном месте.</p>
+      <p class="a-sub" data-demo>Подписка, баланс и Partner API в одном месте.</p><p class="a-sub" data-live>Баланс, данные аккаунта и API в одном месте.</p>
     </section>
     <section class="a-card p-head">
-      <h2 class="a-name">demo_reseller</h2>
-      <a class="a-mail" href="#" data-soon="Это пример: здесь будет почта клиента">demo@example.com</a>
+      <h2 class="a-name" data-k="username">demo_reseller</h2>
+      <a class="a-mail" href="#" data-soon="Это пример: здесь будет почта клиента" data-k="email">demo@example.com</a>
       <div class="p-links">
         <a href="#orders">Заказы</a><a href="#balance">Баланс</a><a href="#tx">Транзакции</a><a href="#support">Поддержка</a>
       </div>
     </section>
-    <section class="p-box"><span>Баланс</span><b>$58.4100</b><i class="p-sp"></i></section>
-    <section class="p-box"><span>Всего заказов</span><b>214</b><a class="p-more" href="#orders">К списку заказов <svg class="ico"><use href="#i-arrow"/></svg></a></section>
-    <section class="p-box"><span>Всего потрачено</span><b>$1,248.5320</b><small>За всё время</small></section>
-    <section class="p-sub">
+    <section class="p-box"><span>Баланс</span><b data-k="balance">$58.4100</b><i class="p-sp"></i></section>
+    <section class="p-box"><span>Всего заказов</span><b data-k="orders">214</b><a class="p-more" href="#orders">К списку заказов <svg class="ico"><use href="#i-arrow"/></svg></a></section>
+    <section class="p-box"><span>Всего потрачено</span><b data-k="spent">$1,248.5320</b><small>За всё время</small></section>
+    <section class="p-sub" data-demo>
       <span class="p-cap">Подписка</span>
       <b class="p-plan" id="pPlan">Bronze</b>
       <b class="p-price" id="pPrice">$3.99</b>
@@ -2169,11 +2199,11 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       <button class="p-lav" id="pPlanBtn" type="button" aria-haspopup="dialog">План и продление</button>
     </section>
     <h2 class="p-sec">Аккаунт</h2>
-    <section class="p-box"><span>Email</span><b class="p-mail">demo@example.com</b></section>
+    <section class="p-box"><span>Email</span><b class="p-mail" data-k="email">demo@example.com</b></section>
     <section class="p-box"><span>Валюта счёта</span><b>USD</b></section>
-    <section class="p-box"><span>Регистрация</span><b>09.08.2026 18:46</b></section>
+    <section class="p-box"><span>Регистрация</span><b data-k="created">09.08.2026 18:46</b></section>
     <section class="p-box p-pad"><button class="p-lav big" id="pHistBtn" type="button" aria-haspopup="dialog">История входов</button></section>
-    <section class="a-card p-api">
+    <section class="a-card p-api" data-demo>
       <h2>API ключ</h2>
       <p class="p-note">API ключ для интеграций. Чтобы сменить, напишите в поддержку.</p>
       <button class="p-ibtn wide" type="button" data-reveal="pKey" aria-pressed="false" aria-label="Показать ключ"><svg class="ico"><use href="#i-eye"/></svg></button>
@@ -2185,7 +2215,26 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
         <a class="p-docbtn" href="#api" data-soon="Документацию API напишем, когда будет готов сервер">Открыть документацию</a>
       </div>
     </section>
-    <section class="a-card p-api p-ai">
+    <section class="a-card p-api" data-live id="lvApi">
+      <h2>API для разработчиков</h2>
+      <p class="p-note" id="lvApiNote">Загружаем…</p>
+      <div id="lvApiBody" hidden>
+        <div class="lv-keys" id="lvKeys"></div>
+        <form class="lv-new" id="lvKeyForm" novalidate>
+          <div class="lv-row"><input class="inp" id="lvKeyName" type="text" maxlength="64" autocomplete="off" placeholder="Название ключа, например «Мой магазин»" aria-label="Название ключа"><button class="lv-btn" type="submit">Создать ключ</button></div>
+          <label class="lv-chk"><input type="checkbox" id="lvKeyTest">Тестовый ключ (песочница: деньги не списываются)</label>
+          <input class="inp" id="lvKeyIps" type="text" maxlength="500" autocomplete="off" placeholder="Белый список IP через запятую (необязательно)" aria-label="Белый список IP">
+          <p class="lv-note lv-err" id="lvKeyErr" role="alert" hidden></p>
+        </form>
+        <div class="lv-once" id="lvKeyOnce" hidden><b>Ключ создан. Сохраните его сейчас — больше он не покажется.</b><code id="lvKeyFull"></code><div class="lv-row"><button class="lv-btn" type="button" id="lvKeyCopy">Скопировать</button><button class="lv-btn" type="button" id="lvKeyHide">Я сохранил</button></div></div>
+      </div>
+      <div class="p-doc">
+        <h3>Документация OpenAPI</h3>
+        <p>Интерактивная спецификация: схемы запросов, примеры и Swagger UI.</p>
+        <a class="p-docbtn" id="lvDocs" href="/api/v1/docs" target="_blank" rel="noopener">Открыть документацию</a>
+      </div>
+    </section>
+    <section class="a-card p-api p-ai" data-demo>
       <h2>Подключение к ИИ</h2>
       <p class="p-note">Личная ссылка для Claude, ChatGPT или Cursor. Владеющий ею может тратить ваш баланс.</p>
       <div class="p-3">
@@ -2204,7 +2253,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       <p class="a-sub">Аккаунт и безопасность.</p>
     </section>
     <section class="st-set"><div class="st-set-h"><span class="st-set-i"><svg class="ico"><use href="#i-lock"/></svg></span><div><h2>Безопасность</h2><p>Пароль и защита входа.</p></div></div><button class="st-set-b" type="button" data-sheet="shSec">Настроить</button></section>
-    <section class="st-set"><div class="st-set-h"><span class="st-set-i"><svg class="ico"><use href="#i-bell"/></svg></span><div><h2>Уведомления</h2><p>Где и о чём сообщать.</p></div></div><button class="st-set-b" type="button" data-sheet="shNotif">Настроить</button></section>
+    <section class="st-set" data-demo><div class="st-set-h"><span class="st-set-i"><svg class="ico"><use href="#i-bell"/></svg></span><div><h2>Уведомления</h2><p>Где и о чём сообщать.</p></div></div><button class="st-set-b" type="button" data-sheet="shNotif">Настроить</button></section>
     <section class="st-set"><div class="st-set-h"><span class="st-set-i"><svg class="ico"><use href="#i-clock"/></svg></span><div><h2>Часовой пояс</h2><p>Время заказов и истории в панели.</p></div></div><button class="st-set-b" type="button" data-sheet="shTz">Изменить</button></section>
     <section class="st-set"><div class="st-set-h"><span class="st-set-i"><svg class="ico"><use href="#i-zap"/></svg></span><div><h2>Webhook</h2><p>POST-уведомления о заказах на ваш URL.</p></div></div><button class="st-set-b" type="button" data-sheet="shHook">Настроить</button></section>
   </main>
@@ -2264,7 +2313,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
   </main>
 
   <footer class="a-foot">
-    <p>© <span id="appYear">2026</span> Gemora · демо, данные примерные</p>
+    <p>© <span id="appYear">2026</span> <span data-brand>Gemora</span><span data-demo> · демо, данные примерные</span><span data-live> · независимый сервис, не связан с правообладателями игр</span></p>
     <nav aria-label="Документы"><a href="#" data-soon>Условия</a><a href="#" data-soon>Конфиденциальность</a><a href="#support">Поддержка</a></nav>
   </footer>
 
@@ -2283,12 +2332,12 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
   <div class="sheet" id="histSheet" role="dialog" aria-modal="true" aria-labelledby="histSheetT" hidden>
     <span class="sheet-handle" aria-hidden="true"></span>
     <div class="sheet-h"><h2 id="histSheetT">История входов</h2><button class="sheet-x" type="button" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-close"/></svg></button></div>
-    <ul class="p-hist">
+    <ul class="p-hist" id="histList">
       <li><b>Сегодня, 19:29</b><span>iPhone · Safari · Душанбе</span><em>Текущий вход</em></li>
       <li><b>18.11.2026, 22:04</b><span>Windows · Chrome · Душанбе</span></li>
       <li><b>15.11.2026, 09:41</b><span>iPhone · Safari · Худжанд</span></li>
     </ul>
-    <p class="p-sheet-note">Пример данных. Настоящие входы будет записывать сервер.</p>
+    <p class="p-sheet-note" id="histNote">Пример данных. Настоящие входы будет записывать сервер.</p>
   </div>
   <div class="sheet" id="shSec" role="dialog" aria-modal="true" aria-labelledby="shSecT" hidden>
     <span class="sheet-handle" aria-hidden="true"></span>
@@ -2297,7 +2346,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       <label class="field"><span>Текущий пароль</span><input class="inp" id="secOld" type="password" autocomplete="current-password" aria-describedby="secOld-e"><small class="err" id="secOld-e" hidden></small></label>
       <label class="field"><span>Новый пароль</span><input class="inp" id="secNew" type="password" autocomplete="new-password" placeholder="Мин. 8 символов" aria-describedby="secNew-e"><small class="err" id="secNew-e" hidden></small></label>
       <label class="field"><span>Повторите новый пароль</span><input class="inp" id="secNew2" type="password" autocomplete="new-password" aria-describedby="secNew2-e"><small class="err" id="secNew2-e" hidden></small></label>
-      <label class="p-auto"><span>Подтверждать вход кодом из Telegram</span><input type="checkbox" id="sec2fa" role="switch"><i aria-hidden="true"></i></label>
+      <label class="p-auto" data-demo><span>Подтверждать вход кодом из Telegram</span><input type="checkbox" id="sec2fa" role="switch"><i aria-hidden="true"></i></label>
       <button class="st-go sh-save" type="submit">Сохранить</button>
       <p class="p-sheet-note" id="secNote" role="status"></p>
     </form>
@@ -2326,6 +2375,10 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     <form id="hookForm" novalidate>
       <label class="field"><span>URL для уведомлений</span><input class="inp" id="hookUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://your-shop.com/webhook" aria-describedby="hookUrl-e"><small class="err" id="hookUrl-e" hidden></small></label>
       <p class="st-help">Мы отправим POST-запрос при смене статуса заказа: создан, выполнен, возврат.</p>
+      <div data-live id="hookLive" hidden>
+        <p class="st-help">Секрет подписи (заголовок X-Signature): <code id="hookSecret">—</code></p>
+        <div class="lv-row"><button class="lv-btn" type="button" id="hookTest">Отправить тест</button><button class="lv-btn" type="button" id="hookRotate">Новый секрет</button></div>
+      </div>
       <button class="st-go sh-save" type="submit">Сохранить</button>
       <p class="p-sheet-note" id="hookNote" role="status"></p>
     </form>
@@ -2340,6 +2393,16 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       <label class="field"><span>Опишите проблему</span><textarea class="inp tk-msg" id="tkMsg" rows="4" placeholder="Что случилось и когда. Для платежа укажите сумму и TxID." aria-describedby="tkMsg-e"></textarea><small class="err" id="tkMsg-e" hidden></small></label>
       <button class="st-go sh-save" type="submit">Отправить заявку</button>
     </form>
+  </div>
+  <div class="sheet" id="shThread" role="dialog" aria-modal="true" aria-labelledby="shThreadT" hidden>
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <div class="sheet-h"><h2 id="shThreadT">Заявка</h2><button class="sheet-x" type="button" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-close"/></svg></button></div>
+    <div class="tk-thread" id="thList" aria-live="polite"></div>
+    <form id="thForm" novalidate>
+      <label class="field"><span>Ваш ответ</span><textarea class="inp tk-msg" id="thMsg" rows="3" maxlength="4000" aria-describedby="thMsg-e"></textarea><small class="err" id="thMsg-e" hidden></small></label>
+      <div class="lv-row"><button class="st-go sh-save" type="submit">Отправить</button><button class="lv-btn danger" type="button" id="thClose">Закрыть заявку</button></div>
+    </form>
+    <p class="p-sheet-note" id="thNote" role="status"></p>
   </div>
   <div class="sheet tp-sheet" id="shTopup" role="dialog" aria-modal="true" aria-labelledby="shTopupT" hidden>
     <span class="sheet-handle" aria-hidden="true"></span>
@@ -2386,7 +2449,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     <div class="pay-warn"><svg class="ico"><use href="#i-alert"/></svg><p id="payWarn"></p></div>
     <hr>
     <div class="pay-row"><div><span class="pay-cap" id="payAddrL">Адрес</span><p class="pay-addr" id="payAddr"></p></div><button class="pay-copy" type="button" data-copy="addr" aria-label="Скопировать адрес"><svg class="ico"><use href="#i-copy"/></svg></button></div>
-    <p class="pay-demo">Это пример адреса для демо. Не отправляйте сюда деньги.</p>
+    <p class="pay-demo" data-demo>Это пример адреса для демо. Не отправляйте сюда деньги.</p>
     <hr>
     <div id="payWallets">
       <span class="pay-cap">Открыть в кошельке</span>
@@ -2443,9 +2506,70 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
 <button class="to-top off" id="toTop" type="button" aria-label="Наверх"><svg class="ico"><use href="#i-up"/></svg></button>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="/api/boot.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 (function(){
+  // ---------- live mode: on the real server /api/boot.js sets window.SHOP; without it the page stays a demo ----------
+  var SHOP=window.SHOP&&window.SHOP.live?window.SHOP:null,LIVE=!!SHOP;
+  var L=window.GemLive={on:LIVE,shop:SHOP,user:SHOP?SHOP.user:null,page:null};
+  L.esc=function(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+  L.toast=function(t){var el=document.getElementById('toast');if(!el)return;el.textContent=t;el.hidden=false;clearTimeout(L.toast.t);L.toast.t=setTimeout(function(){el.hidden=true},3000)};
+  L.qs=function(o){var a=[];for(var k in o)if(o[k]!==undefined&&o[k]!==null&&o[k]!=='')a.push(encodeURIComponent(k)+'='+encodeURIComponent(o[k]));return a.length?'?'+a.join('&'):''};
+  L.err=function(d,status){
+    if(d&&typeof d.detail==='string')return d.detail;
+    if(d&&d.detail&&d.detail.length){var m=String(d.detail[0].msg||'').replace(/^Value error, /,'');return m||'Проверьте введённые данные'}
+    return status===429?'Слишком часто. Подождите немного.':status>=500?'Сервер временно недоступен. Попробуйте через минуту.':'Что-то пошло не так. Попробуйте ещё раз.';
+  };
+  L.api=function(method,path,body){
+    var o={method:method,credentials:'same-origin',headers:{}};
+    if(body!==undefined){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+    return fetch(path,o).then(function(r){return r.text().then(function(t){
+      var d=null;try{d=t?JSON.parse(t):null}catch(x){}
+      if(!r.ok){var e=new Error(L.err(d,r.status));e.status=r.status;e.data=d;
+        if(r.status===401&&L.user){L.user=null;L.toast('Сессия закончилась. Войдите снова.');location.hash='login'}
+        throw e}
+      return d})},function(){throw new Error('Нет связи с сервером. Проверьте интернет.')});
+  };
+  L.tz=function(){var t=null;try{t=localStorage.getItem('gem-tz')}catch(x){}return t||'Asia/Dushanbe'};
+  L.date=function(iso){iso=String(iso||'').replace(/(\.\d{3})\d+/,'$1');if(iso&&!/[zZ]$|[+-]\d\d:?\d\d$/.test(iso))iso+='Z';return new Date(iso)};
+  L.time=function(iso){
+    var d=L.date(iso);if(isNaN(d))return '';var o={day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'},p;
+    try{o.timeZone=L.tz();p=new Intl.DateTimeFormat('ru-RU',o).formatToParts(d)}catch(x){delete o.timeZone;p=new Intl.DateTimeFormat('ru-RU',o).formatToParts(d)}
+    var g={};p.forEach(function(x){g[x.type]=x.value});return g.day+'.'+g.month+'.'+g.year+' '+g.hour+':'+g.minute;
+  };
+  L.usd=function(v,dp){return '$'+(+v).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp})};
+  L.copy=function(text){
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){L.toast('Скопировано')},function(){L.toast('Скопируйте вручную')});
+    else L.toast('Скопируйте вручную');
+  };
+  L.fill=function(u){
+    if(!u)return;
+    var map={username:u.username,email:u.email,balance:u.balance!=null?L.usd(u.balance,4):null,spent:u.spent_total!=null?L.usd(u.spent_total,4):null,
+      orders:u.orders_total!=null?String(u.orders_total):null,created:u.created_at?L.time(u.created_at):null};
+    [].forEach.call(document.querySelectorAll('[data-k]'),function(el){var v=map[el.getAttribute('data-k')];if(v!=null)el.textContent=v});
+  };
+  L.summary=function(){return L.api('GET','/api/account/summary').then(function(u){L.user=u;L.fill(u);return u},function(){})};
+  var PH=[];
+  L.onPage=function(names,fn){PH.push([[].concat(names),fn])};
+  document.addEventListener('gem:page',function(e){PH.forEach(function(h){if(h[0].indexOf(e.detail)>-1)h[1](e.detail)})});
+  if(LIVE){
+    document.documentElement.classList.add('live');
+    if(SHOP.brand&&SHOP.brand!=='Gemora'){ // shop name from the server settings
+      var tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),nd;
+      while((nd=tw.nextNode()))if(nd.nodeValue.indexOf('Gemora')>-1)nd.nodeValue=nd.nodeValue.split('Gemora').join(SHOP.brand);
+      document.title=document.title.split('Gemora').join(SHOP.brand);
+    }
+    [].forEach.call(document.querySelectorAll('[data-k="balance"],[data-k="spent"],[data-k="orders"],[data-k="created"]'),function(el){el.textContent='—'});
+    [].forEach.call(document.querySelectorAll('.a-mail'),function(a){a.removeAttribute('data-soon');a.setAttribute('href','#profile')});
+    L.fill(L.user);
+    L.onPage(['app','balance','profile'],L.summary);
+    document.addEventListener('click',function(e){
+      var a=e.target.closest('[data-logout]');if(!a)return;e.preventDefault();
+      L.api('POST','/api/auth/logout').then(null,function(){}).then(function(){L.user=null;location.hash='top'});
+    });
+  }
+
   // ---------- service illustrations (own drawings, no third-party logos) ----------
   var V='#7e5bff',VD='#5b3fd9',VL='#b9a9ff',VT='#efebff',TL='#2dd4bf',TD='#14a89a',INK='#1a1d24',G='#6b7280',W='#fff';
   var IMG={cards:'svc-1',wallet:'svc-2',gift:'svc-3',key:'svc-4',subs:'svc-5',phone:'svc-6'};
@@ -2560,8 +2684,15 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
   (function(){
     var V={pay:'v-pay',login:'v-login',signup:'v-signup',app:'v-app',orders:'v-app',tx:'v-app',steam:'v-app',gifts:'v-app',telegram:'v-app',keys:'v-app',manual:'v-app',cards:'v-app',topups:'v-app',balance:'v-app',stats:'v-app',profile:'v-app',settings:'v-app',support:'v-app',product:'v-app'},PAGES={app:'appMain',orders:'appOrdersPage',tx:'appTxPage',steam:'appSteamPage',gifts:'appGiftPage',telegram:'appTgPage',keys:'appKeysPage',manual:'appManualPage',cards:'appCardsPage',topups:'appTopupsPage',balance:'appBalancePage',stats:'appStatsPage',profile:'appProfilePage',settings:'appSettingsPage',support:'appSupportPage',product:'appProductPage'};
     var home=document.getElementById('main'),current=null;
+    var SOON={steam:1,gifts:1,keys:1,manual:1,cards:1}; // live: catalogue sections that open later
     function show(h){
       var v=V[h]?h:'home',changed=v!==current;
+      if(LIVE){
+        if((V[v]==='v-app'||v==='pay')&&!L.user){try{sessionStorage.setItem('gem-next',v)}catch(x){}location.replace('#login');return}
+        if((v==='login'||v==='signup')&&L.user){location.replace('#app');return}
+        if(SOON[v]){L.toast('Этот раздел скоро откроется');location.replace('#app');return}
+        L.page=v;setTimeout(function(){document.dispatchEvent(new CustomEvent('gem:page',{detail:v}))},0);
+      }
       if(changed){
         home.hidden=v!=='home';
         ['v-login','v-signup','v-app','v-pay'].forEach(function(id){document.getElementById(id).hidden=V[v]!==id});
@@ -2609,8 +2740,18 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     var ok=setErr('li-email',!em?'Введите почту':!EMAIL.test(em)?'Почта указана неверно, например: name@mail.com':'');
     ok=setErr('li-pass',!pw?'Введите пароль':'')&&ok;
     if(!ok){m.hidden=true;first(this);return}
-    m.hidden=true;location.hash='app';
+    m.hidden=true;
+    if(LIVE)return auth(this,'/api/auth/login',{email:em,password:pw},m);
+    location.hash='app';
   });
+  function auth(form,path,body,m){
+    var b=form.querySelector('[type=submit]');b.disabled=true;
+    L.api('POST',path,body).then(function(u){
+      L.user=u;[].forEach.call(form.querySelectorAll('input[type=password]'),function(i){i.value=''});
+      var n='app';try{n=sessionStorage.getItem('gem-next')||'app';sessionStorage.removeItem('gem-next')}catch(x){}
+      if(/^(login|signup|top|home)?$/.test(n))n='app';L.fill(u);location.hash=n;
+    }).catch(function(e){m.textContent=e.message;m.hidden=false}).then(function(){b.disabled=false});
+  }
 
   var INCL={
     trial:['Полный каталог 10 000+ продуктов','Доступ к API и webhooks','Веб-панель управления','Максимальные скидки','Steam пополнение — скидка 3,55%','Персональная помощь с интеграцией'],
@@ -2654,7 +2795,9 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     ok=setErr('su-pass',!p1?'Придумайте пароль':p1.length<8?'Пароль должен быть не короче 8 символов':'')&&ok;
     ok=setErr('su-pass2',!p2?'Повторите пароль':p2!==p1?'Пароли не совпадают':'')&&ok;
     if(!ok){m.hidden=true;first(this);return}
-    m.hidden=true;location.hash='app';
+    m.hidden=true;
+    if(LIVE)return auth(this,'/api/auth/register',{email:em,username:us,password:p1},m);
+    location.hash='app';
   });
 
   // ---------- cabinet: example orders + menu ----------
@@ -2667,9 +2810,10 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       ['Дополнительно',[['zap','Дополнительно']]],
       ['Аккаунт',[['chartl','Статистика','#stats'],['user','Профиль','#profile'],['gear','Настройки','#settings'],['head','Поддержка','#support'],['logout','Выйти','#top']]]
     ];
-    document.getElementById('appMenuNav').innerHTML=MENU.map(function(s){
+    var LSOON={'#steam':1,'#gifts':1,'#keys':1,'#manual':1,'#cards':1};
+    document.getElementById('appMenuNav').innerHTML=MENU.filter(function(s){return !(LIVE&&s[0]==='Дополнительно')}).map(function(s){
       return '<section class="am-sec"><h2>'+s[0]+'</h2><ul>'+s[1].map(function(it){
-        var attr=it[2]?'href="'+it[2]+'"':'href="#" data-soon="'+SOON+'"';
+        var attr=it[2]&&!(LIVE&&LSOON[it[2]])?'href="'+it[2]+'"'+(LIVE&&it[1]==='Выйти'?' data-logout':''):'href="#" data-soon="'+(LIVE&&it[2]?'Этот раздел скоро откроется':SOON)+'"';
         return '<li><a '+attr+'><svg class="ico"><use href="#i-'+it[0]+'"/></svg><span>'+it[1]+'</span><svg class="ico chev"><use href="#i-chev"/></svg></a></li>';
       }).join('')+'</ul></section>';
     }).join('');
@@ -2718,7 +2862,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
         +'<div class="a-os"><i class="'+o.st+'" role="img" aria-label="'+s[0]+'" title="'+s[0]+'"><svg class="ico"><use href="#i-'+s[1]+'"/></svg></i><time>'+o.time+'</time></div></div></article>';
     }
     // dashboard "recent orders" uses the same example data
-    document.getElementById('appOrders').innerHTML=DATA.slice(0,6).map(function(o){return card(o,false)}).join('');
+    if(!LIVE)document.getElementById('appOrders').innerHTML=DATA.slice(0,6).map(function(o){return card(o,false)}).join('');
 
     // dropdown helper (same look as the reference)
     function makeSel(root,labelId,opts,onChange){
@@ -2760,8 +2904,9 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
         +'<button type="button" class="arr" data-p="'+(cur+1)+'" aria-label="Следующая страница"'+(cur===total?' disabled':'')+'>›</button>';
     }
     function fmt(ms){var d=new Date(ms);return ('0'+d.getUTCDate()).slice(-2)+'.'+('0'+(d.getUTCMonth()+1)).slice(-2)+'.'+d.getUTCFullYear()+' '+('0'+d.getUTCHours()).slice(-2)+':'+('0'+d.getUTCMinutes()).slice(-2)}
-    window.GemUI={makeSel:makeSel,pagerHTML:pagerHTML,fmt:fmt,orders:DATA};
+    window.GemUI={makeSel:makeSel,pagerHTML:pagerHTML,fmt:fmt,orders:DATA,card:card};
     function render(scroll){
+      if(LIVE)return liveRender(scroll);
       var rows=filtered(),total=Math.max(1,Math.ceil(rows.length/PER));
       if(f.page>total)f.page=total;
       var slice=rows.slice((f.page-1)*PER,f.page*PER);
@@ -2771,9 +2916,32 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     }
     pager.addEventListener('click',function(e){var b=e.target.closest('button[data-p]');if(!b||b.disabled)return;f.page=+b.dataset.p;render(true)});
     var tq;document.getElementById('oSearch').addEventListener('input',function(e){clearTimeout(tq);var v=e.target.value.trim();tq=setTimeout(function(){f.q=v;f.page=1;render(false)},150)});
-    makeSel(document.getElementById('oSt'),'oStL',[['all','Все'],['proc','В обработке'],['done','Завершён'],['err','Ошибка'],['ref','Возврат']],function(v){f.st=v;f.page=1;render(false)});
+    makeSel(document.getElementById('oSt'),'oStL',[['all','Все'],['proc','В обработке'],['done','Завершён']].concat(LIVE?[]:[['err','Ошибка']]).concat([['ref','Возврат']]),function(v){f.st=v;f.page=1;render(false)});
     makeSel(document.getElementById('oTy'),'oTyL',[['all','Все'],['steam','Пополнение Steam'],['gift','Steam гифты'],['tg','Telegram'],['card','Подарочные карты'],['key','Ключи игр'],['topup','Пополнение'],['manual','Ручные услуги']],function(v){f.ty=v;f.page=1;render(false)});
-    render(false);
+    // live: the same cards, filled from the server page by page
+    var TYS={topup:'topup',telegram_stars:'tg',telegram_premium:'tg',steam_topup:'steam',steam_gift:'gift',gift_card:'card',game_key:'key',manual:'manual'};
+    var TYQ={steam:'steam_topup',gift:'steam_gift',tg:'telegram',card:'gift_card',key:'game_key',topup:'topup',manual:'manual'};
+    var STS={completed:'done',processing:'proc',refunded:'ref'},STQ={proc:'processing',done:'completed',ref:'refunded'},seq=0;
+    function fromApi(o){return {id:o.id,ty:TYS[o.type]||'topup',st:STS[o.status]||'proc',desc:o.title+(o.status==='refunded'&&o.message?' — '+o.message:''),price:L.usd(o.price,4),time:L.time(o.created_at)}}
+    L.orderCard=function(o,sm){return card(fromApi(o),sm)};
+    function liveRender(scroll){
+      var my=++seq;listEl.classList.add('lv-busy');
+      L.api('GET','/api/orders'+L.qs({page:f.page,limit:PER,q:f.q,status:STQ[f.st],type:TYQ[f.ty]})).then(function(d){
+        if(my!==seq)return;var total=Math.max(1,Math.ceil(d.total/PER));
+        if(f.page>total){f.page=total;return liveRender(scroll)}
+        var any=f.q||f.st!=='all'||f.ty!=='all';
+        listEl.innerHTML=d.items.length?d.items.map(function(o){return L.orderCard(o,true)}).join(''):'<p class="o-empty">'+(any?'Ничего не найдено. Измените поиск или фильтры.':'Заказов пока нет. Выберите товар в каталоге — заказ появится здесь.')+'</p>';
+        pager.innerHTML=pagerHTML(f.page,total);
+        if(scroll)document.querySelector('#appOrdersPage .o-wrap').scrollIntoView({block:'start',behavior:'smooth'});
+      }).catch(function(e){if(my===seq)listEl.innerHTML='<p class="o-empty">'+L.esc(e.message)+'</p>'}).then(function(){if(my===seq)listEl.classList.remove('lv-busy')});
+    }
+    if(LIVE){
+      L.onPage('orders',function(){render(false)});
+      L.onPage('app',function(){
+        var box=document.getElementById('appOrders');
+        L.api('GET','/api/orders?limit=6').then(function(d){box.innerHTML=d.items.length?d.items.map(function(o){return L.orderCard(o,false)}).join(''):'<p class="o-empty">Заказов пока нет.</p>'},function(e){box.innerHTML='<p class="o-empty">'+L.esc(e.message)+'</p>'});
+      });
+    }else render(false);
 
     // cabinet menu: highlight the current section
     function markMenu(){document.querySelectorAll('#appMenuNav a').forEach(function(a){if(a.getAttribute('href')===location.hash&&location.hash)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
@@ -2806,6 +2974,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     }
     var f={q:'',ki:'all',st:'all',page:1},PER=10,list=document.getElementById('tList'),pager=document.getElementById('tPager');
     function render(scroll){
+      if(LIVE)return liveRender(scroll);
       var q=f.q.toLowerCase();
       var rows=TX.filter(function(x){return (f.ki==='all'||x.ki===f.ki)&&(f.st==='all'||x.st===f.st)&&(!q||x.id.toLowerCase().indexOf(q)>-1||x.desc.toLowerCase().indexOf(q)>-1)});
       var total=Math.max(1,Math.ceil(rows.length/PER));if(f.page>total)f.page=total;
@@ -2818,7 +2987,24 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     var tq;document.getElementById('tSearch').addEventListener('input',function(e){clearTimeout(tq);var v=e.target.value.trim();tq=setTimeout(function(){f.q=v;f.page=1;render(false)},150)});
     UI.makeSel(document.getElementById('tKi'),'tKiL',[['all','Все движения'],['credit','Начисление'],['debit','Списание']],function(v){f.ki=v;f.page=1;render(false)});
     UI.makeSel(document.getElementById('tSt'),'tStL',[['all','Все'],['done','Завершён'],['proc','В обработке'],['cancel','Отменено']],function(v){f.st=v;f.page=1;render(false)});
-    render(false);
+    var REASON={topup:'Пополнение баланса',order:'Списание за заказ',refund:'Возврат за заказ',admin:'Корректировка баланса'},seq=0;
+    function fromApi(e){
+      var d=REASON[e.reason]||e.reason;
+      if(e.reason==='topup'&&e.note)d+=' • '+e.note;else if(e.ref&&(e.reason==='order'||e.reason==='refund'))d+=' '+e.ref;
+      return {id:'tx'+e.id,ki:e.kind,st:'done',amt:+e.amount*(e.kind==='debit'?-1:1),desc:L.esc(d),time:L.time(e.created_at)};
+    }
+    function liveRender(scroll){
+      var my=++seq;list.classList.add('lv-busy');
+      L.api('GET','/api/balance'+L.qs({page:f.page,limit:PER,q:f.q,kind:f.ki==='all'?'':f.ki})).then(function(d){
+        if(my!==seq)return;var total=Math.max(1,Math.ceil(d.total/PER));
+        if(f.page>total){f.page=total;return liveRender(scroll)}
+        L.fill({balance:d.balance});
+        list.innerHTML=d.items.length?d.items.map(function(e){return card(fromApi(e))}).join(''):'<p class="o-empty">'+(f.q||f.ki!=='all'?'Ничего не найдено. Измените поиск или фильтры.':'Движений по балансу пока нет.')+'</p>';
+        pager.innerHTML=UI.pagerHTML(f.page,total);
+        if(scroll)document.querySelector('#appTxPage .o-wrap').scrollIntoView({block:'start',behavior:'smooth'});
+      }).catch(function(e){if(my===seq)list.innerHTML='<p class="o-empty">'+L.esc(e.message)+'</p>'}).then(function(){if(my===seq)list.classList.remove('lv-busy')});
+    }
+    if(LIVE)L.onPage('tx',function(){render(false)});else render(false);
   })();
 
   // ---------- cabinet: Steam top-up (example rates, no real payment yet) ----------
@@ -2947,20 +3133,24 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     var PLANS=[['3 месяца','3 months',12.2898],['6 месяцев','6 months',16.3898],['12 месяцев','12 months',29.7148]];
     var tab='stars',open=false,plan=0;
     function usd(v){return '$'+v.toFixed(4)}
+    // live: price for N stars rounded up to a cent (the exact sum comes from the server quote)
+    function pp(n){return !RATE?'…':LIVE?'$'+(Math.ceil(n*RATE*100-1e-6)/100).toFixed(2):usd(n*RATE)}
+    if(LIVE){RATE=0;PLANS=[]}
     function qty(){var v=parseInt($('tgQty').value.replace(/\D/g,''),10);return isFinite(v)?v:0}
     function renderPacks(){
       var q=qty(),list=open?PACKS:PACKS.slice(0,SHOW);
-      $('tgPacks').innerHTML=list.map(function(n){return '<button type="button" class="tg-pk" role="radio" data-n="'+n+'" aria-checked="'+(n===q)+'"><b>'+n+'<svg class="ico" aria-label="звёзд"><use href="#i-star"/></svg></b><span>'+usd(n*RATE)+'</span></button>'}).join('');
+      $('tgPacks').innerHTML=list.map(function(n){return '<button type="button" class="tg-pk" role="radio" data-n="'+n+'" aria-checked="'+(n===q)+'"><b>'+n+'<svg class="ico" aria-label="звёзд"><use href="#i-star"/></svg></b><span>'+pp(n)+'</span></button>'}).join('');
       var m=$('tgMore');m.textContent=open?'Скрыть':'Показать полностью ('+PACKS.length+')';m.setAttribute('aria-expanded',String(open));
     }
     function renderPlans(){
-      $('tgPlans').innerHTML=PLANS.map(function(p,i){return '<button type="button" class="tg-plan" role="radio" data-i="'+i+'" aria-checked="'+(i===plan)+'"><b>'+p[0]+'</b><small>Premium</small><span>'+usd(p[2])+'</span></button>'}).join('');
+      $('tgPlans').innerHTML=PLANS.map(function(p,i){return '<button type="button" class="tg-plan" role="radio" data-i="'+i+'" aria-checked="'+(i===plan)+'"><b>'+p[0]+'</b><small>Premium</small><span>'+(LIVE?'$'+p[2].toFixed(2):usd(p[2]))+'</span></button>'}).join('');
     }
     function sum(){
       var u=$('tgUser').value.trim().replace(/^@?/,'@');$('tgsAcc').textContent=u.length>1?u:'—';
-      if(tab==='stars'){var q=qty();$('tgsWhatL').textContent='Звёзды';$('tgsWhat').textContent=q?q+' зв.':'—';$('tgsPay').textContent=q?usd(q*RATE):'—';
-        $('tgSumSub').textContent='Сводка меняется при вводе получателя и выборе звёзд.'}
-      else{$('tgsWhatL').textContent='План';$('tgsWhat').textContent=PLANS[plan][1];$('tgsPay').textContent=usd(PLANS[plan][2]);
+      if(LIVE)resetGo();
+      if(tab==='stars'){var q=qty();$('tgsWhatL').textContent='Звёзды';$('tgsWhat').textContent=q?q+' зв.':'—';$('tgsPay').textContent=q?pp(q):'—';
+        $('tgSumSub').textContent='Сводка меняется при вводе получателя и выборе звёзд.';if(LIVE)quote(q)}
+      else{var P=PLANS[plan];$('tgsWhatL').textContent='План';$('tgsWhat').textContent=P?P[LIVE?0:1]:'—';$('tgsPay').textContent=P?(LIVE?'$'+P[2].toFixed(2):usd(P[2])):'—';
         $('tgSumSub').textContent='Сводка меняется при вводе получателя и выборе плана.'}
     }
     function setTab(t,focus){
@@ -2986,8 +3176,43 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     $('tgGo').addEventListener('click',function(){
       var m=$('tgMsg'),ok=chk('tgUser');if(tab==='stars')ok=chk('tgQty')&&ok;
       if(!ok){m.hidden=true;var x=document.querySelector('#appTgPage [aria-invalid="true"]');if(x)x.focus();return}
+      if(LIVE)return liveBuy(m);
       m.textContent='Это демо: заказ не создаётся. На сервере здесь спишется '+$('tgsPay').textContent+' с баланса.';m.hidden=false;
     });
+    // ---- live: real prices, exact quote, order from the balance ----
+    var qt=null,qseq=0,quoted={},loaded=0,busy=false;
+    function quote(q){
+      clearTimeout(qt);if(!RATE||!q||q<MIN||q>MAX)return;
+      if(quoted[q]){$('tgsPay').textContent='$'+quoted[q];return}
+      var my=++qseq;
+      qt=setTimeout(function(){L.api('GET','/api/catalog/telegram/stars-quote?quantity='+q).then(function(d){quoted[q]=d.price;if(my===qseq&&qty()===q&&tab==='stars')$('tgsPay').textContent='$'+d.price},function(){})},300);
+    }
+    function mon(n){var a=n%10,b=n%100;return a===1&&b!==11?'месяц':a>=2&&a<=4&&(b<10||b>=20)?'месяца':'месяцев'}
+    function liveLoad(){
+      if(Date.now()-loaded<120000)return;
+      L.api('GET','/api/catalog/telegram').then(function(d){
+        loaded=Date.now();quoted={};RATE=+d.stars.price_per_star;MIN=+d.stars.min;MAX=+d.stars.max;
+        PACKS=PACKS.filter(function(n){return n>=MIN&&n<=MAX});
+        PLANS=d.premium.map(function(p){return [p.months+' '+mon(p.months),p.months+' months',+p.price,p.months]});
+        if(plan>=PLANS.length)plan=0;renderPacks();renderPlans();sum();
+      }).catch(function(e){var m=$('tgMsg');m.textContent=e.message;m.hidden=false});
+    }
+    function resetGo(){delete $('tgGo').dataset.confirm;$('tgGo').textContent='Продолжить'}
+    function liveBuy(m){
+      if(busy)return;var u=$('tgUser').value.trim().replace(/^@/,''),body,path;
+      if(tab==='stars'){var q=qty();if(!quoted[q]){quote(q);m.textContent='Считаем точную цену — нажмите ещё раз через секунду.';m.hidden=false;return}
+        path='/api/orders/telegram-stars';body={username:u,quantity:q,expected_price:quoted[q]}}
+      else{var P=PLANS[plan];if(!P)return;path='/api/orders/telegram-premium';body={username:u,months:P[3],expected_price:P[2].toFixed(2)}}
+      var key=JSON.stringify(body);
+      if($('tgGo').dataset.confirm!==key){$('tgGo').dataset.confirm=key;$('tgGo').textContent='Оплатить $'+body.expected_price;
+        m.textContent='Проверьте получателя: @'+u+'. С баланса спишется $'+body.expected_price+'.';m.hidden=false;return}
+      busy=true;$('tgGo').disabled=true;
+      L.api('POST',path,body).then(function(o){
+        m.innerHTML='Заказ <b>'+L.esc(o.id)+'</b> '+(o.status==='completed'?'выполнен.':o.status==='refunded'?'не выполнен, деньги вернулись на баланс.':'принят и выполняется.')+' <a href="#orders">Мои заказы</a>';m.hidden=false;L.summary();
+      }).catch(function(e){m.textContent=e.message;m.hidden=false;if(e.status===409){quoted={};loaded=0;liveLoad()}})
+      .then(function(){busy=false;$('tgGo').disabled=false;resetGo()});
+    }
+    if(LIVE)L.onPage('telegram',liveLoad);
     renderPacks();renderPlans();setTab('stars');
   })();
 
@@ -3079,7 +3304,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       var f={q:'',fav:false},rows=[],shown=0,loading=false,grid=$(o.grid),more=$(o.more);
       function card(x){
         var n=x[0],off=!!x[1],man=!!o.manual;
-        return '<article class="c-card'+(off?' off':'')+'" tabindex="0" data-name="'+esc(n)+'" aria-label="'+esc(n)+(off?', временно недоступно':'')+'">'
+        return '<article class="c-card'+(off?' off':'')+'" tabindex="0" data-id="'+esc(String(x[2]||''))+'" data-name="'+esc(n)+'" aria-label="'+esc(n)+(off?', временно недоступно':'')+'">'
           +'<div class="c-art">'+art(n,o.w,o.h)+(off?'<span class="c-off">Временно недоступно</span>':'')+'</div>'
           +'<div class="c-badges" aria-hidden="true"><span><svg class="ico"><use href="#i-doc"/></svg></span>'+(man?'<span class="man" title="Выполняется вручную"><svg class="ico"><use href="#i-boxs"/></svg></span>':'')+'</div>'
           +'<button type="button" class="k-star" aria-pressed="'+(!!FAV[n])+'" aria-label="'+(FAV[n]?'Убрать из избранного':'В избранное')+'"><svg class="ico"><use href="#i-star"/></svg></button>'
@@ -3096,7 +3321,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       if('IntersectionObserver' in window){new IntersectionObserver(function(es){if(!es[0].isIntersecting||loading||shown>=rows.length||$(o.page).hidden)return;loading=true;setTimeout(function(){add();loading=false},450)},{rootMargin:'200px'}).observe(more)}
       else more.addEventListener('click',add);
       function toast(t){var el=$('toast');if(!el)return;el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2600)}
-      function open(c){if(c.classList.contains('off'))return toast('Эта позиция временно недоступна');if(o.onOpen&&window.GemProduct)return window.GemProduct(c.getAttribute('data-name').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&lt;/g,'<'),'#'+o.back);toast(o.soon)}
+      function open(c){if(c.classList.contains('off'))return toast('Эта позиция временно недоступна');if(o.onOpen&&window.GemProduct)return window.GemProduct(c.getAttribute('data-name'),'#'+o.back,c.getAttribute('data-id'));toast(o.soon)}
       grid.addEventListener('click',function(e){
         var st=e.target.closest('.k-star');
         if(st){var n=st.closest('.c-card').getAttribute('data-name').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&lt;/g,'<');
@@ -3108,16 +3333,25 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       var tq;$(o.search).addEventListener('input',function(e){clearTimeout(tq);var v=e.target.value.trim();tq=setTimeout(function(){f.q=v;filter()},150)});
       $(o.fav).addEventListener('click',function(){f.fav=!f.fav;this.setAttribute('aria-pressed',String(f.fav));this.setAttribute('aria-label',f.fav?'Показать все':'Только избранное');filter()});
       filter();
+      return {set:function(items){o.items=items;filter()}};
     }
     catalog({page:'appManualPage',grid:'mGrid',more:'mMore',search:'mSearch',fav:'mFav',key:'gem-man-fav',manual:true,w:410,h:152,step:6,
       soon:'Страницу услуги с ценами сделаем на следующем шаге',
       items:[['9+ iTunes Loaded Accounts (US)'],['Xbox Loaded Accounts (US)'],['Razer Gold Loaded Accounts (Global)'],['Razer Gold Loaded Accounts (China)',1],['PlayStation Loaded Accounts (US)'],['Steam Loaded Accounts (KZ)'],['Nintendo eShop Loaded Accounts (US)'],['Google Play Loaded Accounts (TR)'],['Battle.net Balance Top-up (EU)',1],['EA Play Activation (Global)']]});
-    catalog({onOpen:true,back:'topups',page:'appTopupsPage',grid:'tpGrid',more:'tpMore',search:'tpSearch',fav:'tpFav',key:'gem-top-fav',w:198,h:192,step:8,
+    var TOPS=catalog({onOpen:true,back:'topups',page:'appTopupsPage',grid:'tpGrid',more:'tpMore',search:'tpSearch',fav:'tpFav',key:'gem-top-fav',w:198,h:192,step:8,
       soon:'Страницу пополнения с пакетами и полем ID игрока сделаем на следующем шаге',
       items:[['PUBG Mobile (Auto)'],['PUBG Mobile (Manual)'],['Free Fire (CIS)'],['Free Fire (MENA)'],['Free Fire (LATAM)'],['Wuthering Waves'],['Zenless Zone Zero (Global)'],['Honkai: Star Rail (Global)'],['Mobile Legends (RU)'],['Mobile Legends (Philippines)'],['Mobile Legends (Indonesia)'],['Genshin Impact (Global)'],['Badlanders'],['Ballistic Hero VNG'],['Be The King'],['Bigo Live'],['Black Clover M (Asia)'],['Call of Duty Mobile (Global)'],['Clash of Clans'],['Brawl Stars'],['Honor of Kings (Global)',1],['Delta Force (Global)']]});
     catalog({page:'appCardsPage',grid:'cGrid',more:'cMore',search:'cSearch',fav:'cFav',key:'gem-card-fav',w:198,h:170,step:8,
       soon:'Страницу карты с номиналами сделаем на следующем шаге',
       items:[['App Store & iTunes (TR) · Instant use'],['PUBG: BATTLEGROUNDS (Global) · Instant use'],['Jawaker Gift Card · Instant use'],['IMO · Instant use'],['Black Clover M Redeem Card'],['Blacknut Gift Card'],['Candy Crush Gift Card (US)'],['Carrom Gold'],['Cherry Credits Gift Card'],['Delta Force Coins (Steam)'],['Google Play (US) · Instant use'],['Steam Wallet Code (Global)'],['PlayStation Store (US)'],['Xbox Gift Card (US)'],['Netflix (TR)'],['Spotify Premium (US)'],['Roblox Gift Card (Global)'],['Razer Gold (Global)'],['Nintendo eShop (US)'],['Amazon Gift Card (US)',1],['Discord Nitro (Global)'],['Valorant Points (TR)'],['Free Fire Diamonds Voucher'],['Mobile Legends Diamonds Voucher']]});
+    if(LIVE){
+      var tpAt=0;TOPS.set([]);$('tpGrid').innerHTML='<p class="k-empty">Загружаем каталог…</p>';
+      L.onPage('topups',function(){
+        if(Date.now()-tpAt<600000)return;
+        L.api('GET','/api/catalog/topups').then(function(d){tpAt=Date.now();TOPS.set(d.items.map(function(x){return [x.name,0,x.id]}))})
+          .catch(function(e){$('tpGrid').innerHTML='<p class="k-empty">'+L.esc(e.message)+'</p>'});
+      });
+    }
   })();
 
   // ---------- cabinet: statistics (example numbers, seeded) ----------
@@ -3196,14 +3430,29 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     }
     function show(p){
       document.querySelectorAll('.s-tabs button').forEach(function(b){var on=b.dataset.p===p;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
+      if(LIVE)return liveShow(p);
       var m=build(p);tiles(m);chart(m);types(m);
     }
+    var TN={topup:'Пополнение игр и сервисов',telegram_stars:'Telegram Stars',telegram_premium:'Telegram Premium',steam_topup:'Steam',steam_gift:'Steam гифты',gift_card:'Подарочные карты',game_key:'Ключи игр',manual:'Ручные услуги'},sseq=0,scur='all';
+    function liveShow(p){
+      scur=p;var my=++sseq;$('sPlot').classList.add('lv-busy');
+      L.api('GET','/api/account/stats'+L.qs({period:p,tz:L.tz()})).then(function(d){
+        if(my!==sseq)return;
+        var m={pts:d.points.map(function(x){var st=x.start,mo=MON[+st.substr(5,2)-1];return {lab:d.unit==='hour'?st.substr(11,2)+':00':d.unit==='day'?(+st.substr(8,2))+' '+mo:mo+' '+st.substr(2,2),c:x.c,d:x.d,r:x.r}}),
+          C:d.created,D:d.completed,R:d.refunded,spent:+d.spent,top:+d.topped_up,
+          types:d.types.map(function(t){return [TN[t.type]||t.type,t.c,t.d,t.r,+t.sum]})};
+        tiles(m);chart(m);types(m);
+        if(!m.types.length)$('sTypes').innerHTML='<p class="o-empty">За этот период заказов нет.</p>';
+        $('sTz').textContent='Часовой пояс: '+d.tz;
+      }).catch(function(e){if(my===sseq)L.toast(e.message)}).then(function(){if(my===sseq)$('sPlot').classList.remove('lv-busy')});
+    }
+    if(LIVE){L.onPage('stats',function(){show(scur)});document.addEventListener('gem:tz',function(){if(L.page==='stats')show(scur)})}
     document.querySelector('.s-tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)show(b.dataset.p)});
     document.querySelector('.s-tabs').addEventListener('keydown',function(e){
       var bs=[].slice.call(this.children),i=bs.findIndex(function(b){return b.getAttribute('aria-selected')==='true'});
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();var j=(i+(e.key==='ArrowRight'?1:bs.length-1))%bs.length;show(bs[j].dataset.p);bs[j].focus()}
     });
-    show('all');
+    if(!LIVE)show('all');
   })();
 
   // ---------- cabinet: profile (demo data; secrets are fake examples) ----------
@@ -3263,7 +3512,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     function close(){if(!cur)return;cur.hidden=true;scrim.hidden=true;document.documentElement.style.overflow='';var b=back;cur=null;if(b)b.focus({preventScroll:true})}
     window.GemSheet={open:open,close:close};
     document.addEventListener('click',function(e){var b=e.target.closest('[data-sheet]');if(b){e.preventDefault();open(b.dataset.sheet,b)}});
-    ['shSec','shNotif','shTz','shHook','shTicket','shTopup'].forEach(function(id){$(id).querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',close)})});
+    ['shSec','shNotif','shTz','shHook','shTicket','shTopup','shThread'].forEach(function(id){$(id).querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',close)})});
     scrim.addEventListener('click',close);
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&cur)close()});
     window.addEventListener('hashchange',function(){if(cur){cur.hidden=true;scrim.hidden=true;document.documentElement.style.overflow='';cur=null}});
@@ -3279,6 +3528,9 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       ok=err('secNew',!n?'Придумайте новый пароль':n.length<8?'Не короче 8 символов':n===o?'Новый пароль совпадает со старым':'')&&ok;
       ok=err('secNew2',n2!==n?'Пароли не совпадают':'')&&ok;
       if(!ok){var x=this.querySelector('[aria-invalid="true"]');if(x)x.focus();$('secNote').textContent='';return}
+      if(LIVE){var fm=this,sb=fm.querySelector('[type=submit]');sb.disabled=true;$('secNote').textContent='';
+        L.api('POST','/api/auth/password',{old_password:o,new_password:n}).then(function(){fm.reset();$('secNote').textContent='Пароль изменён. На других устройствах нужно будет войти заново.'})
+          .catch(function(x){if(x.status===400&&/текущий/i.test(x.message))err('secOld',x.message);else $('secNote').textContent=x.message}).then(function(){sb.disabled=false});return}
       $('secNote').textContent='Это демо: пароль не изменён. Заработает, когда подключим сервер.';
     });
     $('sec2fa').addEventListener('change',function(){$('secNote').textContent=this.checked?'Вход будет подтверждаться кодом из Telegram (демо).':'Подтверждение входа кодом выключено.'});
@@ -3288,14 +3540,29 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     var TZ=[['Asia/Dushanbe','UTC+5'],['Asia/Tashkent','UTC+5'],['Asia/Almaty','UTC+5'],['Asia/Bishkek','UTC+6'],['Europe/Moscow','UTC+3'],['Europe/Istanbul','UTC+3'],['Asia/Dubai','UTC+4'],['UTC','UTC+0']];
     var tz='Asia/Dushanbe';try{tz=localStorage.getItem('gem-tz')||tz}catch(x){}
     function renderTz(){$('tzList').innerHTML=TZ.map(function(t){return '<button type="button" role="radio" aria-checked="'+(t[0]===tz)+'" data-tz="'+t[0]+'">'+t[0]+'<small>'+t[1]+'</small></button>'}).join('');
-      var s=$('sTz');if(s)s.textContent='Часовой пояс: '+tz+' · данные примерные'}
-    $('tzList').addEventListener('click',function(e){var b=e.target.closest('[data-tz]');if(!b)return;tz=b.dataset.tz;try{localStorage.setItem('gem-tz',tz)}catch(x){}renderTz();window.GemSheet.close()});
+      var s=$('sTz');if(s)s.textContent='Часовой пояс: '+tz+(LIVE?'':' · данные примерные')}
+    $('tzList').addEventListener('click',function(e){var b=e.target.closest('[data-tz]');if(!b)return;tz=b.dataset.tz;try{localStorage.setItem('gem-tz',tz)}catch(x){}renderTz();window.GemSheet.close();if(LIVE)document.dispatchEvent(new CustomEvent('gem:tz'))});
     renderTz();
     $('hookForm').addEventListener('submit',function(e){
       e.preventDefault();var v=$('hookUrl').value.trim();
       if(!err('hookUrl',!v?'Вставьте адрес, куда отправлять уведомления':!/^https:\/\/[^\s/$.?#][^\s]*\.[^\s]+$/i.test(v)?'Нужен адрес, который начинается с https://':'')){$('hookNote').textContent='';$('hookUrl').focus();return}
+      if(LIVE){L.api('PUT','/api/account/api/webhook',{url:v}).then(function(d){hookShow(d);$('hookNote').textContent='Сохранено. Уведомления будут приходить на этот адрес.'},function(x){$('hookNote').textContent=x.message});return}
       $('hookNote').textContent='Это демо: адрес принят, но запросы начнёт отправлять сервер.';
     });
+    function hookShow(d){$('hookSecret').textContent=d.secret||'—';$('hookLive').hidden=!d.url}
+    if(LIVE){
+      $('shHook').onopen=function(){
+        $('hookNote').textContent='';$('hookLive').hidden=true;
+        L.api('GET','/api/account/api').then(function(d){
+          if(!d.allowed){$('hookNote').textContent='Webhook работает вместе с API. Для вашего аккаунта API пока не включён — напишите в поддержку.';return}
+          $('hookUrl').value=d.webhook.url||'';hookShow(d.webhook);
+        }).catch(function(e){$('hookNote').textContent=e.message});
+      };
+      $('hookTest').addEventListener('click',function(){var b=this;b.disabled=true;$('hookNote').textContent='Отправляем…';
+        L.api('POST','/api/account/api/webhook/test').then(function(r){$('hookNote').textContent=r.ok?'Ваш сервер ответил успешно.':'Ваш сервер не ответил успешно: '+(r.error||'ошибка')},function(e){$('hookNote').textContent=e.message}).then(function(){b.disabled=false})});
+      $('hookRotate').addEventListener('click',function(){
+        L.api('POST','/api/account/api/webhook/secret').then(function(d){hookShow(d);$('hookNote').textContent='Выпущен новый секрет. Обновите его на своём сервере.'},function(e){$('hookNote').textContent=e.message})});
+    }
   })();
 
   // ---------- support: knowledge base + tickets (demo, stored in this browser) ----------
@@ -3310,6 +3577,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       ['user','#f1f3f6','#475569','Аккаунт и поддержка','Скорость ответов, перенос аккаунта, документы','Отвечаем в заявках круглосуточно, обычно в течение 15 минут.'],
       ['clip','#f2edfd','#7c3aed','Ручные услуги','Услуги, выполняемые живыми специалистами','Ручные услуги выполняет оператор, срок указан в описании услуги — обычно от 10 минут до нескольких часов.']
     ];
+    if(LIVE)KB=KB.filter(function(k){return k[3]!=='Подписка и тарифы'});
     function renderKb(q){
       q=(q||'').toLowerCase().trim();var list=KB.filter(function(k){return !q||(k[3]+' '+k[4]+' '+k[5]).toLowerCase().indexOf(q)>-1});
       $('supKb').innerHTML=list.length?list.map(function(k){var i=KB.indexOf(k);return '<button type="button" class="sup-card" data-kb="'+i+'" aria-expanded="false"><i style="background:'+k[1]+';color:'+k[2]+'"><svg class="ico"><use href="#i-'+k[0]+'"/></svg></i><b>'+k[3]+'</b><span>'+k[4]+'</span><span class="ans" hidden>'+k[5]+'</span></button>'}).join('')
@@ -3319,6 +3587,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     var tq;$('supQ').addEventListener('input',function(e){clearTimeout(tq);var v=e.target.value;tq=setTimeout(function(){renderKb(v)},150)});
     renderKb('');
     var TOP=[['card','Пополнение / оплата не зачислилась','Перевёл крипту, а баланс не пополнился'],['clock','Заказ завис или долго выполняется','Оплачен, но статус не меняется'],['box','Товар или код не получен / пришёл частично','Заказ выполнен, а товара нет'],['key','Код, ключ или карта не работает','Ошибка при активации или «уже использован»'],['star','Подписка и тарифы','Оплата подписки, смена плана, скидки'],['code','API и интеграция','Ключи, вебхуки, ошибки запросов'],['listp','Наличие товара, добавить товар','Нет нужной позиции или номинала'],['help','Другое','Вопрос, который не подошёл к остальным темам']];
+    if(LIVE)TOP=TOP.filter(function(t){return t[1]!=='Подписка и тарифы'});
     $('tkTopics').innerHTML=TOP.map(function(t,i){return '<button type="button" class="tk-t" data-t="'+i+'"><i><svg class="ico"><use href="#i-'+t[0]+'"/></svg></i><span><b>'+t[1]+'</b><span>'+t[2]+'</span></span><svg class="ico"><use href="#i-chev"/></svg></button>'}).join('');
     var topic=0,T=[];try{T=JSON.parse(localStorage.getItem('gem-tickets')||'[]')}catch(x){}
     function step(n){$('tkStep1').hidden=n!==1;$('tkStep2').hidden=n!==2;$('shTicketT').textContent=n===1?'С чем нужна помощь?':'Новая заявка'}
@@ -3327,18 +3596,55 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     $('tkBack').addEventListener('click',function(){step(1)});
     function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
     function renderT(){
+      if(LIVE)return liveList();
       $('supEmpty').hidden=T.length>0;
       $('supList').innerHTML=T.map(function(t){return '<article class="tk"><div class="tk-top"><b>#'+t.id+' · '+esc(t.topic)+'</b><em>Открыта</em></div><p>'+(t.order?esc(t.order)+' — ':'')+esc(t.msg)+'</p><small>'+t.time+' · демо: ответ придёт, когда подключим сервер</small></article>'}).join('');
     }
     $('tkStep2').addEventListener('submit',function(e){
       e.preventDefault();var m=$('tkMsg').value.trim(),er=$('tkMsg-e');
       if(m.length<10){$('tkMsg').setAttribute('aria-invalid','true');er.textContent='Опишите проблему подробнее (от 10 символов)';er.hidden=false;$('tkMsg').focus();return}
+      if(LIVE){var sb=this.querySelector('[type=submit]');sb.disabled=true;
+        L.api('POST','/api/support/tickets',{topic:TOP[topic][1],order_ref:$('tkOrder').value.trim()||null,message:m}).then(function(){window.GemSheet.close();L.toast('Заявка отправлена. Ответ появится здесь.');liveList()})
+          .catch(function(x){er.textContent=x.message;er.hidden=false}).then(function(){sb.disabled=false});return}
       var d=new Date(),p=function(n){return ('0'+n).slice(-2)};
       T.unshift({id:1001+T.length,topic:TOP[topic][1],order:$('tkOrder').value.trim(),msg:m,time:p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())});
       try{localStorage.setItem('gem-tickets',JSON.stringify(T.slice(0,20)))}catch(x){}
       renderT();window.GemSheet.close();var el=$('toast');if(el){el.textContent='Заявка создана';el.hidden=false;setTimeout(function(){el.hidden=true},2400)}
     });
-    renderT();
+    // ---- live: tickets on the server, replies from the support team ----
+    var TST={open:'Открыта',answered:'Есть ответ',closed:'Закрыта'},TH=null,armClose=0;
+    function liveList(){
+      L.api('GET','/api/support/tickets').then(function(d){
+        T=d.items;$('supEmpty').hidden=T.length>0;
+        $('supList').innerHTML=T.map(function(t){return '<article class="tk click" tabindex="0" role="button" data-tk="'+t.id+'"><div class="tk-top"><b>#'+t.id+' · '+esc(t.topic)+'</b><em class="'+t.status+'">'+TST[t.status]+'</em></div><p>'+(t.order_ref?'Заказ '+esc(t.order_ref)+' · ':'')+'Нажмите, чтобы открыть переписку</p><small>Обновлено: '+L.time(t.updated_at)+'</small></article>'}).join('');
+      }).catch(function(e){L.toast(e.message)});
+    }
+    function drawTh(t){
+      $('shThreadT').textContent='#'+t.id+' · '+t.topic;
+      $('thList').innerHTML=t.messages.map(function(x){return '<div class="tk-m '+x.author+'">'+esc(x.body)+'<small>'+(x.author==='support'?'Поддержка':'Вы')+' · '+L.time(x.created_at)+'</small></div>'}).join('');
+      var closed=t.status==='closed';$('thForm').hidden=closed;$('thNote').textContent=closed?'Заявка закрыта. Если вопрос остался — создайте новую.':'';
+      $('thList').scrollTop=1e6;
+    }
+    function thread(id){
+      TH=id;armClose=0;$('thClose').textContent='Закрыть заявку';$('thMsg').value='';$('thMsg-e').hidden=true;
+      $('thList').innerHTML='<p class="lv-note">Загружаем…</p>';$('thNote').textContent='';
+      L.api('GET','/api/support/tickets/'+id).then(drawTh).catch(function(e){$('thList').innerHTML='<p class="lv-note lv-err">'+esc(e.message)+'</p>'});
+    }
+    function openTk(c){window.GemSheet.open('shThread',c);thread(c.getAttribute('data-tk'))}
+    $('supList').addEventListener('click',function(e){var c=e.target.closest('[data-tk]');if(c)openTk(c)});
+    $('supList').addEventListener('keydown',function(e){var c=e.target.closest('[data-tk]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openTk(c)}});
+    $('thForm').addEventListener('submit',function(e){
+      e.preventDefault();var v=$('thMsg').value.trim(),er=$('thMsg-e');
+      if(!v){er.textContent='Напишите сообщение';er.hidden=false;$('thMsg').focus();return}er.hidden=true;
+      var sb=this.querySelector('[type=submit]');sb.disabled=true;
+      L.api('POST','/api/support/tickets/'+TH+'/messages',{message:v}).then(function(t){$('thMsg').value='';drawTh(t);liveList()})
+        .catch(function(x){er.textContent=x.message;er.hidden=false}).then(function(){sb.disabled=false});
+    });
+    $('thClose').addEventListener('click',function(){
+      if(Date.now()-armClose>4000){armClose=Date.now();this.textContent='Точно закрыть?';return}
+      L.api('POST','/api/support/tickets/'+TH+'/close').then(function(){thread(TH);liveList()},function(x){L.toast(x.message)});
+    });
+    if(LIVE)L.onPage('support',liveList);else renderT();
   })();
 
   // ---------- top-up sheet → payment page (demo: fake addresses, no real payments) ----------
@@ -3346,15 +3652,18 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     var $=function(id){return document.getElementById(id)};
     function toast(t){var el=$('toast');if(!el)return;el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2800)}
     // sheet
-    var amtIn=$('tpAmt');
+    var amtIn=$('tpAmt'),MIN=LIVE?+SHOP.topup.min:1,MAX=LIVE?+SHOP.topup.max:30000;
+    if(LIVE)$('tpHint').textContent='От '+MIN+' до '+MAX.toLocaleString('ru-RU')+' USDT за один платёж';
     function setChip(){var v=amtIn.value.replace(',','.');document.querySelectorAll('.tp-chips button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.a===+v&&v!==''))})}
     document.querySelector('.tp-chips').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;amtIn.value=b.dataset.a;setChip();err('')});
     amtIn.addEventListener('input',function(){this.value=this.value.replace(/[^\d.,]/g,'').replace(/([.,]\d{0,2}).*$/,'$1');setChip();if(this.getAttribute('aria-invalid'))chk()});
     function err(m){var e=$('tpAmt-e');if(m){amtIn.setAttribute('aria-invalid','true');e.textContent=m;e.hidden=false}else{amtIn.removeAttribute('aria-invalid');e.hidden=true}return !m}
-    function chk(){var v=parseFloat(amtIn.value.replace(',','.'));return err(!amtIn.value?'Введите сумму пополнения':!(v>=1)?'Минимум 1 USDT':v>30000?'Максимум 30 000 USDT за один платёж':'')}
+    function chk(){var v=parseFloat(amtIn.value.replace(',','.'));return err(!amtIn.value?'Введите сумму пополнения':!(v>=MIN)?'Минимум '+MIN+' USDT':v>MAX?'Максимум '+MAX.toLocaleString('ru-RU')+' USDT за один платёж':'')}
     $('shTopup').onopen=function(){err('');setTimeout(function(){amtIn.focus()},50)};
     $('tpForm').addEventListener('submit',function(e){e.preventDefault();if(!chk()){amtIn.focus();return}
-      PAY.amount=Math.round(parseFloat(amtIn.value.replace(',','.'))*100)/100;window.GemSheet.close();location.hash='pay'});
+      PAY.amount=Math.round(parseFloat(amtIn.value.replace(',','.'))*100)/100;PAY.fresh=true;
+      if(LIVE)try{sessionStorage.removeItem('gem-pay')}catch(x){}
+      window.GemSheet.close();if(location.hash==='#pay')start();else location.hash='pay'});
     // payment page
     var NETS=[
       {id:'trc',n:'TRON',s:'TRC20',c:'#ef4444',g:'T',name:'TRON (TRC20)',lbl:'Адрес',addr:'TDemoGemoraAddrNotReal7xQ1k9Pz3Wm',tail:true,wallet:true,
@@ -3372,18 +3681,21 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     var PAY={amount:100},net=null,t1=null,t2=null,end1=0,end2=0,sendAmt=0;
     $('payNets').innerHTML=NETS.map(function(x){return '<button type="button" class="pay-nb" data-net="'+x.id+'"'+(x.off?' disabled':'')+'><i style="background:'+x.c+'">'+x.g+'</i><span><b>'+x.n+'</b>'+(x.s?'<small>'+x.s+'</small>':'')+'</span>'+(x.off?'<small>временно недоступна</small>':'<svg class="ico"><use href="#i-chev"/></svg>')+'</button>'}).join('');
     function fmt(ms){ms=Math.max(0,ms);var s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
-    function stop(){clearInterval(t1);clearInterval(t2)}
+    function stop(){clearInterval(t1);clearInterval(t2);clearInterval(poll)}
     function show(n){$('payS1').hidden=n!==1;$('payS2').hidden=n!==2;$('payS3').hidden=n!==3;$('payBar').hidden=n!==2}
     function done(ok,text){stop();show(3);$('payS3').classList.toggle('fail',!ok);$('payDoneT').textContent=ok?'Баланс пополнен':'Время на оплату вышло';$('payDoneP').textContent=text;
       document.querySelector('#payS3 .pay-ok use').setAttribute('href',ok?'#i-check':'#i-close');window.scrollTo(0,0)}
     function start(){
+      if(LIVE)return liveStart();
       stop();net=null;show(1);window.scrollTo(0,0);
       $('payTotal').innerHTML=PAY.amount.toFixed(2)+' <small>USDT</small>';
       end1=Date.now()+10*60000;$('payT1').textContent='10:00';
       t1=setInterval(function(){var l=end1-Date.now();$('payT1').textContent=fmt(l);if(l<=0)done(false,'Сеть не выбрана за 10 минут. Создайте новый платёж в кабинете.')},1000);
     }
     $('payNets').addEventListener('click',function(e){
-      var b=e.target.closest('.pay-nb');if(!b||b.disabled)return;net=NETS.filter(function(x){return x.id===b.dataset.net})[0];
+      var b=e.target.closest('.pay-nb');if(!b||b.disabled)return;
+      if(LIVE)return liveChoose(b.dataset.net);
+      net=NETS.filter(function(x){return x.id===b.dataset.net})[0];
       // unique "tail": 1..99 hundredths of a cent, so each open payment has its own exact amount
       var tail=1+Math.floor(Math.random()*99);sendAmt=(Math.round(PAY.amount*100)*100+tail)/10000;
       $('payAmt').textContent=sendAmt.toFixed(4);
@@ -3412,9 +3724,65 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     document.querySelectorAll('.pay-app').forEach(function(b){b.addEventListener('click',function(){
       var app=b.dataset.app;
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(net.addr).catch(function(){});
+      if(LIVE){
+        if(app==='Trust Wallet'&&net.method==='trc20'){window.open('https://link.trustwallet.com/send?asset=c195_tTR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t&address='+encodeURIComponent(net.addr)+'&amount='+sendAmt.toFixed(4),'_blank','noopener');return}
+        toast('Адрес скопирован. Откройте '+app+', вставьте адрес и введите '+sendAmt.toFixed(4)+' USDT');return;
+      }
       toast(app==='Trust Wallet'?'Демо: здесь откроется Trust Wallet с адресом и суммой '+sendAmt.toFixed(4)+' USDT':'Демо: адрес скопирован. Откройте '+app+', вставьте адрес и введите '+sendAmt.toFixed(4)+' USDT');
     })});
-    $('paySim').addEventListener('click',function(){done(true,'Получено '+sendAmt.toFixed(4)+' USDT в сети '+net.name+'. На баланс зачислено $'+sendAmt.toFixed(4)+'. Это демо: настоящий баланс не изменился.')});
+    $('paySim').addEventListener('click',function(){if(LIVE)return refresh(true);done(true,'Получено '+sendAmt.toFixed(4)+' USDT в сети '+net.name+'. На баланс зачислено $'+sendAmt.toFixed(4)+'. Это демо: настоящий баланс не изменился.')});
+    // ---- live: real invoice from the server, the page watches it until the money arrives ----
+    var LN={trc20:{n:'TRON',s:'USDT · TRC20',c:'#ef4444',g:'T',name:'TRON (TRC20)',lbl:'Адрес',wallet:true,warn:NETS[0].warn},
+      bybit_uid:{n:'Bybit',s:'Перевод по UID, без комиссии',c:'#1f2937',g:'BY',name:'Bybit — перевод по UID',lbl:'UID получателя в Bybit',wallet:false,warn:NETS[3].warn}};
+    var PID=null,poll=null,pseq=0;
+    function navs(on){[].forEach.call($('payNets').querySelectorAll('button'),function(x){x.disabled=!on})}
+    function liveStart(){
+      stop();if(!L.user)return;var my=++pseq,saved=null;try{saved=sessionStorage.getItem('gem-pay')}catch(x){}
+      $('paySim').textContent='Я оплатил — проверить';
+      if(saved&&!PAY.fresh){show(1);$('payNets').innerHTML='<p class="pay-muted">Загружаем платёж…</p>';
+        L.api('GET','/api/payments/'+encodeURIComponent(saved)).then(function(p){if(my===pseq)resume(p)},function(){try{sessionStorage.removeItem('gem-pay')}catch(x){}location.replace('#balance')});return}
+      if(!PAY.fresh){location.replace('#balance');return}
+      PAY.fresh=false;net=null;PID=null;show(1);window.scrollTo(0,0);
+      $('payTotal').innerHTML=PAY.amount.toFixed(2)+' <small>USDT</small>';
+      $('payNets').innerHTML='<p class="pay-muted">Загружаем способы оплаты…</p>';
+      L.api('GET','/api/payments/methods').then(function(d){
+        if(my!==pseq)return;var items=d.items.filter(function(x){return LN[x.method]});
+        $('payNets').innerHTML=items.length?items.map(function(x){var n=LN[x.method];return '<button type="button" class="pay-nb" data-net="'+x.method+'"><i style="background:'+n.c+'">'+n.g+'</i><span><b>'+n.n+'</b><small>'+n.s+'</small></span><svg class="ico"><use href="#i-chev"/></svg></button>'}).join('')
+          :'<p class="pay-muted">Оплата временно недоступна. Напишите в поддержку.</p>';
+      }).catch(function(e){$('payNets').innerHTML='<p class="pay-muted">'+L.esc(e.message)+'</p>'});
+      end1=Date.now()+10*60000;$('payT1').textContent='10:00';
+      t1=setInterval(function(){var l=end1-Date.now();$('payT1').textContent=fmt(l);if(l<=0)done(false,'Сеть не выбрана за 10 минут. Создайте новый платёж в кабинете.')},1000);
+    }
+    function liveChoose(method){
+      navs(false);
+      L.api('POST','/api/payments',{method:method,amount:PAY.amount.toFixed(2)}).then(function(p){try{sessionStorage.setItem('gem-pay',p.id)}catch(x){}resume(p)})
+        .catch(function(e){toast(e.message);navs(true)});
+    }
+    function resume(p){
+      PID=p.id;if(p.status==='completed')return finish(p);if(p.status!=='pending')return expired();
+      var n=LN[p.method]||LN.trc20;net={addr:p.pay_to,name:n.name,method:p.method};sendAmt=+p.pay_amount;
+      $('payTotal').innerHTML=L.esc(p.amount)+' <small>USDT</small>';$('payAmt').textContent=p.pay_amount;
+      $('payTailNote').textContent='Последние цифры ('+p.pay_amount.slice(-2)+') — номер вашего платежа. По точной сумме мы узнаём, что перевод ваш, и зачисляем баланс сами, без чека.';
+      $('payAmtNote').textContent=n.wallet?'С биржи — добавьте её комиссию сверху':'Перевод внутри биржи — без комиссии';
+      $('payNetIco').style.background=n.c;$('payNetIco').textContent=n.g;$('payNetName').textContent=n.name;
+      $('payWarn').innerHTML=n.warn;$('payAddrL').textContent=n.lbl;$('payAddr').textContent=p.pay_to;$('payWallets').hidden=p.method!=='trc20';
+      qr(p.pay_to);clearInterval(t1);show(2);window.scrollTo(0,0);
+      end2=L.date(p.expires_at).getTime();var tot=Math.max(1,end2-L.date(p.created_at).getTime());$('payBar').classList.remove('late');
+      clearInterval(t2);
+      function tick(){var l=end2-Date.now();$('payT2').textContent=fmt(l);$('payProg').style.width=(Math.max(0,l)/tot*100)+'%';if(l<5*60000)$('payBar').classList.add('late');if(l<=0){clearInterval(t2);refresh(false)}}
+      tick();t2=setInterval(tick,1000);
+      clearInterval(poll);poll=setInterval(function(){refresh(false)},10000);
+    }
+    function refresh(manual){
+      if(!PID)return;var b=$('paySim');if(manual)b.disabled=true;
+      L.api(manual?'POST':'GET','/api/payments/'+encodeURIComponent(PID)+(manual?'/check':'')).then(function(p){
+        if(p.status==='completed')finish(p);else if(p.status!=='pending')expired();
+        else if(manual)toast('Перевод пока не найден. Обычно он появляется через 1–3 минуты после отправки.');
+      }).catch(function(e){if(manual)toast(e.message)}).then(function(){b.disabled=false});
+    }
+    function forget(){PID=null;try{sessionStorage.removeItem('gem-pay')}catch(x){}}
+    function finish(p){forget();done(true,'Получено '+p.pay_amount+' USDT. На баланс зачислено $'+(+(p.credited||p.amount)).toFixed(4)+'.');L.summary()}
+    function expired(){forget();done(false,'Если вы уже отправили перевод — напишите в поддержку, укажите сумму и TxID: если перевод можно зачислить, его зачислят.')}
     function route(){if(location.hash==='#pay')start();else stop()}
     window.addEventListener('hashchange',route);route();
   })();
@@ -3444,6 +3812,7 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
     var cur={name:'PUBG Mobile (Auto)',k:'pubg',sel:0},FAV={};
     function fav(){try{FAV=JSON.parse(localStorage.getItem('gem-top-fav')||'{}')}catch(x){FAV={}}}
     function render(){
+      if(LIVE)return liveRender();
       var d=P[cur.k];fav();
       $('prName').textContent=cur.name;$('prCov').innerHTML=window.GemArt?window.GemArt(cur.name,200,200).replace(/(id="|url\(#)c([gd])/g,'$1pr$2'):'';
       var on=!!FAV[cur.name];$('prFav').setAttribute('aria-pressed',String(on));$('prFav').querySelector('span').textContent=on?'В избранном':'В избранное';
@@ -3452,25 +3821,137 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
       $('prNote').textContent=d.note;$('prIdL').textContent=d.id+' *';$('prId').placeholder=d.id;$('prZoneRow').hidden=!d.zone;
       sum();
     }
-    function sum(){var d=P[cur.k],it=d.items[cur.sel];$('prsGame').textContent=cur.name;$('prsProd').textContent=it[0];$('prsPrice').textContent='$'+it[1].toFixed(4);$('prsPay').textContent='$'+it[1].toFixed(4)}
+    function sum(){if(LIVE)return liveSum();var d=P[cur.k],it=d.items[cur.sel];$('prsGame').textContent=cur.name;$('prsProd').textContent=it[0];$('prsPrice').textContent='$'+it[1].toFixed(4);$('prsPay').textContent='$'+it[1].toFixed(4)}
     $('prList').addEventListener('click',function(e){var b=e.target.closest('.pr-p');if(!b)return;cur.sel=+b.dataset.i;
       [].forEach.call(this.children,function(x){x.setAttribute('aria-checked',String(x===b))});sum();$('prMsg').hidden=true});
-    $('prPin').addEventListener('click',function(){var on=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',String(on));$('prList').classList.toggle('full',on);$('prMore').hidden=on||P[cur.k].items.length<6});
+    $('prPin').addEventListener('click',function(){var on=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',String(on));$('prList').classList.toggle('full',on);$('prMore').hidden=on||(LIVE?(LC?LC.offers.length:0):P[cur.k].items.length)<6});
     $('prFav').addEventListener('click',function(){fav();if(FAV[cur.name])delete FAV[cur.name];else FAV[cur.name]=1;try{localStorage.setItem('gem-top-fav',JSON.stringify(FAV))}catch(x){}render()});
     function err(m){var e=$('prId-e');[$('prId'),$('prZone')].forEach(function(i){if(m)i.setAttribute('aria-invalid','true');else i.removeAttribute('aria-invalid')});e.textContent=m;e.hidden=!m;return !m}
     function chk(){var d=P[cur.k],v=$('prId').value.trim(),z=$('prZone').value.trim();
       return err(!v?'Введите '+d.id:!d.re.test(v)?d.hint:d.zone&&!/^\d{1,6}$/.test(z)?'Введите Zone ID: от 1 до 6 цифр':'')}
     ['prId','prZone'].forEach(function(id){$(id).addEventListener('input',function(){if(this.getAttribute('aria-invalid'))chk();$('prMsg').hidden=true})});
     $('prGo').addEventListener('click',function(){
+      if(LIVE)return liveGo();
       var m=$('prMsg');if(!chk()){m.hidden=true;$('prId').focus();return}
       var d=P[cur.k],it=d.items[cur.sel],id=$('prId').value.trim()+(d.zone?' ('+$('prZone').value.trim()+')':'');
       m.textContent='Это демо: заказ не создаётся. На сервере здесь спишется $'+it[1].toFixed(4)+' за «'+it[0]+'» на '+d.id+' '+id+'.';m.hidden=false;
     });
-    window.GemProduct=function(name,back){
+    // ---- live: packages, fields and prices from the server; ID check; order from the balance ----
+    var LC=null,LNAME='',lseq=0,step=0,lbusy=false;
+    function liveOpen(name,back,id){
+      var my=++lseq;LC=null;LNAME=name;cur={name:name,k:'gen',sel:0,id:id};
+      $('prBack').setAttribute('href',back||'#topups');$('prMsg').hidden=true;$('prId-e').hidden=true;
+      liveRender();$('prList').innerHTML='<p class="lv-note">Загружаем…</p>';$('prNote').textContent='';
+      if(location.hash!=='#product')location.hash='product';else window.scrollTo(0,0);
+      L.api('GET','/api/catalog/topups/'+encodeURIComponent(id)).then(function(d){if(my!==lseq)return;LC=d;liveRender()})
+        .catch(function(e){if(my===lseq)$('prList').innerHTML='<p class="lv-note lv-err">'+L.esc(e.message)+'</p>'});
+    }
+    function liveRender(){
+      fav();$('prName').textContent=LNAME;$('prCov').innerHTML=window.GemArt?window.GemArt(LNAME,200,200).replace(/(id="|url\(#)c([gd])/g,'$1pr$2'):'';
+      var on=!!FAV[LNAME];$('prFav').setAttribute('aria-pressed',String(on));$('prFav').querySelector('span').textContent=on?'В избранном':'В избранное';
+      $('prId').closest('.pr-r').hidden=true;$('prZoneRow').hidden=true;
+      if(!LC){liveSum();return}
+      $('prList').innerHTML=LC.offers.length?LC.offers.map(function(x,i){return '<button type="button" class="pr-p" role="radio" data-i="'+i+'" aria-checked="'+(i===cur.sel)+'"><b>'+L.esc(x.name)+'</b><span>$'+L.esc(x.price)+'</span></button>'}).join('')
+        :'<p class="lv-note">Сейчас нет доступных пакетов. Загляните позже.</p>';
+      $('prMore').hidden=LC.offers.length<6||$('prList').classList.contains('full');
+      $('prNote').textContent=LC.note||'Пополнение по данным аккаунта. Зачисление автоматическое, обычно за минуту.';
+      var box=$('prFields');if(!box){box=document.createElement('div');box.id='prFields';$('prId-e').parentNode.insertBefore(box,$('prId-e'));
+        box.addEventListener('input',function(){resetGo();$('prId-e').hidden=true;$('prMsg').hidden=true})}
+      box.innerHTML=LC.fields.map(function(f,i){
+        var lbl=L.esc(f.label||f.key),id='prF'+i;
+        if(f.type==='select'&&f.options&&f.options.length)return '<div class="pr-r pr-id"><label for="'+id+'">'+lbl+' *</label><select class="inp" id="'+id+'" data-key="'+L.esc(f.key)+'" data-label="'+lbl+'"><option value="">Выберите</option>'
+          +f.options.map(function(o){var v=o&&typeof o==='object'?(o.value!=null?o.value:o.label):o,t=o&&typeof o==='object'?(o.label||o.name||v):o;return '<option value="'+L.esc(v)+'">'+L.esc(t)+'</option>'}).join('')+'</select></div>';
+        return '<div class="pr-r pr-id"><label for="'+id+'">'+lbl+' *</label><input id="'+id+'" data-key="'+L.esc(f.key)+'" data-label="'+lbl+'" type="text" autocomplete="off" spellcheck="false" placeholder="'+lbl+'" aria-describedby="prId-e"></div>';
+      }).join('');
+      liveSum();
+    }
+    function liveSum(){
+      var it=LC&&LC.offers[cur.sel];resetGo();
+      $('prsGame').textContent=LNAME;$('prsProd').textContent=it?it.name:'—';$('prsPrice').textContent=it?'$'+it.price:'—';$('prsPay').textContent=it?'$'+it.price:'—';
+    }
+    function resetGo(){step=0;$('prGo').textContent='Продолжить';var ok=$('prOk');if(ok)ok.parentNode.removeChild(ok)}
+    function confirmStep(it,who){
+      resetGo();step=1;$('prGo').textContent='Оплатить $'+it.price;
+      var ok=document.createElement('p');ok.className='pr-ok';ok.id='prOk';
+      ok.textContent=(who?who+'. ':'')+'Проверьте данные и нажмите «Оплатить $'+it.price+'» — сумма спишется с баланса.';
+      $('prGo').parentNode.insertBefore(ok,$('prGo'));
+    }
+    function liveGo(){
+      var m=$('prMsg'),e=$('prId-e');if(lbusy||!LC)return;var it=LC.offers[cur.sel];if(!it)return;
+      var vals={},miss=null;[].forEach.call($('prFields').querySelectorAll('[data-key]'),function(el){var v=el.value.trim();if(!v&&!miss)miss=el;vals[el.getAttribute('data-key')]=v});
+      if(miss){e.textContent='Заполните поле «'+miss.getAttribute('data-label')+'»';e.hidden=false;miss.focus();return}
+      e.hidden=true;m.hidden=true;
+      if(step===0){
+        if(!LC.can_check_id)return confirmStep(it,'');
+        lbusy=true;$('prGo').disabled=true;
+        L.api('POST','/api/catalog/topups/'+encodeURIComponent(LC.id)+'/check-id',{fields:vals}).then(function(r){
+          if(r.supported&&!r.valid){e.textContent=r.message||'Аккаунт с таким ID не найден. Проверьте данные.';e.hidden=false;return}
+          confirmStep(it,r.player_name?'Аккаунт: '+r.player_name+(r.region?' ('+r.region+')':''):'');
+        },function(){confirmStep(it,'')}).then(function(){lbusy=false;$('prGo').disabled=false});
+        return;
+      }
+      lbusy=true;$('prGo').disabled=true;
+      L.api('POST','/api/orders/topup',{category_id:LC.id,offer_id:it.id,fields:vals,expected_price:it.price}).then(function(o){
+        resetGo();m.innerHTML='Заказ <b>'+L.esc(o.id)+'</b> '+(o.status==='completed'?'выполнен.':o.status==='refunded'?'не выполнен, деньги вернулись на баланс.'+(o.message?' '+L.esc(o.message):''):'принят и выполняется.')+' <a href="#orders">Мои заказы</a>';m.hidden=false;L.summary();
+      }).catch(function(x){
+        m.textContent=x.message;m.hidden=false;resetGo();
+        if(x.status===409&&cur.id){var keep=it.id;L.api('GET','/api/catalog/topups/'+encodeURIComponent(cur.id)).then(function(d){LC=d;cur.sel=Math.max(0,d.offers.map(function(o){return o.id}).indexOf(keep));liveRender();m.hidden=false},function(){})}
+      }).then(function(){lbusy=false;$('prGo').disabled=false});
+    }
+    window.GemProduct=function(name,back,id){
+      if(LIVE)return liveOpen(name,back,id);
       var k=kind(name);cur={name:name,k:k,sel:0};$('prId').value='';$('prZone').value='';err('');$('prMsg').hidden=true;
       $('prBack').setAttribute('href',back||'#topups');render();if(location.hash!=='#product')location.hash='product';else window.scrollTo(0,0);
     };
-    render();
+    if(LIVE)L.onPage('product',function(){if(!LNAME)location.replace('#topups')});else render();
+  })();
+
+  // ---------- live: profile (API keys, login history) ----------
+  if(LIVE)(function(){
+    var $=function(id){return document.getElementById(id)},arm={};
+    function keyRow(k){
+      return '<div class="lv-key"><div><b>'+L.esc(k.name)+'</b><span class="chip'+(k.mode==='test'?' test':'')+'">'+(k.mode==='test'?'тест':'боевой')+'</span><br><code>'+L.esc(k.prefix)+'…</code></div>'
+        +'<button class="lv-btn danger" type="button" data-del="'+k.id+'">Удалить</button>'
+        +'<small>'+(k.last_used_at?'Последнее использование: '+L.time(k.last_used_at)+(k.last_ip?' · '+L.esc(k.last_ip):''):'Ещё не использовался')+(k.ip_allowlist?' · IP: '+L.esc(k.ip_allowlist):'')+'</small></div>';
+    }
+    function load(){
+      L.api('GET','/api/account/api').then(function(d){
+        if(d.docs_url)$('lvDocs').setAttribute('href',d.docs_url);
+        if(!d.allowed){$('lvApiNote').textContent='API для вашего аккаунта пока не включён. Напишите в поддержку — включим доступ.';$('lvApiBody').hidden=true;return}
+        $('lvApiNote').textContent='Ключ передаётся в заголовке X-API-Key. Адрес API: '+d.base_url;$('lvApiBody').hidden=false;
+        $('lvKeys').innerHTML=d.keys.length?d.keys.map(keyRow).join(''):'<p class="lv-note">Ключей пока нет. Создайте первый.</p>';
+      }).catch(function(e){$('lvApiNote').textContent=e.message});
+    }
+    L.onPage('profile',load);
+    $('lvKeyForm').addEventListener('submit',function(e){
+      e.preventDefault();var n=$('lvKeyName').value.trim(),er=$('lvKeyErr');
+      if(!n){er.textContent='Введите название ключа';er.hidden=false;$('lvKeyName').focus();return}er.hidden=true;
+      var b=this.querySelector('button');b.disabled=true;
+      L.api('POST','/api/account/api/keys',{name:n,test:$('lvKeyTest').checked,ip_allowlist:$('lvKeyIps').value.trim()||null}).then(function(k){
+        $('lvKeyFull').textContent=k.key;$('lvKeyOnce').hidden=false;$('lvKeyName').value='';$('lvKeyIps').value='';$('lvKeyTest').checked=false;load();
+      }).catch(function(x){er.textContent=x.message;er.hidden=false}).then(function(){b.disabled=false});
+    });
+    $('lvKeyCopy').addEventListener('click',function(){L.copy($('lvKeyFull').textContent)});
+    function hideKey(){$('lvKeyFull').textContent='';$('lvKeyOnce').hidden=true}
+    $('lvKeyHide').addEventListener('click',hideKey);
+    window.addEventListener('hashchange',hideKey);
+    $('lvKeys').addEventListener('click',function(e){
+      var b=e.target.closest('[data-del]');if(!b)return;var id=b.getAttribute('data-del');
+      if(!arm[id]||Date.now()-arm[id]>4000){arm[id]=Date.now();b.textContent='Точно удалить?';return}
+      b.disabled=true;L.api('DELETE','/api/account/api/keys/'+id).then(function(){L.toast('Ключ удалён');load()},function(x){L.toast(x.message);b.disabled=false});
+    });
+    function ua(s){
+      s=s||'';var os=/iPhone|iPad/.test(s)?'iPhone':/Android/.test(s)?'Android':/Windows/.test(s)?'Windows':/Mac OS/.test(s)?'macOS':/Linux/.test(s)?'Linux':'Устройство';
+      var br=/Edg\//.test(s)?'Edge':/OPR\//.test(s)?'Opera':/YaBrowser/.test(s)?'Яндекс Браузер':/Firefox\//.test(s)?'Firefox':/Chrome\//.test(s)?'Chrome':/Safari\//.test(s)?'Safari':'';
+      return br?os+' · '+br:os;
+    }
+    $('pHistBtn').addEventListener('click',function(){
+      $('histList').innerHTML='';$('histNote').textContent='Загружаем…';
+      L.api('GET','/api/account/logins').then(function(d){
+        $('histList').innerHTML=d.items.map(function(e){return '<li><b>'+L.time(e.created_at)+'</b><span>'+L.esc(ua(e.user_agent))+(e.ip?' · '+L.esc(e.ip):'')+'</span>'+(e.kind!=='login'?'<em>'+(e.kind==='register'?'Регистрация':'Смена пароля')+'</em>':'')+'</li>'}).join('');
+        $('histNote').textContent=d.items.length?'Последние 20 событий. Не узнаёте вход — смените пароль в настройках.':'Пока пусто.';
+      }).catch(function(e){$('histNote').textContent=e.message});
+    });
   })();
 
   document.getElementById('year').textContent=new Date().getFullYear();
