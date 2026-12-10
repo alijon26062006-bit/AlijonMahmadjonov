@@ -25,6 +25,29 @@ class Settings(BaseSettings):
     default_daily_user_usd: Decimal = Decimal("1000")
     order_sync_enabled: bool = True
     order_sync_interval_seconds: int = 20
+    # ---- customer top-ups (crypto) ----
+    payment_ttl_minutes: int = 30
+    topup_min_usd: Decimal = Decimal("1")
+    topup_max_usd: Decimal = Decimal("30000")
+    max_open_payments_per_user: int = 3
+    payment_check_enabled: bool = True
+    payment_check_interval_seconds: int = 20
+    # USDT TRC20 to your own wallet (address only — no private keys here, ever)
+    trc20_address: str = ""
+    trongrid_url: str = "https://api.trongrid.io"
+    trongrid_api_key: str = ""
+    usdt_trc20_contract: str = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+    # Bybit internal transfer by UID (read-only API key of a dedicated sub-account)
+    bybit_uid: str = ""
+    bybit_api_url: str = "https://api.bybit.com"
+    bybit_api_key: str = ""
+    bybit_api_secret: str = ""
+
+    # ---- admin notifications in Telegram (optional) ----
+    tg_bot_token: str = ""
+    tg_admin_chat_id: str = ""
+    supplier_low_balance_usd: Decimal = Decimal("50")
+
     admin_emails: str = ""
     cors_origins: str = "http://localhost:5173"
     cookie_secure: bool = False

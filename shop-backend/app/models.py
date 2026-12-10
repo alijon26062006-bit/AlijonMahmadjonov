@@ -90,8 +90,32 @@ class Payment(Base):
     # 1 while pending, NULL otherwise: makes "one open invoice per exact amount" a DB rule
     status_open: Mapped[int | None] = mapped_column(Integer, nullable=True, default=1)
     tx_id: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True)
+    pay_to: Mapped[str] = mapped_column(String(128), default="")  # address / UID shown to the payer
+    credited: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
+    source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # auto | admin
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class IncomingTransfer(Base):
+    """Every incoming transfer we saw on a watched wallet / account, matched or not.
+
+    Unmatched ones (wrong amount, late, no invoice) wait for the admin — money is never lost silently."""
+
+    __tablename__ = "incoming_transfers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    method: Mapped[str] = mapped_column(String(16), index=True)
+    tx_id: Mapped[str] = mapped_column(String(128), unique=True)
+    amount: Mapped[Decimal] = mapped_column(MONEY)
+    from_address: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    happened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16), default="unmatched", index=True)  # matched|unmatched|ignored
+    payment_id: Mapped[int | None] = mapped_column(ForeignKey("payments.id"), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    raw: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from decimal import Decimal
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,8 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from . import db as dbmod
+from .notify import esc, notify
 from .orders_service import sync_pending
-from .routers import admin, auth, catalog, orders
+from .payments_service import check_all
+from .routers import admin, auth, catalog, orders, payments
+from .supplier import SupplierError, get_supplier
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -16,32 +20,52 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("worker")
 
 
-def _sync_once() -> None:
+def _with_db(fn) -> None:
     gen = dbmod.get_db()
     db = next(gen)
     try:
-        sync_pending(db)
+        fn(db)
     finally:
         gen.close()
 
 
-async def _order_worker(interval: int) -> None:
-    """Checks unfinished orders at the supplier every `interval` seconds."""
+def _check_supplier_balance() -> None:
+    s = get_settings()
+    if not s.supplier_api_key:
+        return
+    try:
+        bal = Decimal(str(get_supplier().balance().get("balance")))
+    except (SupplierError, ArithmeticError, ValueError, TypeError):
+        return
+    if bal < s.supplier_low_balance_usd:
+        notify(f"💸 Баланс у поставщика низкий: <b>${esc(bal)}</b>. Пополните, чтобы заказы не возвращались.",
+               dedupe_key="supplier_low", every_seconds=6 * 3600)
+
+
+async def _loop(name: str, interval: int, job) -> None:
+    """Runs `job` (blocking) in a thread every `interval` seconds; one failure never stops the loop."""
     while True:
         try:
-            await asyncio.to_thread(_sync_once)
+            await asyncio.to_thread(job)
         except Exception:
-            log.exception("order sync failed")
+            log.exception("%s failed", name)
         await asyncio.sleep(interval)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     s = get_settings()
-    task = asyncio.create_task(_order_worker(s.order_sync_interval_seconds)) if s.order_sync_enabled else None
+    tasks = []
+    if s.order_sync_enabled:
+        tasks.append(asyncio.create_task(_loop("order sync", s.order_sync_interval_seconds,
+                                               lambda: _with_db(sync_pending))))
+        tasks.append(asyncio.create_task(_loop("supplier balance", 900, _check_supplier_balance)))
+    if s.payment_check_enabled:
+        tasks.append(asyncio.create_task(_loop("payment check", s.payment_check_interval_seconds,
+                                               lambda: _with_db(check_all))))
     yield
-    if task:
-        task.cancel()
+    for t in tasks:
+        t.cancel()
 
 
 def create_app() -> FastAPI:
@@ -53,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(catalog.router)
     app.include_router(orders.router)
+    app.include_router(payments.router)
     app.include_router(admin.router)
 
     @app.get("/api/health")

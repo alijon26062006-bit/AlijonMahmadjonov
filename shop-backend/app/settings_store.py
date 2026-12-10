@@ -1,5 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import get_settings
@@ -17,12 +18,18 @@ def _get(db: Session, key: str) -> str | None:
 
 
 def _set(db: Session, key: str, value: str) -> None:
-    row = db.get(Setting, key)
-    if row is None:
-        db.add(Setting(key=key, value=value))
-    else:
-        row.value = value
-    db.commit()
+    for _ in range(2):  # two writers may create the same key at once: the loser updates instead
+        row = db.get(Setting, key, populate_existing=True)
+        if row is None:
+            db.add(Setting(key=key, value=value))
+        else:
+            row.value = value
+        try:
+            db.commit()
+            return
+        except IntegrityError:
+            db.rollback()
+    raise RuntimeError(f"could not save setting {key}")
 
 
 def _dec(db: Session, key: str, default: Decimal) -> Decimal:

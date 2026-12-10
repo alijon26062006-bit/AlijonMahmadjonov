@@ -218,8 +218,11 @@ def test_admin_stats_profit(client, mock):
     mock.post("/topups/order").respond(json={"ok": True, "order": {"id": "o1", "status": "completed"}})
     client.post("/api/orders/topup", json={"category_id": "pubg", "offer_id": "60uc", "fields": FIELDS})
     as_admin(client)
-    assert client.get("/api/admin/stats").json() == {"completed_orders": 1, "revenue": "1.0000", "cost": "0.9077",
-                                                     "profit": "0.0923", "orders_need_review": 0}
+    st = client.get("/api/admin/stats").json()
+    assert {k: st[k] for k in ("completed_orders", "revenue", "cost", "profit", "orders_need_review")} == \
+        {"completed_orders": 1, "revenue": "1.0000", "cost": "0.9077", "profit": "0.0923", "orders_need_review": 0}
+    assert st["by_type"] == [{"type": "topup", "orders": 1, "revenue": "1.0000", "profit": "0.0923"}]
+    assert st["customer_balances"] == "4.0000"
 
 
 @pytest.mark.skipif(not os.environ.get("TEST_DATABASE_URL", "").startswith("postgresql"),
@@ -242,3 +245,9 @@ def test_no_double_spend_under_concurrency(client, mock):
     [t.join() for t in threads]
     assert sorted(results) == [201, 402, 402, 402, 402, 402]
     assert balance(client) == "0.5000"
+
+
+def test_admin_zero_balance_change_rejected(client, mock):
+    uid = setup_user(client)
+    as_admin(client)
+    assert client.post(f"/api/admin/users/{uid}/balance", json={"amount": "0", "note": "zero"}).status_code == 422

@@ -1,13 +1,17 @@
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import admin_user
-from ..models import Order, User
+from ..models import IncomingTransfer, LedgerEntry, Order, Payment, User
+from ..payments_service import (PaymentError, assign_transfer, aware, get_watchers, ignore_transfer,
+                                watch_status)
+from ..routers.payments import payment_out
 from ..orders_service import FINAL, _lock_order, _refund_locked, admin_adjust_balance, sync_order
 from ..settings_store import (get_limits, get_markup, sales_enabled, set_limits, set_markup,
                               set_sales_enabled)
@@ -149,8 +153,15 @@ def admin_complete(public_id: str, data: NoteIn, db: Session = Depends(get_db)):
 # ---------- users & money ----------
 
 class BalanceIn(BaseModel):
-    amount: Decimal = Field(ne=0, ge=-100000, le=100000)
+    amount: Decimal = Field(ge=-100000, le=100000, decimal_places=4)
     note: str = Field(min_length=3, max_length=200)
+
+    @field_validator("amount")
+    @classmethod
+    def _not_zero(cls, v: Decimal) -> Decimal:
+        if v == 0:
+            raise ValueError("Сумма не может быть 0")
+        return v
 
 
 @router.post("/users/{user_id}/balance")
@@ -167,12 +178,155 @@ def adjust_balance(user_id: int, data: BalanceIn, db: Session = Depends(get_db))
     return {"balance": f"{e.balance_after:.4f}"}
 
 
+def user_out(u: User) -> dict:
+    return {"id": u.id, "email": u.email, "username": u.username, "role": u.role,
+            "balance": f"{u.balance:.4f}", "is_blocked": u.is_blocked, "created_at": aware(u.created_at).isoformat()}
+
+
+@router.get("/users")
+def users(page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100), q: str | None = Query(None, max_length=64),
+          db: Session = Depends(get_db)):
+    cond = []
+    if q:
+        like = f"%{q.strip()}%"
+        cond.append(or_(User.email.ilike(like), User.username.ilike(like)))
+        if q.strip().isdigit():
+            cond[-1] = or_(cond[-1], User.id == int(q.strip()))
+    total = db.scalar(select(func.count()).select_from(User).where(*cond))
+    rows = db.scalars(select(User).where(*cond).order_by(User.id.desc()).offset((page - 1) * limit).limit(limit)).all()
+    ids = [u.id for u in rows]
+    counts = dict(db.execute(select(Order.user_id, func.count()).where(Order.user_id.in_(ids))
+                             .group_by(Order.user_id)).all()) if ids else {}
+    return {"items": [{**user_out(u), "orders": counts.get(u.id, 0)} for u in rows],
+            "total": total, "page": page, "limit": limit}
+
+
+@router.get("/users/{user_id}")
+def user_detail(user_id: int, db: Session = Depends(get_db)):
+    u = db.get(User, user_id)
+    if u is None:
+        raise HTTPException(404, "Пользователь не найден")
+    ledger = db.scalars(select(LedgerEntry).where(LedgerEntry.user_id == user_id)
+                        .order_by(LedgerEntry.id.desc()).limit(50)).all()
+    orders = db.scalars(select(Order).where(Order.user_id == user_id).order_by(Order.id.desc()).limit(50)).all()
+    pays = db.scalars(select(Payment).where(Payment.user_id == user_id).order_by(Payment.id.desc()).limit(50)).all()
+    return {**user_out(u),
+            "ledger": [{"id": e.id, "kind": e.kind, "reason": e.reason, "amount": f"{e.amount:.4f}",
+                        "balance_after": f"{e.balance_after:.4f}", "ref": e.ref, "note": e.note,
+                        "created_at": aware(e.created_at).isoformat()} for e in ledger],
+            "orders": [admin_order_out(o) for o in orders],
+            "payments": [payment_out(p) for p in pays]}
+
+
+class BlockIn(BaseModel):
+    blocked: bool
+
+
+@router.post("/users/{user_id}/block")
+def block_user(user_id: int, data: BlockIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+    u = db.get(User, user_id)
+    if u is None:
+        raise HTTPException(404, "Пользователь не найден")
+    if u.id == me.id:
+        raise HTTPException(400, "Нельзя заблокировать самого себя")
+    u.is_blocked = data.blocked
+    db.commit()
+    return user_out(u)
+
+
+# ---------- payments ----------
+
+@router.get("/payments")
+def admin_payments(page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100), status: str | None = None,
+                   method: str | None = None, db: Session = Depends(get_db)):
+    cond = []
+    if status:
+        cond.append(Payment.status == status)
+    if method:
+        cond.append(Payment.method == method)
+    total = db.scalar(select(func.count()).select_from(Payment).where(*cond))
+    rows = db.scalars(select(Payment).where(*cond).order_by(Payment.id.desc())
+                      .offset((page - 1) * limit).limit(limit)).all()
+    return {"items": [{**payment_out(p), "user_id": p.user_id, "tx_id": p.tx_id, "source": p.source,
+                       "note": p.note} for p in rows], "total": total, "page": page, "limit": limit}
+
+
+def transfer_out(t: IncomingTransfer) -> dict:
+    return {"id": t.id, "method": t.method, "tx_id": t.tx_id, "amount": f"{t.amount:.4f}",
+            "from_address": t.from_address, "happened_at": aware(t.happened_at).isoformat(), "status": t.status,
+            "payment_id": t.payment_id, "note": t.note, "created_at": aware(t.created_at).isoformat()}
+
+
+@router.get("/transfers")
+def transfers(page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100), status: str | None = "unmatched",
+              db: Session = Depends(get_db)):
+    """Incoming transfers seen on the wallet / Bybit. Default: the ones that need a decision."""
+    cond = [IncomingTransfer.status == status] if status else []
+    total = db.scalar(select(func.count()).select_from(IncomingTransfer).where(*cond))
+    rows = db.scalars(select(IncomingTransfer).where(*cond).order_by(IncomingTransfer.id.desc())
+                      .offset((page - 1) * limit).limit(limit)).all()
+    return {"items": [transfer_out(t) for t in rows], "total": total, "page": page, "limit": limit}
+
+
+class AssignIn(BaseModel):
+    user_id: int | None = None
+    payment_id: str | None = Field(default=None, max_length=32)
+    note: str = Field(min_length=3, max_length=200)
+
+
+@router.post("/transfers/{transfer_id}/assign")
+def transfer_assign(transfer_id: int, data: AssignIn, db: Session = Depends(get_db)):
+    """Credit an unmatched transfer to a customer (after checking who sent it)."""
+    if db.get(IncomingTransfer, transfer_id) is None:
+        raise HTTPException(404, "Перевод не найден")
+    if not data.user_id and not data.payment_id:
+        raise HTTPException(422, "Укажите клиента или номер счёта")
+    try:
+        return transfer_out(assign_transfer(db, transfer_id, data.note, data.user_id, data.payment_id))
+    except PaymentError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@router.post("/transfers/{transfer_id}/ignore")
+def transfer_ignore(transfer_id: int, data: NoteIn, db: Session = Depends(get_db)):
+    if db.get(IncomingTransfer, transfer_id) is None:
+        raise HTTPException(404, "Перевод не найден")
+    try:
+        return transfer_out(ignore_transfer(db, transfer_id, data.note))
+    except PaymentError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@router.get("/payments/status")
+def payments_status():
+    """Which payment methods are configured and whether the last check worked."""
+    return {"methods": [{"method": m, **watch_status.get(m, {"ok": None, "error": None, "at": None})}
+                        for m in get_watchers()]}
+
+
 @router.get("/stats")
-def stats(db: Session = Depends(get_db)):
-    done = select(func.count(), func.coalesce(func.sum(Order.price), 0), func.coalesce(func.sum(Order.cost), 0)) \
-        .where(Order.status == "completed")
-    n, revenue, cost = db.execute(done).one()
+def stats(days: int | None = Query(None, ge=1, le=3650), db: Session = Depends(get_db)):
+    """Revenue / cost / profit of completed orders, top-ups, and what we owe customers.
+
+    days=None — all time; days=1 — last 24 hours, etc."""
+    since = datetime.now(timezone.utc) - timedelta(days=days) if days else None
+    oc = [Order.status == "completed"] + ([Order.created_at >= since] if since else [])
+    n, revenue, cost = db.execute(select(func.count(), func.coalesce(func.sum(Order.price), 0),
+                                         func.coalesce(func.sum(Order.cost), 0)).where(*oc)).one()
+    pc = [Payment.status == "completed"] + ([Payment.completed_at >= since] if since else [])
+    pn, ptotal = db.execute(select(func.count(), func.coalesce(func.sum(Payment.credited), 0)).where(*pc)).one()
     review = db.scalar(select(func.count()).select_from(Order).where(Order.needs_review.is_(True),
                                                                       Order.status.in_(("new", "processing"))))
-    return {"completed_orders": n, "revenue": f"{Decimal(revenue):.4f}", "cost": f"{Decimal(cost):.4f}",
-            "profit": f"{Decimal(revenue) - Decimal(cost):.4f}", "orders_need_review": review}
+    unmatched = db.scalar(select(func.count()).select_from(IncomingTransfer)
+                          .where(IncomingTransfer.status == "unmatched"))
+    owed = db.scalar(select(func.coalesce(func.sum(User.balance), 0)))
+    new_users = db.scalar(select(func.count()).select_from(User).where(*([User.created_at >= since] if since else [])))
+    by_type = [{"type": t, "orders": c, "revenue": f"{Decimal(r):.4f}", "profit": f"{Decimal(r) - Decimal(k):.4f}"}
+               for t, c, r, k in db.execute(select(Order.product_type, func.count(), func.coalesce(func.sum(Order.price), 0),
+                                                   func.coalesce(func.sum(Order.cost), 0)).where(*oc)
+                                            .group_by(Order.product_type)).all()]
+    return {"days": days, "completed_orders": n, "revenue": f"{Decimal(revenue):.4f}", "cost": f"{Decimal(cost):.4f}",
+            "profit": f"{Decimal(revenue) - Decimal(cost):.4f}", "by_type": by_type,
+            "topups_count": pn, "topups_total": f"{Decimal(ptotal):.4f}",
+            "customer_balances": f"{Decimal(owed):.4f}", "new_users": new_users,
+            "orders_need_review": review, "unmatched_transfers": unmatched}

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from .ledger import InsufficientFunds, credit, debit, lock_user
 from .models import LedgerEntry, Order
 from .money import CENT, d, q4, sell_price
+from .notify import esc, notify
 from .settings_store import get_limits, get_markup, sales_enabled
 from .supplier import SupplierError, get_supplier
 
@@ -112,6 +113,11 @@ def _refund_locked(db: Session, order: Order, reason: str) -> None:
     order.needs_check = False
 
 
+def _alert_review(order: Order) -> None:
+    notify(f"🔎 Заказ <b>{esc(order.public_id)}</b> требует проверки\n{esc(order.title)} · ${esc(f'{order.price:.2f}')}\n"
+           f"{esc(order.error or '')}", dedupe_key=f"review_{order.public_id}", every_seconds=86400)
+
+
 def _lock_order(db: Session, order_id: int) -> Order:
     return db.execute(select(Order).where(Order.id == order_id).with_for_update()
                       .execution_options(populate_existing=True)).scalar_one()
@@ -133,7 +139,11 @@ def _after_supplier_call(db: Session, order_id: int, call, retry_safe: bool) -> 
             _refund_locked(db, order, f"Поставщик отклонил заказ: {e}")
             if e.code in ("insufficient_balance", "insufficient_funds") or e.status == 402:
                 order.needs_review = True  # our supplier balance is empty — admin must top it up
+                notify("💸 У поставщика закончился баланс — заказы возвращаются покупателям. Пополните баланс.",
+                       dedupe_key="supplier_empty", every_seconds=1800)
         db.commit()
+        if order.needs_review and order.status not in FINAL:
+            _alert_review(order)
         return order
     order = _lock_order(db, order_id)
     obj = extract_supplier_order(resp)
@@ -249,6 +259,7 @@ def sync_order(db: Session, order_id: int) -> Order:
                 retry_safe=True)
         order.needs_review = True  # cannot be checked automatically
         db.commit()
+        _alert_review(order)
         return order
     sid = order.supplier_order_id
     db.commit()
