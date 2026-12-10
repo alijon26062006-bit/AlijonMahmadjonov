@@ -324,3 +324,29 @@ def test_parallel_same_idempotency_key_one_order(client, mock):
     assert len(db().scalars(select(Order)).all()) == 1
     assert db().scalar(select(LedgerEntry).where(LedgerEntry.reason == "order")) is not None
     assert len(db().scalars(select(LedgerEntry).where(LedgerEntry.reason == "order")).all()) == 1
+
+
+def test_new_product_types_via_api(client, mock):
+    setup_dev(client, balance="20")
+    from tests.test_products import GC
+    mock.get("/giftcards/cards").respond(json=GC)
+    live, test = new_key(client), new_key(client, test=True)
+    assert api(client, live, "GET", "/catalog/giftcards/gp-us").json()["offers"][0]["price"] == "10.45"
+    # sandbox: fake codes, no money, nothing sent to the supplier
+    order_route = mock.post("/giftcards/order")
+    r = api(client, test, "POST", "/orders", headers={"Idempotency-Key": "gc-test-0001"},
+            json={"type": "gift_card", "category_id": "gp-us", "card_id": "10", "quantity": 2})
+    assert r.status_code == 201, r.text
+    oid = r.json()["id"]
+    s = db()
+    o = s.scalar(select(Order).where(Order.public_id == oid))
+    o.created_at = datetime.now(timezone.utc) - timedelta(seconds=10)
+    s.commit()
+    sync_pending(s)
+    s.expire_all()
+    o = s.scalar(select(Order).where(Order.public_id == oid))
+    assert o.status == "completed" and len(o.delivery["codes"]) == 2 and o.delivery["codes"][0].startswith("TEST-")
+    assert order_route.call_count == 0
+    bad = api(client, live, "POST", "/orders", headers={"Idempotency-Key": "steam-0001"},
+              json={"type": "steam_gift", "app_id": 1, "sub_id": 2, "region": "KZ", "invite_url": "https://x.com/p/1"})
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_request"

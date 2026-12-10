@@ -486,8 +486,10 @@ def _finish_test_order(db: Session, order: Order) -> None:
         order.status, order.error = "refunded", "Тестовый заказ: возврат (test_fail)"
     else:
         order.status = "completed"
-        if order.product_type == "topup":
-            order.delivery = None
+        order.delivery = None
+        if order.product_type in ("gift_card", "game_key"):  # sandbox: obviously fake codes
+            n = int(order.request.get("quantity") or 1)
+            order.delivery = {"codes": [f"TEST-{secrets.token_hex(4).upper()}-{i + 1}" for i in range(n)]}
     enqueue_order(db, order)
 
 

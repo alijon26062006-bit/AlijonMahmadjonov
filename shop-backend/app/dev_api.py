@@ -21,9 +21,14 @@ from sqlalchemy.orm import Session
 from .apikeys import ApiClient, ApiError, authenticate
 from .db import get_db
 from .models import LedgerEntry, Order
-from .orders_service import (DuplicateRequest, OrderCtx, OrderError, place_telegram_premium,
-                             place_telegram_stars, place_topup, sync_order)
-from .routers.catalog import check_id_data, telegram_data, topup_detail_data, topup_list_data
+from .orders_service import (DuplicateRequest, OrderCtx, OrderError, place_gamekey, place_giftcard, place_manual,
+                             place_steam_gift, place_steam_topup, place_telegram_premium, place_telegram_stars,
+                             place_topup, sync_order)
+from .routers.catalog import (check_id_data, gamekey_detail_data, gamekey_list_data, gamekey_regions_data,
+                              giftcard_detail_data, giftcard_list_data, manual_detail_data, manual_list_data,
+                              steam_gift_detail_data, steam_gift_list_data, steam_quote_data, steam_rates_data,
+                              telegram_data, topup_detail_data, topup_list_data)
+from .routers.orders import INVITE_RE
 from .settings_store import markup_for
 from .webhooks import order_public
 
@@ -46,6 +51,10 @@ DESCRIPTION = """
 
 **Вебхуки / Webhooks:** POST на ваш https-адрес при `order.completed` и `order.refunded`. Подпись:
 `X-Webhook-Signature: sha256=HMAC_SHA256(secret, "{X-Webhook-Timestamp}.{body}")`.
+
+**Типы заказов / Order types** (`type` в `POST /orders`): `topup`, `telegram_stars`, `telegram_premium`,
+`gift_card`, `game_key`, `steam_topup`, `steam_gift`, `manual`. Коды карт и ключей — в поле `delivery` заказа.
+В тестовом режиме `gift_card` и `game_key` получают ненастоящие коды `TEST-…`.
 
 Цены в USD. Лимит: 60 запросов в минуту на ключ.
 """
@@ -88,7 +97,57 @@ class PremiumOrder(TgOrder):
     months: int
 
 
-OrderIn = Annotated[TopupOrder | StarsOrder | PremiumOrder, Field(discriminator="type")]
+class GiftCardOrder(BaseModel):
+    type: Literal["gift_card"]
+    category_id: str = Field(min_length=1, max_length=128)
+    card_id: str = Field(min_length=1, max_length=128)
+    quantity: int = Field(1, ge=1, le=100)
+    expected_price: Decimal | None = Field(default=None, ge=0, description="Total for all codes")
+
+
+class GameKeyOrder(BaseModel):
+    type: Literal["game_key"]
+    game_id: str = Field(min_length=1, max_length=128)
+    key_id: str = Field(min_length=1, max_length=128)
+    quantity: int = Field(1, ge=1, le=100)
+    expected_price: Decimal | None = Field(default=None, ge=0, description="Total for all keys")
+
+
+class SteamTopupOrder(BaseModel):
+    type: Literal["steam_topup"]
+    login: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$", description="Steam account login")
+    currency: Literal["USD", "RUB", "UAH", "KZT"]
+    amount: Decimal = Field(gt=0, le=10_000_000, description="USD: up to 2 decimals, others: up to 4")
+    expected_price: Decimal | None = Field(default=None, ge=0)
+
+
+class SteamGiftOrder(BaseModel):
+    type: Literal["steam_gift"]
+    app_id: int = Field(gt=0)
+    sub_id: int = Field(gt=0)
+    region: str = Field(min_length=1, max_length=16)
+    invite_url: str = Field(max_length=200, description="Steam friend invite link https://s.team/p/…")
+    expected_price: Decimal | None = Field(default=None, ge=0)
+
+    @field_validator("invite_url")
+    @classmethod
+    def _inv(cls, v: str) -> str:
+        v = v.strip()
+        if not INVITE_RE.match(v):
+            raise ValueError("Steam invite link like https://s.team/p/xxxx-xxxx")
+        return v if v.startswith("http") else "https://" + v
+
+
+class ManualOrder(BaseModel):
+    type: Literal["manual"]
+    service_id: str = Field(min_length=1, max_length=128)
+    product_id: str = Field(min_length=1, max_length=128)
+    fields: dict[str, str] = Field(default_factory=dict)
+    expected_price: Decimal | None = Field(default=None, ge=0)
+
+
+OrderIn = Annotated[TopupOrder | StarsOrder | PremiumOrder | GiftCardOrder | GameKeyOrder | SteamTopupOrder
+                    | SteamGiftOrder | ManualOrder, Field(discriminator="type")]
 
 
 class CheckIdIn(BaseModel):
@@ -143,6 +202,51 @@ def create_dev_app() -> FastAPI:
     def telegram(c: ApiClient = Depends(client), db: Session = Depends(get_db)):
         return telegram_data(markup_for(db, c.user.id))
 
+    @app.get("/catalog/giftcards", tags=["catalog"], summary="Gift card brands")
+    def giftcards(c: ApiClient = Depends(client)):
+        return giftcard_list_data()
+
+    @app.get("/catalog/giftcards/{category_id}", tags=["catalog"], summary="Gift card values, price per code, stock")
+    def giftcard(category_id: str, c: ApiClient = Depends(client), db: Session = Depends(get_db)):
+        return giftcard_detail_data(category_id, markup_for(db, c.user.id))
+
+    @app.get("/catalog/gamekeys", tags=["catalog"], summary="Games with keys")
+    def gamekeys(c: ApiClient = Depends(client)):
+        return gamekey_list_data()
+
+    @app.get("/catalog/gamekeys/{game_id}", tags=["catalog"], summary="Key editions, price per key, stock")
+    def gamekey(game_id: str, c: ApiClient = Depends(client), db: Session = Depends(get_db)):
+        return gamekey_detail_data(game_id, markup_for(db, c.user.id))
+
+    @app.get("/catalog/gamekeys/{game_id}/regions", tags=["catalog"], summary="Countries where the key works")
+    def gamekey_regions(game_id: str, c: ApiClient = Depends(client)):
+        return gamekey_regions_data(game_id)
+
+    @app.get("/catalog/steam/rates", tags=["catalog"], summary="Steam top-up exchange rates (per 1 USD)")
+    def steam_rates(c: ApiClient = Depends(client)):
+        return steam_rates_data()
+
+    @app.get("/catalog/steam/quote", tags=["catalog"], summary="Price of a Steam top-up")
+    def steam_quote(currency: Literal["USD", "RUB", "UAH", "KZT"], amount: Decimal, c: ApiClient = Depends(client),
+                    db: Session = Depends(get_db)):
+        return steam_quote_data(currency, amount, markup_for(db, c.user.id))
+
+    @app.get("/catalog/steam-gifts", tags=["catalog"], summary="Steam games available as gifts")
+    def steam_gifts(c: ApiClient = Depends(client)):
+        return steam_gift_list_data()
+
+    @app.get("/catalog/steam-gifts/{appid}", tags=["catalog"], summary="Editions and prices by region")
+    def steam_gift(appid: int, c: ApiClient = Depends(client), db: Session = Depends(get_db)):
+        return steam_gift_detail_data(appid, markup_for(db, c.user.id))
+
+    @app.get("/catalog/manual", tags=["catalog"], summary="Manual services")
+    def manual(c: ApiClient = Depends(client)):
+        return manual_list_data()
+
+    @app.get("/catalog/manual/{service_id}", tags=["catalog"], summary="Offers and required fields of a service")
+    def manual_one(service_id: str, c: ApiClient = Depends(client), db: Session = Depends(get_db)):
+        return manual_detail_data(service_id, markup_for(db, c.user.id))
+
     def _existing(db: Session, c: ApiClient, ref: str) -> Order | None:
         return db.scalar(select(Order).where(Order.user_id == c.user.id, Order.is_test.is_(c.is_test),
                                              Order.client_ref == ref))
@@ -173,8 +277,19 @@ def create_dev_app() -> FastAPI:
                 o = place_topup(db, c.user.id, data.category_id, data.offer_id, data.fields, data.expected_price, ctx)
             elif isinstance(data, StarsOrder):
                 o = place_telegram_stars(db, c.user.id, data.username, data.quantity, data.expected_price, ctx)
-            else:
+            elif isinstance(data, PremiumOrder):
                 o = place_telegram_premium(db, c.user.id, data.username, data.months, data.expected_price, ctx)
+            elif isinstance(data, GiftCardOrder):
+                o = place_giftcard(db, c.user.id, data.category_id, data.card_id, data.quantity, data.expected_price, ctx)
+            elif isinstance(data, GameKeyOrder):
+                o = place_gamekey(db, c.user.id, data.game_id, data.key_id, data.quantity, data.expected_price, ctx)
+            elif isinstance(data, SteamTopupOrder):
+                o = place_steam_topup(db, c.user.id, data.login, data.currency, data.amount, data.expected_price, ctx)
+            elif isinstance(data, SteamGiftOrder):
+                o = place_steam_gift(db, c.user.id, data.app_id, data.sub_id, data.region, data.invite_url,
+                                     data.expected_price, ctx)
+            else:
+                o = place_manual(db, c.user.id, data.service_id, data.product_id, data.fields, data.expected_price, ctx)
         except DuplicateRequest:
             old = _existing(db, c, ref)
             return _replay(old, body_hash, response)
