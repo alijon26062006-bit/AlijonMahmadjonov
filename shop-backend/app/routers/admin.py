@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import admin_user
-from ..models import IncomingTransfer, LedgerEntry, Order, Payment, User
+from ..models import IncomingTransfer, LedgerEntry, Order, Payment, Ticket, User
 from ..payments_service import (PaymentError, assign_transfer, aware, get_watchers, ignore_transfer,
                                 watch_status)
 from ..routers.payments import payment_out
@@ -372,4 +372,5 @@ def stats(days: int | None = Query(None, ge=1, le=3650), db: Session = Depends(g
             "profit": f"{Decimal(revenue) - Decimal(cost):.4f}", "by_type": by_type,
             "topups_count": pn, "topups_total": f"{Decimal(ptotal):.4f}",
             "customer_balances": f"{Decimal(owed):.4f}", "new_users": new_users,
-            "orders_need_review": review, "unmatched_transfers": unmatched}
+            "orders_need_review": review, "unmatched_transfers": unmatched,
+            "tickets_open": db.scalar(select(func.count()).select_from(Ticket).where(Ticket.status == "open")) or 0}

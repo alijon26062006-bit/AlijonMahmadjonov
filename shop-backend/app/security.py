@@ -22,15 +22,16 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
-def make_token(user_id: int) -> str:
+def make_token(user_id: int, version: int = 0) -> str:
     s = get_settings()
     exp = datetime.now(timezone.utc) + timedelta(days=s.session_days)
-    return jwt.encode({"sub": str(user_id), "exp": exp}, s.secret_key, algorithm=ALGO)
+    return jwt.encode({"sub": str(user_id), "v": version, "exp": exp}, s.secret_key, algorithm=ALGO)
 
 
-def read_token(token: str) -> int | None:
+def read_token(token: str) -> tuple[int, int] | None:
+    """Returns (user id, session version) or None."""
     try:
         data = jwt.decode(token, get_settings().secret_key, algorithms=[ALGO])
-        return int(data["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        return int(data["sub"]), int(data.get("v", 0))
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None

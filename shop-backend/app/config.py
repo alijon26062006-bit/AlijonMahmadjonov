@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     max_api_keys_per_user: int = 10
     public_base_url: str = "http://localhost:8000"  # used in docs / emails
 
+    # ---- website ----
+    brand_name: str = "Gemora"
+    support_telegram: str = ""  # e.g. @your_support (shown on the site)
+    support_email: str = ""
+    max_open_tickets_per_user: int = 5
+
     # folder with the website (index.html, img/); empty = API only
     frontend_dir: str = ""
 

@@ -93,7 +93,9 @@ def my_orders(page: int = Query(1, ge=1), limit: int = Query(10, ge=1, le=100),
         cond.append(Order.status.in_(("refunded", "failed")))
     elif status:
         cond.append(Order.status == status)
-    if type:
+    if type == "telegram":
+        cond.append(Order.product_type.in_(("telegram_stars", "telegram_premium")))
+    elif type:
         cond.append(Order.product_type == type)
     if q:
         like = f"%{q.strip()}%"
@@ -119,9 +121,20 @@ def my_order(public_id: str, user: User = Depends(current_user), db: Session = D
 
 @router.get("/balance")
 def my_balance(page: int = Query(1, ge=1), limit: int = Query(10, ge=1, le=100),
+               kind: str | None = Query(None, pattern="^(credit|debit)$"),
+               reason: str | None = Query(None, pattern="^(topup|order|refund|admin)$"),
+               q: str | None = Query(None, max_length=64),
                user: User = Depends(current_user), db: Session = Depends(get_db)):
-    total = db.scalar(select(func.count()).select_from(LedgerEntry).where(LedgerEntry.user_id == user.id))
-    rows = db.scalars(select(LedgerEntry).where(LedgerEntry.user_id == user.id)
+    cond = [LedgerEntry.user_id == user.id]
+    if kind:
+        cond.append(LedgerEntry.kind == kind)
+    if reason:
+        cond.append(LedgerEntry.reason == reason)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        cond.append(or_(LedgerEntry.ref.ilike(like), LedgerEntry.note.ilike(like)))
+    total = db.scalar(select(func.count()).select_from(LedgerEntry).where(*cond))
+    rows = db.scalars(select(LedgerEntry).where(*cond)
                       .order_by(LedgerEntry.id.desc()).offset((page - 1) * limit).limit(limit)).all()
     db.refresh(user)
     return {"balance": f"{user.balance:.4f}", "total": total, "page": page, "limit": limit,

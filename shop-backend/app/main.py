@@ -16,7 +16,7 @@ from .notify import esc, notify
 from .orders_service import sync_pending
 from .payments_service import check_all
 from .dev_api import create_dev_app
-from .routers import account_api, admin, auth, catalog, orders, payments
+from .routers import account, account_api, admin, auth, catalog, orders, payments, support
 from .webhooks import send_due
 from .supplier import SupplierError, get_supplier
 
@@ -87,6 +87,9 @@ def create_app() -> FastAPI:
     app.include_router(orders.router)
     app.include_router(payments.router)
     app.include_router(account_api.router)
+    app.include_router(account.router)
+    app.include_router(support.router)
+    app.include_router(support.admin_router)
     app.include_router(admin.router)
 
     app.mount("/api/v1", create_dev_app())

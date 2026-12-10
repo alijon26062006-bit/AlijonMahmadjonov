@@ -108,3 +108,17 @@ def telegram_data(markup: Decimal) -> dict:
 @router.get("/telegram")
 def telegram_quotes(user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
     return telegram_data(markup_for(db, user.id if user else None))
+
+
+@router.get("/telegram/stars-quote")
+def stars_quote(quantity: int, user: User | None = Depends(optional_user), db: Session = Depends(get_db)):
+    """Exact price for N stars — the same sum the order will cost (pass it back as expected_price)."""
+    try:
+        stars = cache.get("tg_stars", 120, lambda: get_supplier().telegram_stars())
+    except SupplierError as e:
+        raise supplier_http_error(e)
+    lo, hi = int(stars["min_amount"]), int(stars["max_amount"])
+    if not (lo <= quantity <= hi):
+        raise HTTPException(422, f"Количество звёзд: от {lo} до {hi}")
+    cost = (d(stars["price_per_star"]) * quantity).quantize(Decimal("0.0001"), rounding=ROUND_CEILING)
+    return {"quantity": quantity, "price": f"{sell_price(cost, markup_for(db, user.id if user else None)):.2f}"}
