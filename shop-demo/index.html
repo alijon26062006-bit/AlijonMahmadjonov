@@ -1112,6 +1112,28 @@ body.in-pay > .header,body.in-pay > #footer{display:none}
 .pay-nb > .ico{width:16px;height:16px;color:#475569}
 .pay-nb:disabled{opacity:.45;cursor:default;grid-template-columns:38px 1fr auto}
 .pay-nb:disabled > small{font-size:12.5px;white-space:nowrap;color:#475569}
+.pay-nb > i.bk{background:#fff;color:#5f6c84;overflow:hidden}
+.pay-nb > i.bk img{width:100%;height:100%;object-fit:contain}
+.pay-nb > i.bk .ico{width:20px;height:20px}
+.pay-nb[disabled]{opacity:.55;cursor:not-allowed}
+.pay-sub{margin:22px 0 10px;font-size:15px;font-weight:800}
+.pb-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.pb-head i{width:46px;height:46px;border-radius:14px;border:1px solid var(--s2);background:#fff;display:grid;place-items:center;overflow:hidden;color:#5f6c84;flex:none}
+.pb-head i img{width:100%;height:100%;object-fit:contain}
+.pb-head b{display:block;font-size:17px;font-weight:800}
+.pb-file{position:relative;cursor:pointer;margin-top:14px}
+.pb-state{display:flex;gap:10px;margin-top:14px;padding:12px 14px;border-radius:13px;background:#eef2ff;border:1.5px solid #c7d2fe;font-size:14px;line-height:20px}
+.pb-state.bad{background:#fef2f2;border-color:#fecaca}
+.pb-state .ico{flex:none;margin-top:1px}
+.pb-prev{display:block;max-width:180px;max-height:220px;margin-top:12px;border-radius:12px;border:1px solid var(--s2)}
+.tx-pays{display:grid;gap:8px;margin-bottom:14px}
+.tx-pay{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #dfe3ea;border-radius:14px;background:#fff;color:inherit;text-decoration:none}
+.tx-pay:hover{border-color:#b9adf7}
+.tx-pay span{flex:1;min-width:0}
+.tx-pay b{display:block;font-weight:800}
+.tx-pay small{display:block;color:#5f6c84;font-size:13px;overflow-wrap:anywhere}
+.tx-pay em{font-style:normal;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:#eef2ff;color:#4338ca;white-space:nowrap}
+.tx-pay em.bad{background:#fee2e2;color:#b91c1c}.tx-pay em.warn{background:#fef3c7;color:#b45309}
 .pay-back{display:inline-block;margin-top:20px;font-size:14px;font-weight:600;color:#6d4bff}
 .pay-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px}
 .pay-row > div{min-width:0}
@@ -1333,6 +1355,26 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
   <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1" /> <circle cx="19" cy="21" r="1" /> <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" /></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M12 13v8" /> <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /> <path d="m8 17 4-4 4 4" /></symbol>
   <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /> <path d="M9 18h6" /> <path d="M10 22h4" /></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <path d="M16 3.13a4 4 0 0 1 0 7.75" /></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22" /> <line x1="6" x2="6" y1="18" y2="11" /> <line x1="10" x2="10" y1="18" y2="11" /> <line x1="14" x2="14" y1="18" y2="11" /> <line x1="18" x2="18" y1="18" y2="11" /> <polygon points="12 2 20 7 4 7" /></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /> <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" /> <path d="M12 17.5v-11" /></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <polyline points="7 10 12 15 17 10" /> <line x1="12" x2="12" y1="15" y2="3" /></symbol>
+  <symbol id="i-shieldc" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m4.9 4.9 14.2 14.2" /></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <polyline points="17 8 12 3 7 8" /> <line x1="12" x2="12" y1="3" y2="15" /></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="M10 14 21 3" /> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 9.9-1" /></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol>
+  <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /> <polyline points="10 17 15 12 10 7" /> <line x1="15" x2="3" y1="12" y2="12" /></symbol>
+  <symbol id="i-lifebuoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m4.93 4.93 4.24 4.24" /> <path d="m14.83 9.17 4.24-4.24" /> <path d="m14.83 14.83 4.24 4.24" /> <path d="m9.17 14.83-4.24 4.24" /> <circle cx="12" cy="12" r="4" /></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M15 12h-5" /> <path d="M15 8h-5" /> <path d="M19 17V5a2 2 0 0 0-2-2H4" /> <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4" /> <line x1="10" x2="3" y1="4" y2="4" /> <line x1="21" x2="12" y1="12" y2="12" /> <line x1="8" x2="3" y1="12" y2="12" /> <line x1="21" x2="16" y1="20" y2="20" /> <line x1="12" x2="3" y1="20" y2="20" /> <line x1="14" x2="14" y1="2" y2="6" /> <line x1="8" x2="8" y1="10" y2="14" /> <line x1="16" x2="16" y1="18" y2="22" /></symbol>
+  <symbol id="i-okc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m9 12 2 2 4-4" /></symbol>
+  <symbol id="i-xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m15 9-6 6" /> <path d="m9 9 6 6" /></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><path d="M12 3v18" /> <rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 9h18" /> <path d="M3 15h18" /></symbol>
 </svg>
 
 <a class="skip" href="#main">К содержимому</a>
@@ -1775,6 +1817,10 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
           <input class="inp" id="li-pass" name="password" type="password" autocomplete="current-password" placeholder="Ваш пароль" aria-describedby="li-pass-e">
           <small class="err" id="li-pass-e" hidden></small>
         </label>
+        <label class="field" id="li-code-w" hidden><span>Код из приложения</span>
+          <input class="inp" id="li-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 цифр из Google Authenticator" aria-describedby="li-code-e">
+          <small class="err" id="li-code-e" hidden></small>
+        </label>
         <p class="forgot"><a href="#" data-soon="Восстановление пароля появится на шаге с сервером">Забыли пароль?</a></p>
         <button class="auth-btn" type="submit">Войти</button>
         <p class="form-msg" id="li-msg" role="status" hidden></p>
@@ -1922,6 +1968,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       <h1>Транзакции</h1>
       <p class="a-sub">Движение баланса и операции.</p>
     </section>
+    <div class="tx-pays" id="txPays" hidden></div>
     <section class="a-card o-wrap">
       <div class="o-filter">
         <input class="o-search" id="tSearch" type="search" autocomplete="off" placeholder="Комментарий или id (tx…)" aria-label="Поиск транзакций по комментарию или номеру">
@@ -2485,6 +2532,28 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     <button type="button" class="pay-sim" id="paySim">Демо: показать, как выглядит зачисление</button>
   </section>
 
+  <section id="payBank" hidden>
+    <div class="pb-head"><i id="pbIco"></i><div><span class="pay-cap">Перевод через банк</span><b id="pbBank"></b></div></div>
+    <div class="pay-row"><div><span class="pay-cap">Переведите</span><p class="pay-amt"><b id="pbAmt"></b> <small>USD</small></p></div><button class="pay-copy" type="button" data-bcopy="amt" aria-label="Скопировать сумму"><svg class="ico"><use href="#i-copy"/></svg></button></div>
+    <p class="pay-muted">Только в долларах. Если банк берёт комиссию — добавьте её сверху, чтобы пришла полная сумма.</p>
+    <hr>
+    <div class="pay-row"><div><span class="pay-cap">Номер карты / счёта</span><p class="pay-addr" id="pbNum"></p></div><button class="pay-copy" type="button" data-bcopy="num" aria-label="Скопировать номер"><svg class="ico"><use href="#i-copy"/></svg></button></div>
+    <p class="pay-muted">Получатель: <b id="pbHolder"></b></p>
+    <p class="pay-muted" id="pbDet" hidden></p>
+    <hr>
+    <div class="pay-row"><div><span class="pay-cap">Комментарий к переводу</span><p class="pay-addr" id="pbRef"></p></div><button class="pay-copy" type="button" data-bcopy="ref" aria-label="Скопировать номер счёта"><svg class="ico"><use href="#i-copy"/></svg></button></div>
+    <p class="pay-muted">Если банк позволяет — укажите этот номер в комментарии. Так мы быстрее найдём ваш перевод.</p>
+    <hr>
+    <span class="pay-cap">Чек об оплате</span>
+    <p class="pay-muted">После перевода сделайте скриншот чека в приложении банка и загрузите его сюда. Подойдёт PNG или JPG.</p>
+    <div class="pb-state" id="pbState" role="status" hidden></div>
+    <img class="pb-prev" id="pbPrev" alt="Ваш чек" hidden>
+    <label class="st-go pb-file" id="pbFileL"><span id="pbFileT">Загрузить чек</span><input type="file" id="pbFile" accept="image/png,image/jpeg,image/webp" hidden></label>
+    <hr>
+    <div class="pay-info"><svg class="ico"><use href="#i-info"/></svg><div><p>Баланс пополнится после проверки чека — обычно в течение 30 минут в рабочее время. Страницу можно закрыть: статус виден в разделе «Транзакции».</p><p>Счёт действует до <b id="pbUntil"></b>. Не присылайте чужие или старые чеки — такие платежи отклоняются.</p></div></div>
+    <a class="pay-back" href="#balance">← Вернуться в кабинет</a>
+  </section>
+
   <section id="payS3" class="pay-done" hidden>
     <span class="pay-ok"><svg class="ico"><use href="#i-check"/></svg></span>
     <h2 id="payDoneT">Баланс пополнен</h2>
@@ -2537,6 +2606,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
   L.qs=function(o){var a=[];for(var k in o)if(o[k]!==undefined&&o[k]!==null&&o[k]!=='')a.push(encodeURIComponent(k)+'='+encodeURIComponent(o[k]));return a.length?'?'+a.join('&'):''};
   L.err=function(d,status){
     if(d&&typeof d.detail==='string')return d.detail;
+    if(d&&d.detail&&typeof d.detail.message==='string')return d.detail.message;
     if(d&&d.detail&&d.detail.length){var m=String(d.detail[0].msg||'').replace(/^Value error, /,'');return m||'Проверьте введённые данные'}
     return status===429?'Слишком часто. Подождите немного.':status>=500?'Сервер временно недоступен. Попробуйте через минуту.':'Что-то пошло не так. Попробуйте ещё раз.';
   };
@@ -2562,8 +2632,12 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){L.toast('Скопировано')},function(){L.toast('Скопируйте вручную')});
     else L.toast('Скопируйте вручную');
   };
+  L.staff=function(){
+    var nav=document.getElementById('appMenuNav'),u=L.user;if(!nav||!u||(u.role!=='admin'&&u.role!=='operator')||document.getElementById('amAdmin'))return;
+    var ul=nav.querySelector('.am-sec:last-child ul');if(ul)ul.insertAdjacentHTML('afterbegin','<li id="amAdmin"><a href="/admin"><svg class="ico"><use href="#i-shield"/></svg><span>Админ-панель</span><svg class="ico chev"><use href="#i-chev"/></svg></a></li>');
+  };
   L.fill=function(u){
-    if(!u)return;
+    if(!u)return;if(u.role)L.staff();
     var map={username:u.username,email:u.email,balance:u.balance!=null?L.usd(u.balance,4):null,spent:u.spent_total!=null?L.usd(u.spent_total,4):null,
       orders:u.orders_total!=null?String(u.orders_total):null,created:u.created_at?L.time(u.created_at):null};
     [].forEach.call(document.querySelectorAll('[data-k]'),function(el){var v=map[el.getAttribute('data-k')];if(v!=null)el.textContent=v});
@@ -2776,16 +2850,23 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     ok=setErr('li-pass',!pw?'Введите пароль':'')&&ok;
     if(!ok){m.hidden=true;first(this);return}
     m.hidden=true;
+    if(LIVE&&TICKET){var c=document.getElementById('li-code').value.trim();if(!setErr('li-code',/^\d{6}$/.test(c)?'':'Введите 6 цифр из приложения')){first(this);return}
+      return auth(this,'/api/auth/login/2fa',{ticket:TICKET,code:c},m)}
     if(LIVE)return auth(this,'/api/auth/login',{email:em,password:pw},m);
     location.hash='app';
   });
+  var TICKET=null;
+  document.getElementById('li-email').addEventListener('input',function(){if(TICKET){TICKET=null;document.getElementById('li-code-w').hidden=true}});
   function auth(form,path,body,m){
     var b=form.querySelector('[type=submit]');b.disabled=true;
     L.api('POST',path,body).then(function(u){
+      if(u&&u.need_2fa){TICKET=u.ticket;var w=document.getElementById('li-code-w');w.hidden=false;document.getElementById('li-code').value='';document.getElementById('li-code').focus();
+        m.textContent='Для этого аккаунта включён вход с кодом. Введите код из приложения.';m.hidden=false;return}
+      TICKET=null;document.getElementById('li-code-w').hidden=true;
       L.user=u;[].forEach.call(form.querySelectorAll('input[type=password]'),function(i){i.value=''});
       var n='app';try{n=sessionStorage.getItem('gem-next')||'app';sessionStorage.removeItem('gem-next')}catch(x){}
       if(/^(login|signup|top|home)?$/.test(n))n='app';L.fill(u);location.hash=n;
-    }).catch(function(e){m.textContent=e.message;m.hidden=false}).then(function(){b.disabled=false});
+    }).catch(function(e){m.textContent=e.message;m.hidden=false;if(TICKET&&e.status===401&&/заново|истекло|вышло/i.test(e.message)){TICKET=null;document.getElementById('li-code-w').hidden=true}}).then(function(){b.disabled=false});
   }
 
   var INCL={
@@ -2852,6 +2933,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
         return '<li><a '+attr+'><svg class="ico"><use href="#i-'+it[0]+'"/></svg><span>'+it[1]+'</span><svg class="ico chev"><use href="#i-chev"/></svg></a></li>';
       }).join('')+'</ul></section>';
     }).join('');
+    L.staff();
     var menu=document.getElementById('appMenu'),burger=document.getElementById('appBurger');
     function setMenu(open){
       menu.hidden=!open;burger.setAttribute('aria-expanded',String(open));
@@ -3039,7 +3121,17 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
         if(scroll)document.querySelector('#appTxPage .o-wrap').scrollIntoView({block:'start',behavior:'smooth'});
       }).catch(function(e){if(my===seq)list.innerHTML='<p class="o-empty">'+L.esc(e.message)+'</p>'}).then(function(){if(my===seq)list.classList.remove('lv-busy')});
     }
-    if(LIVE)L.onPage('tx',function(){render(false)});else render(false);
+    function openPays(){
+      var box=document.getElementById('txPays');
+      L.api('GET','/api/payments?limit=10').then(function(d){
+        var ST={pending:['Ждём перевод',''],review:['Чек на проверке','warn'],rejected:['Отклонён','bad']},week=Date.now()-7*864e5;
+        var it=d.items.filter(function(p){return p.method==='bank'&&ST[p.status]&&(p.status!=='rejected'||L.date(p.created_at).getTime()>week)});
+        box.innerHTML=it.map(function(p){var s=ST[p.status];return '<a class="tx-pay" href="#pay" data-pid="'+L.esc(p.id)+'"><span><b>$'+L.esc(p.amount)+' · '+L.esc(p.bank?p.bank.bank_name:'Банк')+'</b><small>'+L.esc(p.id)+' · '+L.time(p.created_at)+(p.status==='rejected'&&p.reject_reason?' · '+L.esc(p.reject_reason):'')+'</small></span><em class="'+s[1]+'">'+s[0]+'</em></a>'}).join('');
+        box.hidden=!it.length;
+      },function(){box.hidden=true});
+    }
+    document.getElementById('txPays').addEventListener('click',function(e){var a=e.target.closest('[data-pid]');if(a)try{sessionStorage.setItem('gem-pay',a.dataset.pid)}catch(x){}});
+    if(LIVE)L.onPage('tx',function(){render(false);openPays()});else render(false);
   })();
 
   // ---------- cabinet: Steam top-up (example rates, no real payment yet) ----------
@@ -3809,9 +3901,9 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     var PAY={amount:100},net=null,t1=null,t2=null,end1=0,end2=0,sendAmt=0;
     $('payNets').innerHTML=NETS.map(function(x){return '<button type="button" class="pay-nb" data-net="'+x.id+'"'+(x.off?' disabled':'')+'><i style="background:'+x.c+'">'+x.g+'</i><span><b>'+x.n+'</b>'+(x.s?'<small>'+x.s+'</small>':'')+'</span>'+(x.off?'<small>временно недоступна</small>':'<svg class="ico"><use href="#i-chev"/></svg>')+'</button>'}).join('');
     function fmt(ms){ms=Math.max(0,ms);var s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
-    function stop(){clearInterval(t1);clearInterval(t2);clearInterval(poll)}
-    function show(n){$('payS1').hidden=n!==1;$('payS2').hidden=n!==2;$('payS3').hidden=n!==3;$('payBar').hidden=n!==2}
-    function done(ok,text){stop();show(3);$('payS3').classList.toggle('fail',!ok);$('payDoneT').textContent=ok?'Баланс пополнен':'Время на оплату вышло';$('payDoneP').textContent=text;
+    function stop(){clearInterval(t1);clearInterval(t2);if(typeof poll!=='undefined')clearInterval(poll)}
+    function show(n){$('payS1').hidden=n!==1;$('payS2').hidden=n!==2;$('payS3').hidden=n!==3;$('payBank').hidden=n!==4;$('payBar').hidden=n!==2}
+    function done(ok,text,title){stop();show(3);$('payS3').classList.toggle('fail',!ok);$('payDoneT').textContent=title||(ok?'Баланс пополнен':'Время на оплату вышло');$('payDoneP').textContent=text;
       document.querySelector('#payS3 .pay-ok use').setAttribute('href',ok?'#i-check':'#i-close');window.scrollTo(0,0)}
     function start(){
       if(LIVE)return liveStart();
@@ -3822,7 +3914,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     }
     $('payNets').addEventListener('click',function(e){
       var b=e.target.closest('.pay-nb');if(!b||b.disabled)return;
-      if(LIVE)return liveChoose(b.dataset.net);
+      if(LIVE)return b.dataset.bank?liveBank(+b.dataset.bank):liveChoose(b.dataset.net);
       net=NETS.filter(function(x){return x.id===b.dataset.net})[0];
       // unique "tail": 1..99 hundredths of a cent, so each open payment has its own exact amount
       var tail=1+Math.floor(Math.random()*99);sendAmt=(Math.round(PAY.amount*100)*100+tail)/10000;
@@ -3866,7 +3958,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     function navs(on){[].forEach.call($('payNets').querySelectorAll('button'),function(x){x.disabled=!on})}
     function liveStart(){
       stop();if(!L.user)return;var my=++pseq,saved=null;try{saved=sessionStorage.getItem('gem-pay')}catch(x){}
-      $('paySim').textContent='Я оплатил — проверить';
+      $('paySim').textContent='Я оплатил — проверить';document.querySelector('#payS1 .pay-step h2').textContent='Выберите способ оплаты';
       if(saved&&!PAY.fresh){show(1);$('payNets').innerHTML='<p class="pay-muted">Загружаем платёж…</p>';
         L.api('GET','/api/payments/'+encodeURIComponent(saved)).then(function(p){if(my===pseq)resume(p)},function(){try{sessionStorage.removeItem('gem-pay')}catch(x){}location.replace('#balance')});return}
       if(!PAY.fresh){location.replace('#balance');return}
@@ -3874,9 +3966,11 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       $('payTotal').innerHTML=PAY.amount.toFixed(2)+' <small>USDT</small>';
       $('payNets').innerHTML='<p class="pay-muted">Загружаем способы оплаты…</p>';
       L.api('GET','/api/payments/methods').then(function(d){
-        if(my!==pseq)return;var items=d.items.filter(function(x){return LN[x.method]});
-        $('payNets').innerHTML=items.length?items.map(function(x){var n=LN[x.method];return '<button type="button" class="pay-nb" data-net="'+x.method+'"><i style="background:'+n.c+'">'+n.g+'</i><span><b>'+n.n+'</b><small>'+n.s+'</small></span><svg class="ico"><use href="#i-chev"/></svg></button>'}).join('')
-          :'<p class="pay-muted">Оплата временно недоступна. Напишите в поддержку.</p>';
+        if(my!==pseq)return;var items=d.items.filter(function(x){return LN[x.method]}),bank=d.items.filter(function(x){return x.method==='bank'})[0],a=PAY.amount;
+        var h=items.map(function(x){var n=LN[x.method];return '<button type="button" class="pay-nb" data-net="'+x.method+'"><i style="background:'+n.c+'">'+n.g+'</i><span><b>'+n.n+'</b><small>'+n.s+'</small></span><svg class="ico"><use href="#i-chev"/></svg></button>'}).join('');
+        if(bank&&bank.banks.length){h+=(items.length?'<p class="pay-sub">Или переводом через банк (в долларах)</p>':'')+bank.banks.map(function(b){var ok=a>=+b.min&&a<=+b.max;
+          return '<button type="button" class="pay-nb" data-bank="'+b.id+'"'+(ok?'':' disabled')+'><i class="bk">'+(b.icon_url?'<img src="'+L.esc(b.icon_url)+'" alt="">':'<svg class="ico"><use href="#i-bank"/></svg>')+'</i><span><b>'+L.esc(b.bank_name)+'</b><small>'+(ok?'Перевод в долларах, затем загрузите чек':'Сумма от $'+L.esc(b.min)+' до $'+L.esc(b.max))+'</small></span><svg class="ico"><use href="#i-chev"/></svg></button>'}).join('')}
+        $('payNets').innerHTML=h||'<p class="pay-muted">Оплата временно недоступна. Напишите в поддержку.</p>';
       }).catch(function(e){$('payNets').innerHTML='<p class="pay-muted">'+L.esc(e.message)+'</p>'});
       end1=Date.now()+10*60000;$('payT1').textContent='10:00';
       t1=setInterval(function(){var l=end1-Date.now();$('payT1').textContent=fmt(l);if(l<=0)done(false,'Сеть не выбрана за 10 минут. Создайте новый платёж в кабинете.')},1000);
@@ -3886,8 +3980,47 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       L.api('POST','/api/payments',{method:method,amount:PAY.amount.toFixed(2)}).then(function(p){try{sessionStorage.setItem('gem-pay',p.id)}catch(x){}resume(p)})
         .catch(function(e){toast(e.message);navs(true)});
     }
+    function liveBank(id){
+      navs(false);
+      L.api('POST','/api/payments',{method:'bank',bank_id:id,amount:PAY.amount.toFixed(2)}).then(function(p){try{sessionStorage.setItem('gem-pay',p.id)}catch(x){}resume(p)})
+        .catch(function(e){toast(e.message);navs(true)});
+    }
+    var BP=null;
+    function bankShow(p){
+      BP=p;PID=p.id;var b=p.bank||{};clearInterval(t1);clearInterval(t2);
+      if(p.status==='completed')return finish(p);
+      if(p.status==='rejected'){forget();return done(false,'Причина: '+(p.reject_reason||'перевод не найден')+'. Если вы уверены, что деньги ушли, напишите в поддержку и укажите номер счёта '+p.id+'.','Платёж отклонён')}
+      if(p.status==='expired'){forget();return done(false,'Счёт '+p.id+' больше не действует. Если вы уже перевели деньги — напишите в поддержку, приложите чек.')}
+      $('pbIco').innerHTML=b.icon_url?'<img src="'+L.esc(b.icon_url)+'" alt="">':'<svg class="ico"><use href="#i-bank"/></svg>';
+      $('pbBank').textContent=b.bank_name||'Банк';$('pbAmt').textContent=p.amount;$('pbNum').textContent=b.number||p.pay_to;$('pbHolder').textContent=b.holder||'';
+      $('pbDet').textContent=b.details||'';$('pbDet').hidden=!b.details;$('pbRef').textContent=p.id;$('pbUntil').textContent=L.time(p.expires_at);
+      var st=$('pbState');
+      if(p.status==='review'){st.className='pb-state';st.innerHTML='<svg class="ico"><use href="#i-clock"/></svg><span><b>Чек получен и проверяется.</b> Как только администратор увидит деньги в банке, баланс пополнится. Эту страницу можно закрыть.</span>';st.hidden=false;$('pbFileT').textContent='Загрузить другой чек'}
+      else{st.hidden=true;$('pbFileT').textContent='Загрузить чек'}
+      show(4);
+      clearInterval(poll);poll=setInterval(function(){L.api('GET','/api/payments/'+encodeURIComponent(p.id)).then(function(n){if(n.status!==BP.status)bankShow(n)},function(){})},p.status==='review'?15000:30000);
+    }
+    document.querySelectorAll('[data-bcopy]').forEach(function(btn){btn.addEventListener('click',function(){if(!BP)return;var k=btn.dataset.bcopy;
+      copy(k==='amt'?BP.amount:k==='ref'?BP.id:(BP.bank&&BP.bank.number)||BP.pay_to,btn)})});
+    function shrink(file){return new Promise(function(res,rej){
+      var r=new FileReader();r.onerror=function(){rej(new Error('Не удалось прочитать файл'))};
+      r.onload=function(){var url=r.result;if(file.size<=1.5e6)return res(url);
+        var img=new Image();img.onload=function(){var k=Math.min(1,2200/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+          var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.88))};
+        img.onerror=function(){rej(new Error('Это не картинка. Загрузите скриншот чека в PNG или JPG.'))};img.src=url};
+      r.readAsDataURL(file)})}
+    $('pbFile').addEventListener('change',function(){
+      var f=this.files[0],inp=this;if(!f||!BP)return;inp.value='';
+      if(!/^image\/(png|jpeg|webp)$/.test(f.type)){toast('Загрузите картинку: PNG, JPG или WEBP');return}
+      if(f.size>20e6){toast('Файл слишком большой');return}
+      var lab=$('pbFileL');lab.style.pointerEvents='none';$('pbFileT').textContent='Отправляем чек…';
+      shrink(f).then(function(data){$('pbPrev').src=data;$('pbPrev').hidden=false;return L.api('POST','/api/payments/'+encodeURIComponent(BP.id)+'/receipt',{image:data})})
+        .then(function(p){toast('Чек отправлен на проверку');bankShow(p)},function(e){toast(e.message);$('pbFileT').textContent=BP.status==='review'?'Загрузить другой чек':'Загрузить чек'})
+        .then(function(){lab.style.pointerEvents=''});
+    });
     function resume(p){
-      PID=p.id;if(p.status==='completed')return finish(p);if(p.status!=='pending')return expired();
+      if(p.method==='bank')return bankShow(p);
+      PID=p.id;$('pbPrev').hidden=true;if(p.status==='completed')return finish(p);if(p.status!=='pending')return expired();
       var n=LN[p.method]||LN.trc20;net={addr:p.pay_to,name:n.name,method:p.method};sendAmt=+p.pay_amount;
       $('payTotal').innerHTML=L.esc(p.amount)+' <small>USDT</small>';$('payAmt').textContent=p.pay_amount;
       $('payTailNote').textContent='Последние цифры ('+p.pay_amount.slice(-2)+') — номер вашего платежа. По точной сумме мы узнаём, что перевод ваш, и зачисляем баланс сами, без чека.';
@@ -3909,7 +4042,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       }).catch(function(e){if(manual)toast(e.message)}).then(function(){b.disabled=false});
     }
     function forget(){PID=null;try{sessionStorage.removeItem('gem-pay')}catch(x){}}
-    function finish(p){forget();done(true,'Получено '+p.pay_amount+' USDT. На баланс зачислено $'+(+(p.credited||p.amount)).toFixed(4)+'.');L.summary()}
+    function finish(p){forget();done(true,(p.method==='bank'?'Перевод через '+((p.bank&&p.bank.bank_name)||'банк')+' подтверждён.':'Получено '+p.pay_amount+' USDT.')+' На баланс зачислено $'+(+(p.credited||p.amount)).toFixed(2)+'.');L.summary()}
     function expired(){forget();done(false,'Если вы уже отправили перевод — напишите в поддержку, укажите сумму и TxID: если перевод можно зачислить, его зачислят.')}
     function route(){if(location.hash==='#pay')start();else stop()}
     window.addEventListener('hashchange',route);route();

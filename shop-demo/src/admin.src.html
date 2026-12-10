@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Админ-панель</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Admin panel. Light theme only (same as the shop). Desktop: sidebar + content; phone: top bar + drawer. */
+:root{
+  color-scheme:light;
+  --acc:#7e5bff;--acc-h:#6c47f2;--acc-bg:#efecfd;--acc-ink:#5b3fe0;
+  --ink:#0f172a;--t2:#475569;--t3:#64748b;--t4:#94a3b8;--line:#e2e8f0;--line2:#eef1f5;--bg:#f6f7fb;--card:#fff;--soft:#f8fafc;
+  --ok:#15803d;--ok-bg:#dcfce7;--warn:#b45309;--warn-bg:#fef3c7;--bad:#b91c1c;--bad-bg:#fee2e2;--info:#1d4ed8;--info-bg:#dbeafe;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r:14px;--sh:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:var(--acc-ink);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+.mono{font-family:var(--mono);font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--t3)}.small{font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 14px;border-radius:11px;font-weight:600;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--soft);border-color:#cbd5e1;text-decoration:none}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:var(--acc-h)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.ok:hover{background:#166534}
+.btn.danger{color:var(--bad);border-color:#fecaca}.btn.danger:hover{background:var(--bad-bg)}
+.btn.sm{height:32px;padding:0 10px;font-size:13px;border-radius:9px}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.inp,select.inp,textarea.inp{display:block;width:100%;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit;font-size:14px;color:var(--ink);outline:none}
+textarea.inp{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
+.inp:focus{border-color:#a78bfa;box-shadow:0 0 0 3px var(--acc-bg)}
+.inp[aria-invalid=true]{border-color:#f87171}
+label.f{display:grid;gap:6px;font-weight:600;font-size:13px;color:var(--t2)}
+label.f small{font-weight:400;color:var(--t3)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13px;color:var(--t2)}
+.chip[aria-pressed=true]{background:var(--acc-bg);border-color:#c4b5fd;color:var(--acc-ink)}
+.badge{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--line2);color:var(--t2);white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.bad{background:var(--bad-bg);color:var(--bad)}.badge.info{background:var(--info-bg);color:var(--info)}.badge.acc{background:var(--acc-bg);color:var(--acc-ink)}
+.badge .ico{width:13px;height:13px}
+.switch{position:relative;display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch i{width:40px;height:24px;border-radius:99px;background:#cbd5e1;position:relative;transition:background .15s;flex:none}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.switch input:checked+i{background:var(--acc)}.switch input:checked+i::after{transform:translateX(16px)}
+.switch input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+
+/* ---------- auth ---------- */
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.auth-card{width:100%;max-width:400px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px 24px;box-shadow:var(--sh)}
+.auth-card h1{font-size:20px;margin:14px 0 4px}
+.auth-card p{color:var(--t3);margin-bottom:18px}
+.auth-card form{display:grid;gap:14px}
+.auth-card .btn{height:44px}
+.err{color:var(--bad);font-size:13px;font-weight:500}
+.qr{display:grid;place-items:center;width:200px;height:200px;margin:4px auto 0;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--t3);font-size:12px;text-align:center;padding:8px}
+.qr svg{width:100%;height:100%}
+.secret{word-break:break-all;background:var(--soft);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-family:var(--mono);font-size:13px;text-align:center}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;color:var(--ink)}
+.logo svg{width:32px;height:32px}
+.logo small{display:block;font-size:11px;font-weight:600;color:var(--t3);letter-spacing:.04em;text-transform:uppercase}
+
+/* ---------- shell ---------- */
+.side{position:fixed;inset:0 auto 0 0;width:240px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:40;transform:translateX(-100%);transition:transform .2s}
+.side.open{transform:none;box-shadow:0 10px 40px rgba(15,23,42,.2)}
+.side .logo{padding:18px 18px 14px}
+.nav{display:grid;gap:2px;padding:6px 10px;overflow-y:auto}
+.nav a{display:flex;align-items:center;gap:11px;height:40px;padding:0 10px;border-radius:10px;color:var(--t2);font-weight:600}
+.nav a:hover{background:var(--soft);text-decoration:none;color:var(--ink)}
+.nav a[aria-current=page]{background:var(--acc-bg);color:var(--acc-ink)}
+.nav a .n{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.nav hr{border:0;border-top:1px solid var(--line2);margin:8px 4px}
+.side-foot{margin-top:auto;padding:12px 14px;border-top:1px solid var(--line2);font-size:12px;color:var(--t3)}
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:39}
+.top{position:sticky;top:0;z-index:30;height:58px;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(246,247,251,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top h1{font-size:17px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.burger{width:38px;height:38px;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;background:#fff;flex:none}
+.me{margin-left:auto;display:flex;align-items:center;gap:8px}
+.me b{font-weight:700}.me .badge{display:none}
+.main{padding:18px 16px 60px;max-width:1240px}
+@media (min-width:1024px){
+  .side{transform:none;box-shadow:none}
+  .scrim,.burger{display:none!important}
+  .shell{padding-left:240px}
+  .top{padding:0 28px}.main{padding:24px 28px 60px}
+  .me .badge{display:inline-flex}
+}
+
+/* ---------- cards, tables ---------- */
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
+.card-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.card-h h2{font-size:15px;font-weight:700}
+.card-b{padding:14px 16px}
+.grid{display:grid;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:760px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--sh);min-width:0}
+.kpi span{display:block;font-size:12px;font-weight:600;color:var(--t3)}
+.kpi b{display:block;font-size:22px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.kpi small{display:block;font-size:12px;color:var(--t3);margin-top:2px}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.two{display:grid;gap:14px}
+@media (min-width:1000px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.two.wide{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
+.tbl-w{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-size:12px;font-weight:600;color:var(--t3);padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--soft)}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl tbody tr.click{cursor:pointer}.tbl tbody tr.click:hover td{background:#fbfaff}
+.who b{display:block;font-weight:700}.who small{color:var(--t3)}
+.empty{padding:28px 16px;text-align:center;color:var(--t3)}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line2);color:var(--t3);font-size:13px}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line2)}
+.filters .inp{height:36px;width:auto}
+.filters .q{flex:1;min-width:180px}
+.alerts{display:grid;gap:8px}
+.alert{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:600}
+.alert:hover{text-decoration:none;border-color:#c4b5fd}
+.alert .ico{color:var(--warn)}
+.alert b{margin-left:auto;font-size:16px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13.5px}
+.kv dt{color:var(--t3)}.kv dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 12px;overflow-x:auto}
+.tabs button{height:42px;padding:0 12px;font-weight:600;color:var(--t3);border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--acc-ink);border-color:var(--acc)}
+
+/* ---------- client card ---------- */
+.ch{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.ava{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#a78bfa,#6d4bff);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:800;flex:none}
+.ch h2{font-size:19px;font-weight:800}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.tl{list-style:none;margin:0;padding:6px 16px 10px}
+.tl li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2);align-items:start}
+.tl li:last-child{border-bottom:0}
+.tl .dot{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--line2);color:var(--t2)}
+.tl .dot.ok{background:var(--ok-bg);color:var(--ok)}.tl .dot.bad{background:var(--bad-bg);color:var(--bad)}
+.tl .dot.acc{background:var(--acc-bg);color:var(--acc-ink)}.tl .dot.warn{background:var(--warn-bg);color:var(--warn)}
+.tl .dot .ico{width:16px;height:16px}
+.tl b{font-weight:600}.tl small{display:block;color:var(--t3);font-size:12px;overflow-wrap:anywhere}
+.tl time{font-size:12px;color:var(--t3);white-space:nowrap}
+
+/* ---------- payments review ---------- */
+.rv{display:grid;gap:14px}
+.rv-item{display:grid;gap:14px;padding:16px;border-bottom:1px solid var(--line2)}
+.rv-item:last-child{border-bottom:0}
+@media (min-width:860px){.rv-item{grid-template-columns:260px 1fr}}
+.rv-img{display:grid;place-items:center;height:300px;border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden;color:var(--t3);font-size:13px}
+.rv-img img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+.warnbox{padding:10px 12px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-weight:600;font-size:13px}
+.bank-ico{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;overflow:hidden;flex:none;color:var(--t3)}
+.bank-ico img{width:100%;height:100%;object-fit:contain}
+.banks{display:grid;gap:12px}
+@media (min-width:760px){.banks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1180px){.banks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.bank{padding:14px 16px;display:grid;gap:10px}
+.bank.off{opacity:.6}
+.bank .num{font-family:var(--mono);font-size:14px;font-weight:600}
+.drop{display:flex;align-items:center;gap:12px;padding:12px;border:1px dashed #cbd5e1;border-radius:12px;background:var(--soft)}
+.drop .bank-ico{width:56px;height:56px}
+
+/* ---------- chart ---------- */
+.chart{position:relative;padding:8px 4px 0}
+.chart svg{display:block;width:100%;height:240px;overflow:visible}
+.chart .gl{stroke:#eef1f5;stroke-width:1}
+.chart .al{fill:var(--t4);font-size:11px;font-family:var(--font)}
+.chart .bar{fill:var(--acc);pointer-events:none}
+.chart .hit{fill:transparent;cursor:pointer}
+.chart .hit:hover+.bar,.chart .hit:focus+.bar{fill:var(--acc-h)}
+.chart .hit:focus{outline:none}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 20px rgba(15,23,42,.12);padding:8px 10px;font-size:12px;min-width:140px;z-index:5;transform:translate(-50%,-100%)}
+.tip b{display:block;font-size:14px;color:var(--ink)}
+.tip span{display:flex;justify-content:space-between;gap:12px;color:var(--t3)}
+.tip span i{font-style:normal;color:var(--ink);font-weight:600}
+.hbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:7px 0}
+.hbar .tr{grid-column:1 / -1;height:6px;border-radius:99px;background:var(--line2);overflow:hidden}
+.hbar .tr i{display:block;height:100%;background:var(--acc);border-radius:99px}
+
+/* ---------- modal, toast ---------- */
+.modal-w{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(15,23,42,.45)}
+.modal{width:100%;max-width:520px;max-height:calc(100vh - 32px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(15,23,42,.3)}
+.modal.wide{max-width:760px}
+.modal-h{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:#fff;z-index:1}
+.modal-h h2{font-size:16px;font-weight:800;flex:1;min-width:0}
+.modal-b{padding:16px 18px;display:grid;gap:14px}
+.modal-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line2);flex-wrap:wrap;position:sticky;bottom:0;background:#fff}
+.x{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--t3)}.x:hover{background:var(--soft)}
+pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:12px;font-family:var(--mono);white-space:pre-wrap;word-break:break-all}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:80;background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(15,23,42,.3);max-width:calc(100vw - 32px)}
+.thread{display:grid;gap:8px;max-height:46vh;overflow:auto;padding:2px}
+.msg{padding:9px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line2);max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{margin-left:auto;background:var(--acc-bg);border-color:#ddd6fe}
+.msg small{display:block;color:var(--t3);font-size:11px;margin-top:4px}
+.big-img{max-width:100%;border-radius:10px;display:block;margin:0 auto}
+.boot{min-height:100vh;display:grid;place-items:center;color:var(--t3)}
+</style>
+</head>
+<body data-icons="receipt alert warn clock login userplus lock key code plug info bag undo wallet lifebuoy shieldc logout">
+{{SPRITE}}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b14bff"/><stop offset=".55" stop-color="#7e5bff"/><stop offset="1" stop-color="#3f6bff"/></linearGradient></defs></svg>
+<div class="boot" id="boot">Загружаем…</div>
+
+<!-- ============ login / 2FA ============ -->
+<section class="auth" id="auth" hidden>
+  <div class="auth-card">
+    <div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 2.6 30.6 9.8v14.4L18 33.4 5.4 24.2V9.8Z" fill="#fff" stroke="url(#lg)" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 15.5 14.4 11h7.2l3.4 4.5L18 25.5Z" fill="url(#lg)"/></svg><span class="brand-n">Админ-панель</span></div>
+    <div id="stLogin">
+      <h1>Вход для сотрудников</h1><p>Почта и пароль от аккаунта на сайте.</p>
+      <form id="fLogin" novalidate>
+        <label class="f">Почта<input class="inp" id="lEmail" type="email" autocomplete="username" required></label>
+        <label class="f">Пароль<input class="inp" id="lPass" type="password" autocomplete="current-password" required></label>
+        <p class="err" id="lErr" role="alert" hidden></p>
+        <button class="btn pri" type="submit">Войти</button>
+      </form>
+    </div>
+    <div id="stCode" hidden>
+      <h1>Код из приложения</h1><p>Откройте Google Authenticator (или другое приложение) и введите 6 цифр.</p>
+      <form id="fCode" novalidate>
+        <label class="f">Код<input class="inp mono" id="cCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+        <p class="err" id="cErr" role="alert" hidden></p>
+        <button class="btn pri" type="submit">Подтвердить</button>
+        <button class="btn ghost" type="button" id="cBack">Назад</button>
+      </form>
+    </div>
+    <div id="stSetup" hidden>
+      <h1>Включите вход с кодом</h1>
+      <p>Админ-панель защищена вторым шагом. Установите на телефон Google Authenticator, Aegis или 1Password, отсканируйте QR-код и введите код из приложения.</p>
+      <div class="qr" id="sQr">QR-код…</div>
+      <p class="small muted" style="margin:10px 0 4px;text-align:center">Не сканируется? Введите ключ вручную:</p>
+      <div class="secret" id="sSecret">—</div>
+      <form id="fSetup" novalidate style="margin-top:14px">
+        <label class="f">Код из приложения<input class="inp mono" id="sCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+        <p class="err" id="sErr" role="alert" hidden></p>
+        <button class="btn pri" type="submit">Включить</button>
+        <button class="btn ghost" type="button" data-logout>Выйти</button>
+      </form>
+    </div>
+    <div id="stDenied" hidden>
+      <h1>Нет доступа</h1><p>Этот аккаунт не сотрудник магазина. Войдите под аккаунтом администратора или оператора.</p>
+      <button class="btn pri" type="button" data-logout style="width:100%">Выйти и войти другим аккаунтом</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ panel ============ -->
+<div class="shell" id="shell" hidden>
+  <aside class="side" id="side" aria-label="Разделы">
+    <a class="logo" href="#dash"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 2.6 30.6 9.8v14.4L18 33.4 5.4 24.2V9.8Z" fill="#fff" stroke="url(#lg)" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 15.5 14.4 11h7.2l3.4 4.5L18 25.5Z" fill="url(#lg)"/></svg><span><span class="brand-n">Gemora</span><small>Админ-панель</small></span></a>
+    <nav class="nav" id="nav">
+      <a href="#dash" data-p="dash" data-admin><svg class="ico"><use href="#i-dash"/></svg>Главная</a>
+      <a href="#clients" data-p="clients"><svg class="ico"><use href="#i-users"/></svg>Клиенты</a>
+      <a href="#orders" data-p="orders"><svg class="ico"><use href="#i-bag"/></svg>Заказы<span class="n" id="nOrders" hidden></span></a>
+      <a href="#payments" data-p="payments"><svg class="ico"><use href="#i-wallet"/></svg>Платежи<span class="n" id="nPays" hidden></span></a>
+      <a href="#tickets" data-p="tickets"><svg class="ico"><use href="#i-lifebuoy"/></svg>Поддержка<span class="n" id="nTickets" hidden></span></a>
+      <hr data-admin>
+      <a href="#analytics" data-p="analytics" data-admin><svg class="ico"><use href="#i-chart"/></svg>Аналитика</a>
+      <a href="#banks" data-p="banks" data-admin><svg class="ico"><use href="#i-bank"/></svg>Реквизиты</a>
+      <a href="#audit" data-p="audit" data-admin><svg class="ico"><use href="#i-scroll"/></svg>Журнал действий</a>
+      <a href="#export" data-p="export" data-admin><svg class="ico"><use href="#i-dl"/></svg>Выгрузка в Excel</a>
+      <a href="#settings" data-p="settings" data-admin><svg class="ico"><use href="#i-sliders"/></svg>Настройки</a>
+      <hr>
+      <a href="/"><svg class="ico"><use href="#i-ext"/></svg>Открыть сайт</a>
+    </nav>
+    <div class="side-foot">Время в отчётах: <b id="tzName">Душанбе</b></div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+  <header class="top">
+    <button class="burger" type="button" id="burger" aria-label="Меню" aria-controls="side" aria-expanded="false"><svg class="ico"><use href="#i-menu"/></svg></button>
+    <h1 id="title">Админ-панель</h1>
+    <div class="me"><span class="badge acc" id="meRole"></span><b id="meName"></b><button class="btn sm" type="button" data-logout title="Выйти"><svg class="ico"><use href="#i-logout"/></svg><span class="sr">Выйти</span></button></div>
+  </header>
+  <main class="main" id="main" tabindex="-1">
+
+    <!-- dashboard -->
+    <section data-page="dash" hidden class="grid">
+      <div class="row"><div class="chips" id="dPeriod" role="group" aria-label="Период"><button class="chip" data-d="1">Сегодня</button><button class="chip" data-d="7" aria-pressed="true">7 дней</button><button class="chip" data-d="30">30 дней</button><button class="chip" data-d="">Всё время</button></div></div>
+      <div class="kpis" id="dKpis"></div>
+      <div class="two wide">
+        <div class="card"><div class="card-h"><h2>Нужно ваше внимание</h2></div><div class="card-b"><div class="alerts" id="dAlerts"></div></div></div>
+        <div class="card"><div class="card-h"><h2>Поставщик</h2><button class="btn sm" id="dSupRe" style="margin-left:auto"><svg class="ico"><use href="#i-redo"/></svg>Обновить</button></div><div class="card-b" id="dSup">…</div></div>
+      </div>
+      <div class="card"><div class="card-h"><h2>Выручка за 30 дней, $</h2><a href="#analytics" style="margin-left:auto">Вся аналитика →</a></div><div class="card-b"><div class="chart" id="dChart"></div></div></div>
+    </section>
+
+    <!-- clients -->
+    <section data-page="clients" hidden>
+      <div class="card">
+        <div class="filters">
+          <input class="inp q" id="cQ" type="search" placeholder="Имя, почта или ID" aria-label="Поиск клиента">
+          <select class="inp" id="cStatus" aria-label="Статус"><option value="">Все</option><option value="active">Активные</option><option value="blocked">Заблокированные</option><option value="with_balance">С балансом</option><option value="api_off">API выключен</option><option value="staff">Сотрудники</option></select>
+          <select class="inp" id="cSort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="spent">Больше потратили</option><option value="balance">Больше баланс</option><option value="seen">Недавно заходили</option></select>
+        </div>
+        <div id="cList"></div>
+      </div>
+    </section>
+
+    <!-- client card -->
+    <section data-page="client" hidden class="grid">
+      <div><a href="#clients" class="small">← Все клиенты</a></div>
+      <div class="card"><div class="card-b grid" id="uHead"></div></div>
+      <div class="kpis" id="uKpis"></div>
+      <div class="card">
+        <div class="tabs" role="tablist" id="uTabs">
+          <button role="tab" data-t="act" aria-selected="true">Все действия</button>
+          <button role="tab" data-t="orders" aria-selected="false">Покупки</button>
+          <button role="tab" data-t="ledger" aria-selected="false">Транзакции</button>
+          <button role="tab" data-t="pays" aria-selected="false">Пополнения</button>
+          <button role="tab" data-t="info" aria-selected="false">Аккаунт и API</button>
+        </div>
+        <div id="uBody" role="tabpanel"></div>
+      </div>
+    </section>
+
+    <!-- orders -->
+    <section data-page="orders" hidden>
+      <div class="card">
+        <div class="filters">
+          <input class="inp q" id="oQ" type="search" placeholder="Номер заказа, товар, номер у поставщика" aria-label="Поиск заказа">
+          <select class="inp" id="oStatus" aria-label="Статус"><option value="">Все статусы</option><option value="processing">В работе</option><option value="completed">Выполнен</option><option value="refunded">Возврат</option><option value="new">Новый</option><option value="failed">Ошибка</option></select>
+          <select class="inp" id="oType" aria-label="Тип"><option value="">Все товары</option></select>
+          <select class="inp" id="oSrc" aria-label="Откуда"><option value="">Сайт и API</option><option value="web">Сайт</option><option value="api">API</option></select>
+          <label class="switch small"><input type="checkbox" id="oReview"><i></i>Требуют проверки</label>
+        </div>
+        <div id="oList"></div>
+      </div>
+    </section>
+
+    <!-- payments -->
+    <section data-page="payments" hidden>
+      <div class="card">
+        <div class="tabs" role="tablist" id="pTabs">
+          <button role="tab" data-t="review" aria-selected="true">Чеки на проверке</button>
+          <button role="tab" data-t="all" aria-selected="false">Все пополнения</button>
+          <button role="tab" data-t="transfers" aria-selected="false" data-admin>Переводы без счёта</button>
+        </div>
+        <div id="pBody"></div>
+      </div>
+    </section>
+
+    <!-- tickets -->
+    <section data-page="tickets" hidden>
+      <div class="card">
+        <div class="filters">
+          <input class="inp q" id="tQ" type="search" placeholder="Тема, номер заказа, клиент" aria-label="Поиск обращений">
+          <div class="chips" id="tSt" role="group" aria-label="Статус"><button class="chip" data-s="open" aria-pressed="true">Ждут ответа</button><button class="chip" data-s="answered">Отвечены</button><button class="chip" data-s="closed">Закрыты</button><button class="chip" data-s="">Все</button></div>
+        </div>
+        <div id="tList"></div>
+      </div>
+    </section>
+
+    <!-- analytics -->
+    <section data-page="analytics" hidden class="grid">
+      <div class="row"><div class="chips" id="aPeriod" role="group" aria-label="Период"><button class="chip" data-p="7d">7 дней</button><button class="chip" data-p="30d" aria-pressed="true">30 дней</button><button class="chip" data-p="90d">90 дней</button><button class="chip" data-p="12m">12 месяцев</button></div></div>
+      <div class="kpis" id="aKpis"></div>
+      <div class="card">
+        <div class="card-h"><h2 id="aChartT">Выручка по дням, $</h2>
+          <div class="chips" id="aMetric" role="group" aria-label="Показатель" style="margin-left:auto"><button class="chip" data-m="revenue" aria-pressed="true">Выручка</button><button class="chip" data-m="profit">Прибыль</button><button class="chip" data-m="orders">Заказы</button><button class="chip" data-m="topups">Пополнения</button><button class="chip" data-m="new_users">Новые клиенты</button></div>
+          <button class="btn sm" id="aTblBtn" aria-pressed="false"><svg class="ico"><use href="#i-table"/></svg>Таблица</button>
+        </div>
+        <div class="card-b"><div class="chart" id="aChart"></div><div class="tbl-w" id="aTbl" hidden></div></div>
+      </div>
+      <div class="two">
+        <div class="card"><div class="card-h"><h2>По видам товаров</h2></div><div class="card-b" id="aType"></div></div>
+        <div class="card"><div class="card-h"><h2>Клиенты</h2></div><div class="card-b" id="aConv"></div></div>
+      </div>
+      <div class="two">
+        <div class="card"><div class="card-h"><h2>Топ-10 товаров</h2></div><div class="tbl-w" id="aProd"></div></div>
+        <div class="card"><div class="card-h"><h2>Топ-10 клиентов</h2></div><div class="tbl-w" id="aCli"></div></div>
+      </div>
+      <div class="two">
+        <div class="card"><div class="card-h"><h2>Пополнения по способам</h2></div><div class="tbl-w" id="aTop"></div></div>
+        <div class="card"><div class="card-h"><h2>Сайт или API</h2></div><div class="card-b" id="aSrc"></div></div>
+      </div>
+    </section>
+
+    <!-- banks -->
+    <section data-page="banks" hidden class="grid">
+      <div class="row"><p class="muted grow">Реквизиты таджикских банков для пополнения переводом (в долларах). Клиент видит банк с иконкой, переводит деньги и прикладывает чек — вы проверяете его во вкладке «Платежи».</p><button class="btn pri" id="bAdd"><svg class="ico"><use href="#i-plus"/></svg>Добавить банк</button></div>
+      <div class="banks" id="bList"></div>
+    </section>
+
+    <!-- audit -->
+    <section data-page="audit" hidden>
+      <div class="card">
+        <div class="filters">
+          <select class="inp" id="aActor" aria-label="Сотрудник"><option value="">Все сотрудники</option></select>
+          <select class="inp" id="aAction" aria-label="Действие"><option value="">Все действия</option><option value="balance">Баланс</option><option value="payment">Пополнения</option><option value="order">Заказы</option><option value="user">Клиенты</option><option value="bank">Реквизиты</option><option value="setting">Настройки</option><option value="ticket">Поддержка</option><option value="export">Выгрузки</option><option value="transfer">Переводы</option><option value="2fa">Вход с кодом</option></select>
+        </div>
+        <div id="auList"></div>
+      </div>
+    </section>
+
+    <!-- export -->
+    <section data-page="export" hidden>
+      <div class="card" style="max-width:620px">
+        <div class="card-h"><h2>Скачать таблицу для Excel</h2></div>
+        <form class="card-b grid" id="fExport">
+          <label class="f">Что выгрузить<select class="inp" id="eKind"><option value="orders">Заказы (с себестоимостью и прибылью)</option><option value="transactions">Транзакции (все изменения балансов)</option><option value="payments">Пополнения</option><option value="clients">Клиенты (зарегистрированные за период)</option></select></label>
+          <div class="row"><label class="f grow">С<input class="inp" type="date" id="eFrom" required></label><label class="f grow">По<input class="inp" type="date" id="eTo" required></label></div>
+          <div class="chips" id="eQuick"><button type="button" class="chip" data-q="7">7 дней</button><button type="button" class="chip" data-q="30">30 дней</button><button type="button" class="chip" data-q="month">Этот месяц</button><button type="button" class="chip" data-q="prev">Прошлый месяц</button></div>
+          <p class="small muted">Файл CSV с разделителем «;» — открывается в Excel двойным щелчком. Каждая выгрузка записывается в журнал действий.</p>
+          <div><button class="btn pri" type="submit"><svg class="ico"><use href="#i-dl"/></svg>Скачать</button></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- settings -->
+    <section data-page="settings" hidden class="grid">
+      <div class="two">
+        <div class="card"><div class="card-h"><h2>Наценка</h2></div>
+          <form class="card-b grid" id="fMarkup"><label class="f">Наценка на все товары, %<small>Клиенты с личной наценкой (в их карточке) покупают по своей.</small><input class="inp num" id="sMarkup" inputmode="decimal" required></label><div><button class="btn pri" type="submit">Сохранить</button></div></form></div>
+        <div class="card"><div class="card-h"><h2>Продажи</h2></div>
+          <div class="card-b grid"><label class="switch"><input type="checkbox" id="sSales"><i></i>Продажи включены</label><p class="small muted">Выключите, если у поставщика проблемы: клиенты увидят, что покупка временно недоступна. Деньги на балансах не трогаются.</p></div></div>
+      </div>
+      <div class="two">
+        <div class="card"><div class="card-h"><h2>Лимиты безопасности</h2></div>
+          <form class="card-b grid" id="fLimits"><label class="f">Максимум за один заказ, $<input class="inp num" id="sMax" inputmode="decimal" required></label><label class="f">Максимум покупок одного клиента в сутки, $<input class="inp num" id="sDay" inputmode="decimal" required></label><div><button class="btn pri" type="submit">Сохранить</button></div></form></div>
+        <div class="card"><div class="card-h"><h2>API для разработчиков</h2></div>
+          <div class="card-b grid"><label class="switch"><input type="checkbox" id="sApi"><i></i>API открыт для всех клиентов</label><p class="small muted">Выключено — API работает только у клиентов, которым вы включили его в карточке. Отдельному клиенту API всегда можно выключить в его карточке.</p></div></div>
+      </div>
+      <div class="two">
+        <div class="card"><div class="card-h"><h2>Сотрудники</h2></div><div class="card-b" id="sStaff"></div></div>
+        <div class="card"><div class="card-h"><h2>Отчёты и время</h2></div>
+          <div class="card-b grid"><label class="f">Часовой пояс для отчётов<select class="inp" id="sTz"><option value="Asia/Dushanbe">Душанбе (UTC+5)</option><option value="Asia/Tashkent">Ташкент (UTC+5)</option><option value="Asia/Almaty">Алматы (UTC+5)</option><option value="Asia/Bishkek">Бишкек (UTC+6)</option><option value="Europe/Moscow">Москва (UTC+3)</option><option value="UTC">UTC</option></select></label>
+          <div><button class="btn" id="sCache" type="button"><svg class="ico"><use href="#i-redo"/></svg>Обновить каталог сейчас</button></div><p class="small muted">Каталог и цены поставщика обновляются сами раз в 10 минут. Кнопка — чтобы обновить сразу.</p></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-w" id="modalW" hidden><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mT"><div class="modal-h"><h2 id="mT"></h2><button class="x" type="button" data-mclose aria-label="Закрыть"><svg class="ico"><use href="#i-close"/></svg></button></div><div class="modal-b" id="mB"></div><div class="modal-f" id="mF"></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var ME=null,PAGE=null,TZ='Asia/Dushanbe';
+  try{TZ=localStorage.getItem('adm-tz')||TZ}catch(x){}
+
+  // ---------------- helpers ----------------
+  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+  function errText(d,st){
+    if(d&&d.detail){if(typeof d.detail==='string')return d.detail;if(d.detail.message)return d.detail.message;
+      if(d.detail.length)return String(d.detail[0].msg||'').replace(/^Value error, /,'')||'Проверьте введённые данные'}
+    return st===429?'Слишком часто. Подождите немного.':st>=500?'Сервер временно недоступен.':'Что-то пошло не так.';
+  }
+  function api(method,path,body){
+    var o={method:method,credentials:'same-origin',headers:{}};
+    if(body!==undefined){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+    return fetch(path,o).then(function(r){return r.text().then(function(t){
+      var d=null;try{d=t?JSON.parse(t):null}catch(x){}
+      if(!r.ok){var e=new Error(errText(d,r.status));e.status=r.status;e.data=d;
+        if(r.status===401&&ME){ME=null;showAuth('login')}
+        if(r.status===403&&d&&d.detail&&d.detail.code==='2fa_setup_required')startSetup();
+        throw e}
+      return d})},function(){throw new Error('Нет связи с сервером.')});
+  }
+  function qs(o){var p=[];Object.keys(o).forEach(function(k){if(o[k]!==''&&o[k]!=null&&o[k]!==false)p.push(encodeURIComponent(k)+'='+encodeURIComponent(o[k]))});return p.length?'?'+p.join('&'):''}
+  var tT;function toast(m){var t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tT);tT=setTimeout(function(){t.hidden=true},3500)}
+  function dObj(iso){iso=String(iso||'').replace(/(\.\d{3})\d+/,'$1');if(iso&&!/[zZ]$|[+-]\d\d:?\d\d$/.test(iso))iso+='Z';return new Date(iso)}
+  function dt(iso,short){if(!iso)return '—';var d=dObj(iso);if(isNaN(d))return '—';
+    var o=short?{day:'2-digit',month:'2-digit',year:'2-digit'}:{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
+    try{o.timeZone=TZ;return d.toLocaleString('ru-RU',o).replace(',','')}catch(x){return d.toLocaleString('ru-RU').replace(',','')}}
+  function usd(v,dp){var n=Number(v||0);return (n<0?'−':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:dp==null?2:dp,maximumFractionDigits:dp==null?2:dp})}
+  function ico(n){return '<svg class="ico"><use href="#i-'+n+'"/></svg>'}
+  function today(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date())}catch(x){return new Date().toISOString().slice(0,10)}}
+  function isAdmin(){return ME&&ME.role==='admin'}
+  var TYPES={topup:'Пополнение игр',gift_card:'Подарочные карты',game_key:'Ключи игр',steam_topup:'Пополнение Steam',steam_gift:'Гифты Steam',manual:'Ручные услуги',telegram_stars:'Telegram Stars',telegram_premium:'Telegram Premium'};
+  var OST={completed:['Выполнен','ok'],processing:['В работе','info'],new:['Новый','info'],refunded:['Возврат','bad'],failed:['Ошибка','bad']};
+  var PST={completed:['Зачислено','ok'],pending:['Ждёт оплаты','info'],review:['Чек на проверке','warn'],expired:['Истёк',''],rejected:['Отклонён','bad']};
+  var METH={trc20:'USDT TRC20',bybit_uid:'Bybit UID',bank:'Банк'};
+  function badge(map,k){var v=map[k]||[k,''];return '<span class="badge '+v[1]+'">'+esc(v[0])+'</span>'}
+  function pager(box,d,go){
+    var pages=Math.max(1,Math.ceil(d.total/d.limit));if(d.total<=d.limit){return}
+    var el=document.createElement('div');el.className='pager';
+    el.innerHTML='<span>'+((d.page-1)*d.limit+1)+'–'+Math.min(d.total,d.page*d.limit)+' из '+d.total+'</span><span class="row"><button class="btn sm" '+(d.page<=1?'disabled':'')+' data-pg="'+(d.page-1)+'">← Назад</button><button class="btn sm" '+(d.page>=pages?'disabled':'')+' data-pg="'+(d.page+1)+'">Дальше →</button></span>';
+    el.addEventListener('click',function(e){var b=e.target.closest('[data-pg]');if(b)go(+b.getAttribute('data-pg'))});
+    box.appendChild(el);
+  }
+  function loading(box){box.innerHTML='<p class="empty">Загружаем…</p>'}
+  function fail(box,e){box.innerHTML='<p class="empty err">'+esc(e.message)+'</p>'}
+  function debounce(fn,ms){var t;return function(){var a=arguments;clearTimeout(t);t=setTimeout(function(){fn.apply(null,a)},ms)}}
+  function setChips(box,attr,val){[].forEach.call(box.querySelectorAll('[data-'+attr+']'),function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-'+attr)===val))})}
+
+  // ---------------- modal ----------------
+  var lastFocus=null;
+  function modal(o){
+    lastFocus=document.activeElement;$('mT').textContent=o.title;$('mB').innerHTML=o.body||'';$('mF').innerHTML='';
+    $('modal').className='modal'+(o.wide?' wide':'');
+    (o.actions||[]).forEach(function(a){var b=document.createElement('button');b.type='button';b.className='btn '+(a.cls||'');b.innerHTML=a.label;
+      b.addEventListener('click',function(){if(a.close){closeModal();return}var r=a.run&&a.run(b);if(r&&r.then){b.disabled=true;r.then(function(ok){b.disabled=false;if(ok!==false)closeModal()},function(e){b.disabled=false;var er=$('mErr');if(er){er.textContent=e.message;er.hidden=false}else toast(e.message)})}else if(r!==false)closeModal()});
+      $('mF').appendChild(b)});
+    $('modalW').hidden=false;$('mF').hidden=!(o.actions||[]).length;
+    var f=$('mB').querySelector('input,select,textarea');(f||$('modal').querySelector('[data-mclose]')).focus();
+    if(o.ready)o.ready();
+  }
+  function closeModal(){$('modalW').hidden=true;$('mB').innerHTML='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+  $('modalW').addEventListener('click',function(e){if(e.target===this||e.target.closest('[data-mclose]'))closeModal()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('modalW').hidden)closeModal()});
+  function errP(){return '<p class="err" id="mErr" role="alert" hidden></p>'}
+  function needNote(id){var v=$(id).value.trim();if(v.length<3){$(id).setAttribute('aria-invalid','true');$(id).focus();return Promise.reject(new Error('Напишите комментарий (от 3 символов)'))}return v}
+
+  // ---------------- auth ----------------
+  var TICKET=null;
+  function showAuth(step){
+    $('boot').hidden=true;$('shell').hidden=true;$('auth').hidden=false;
+    ['stLogin','stCode','stSetup','stDenied'].forEach(function(id){$(id).hidden=id!=='st'+step[0].toUpperCase()+step.slice(1)});
+    var f=$('auth').querySelector('[id^=st]:not([hidden]) input');if(f)f.focus();
+  }
+  $('fLogin').addEventListener('submit',function(e){
+    e.preventDefault();var er=$('lErr');er.hidden=true;var b=this.querySelector('button');b.disabled=true;
+    api('POST','/api/auth/login',{email:$('lEmail').value.trim(),password:$('lPass').value}).then(function(d){
+      $('lPass').value='';if(d.need_2fa){TICKET=d.ticket;$('cCode').value='';showAuth('code');return}boot();
+    },function(x){er.textContent=x.message;er.hidden=false}).then(function(){b.disabled=false});
+  });
+  $('fCode').addEventListener('submit',function(e){
+    e.preventDefault();var er=$('cErr');er.hidden=true;var b=this.querySelector('button');b.disabled=true;
+    api('POST','/api/auth/login/2fa',{ticket:TICKET,code:$('cCode').value.trim()}).then(function(){TICKET=null;boot()},
+      function(x){er.textContent=x.message;er.hidden=false;$('cCode').select();if(x.status===401&&/Войдите заново|вышло/.test(x.message))setTimeout(function(){showAuth('login')},1500)}).then(function(){b.disabled=false});
+  });
+  $('cBack').addEventListener('click',function(){showAuth('login')});
+  function startSetup(){
+    showAuth('setup');$('sQr').textContent='QR-код…';$('sSecret').textContent='—';
+    api('POST','/api/admin/2fa/setup').then(function(d){
+      $('sSecret').textContent=d.secret.replace(/(.{4})/g,'$1 ').trim();
+      if(typeof window.qrcode!=='function'){$('sQr').textContent='QR-код не загрузился — введите ключ ниже вручную.';return}
+      var q=window.qrcode(0,'M');q.addData(d.uri);q.make();$('sQr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});
+    },function(x){$('sQr').textContent=x.message});
+  }
+  $('fSetup').addEventListener('submit',function(e){
+    e.preventDefault();var er=$('sErr');er.hidden=true;var b=this.querySelector('button');b.disabled=true;
+    api('POST','/api/admin/2fa/enable',{code:$('sCode').value.trim()}).then(function(){toast('Вход с кодом включён');boot()},
+      function(x){er.textContent=x.message;er.hidden=false}).then(function(){b.disabled=false});
+  });
+  document.addEventListener('click',function(e){if(e.target.closest('[data-logout]')){api('POST','/api/auth/logout').then(null,function(){}).then(function(){ME=null;showAuth('login')})}});
+
+  function boot(){
+    api('GET','/api/admin/me').then(function(m){
+      ME=m;[].forEach.call(document.querySelectorAll('.brand-n'),function(x){if(x.closest('.side'))x.textContent=m.brand});
+      if(m.totp_required&&!m.totp_enabled)return startSetup();
+      $('auth').hidden=true;$('boot').hidden=true;$('shell').hidden=false;
+      $('meName').textContent=m.username;$('meRole').textContent=m.role==='admin'?'Администратор':'Оператор';
+      [].forEach.call(document.querySelectorAll('[data-admin]'),function(x){x.hidden=!isAdmin()});
+      route();
+    },function(e){if(e.status===401)showAuth('login');else if(e.status===403&&!(e.data&&e.data.detail&&e.data.detail.code))showAuth('denied');else if(e.status!==403){$('boot').textContent=e.message}});
+  }
+  function counters(){
+    if(!ME)return;
+    var set=function(id,n){$(id).textContent=n>99?'99+':n;$(id).hidden=!n};
+    if(isAdmin())api('GET','/api/admin/stats?days=1').then(function(s){set('nPays',s.payments_review+s.unmatched_transfers);set('nOrders',s.orders_need_review);set('nTickets',s.tickets_open)},function(){});
+    else api('GET','/api/admin/tickets?status=open&limit=1').then(function(d){set('nTickets',d.open)},function(){});
+  }
+  setInterval(function(){if(ME&&!document.hidden)counters()},60000);
+
+  // ---------------- router ----------------
+  var TITLES={dash:'Главная',clients:'Клиенты',client:'Клиент',orders:'Заказы',payments:'Платежи',tickets:'Поддержка',analytics:'Аналитика',banks:'Реквизиты для оплаты',audit:'Журнал действий',export:'Выгрузка в Excel',settings:'Настройки'};
+  var ADMIN_P={dash:1,analytics:1,banks:1,audit:1,export:1,settings:1};
+  var PAGES={};
+  function route(){
+    if(!ME)return;
+    var h=location.hash.replace(/^#/,'').split('/'),p=h[0]||(isAdmin()?'dash':'clients');
+    if(!TITLES[p]||(ADMIN_P[p]&&!isAdmin())){p=isAdmin()?'dash':'clients'}
+    PAGE=p;$('title').textContent=TITLES[p];document.title=TITLES[p]+' · Админ-панель';
+    [].forEach.call(document.querySelectorAll('[data-page]'),function(s){s.hidden=s.getAttribute('data-page')!==p});
+    [].forEach.call(document.querySelectorAll('#nav a[data-p]'),function(a){var on=a.getAttribute('data-p')===(p==='client'?'clients':p);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    closeSide();window.scrollTo(0,0);
+    if(PAGES[p])PAGES[p](h.slice(1));
+    counters();
+  }
+  window.addEventListener('hashchange',route);
+  function closeSide(){$('side').classList.remove('open');$('scrim').hidden=true;$('burger').setAttribute('aria-expanded','false')}
+  $('burger').addEventListener('click',function(){$('side').classList.add('open');$('scrim').hidden=false;this.setAttribute('aria-expanded','true');$('nav').querySelector('a').focus()});
+  $('scrim').addEventListener('click',closeSide);
+
+  // ---------------- chart (one series, bars, hover/focus tooltip) ----------------
+  function barChart(box,rows,fmt,label){
+    box.innerHTML='';if(!rows.length){box.innerHTML='<p class="empty">Нет данных</p>';return}
+    var W=Math.max(320,box.clientWidth||600),H=240,pl=48,pb=24,pt=8,iw=W-pl-6,ih=H-pb-pt;
+    var mx=Math.max.apply(null,rows.map(function(r){return r.v}));var step=niceStep(mx/3),top=Math.max(step*3,step*Math.ceil(mx/step))||1;
+    var n=rows.length,bw=iw/n,g=Math.min(2,bw*.2),w=Math.max(1,bw-g*2),NS='http://www.w3.org/2000/svg';
+    var svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('role','img');svg.setAttribute('aria-label',label);
+    var s='';for(var k=0;k<=top/step+.001;k++){var y=pt+ih-ih*(k*step/top);s+='<line class="gl" x1="'+pl+'" x2="'+(W-6)+'" y1="'+y+'" y2="'+y+'"/><text class="al" x="'+(pl-8)+'" y="'+(y+4)+'" text-anchor="end">'+esc(fmt(k*step,true))+'</text>'}
+    var every=Math.ceil(n/(W<500?6:10));
+    rows.forEach(function(r,i){var h=r.v>0?Math.max(2,ih*r.v/top):0,x=pl+i*bw+g,y=pt+ih-h,rr=Math.min(4,w/2,h);
+      s+='<rect class="hit" x="'+(pl+i*bw)+'" y="'+pt+'" width="'+bw+'" height="'+ih+'" tabindex="0" data-i="'+i+'" aria-label="'+esc(r.l+': '+fmt(r.v))+'"/>';
+      s+=h?'<path class="bar" d="M'+x+','+(pt+ih)+'V'+(y+rr)+'Q'+x+','+y+' '+(x+rr)+','+y+'H'+(x+w-rr)+'Q'+(x+w)+','+y+' '+(x+w)+','+(y+rr)+'V'+(pt+ih)+'Z"/>':'<path class="bar"/>';
+      if(i%every===0||i===n-1)s+='<text class="al" x="'+(x+w/2)+'" y="'+(H-6)+'" text-anchor="middle">'+esc(r.s)+'</text>'});
+    svg.innerHTML=s;box.appendChild(svg);
+    var tip=document.createElement('div');tip.className='tip';tip.hidden=true;box.appendChild(tip);
+    function show(i){var r=rows[i],sc=box.clientWidth/W;tip.textContent='';var b=document.createElement('b');b.textContent=fmt(r.v);tip.appendChild(b);
+      var l=document.createElement('div');l.textContent=r.l;l.className='small muted';tip.appendChild(l);
+      (r.extra||[]).forEach(function(x){var sp=document.createElement('span');sp.textContent=x[0];var it=document.createElement('i');it.textContent=x[1];sp.appendChild(it);tip.appendChild(sp)});
+      tip.hidden=false;var cx=(pl+i*bw+bw/2)*sc;cx=Math.max(80,Math.min(box.clientWidth-80,cx));tip.style.left=cx+'px';tip.style.top=(pt*sc+4)+'px'}
+    svg.addEventListener('pointermove',function(e){var h=e.target.closest('.hit');if(h)show(+h.getAttribute('data-i'))});
+    svg.addEventListener('pointerleave',function(){tip.hidden=true});
+    svg.addEventListener('focusin',function(e){var h=e.target.closest('.hit');if(h)show(+h.getAttribute('data-i'))});
+    svg.addEventListener('focusout',function(){tip.hidden=true});
+  }
+  function niceStep(v){if(v<=0)return 1;var p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
+  function shortMoney(v,axis){return axis?(v>=1000?'$'+(v/1000).toFixed(v%1000?1:0)+'k':'$'+(+v.toFixed(2))):usd(v)}
+  var MON=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+  function bucketLabel(k,unit){var p=k.split('-');return unit==='month'?[MON[+p[1]-1],MON[+p[1]-1]+' '+p[0]]:[+p[2]+' '+MON[+p[1]-1],+p[2]+' '+MON[+p[1]-1]+' '+p[0]]}
+
+  // ================= pages =================
+
+  // ---- dashboard ----
+  var dDays='7';
+  PAGES.dash=function(){
+    setChips($('dPeriod'),'d',dDays);
+    $('dKpis').innerHTML='<div class="kpi"><span>Загружаем…</span><b>—</b></div>';
+    api('GET','/api/admin/stats'+qs({days:dDays})).then(function(s){
+      $('dKpis').innerHTML=[['Выручка',usd(s.revenue),s.completed_orders+' выполненных заказов'],['Прибыль',usd(s.profit),'себестоимость '+usd(s.cost)],
+        ['Пополнения',usd(s.topups_total),s.topups_count+' зачислений'],['Новые клиенты',s.new_users,'на балансах клиентов '+usd(s.customer_balances)]]
+        .map(function(k){return '<div class="kpi"><span>'+k[0]+'</span><b>'+esc(k[1])+'</b><small>'+esc(k[2])+'</small></div>'}).join('');
+      var al=[[s.payments_review,'Чеки на проверке','#payments','receipt'],[s.unmatched_transfers,'Переводы без счёта','#payments/transfers','alert'],
+        [s.orders_need_review,'Заказы требуют проверки','#orders/review','warn'],[s.tickets_open,'Обращения ждут ответа','#tickets','lifebuoy'],[s.orders_processing,'Заказы в работе','#orders/processing','clock']].filter(function(a){return a[0]});
+      $('dAlerts').innerHTML=al.length?al.map(function(a){return '<a class="alert" href="'+a[2]+'"><svg class="ico"><use href="#i-'+a[3]+'"/></svg>'+a[1]+'<b>'+a[0]+'</b></a>'}).join(''):'<p class="muted">Всё разобрано 👍</p>';
+    },function(e){fail($('dKpis'),e)});
+    sup();
+    api('GET','/api/admin/analytics'+qs({period:'30d',tz:TZ})).then(function(a){
+      barChart($('dChart'),a.series.map(function(r){var l=bucketLabel(r.date,a.unit);return {v:+r.revenue,s:l[0],l:l[1],extra:[['Прибыль',usd(r.profit)],['Заказов',r.orders]]}}),shortMoney,'Выручка за 30 дней по дням');
+    },function(e){fail($('dChart'),e)});
+  };
+  function sup(){
+    $('dSup').textContent='Проверяем…';
+    api('GET','/api/admin/supplier/status').then(function(s){
+      $('dSup').innerHTML=s.ok?'<dl class="kv"><dt>Баланс у поставщика</dt><dd class="num">'+esc(usd(s.balance))+'</dd><dt>Подписка</dt><dd>'+(s.subscription_active?'<span class="badge ok">активна</span>':'<span class="badge bad">не активна</span>')+'</dd><dt>Тариф</dt><dd>'+esc(s.plan||'—')+'</dd><dt>До</dt><dd>'+esc(s.plan_expires_at?dt(s.plan_expires_at,true):'—')+'</dd></dl>'
+        :'<p class="err">Нет связи с поставщиком: '+esc(s.error||'')+'</p><p class="small muted" style="margin-top:6px">Проверьте ключ SUPPLIER_API_KEY в файле настроек на сервере.</p>';
+    },function(e){$('dSup').textContent=e.message});
+  }
+  $('dSupRe').addEventListener('click',sup);
+  $('dPeriod').addEventListener('click',function(e){var b=e.target.closest('[data-d]');if(b){dDays=b.getAttribute('data-d');PAGES.dash()}});
+
+  // ---- clients ----
+  var cPage=1;
+  function userBadges(u){
+    var b=[];if(u.role==='admin')b.push('<span class="badge acc">Админ</span>');if(u.role==='operator')b.push('<span class="badge acc">Оператор</span>');
+    b.push(u.is_blocked?'<span class="badge bad">'+ico('ban')+'Заблокирован</span>':'<span class="badge ok">Активен</span>');
+    if(u.api_enabled===false)b.push('<span class="badge">API выкл.</span>');if(u.markup_percent!=null)b.push('<span class="badge info">Наценка '+esc(+u.markup_percent)+'%</span>');
+    return b.join(' ');
+  }
+  PAGES.clients=function(){loadClients()};
+  function loadClients(){
+    var box=$('cList');loading(box);
+    api('GET','/api/admin/users'+qs({q:$('cQ').value.trim(),status:$('cStatus').value,sort:$('cSort').value,page:cPage,limit:25})).then(function(d){
+      if(!d.items.length){box.innerHTML='<p class="empty">Никого не нашли</p>';return}
+      box.innerHTML='<div class="tbl-w"><table class="tbl"><thead><tr><th>Клиент</th><th>Статус</th><th class="r">Баланс</th><th class="r">Потратил</th><th class="r">Покупок</th><th>Последний вход</th><th>Регистрация</th></tr></thead><tbody>'
+        +d.items.map(function(u){return '<tr class="click" data-u="'+u.id+'" tabindex="0"><td class="who"><b>'+esc(u.username)+'</b><small>'+esc(u.email)+' · ID '+u.id+'</small></td><td>'+userBadges(u)+'</td><td class="r num">'+usd(u.balance)+'</td><td class="r num">'+usd(u.spent)+'</td><td class="r num">'+u.orders+'</td><td>'+dt(u.last_seen)+'</td><td>'+dt(u.created_at,true)+'</td></tr>'}).join('')+'</tbody></table></div>';
+      pager(box,d,function(p){cPage=p;loadClients()});
+    },function(e){fail(box,e)});
+  }
+  $('cList').addEventListener('click',function(e){var r=e.target.closest('[data-u]');if(r)location.hash='client/'+r.getAttribute('data-u')});
+  $('cList').addEventListener('keydown',function(e){var r=e.target.closest('[data-u]');if(r&&e.key==='Enter')location.hash='client/'+r.getAttribute('data-u')});
+  $('cQ').addEventListener('input',debounce(function(){cPage=1;loadClients()},300));
+  $('cStatus').addEventListener('change',function(){cPage=1;loadClients()});$('cSort').addEventListener('change',function(){cPage=1;loadClients()});
+
+  // ---- client card ----
+  var U=null,uTab='act';
+  PAGES.client=function(args){var id=+args[0];if(!id){location.hash='clients';return}loadUser(id)};
+  function loadUser(id){
+    $('uHead').innerHTML='<p class="muted">Загружаем…</p>';$('uKpis').innerHTML='';$('uBody').innerHTML='';
+    api('GET','/api/admin/users/'+id).then(function(u){U=u;drawUser();tab(uTab)},function(e){fail($('uHead'),e)});
+  }
+  function drawUser(){
+    var u=U,s=u.stats,ll=u.last_login,adm=isAdmin(),acts=[];
+    if(adm){acts.push('<button class="btn pri" data-a="credit">'+ico('plus')+'Начислить</button><button class="btn" data-a="debit">Списать</button>');
+      if(u.role!=='admin')acts.push(u.is_blocked?'<button class="btn" data-a="unblock">'+ico('unlock')+'Разблокировать</button>':'<button class="btn danger" data-a="block">'+ico('ban')+'Заблокировать</button>')}
+    $('uHead').innerHTML='<div class="ch"><div class="ava">'+esc((u.username||'?')[0].toUpperCase())+'</div><div class="grow"><h2>'+esc(u.username)+'</h2><div class="muted">'+esc(u.email)+' · ID '+u.id+' · с '+dt(u.created_at,true)+'</div><div class="row" style="margin-top:6px">'+userBadges(u)+'</div></div><div class="acts">'+acts.join('')+'</div></div>'
+      +'<div class="muted small">Последний вход: '+(ll?dt(ll.at)+' · IP '+esc(ll.ip||'—')+' · '+esc(ua(ll.user_agent)):'—')+'</div>';
+    $('uKpis').innerHTML=[['Баланс',usd(u.balance),''],['Потратил',usd(s.spent),s.orders+' заказов, прибыль '+usd(s.profit)],['Пополнил',usd(s.topups_total),s.topups_count+' пополнений'],
+      ['Заказы',(s.orders_by_status.completed||0)+' выполнено',(s.orders_by_status.refunded||0)+' возвратов · '+((s.orders_by_status.processing||0)+(s.orders_by_status.new||0))+' в работе']]
+      .map(function(k){return '<div class="kpi"><span>'+k[0]+'</span><b>'+esc(k[1])+'</b><small>'+esc(k[2])+'</small></div>'}).join('');
+  }
+  function ua(s){s=s||'';var b=/Edg\//.test(s)?'Edge':/OPR\//.test(s)?'Opera':/Chrome\//.test(s)?'Chrome':/Firefox\//.test(s)?'Firefox':/Safari\//.test(s)?'Safari':s?'Программа':'—';
+    var o=/Android/.test(s)?'Android':/iPhone|iPad/.test(s)?'iPhone':/Windows/.test(s)?'Windows':/Mac OS/.test(s)?'Mac':/Linux/.test(s)?'Linux':'';return b+(o?' · '+o:'')}
+  $('uHead').addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.getAttribute('data-a');
+    if(a==='credit'||a==='debit')balanceModal(a==='credit');
+    if(a==='block'||a==='unblock')blockModal(a==='block');
+  });
+  function balanceModal(add){
+    modal({title:(add?'Начислить на баланс':'Списать с баланса')+' — '+U.username,
+      body:'<label class="f">Сумма, $<input class="inp num" id="mAmt" inputmode="decimal" placeholder="10.00"></label><label class="f">Комментарий<small>Обязательно: за что. Клиент увидит его в истории баланса.</small><input class="inp" id="mNote" maxlength="190" placeholder="'+(add?'Бонус за отзыв':'Ошибочное начисление')+'"></label><p class="small muted">Сейчас на балансе: '+usd(U.balance)+'</p>'+errP(),
+      actions:[{label:'Отмена',close:1},{label:add?'Начислить':'Списать',cls:add?'ok':'danger',run:function(){
+        var v=$('mAmt').value.trim().replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(v)||+v<=0)return Promise.reject(new Error('Сумма: число больше нуля, до 2 знаков после точки'));
+        var n=needNote('mNote');if(n.then)return n;
+        return api('POST','/api/admin/users/'+U.id+'/balance',{amount:(add?'':'-')+v,note:n}).then(function(r){toast((add?'Начислено ':'Списано ')+usd(v)+'. Баланс: '+usd(r.balance));loadUser(U.id)})}}]});
+  }
+  function blockModal(block){
+    modal({title:(block?'Заблокировать ':'Разблокировать ')+U.username+'?',
+      body:(block?'<p>Клиент сразу выйдет со всех устройств и не сможет войти, покупать и пользоваться API. Деньги на балансе останутся.</p>':'<p>Клиент снова сможет войти и покупать.</p>')+'<label class="f">Причина<small>для журнала действий</small><input class="inp" id="mNote" maxlength="190"></label>'+errP(),
+      actions:[{label:'Отмена',close:1},{label:block?'Заблокировать':'Разблокировать',cls:block?'danger':'pri',run:function(){
+        return api('POST','/api/admin/users/'+U.id+'/block',{blocked:block,note:$('mNote').value.trim()||null}).then(function(){toast(block?'Заблокирован':'Разблокирован');loadUser(U.id)})}}]});
+  }
+  $('uTabs').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(b)tab(b.getAttribute('data-t'))});
+  function tab(t){uTab=t;[].forEach.call($('uTabs').children,function(b){b.setAttribute('aria-selected',String(b.getAttribute('data-t')===t))});
+    ({act:tabAct,orders:function(){ordersInto($('uBody'),{user_id:U.id},1)},ledger:function(){ledgerTab(1)},pays:function(){paysInto($('uBody'),{user_id:U.id},1)},info:tabInfo})[t]()}
+
+  // activity timeline
+  var EV={login:['Вход на сайт','login','acc'],register:['Регистрация','userplus','ok'],password:['Сменил пароль','lock','warn'],
+    login_failed:['Неверный пароль при входе','alert','bad'],'2fa_failed':['Неверный код 2FA','alert','bad'],logout_all:['Вышел на всех устройствах','logout',''],
+    api_key_created:['Создал ключ API','key','acc'],api_key_revoked:['Удалил ключ API','key',''],api_key_used:['Пользуется ключом API','code','acc'],webhook_changed:['Изменил адрес вебхука','plug','']};
+  var STAFF={balance_credit:'начислил на баланс',balance_debit:'списал с баланса',user_block:'заблокировал',user_unblock:'разблокировал',user_api:'изменил API / наценку',
+    user_role:'изменил роль',user_2fa_reset:'сбросил вход с кодом',order_refund:'вернул деньги за заказ',order_complete:'отметил заказ выполненным',payment_approve:'зачислил пополнение',
+    payment_reject:'отклонил пополнение',transfer_assign:'привязал перевод',ticket_reply:'ответил в поддержке',ticket_close:'закрыл обращение','2fa_enabled':'включил вход с кодом'};
+  function evRow(a){
+    var t='',sub='',i='info',c='';
+    if(a.type==='login'||a.type==='event'){var m=EV[a.kind]||[a.kind,'info',''];t=m[0];i=m[1];c=m[2];
+      var d=a.details||{};sub=[d.name?'«'+d.name+'»'+(d.prefix?' '+d.prefix+'…':''):'',d.url!==undefined?(d.url||'удалён'):'',a.ip?'IP '+a.ip:'',a.user_agent?ua(a.user_agent):''].filter(Boolean).join(' · ')}
+    else if(a.type==='order'){t='Покупка: '+a.title;sub=a.ref+' · '+(a.source==='api'?'через API':'на сайте');i='bag';c=a.kind==='completed'?'ok':a.kind==='refunded'?'bad':'acc';
+      return li(i,c,'<b>'+esc(t)+'</b> '+badge(OST,a.kind),sub,a.at,'−'+usd(a.amount))}
+    else if(a.type==='balance'){var cr=/credit$/.test(a.kind);var R={topup:'Пополнение баланса',refund:'Возврат за заказ',admin:cr?'Начисление вручную':'Списание вручную'};
+      t=R[a.kind.split('_')[0]]||a.kind;sub=[a.note,a.ref,'баланс после: '+usd(a.balance_after)].filter(Boolean).join(' · ');i=cr?'plus':'undo';c=cr?'ok':'warn';
+      return li(i,c,'<b>'+esc(t)+'</b>',sub,a.at,(cr?'+':'−')+usd(a.amount))}
+    else if(a.type==='payment'){t='Счёт на пополнение · '+(METH[a.method]||a.method);sub=a.ref;i='wallet';c=a.kind==='completed'?'ok':a.kind==='rejected'?'bad':'';
+      return li(i,c,'<b>'+esc(t)+'</b> '+badge(PST,a.kind),sub,a.at,usd(a.amount))}
+    else if(a.type==='ticket'){t='Обращение: '+a.title;sub='№'+a.ref;i='lifebuoy'}
+    else if(a.type==='staff'){var dd=a.details||{};t=(a.actor||'Сотрудник')+' '+(STAFF[a.kind]||a.kind);i='shieldc';c='warn';
+      sub=[dd.amount!==undefined?usd(dd.amount):'',dd.note||dd.reason||'',a.ref||'',dd.old&&dd.new?dd.old+' → '+dd.new:'',dd.api_enabled!==undefined?'API: '+(dd.api_enabled===null?'как у всех':dd.api_enabled?'вкл':'выкл'):'',dd.markup_percent!==undefined?'наценка: '+(dd.markup_percent===null?'общая':dd.markup_percent+'%'):''].filter(Boolean).join(' · ')}
+    return li(i,c,'<b>'+esc(t)+'</b>',sub,a.at,'');
+  }
+  function li(i,c,title,sub,at,right){return '<li><span class="dot '+c+'">'+ico(i)+'</span><div>'+title+(sub?'<small>'+esc(sub)+'</small>':'')+'</div><div style="text-align:right">'+(right?'<b class="num">'+esc(right)+'</b><br>':'')+'<time>'+dt(at)+'</time></div></li>'}
+  function tabAct(){
+    var box=$('uBody');loading(box);var ul=document.createElement('ul');ul.className='tl';
+    function more(before){api('GET','/api/admin/users/'+U.id+'/activity'+qs({before:before,limit:40})).then(function(d){
+      if(!before){box.innerHTML='';box.appendChild(ul)}var mb=box.querySelector('.pager');if(mb)mb.remove();
+      if(!d.items.length&&!before){box.innerHTML='<p class="empty">Пока никаких действий</p>';return}
+      ul.insertAdjacentHTML('beforeend',d.items.map(evRow).join(''));
+      if(d.next){var p=document.createElement('div');p.className='pager';p.innerHTML='<span></span><button class="btn sm">Показать ещё</button>';p.querySelector('button').addEventListener('click',function(){more(d.next)});box.appendChild(p)}
+    },function(e){fail(box,e)})}
+    more(null);
+  }
+  function ledgerTab(page){
+    var box=$('uBody');loading(box);
+    api('GET','/api/admin/users/'+U.id+'/ledger'+qs({page:page})).then(function(d){
+      if(!d.items.length){box.innerHTML='<p class="empty">Операций по балансу пока не было</p>';return}
+      var R={topup:'Пополнение',order:'Покупка',refund:'Возврат',admin:'Вручную'};
+      box.innerHTML='<div class="tbl-w"><table class="tbl"><thead><tr><th>Дата</th><th>Операция</th><th>Комментарий</th><th class="r">Сумма</th><th class="r">Баланс после</th></tr></thead><tbody>'
+        +d.items.map(function(e){var cr=e.kind==='credit';return '<tr><td>'+dt(e.created_at)+'</td><td>'+esc(R[e.reason]||e.reason)+'</td><td><span class="small">'+esc(e.note||'')+'</span>'+(e.ref?' <span class="mono small muted">'+esc(e.ref)+'</span>':'')+'</td><td class="r num '+(cr?'up':'')+'">'+(cr?'+':'−')+usd(e.amount)+'</td><td class="r num">'+usd(e.balance_after)+'</td></tr>'}).join('')+'</tbody></table></div>';
+      pager(box,d,ledgerTab);
+    },function(e){fail(box,e)});
+  }
+  function tabInfo(){
+    var u=U,adm=isAdmin(),box=$('uBody');
+    var api3=u.api_enabled===null?'':u.api_enabled?'on':'off';
+    box.innerHTML='<div class="card-b grid" style="max-width:640px">'
+      +'<dl class="kv"><dt>Роль</dt><dd>'+({admin:'Администратор',operator:'Оператор',user:'Клиент'}[u.role])+'</dd><dt>Ключей API</dt><dd>'+u.stats.api_keys+'</dd><dt>Вебхук</dt><dd class="mono small">'+esc(u.webhook_url||'—')+'</dd><dt>Открытых обращений</dt><dd>'+u.stats.tickets_open+'</dd><dt>Первая покупка</dt><dd>'+dt(u.stats.first_order_at)+'</dd><dt>Последняя покупка</dt><dd>'+dt(u.stats.last_order_at)+'</dd>'+(u.role!=='user'?'<dt>Вход с кодом</dt><dd>'+(u.totp_enabled?'<span class="badge ok">включён</span>':'<span class="badge warn">не настроен</span>')+'</dd>':'')+'</dl>'
+      +(adm?'<hr style="border:0;border-top:1px solid var(--line2);width:100%">'
+        +'<label class="f">API для разработчиков<select class="inp" id="iApi"><option value=""'+(api3===''?' selected':'')+'>Как у всех (общая настройка)</option><option value="on"'+(api3==='on'?' selected':'')+'>Включён</option><option value="off"'+(api3==='off'?' selected':'')+'>Выключен</option></select></label>'
+        +'<label class="f">Личная наценка, %<small>Пусто — общая наценка магазина. Например, 5 для оптового клиента.</small><input class="inp num" id="iMk" inputmode="decimal" value="'+(u.markup_percent!=null?esc(+u.markup_percent):'')+'" placeholder="общая"></label>'
+        +'<div><button class="btn pri" id="iSave">Сохранить</button></div>'
+        +(u.role!=='admin'?'<hr style="border:0;border-top:1px solid var(--line2);width:100%"><div class="row"><div class="grow"><b>Сотрудник-оператор</b><div class="small muted">Отвечает на обращения, видит клиентов и заказы. Деньги и настройки ему недоступны.</div></div><button class="btn" id="iRole">'+(u.role==='operator'?'Сделать обычным клиентом':'Сделать оператором')+'</button></div>'
+          +(u.role==='operator'&&u.totp_enabled?'<div class="row"><div class="grow"><b>Потерял телефон с кодами?</b><div class="small muted">Сбросьте вход с кодом — оператор настроит его заново при входе.</div></div><button class="btn danger" id="i2fa">Сбросить 2FA</button></div>':''):'')
+      :'')+'</div>';
+    if(!adm)return;
+    $('iSave').addEventListener('click',function(){var mk=$('iMk').value.trim().replace(',','.'),v=$('iApi').value;
+      if(mk&&!/^\d{1,3}(\.\d{1,3})?$/.test(mk)){toast('Наценка: число от 0 до 500');return}
+      api('PUT','/api/admin/users/'+u.id+'/api',{api_enabled:v===''?null:v==='on',markup_percent:mk===''?null:mk}).then(function(){toast('Сохранено');loadUser(u.id);uTab='info'},function(e){toast(e.message)})});
+    var r=$('iRole');if(r)r.addEventListener('click',function(){var to=u.role==='operator'?'user':'operator';
+      modal({title:to==='operator'?'Сделать '+u.username+' оператором?':'Убрать права оператора?',body:'<p>'+(to==='operator'?'После следующего входа ему откроется админ-панель: клиенты, заказы, поддержка. Ему нужно будет включить вход с кодом.':'Доступ к админ-панели закроется сразу.')+'</p>'+errP(),
+        actions:[{label:'Отмена',close:1},{label:'Да',cls:'pri',run:function(){return api('PUT','/api/admin/users/'+u.id+'/role',{role:to}).then(function(){toast('Готово');loadUser(u.id)})}}]})});
+    var f=$('i2fa');if(f)f.addEventListener('click',function(){modal({title:'Сбросить вход с кодом?',body:'<p>Оператор выйдет со всех устройств и при следующем входе отсканирует новый QR-код.</p>'+errP(),
+      actions:[{label:'Отмена',close:1},{label:'Сбросить',cls:'danger',run:function(){return api('POST','/api/admin/users/'+u.id+'/2fa/reset').then(function(){toast('Сброшено');loadUser(u.id)})}}]})});
+  }
+
+  // ---- orders ----
+  var oPage=1;
+  Object.keys(TYPES).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=TYPES[k];$('oType').appendChild(o)});
+  PAGES.orders=function(args){if(args[0]==='review'){$('oReview').checked=true;$('oStatus').value=''}else if(args[0]==='processing'){$('oStatus').value='processing';$('oReview').checked=false}oPage=1;loadOrders()};
+  function loadOrders(){ordersInto($('oList'),{q:$('oQ').value.trim(),status:$('oStatus').value,type:$('oType').value,source:$('oSrc').value,needs_review:$('oReview').checked||''},oPage,function(p){oPage=p;loadOrders()})}
+  function ordersInto(box,f,page,go){
+    loading(box);f.page=page;f.limit=25;
+    api('GET','/api/admin/orders'+qs(f)).then(function(d){
+      if(!d.items.length){box.innerHTML='<p class="empty">Заказов нет</p>';return}
+      box.innerHTML='<div class="tbl-w"><table class="tbl"><thead><tr><th>Заказ</th><th>Товар</th>'+(f.user_id?'':'<th>Клиент</th>')+'<th>Статус</th><th class="r">Цена</th>'+(isAdmin()?'<th class="r">Прибыль</th>':'')+'<th>Дата</th></tr></thead><tbody>'
+        +d.items.map(function(o){return '<tr class="click" tabindex="0" data-o="'+esc(o.id)+'"><td class="mono">'+esc(o.id)+(o.source==='api'?' <span class="badge">API</span>':'')+'</td><td><div>'+esc(o.title)+'</div><span class="small muted">'+esc(TYPES[o.type]||o.type)+'</span></td>'
+          +(f.user_id?'':'<td><a href="#client/'+o.user_id+'">'+esc(o.username||('ID '+o.user_id))+'</a></td>')+'<td>'+badge(OST,o.status)+(o.needs_review?' <span class="badge warn">проверить</span>':'')+'</td><td class="r num">'+usd(o.price)+'</td>'+(isAdmin()?'<td class="r num">'+(o.status==='completed'?usd(o.profit):'—')+'</td>':'')+'<td>'+dt(o.created_at)+'</td></tr>'}).join('')+'</tbody></table></div>';
+      pager(box,d,go||function(p){ordersInto(box,f,p)});
+    },function(e){fail(box,e)});
+  }
+  document.addEventListener('click',function(e){var r=e.target.closest('tr[data-o]');if(r&&!e.target.closest('a'))orderModal(r.getAttribute('data-o'))});
+  document.addEventListener('keydown',function(e){var r=e.target.closest&&e.target.closest('tr[data-o]');if(r&&e.key==='Enter')orderModal(r.getAttribute('data-o'))});
+  $('oQ').addEventListener('input',debounce(function(){oPage=1;loadOrders()},300));
+  ['oStatus','oType','oSrc','oReview'].forEach(function(id){$(id).addEventListener('change',function(){oPage=1;loadOrders()})});
+  function orderModal(id){
+    modal({title:'Заказ '+id,wide:1,body:'<p class="muted">Загружаем…</p>'});
+    api('GET','/api/admin/orders/'+encodeURIComponent(id)).then(drawOrder,function(e){$('mB').innerHTML='<p class="err">'+esc(e.message)+'</p>'});
+  }
+  function drawOrder(o){
+    var open=o.status==='new'||o.status==='processing',adm=isAdmin();
+    $('mB').innerHTML='<dl class="kv"><dt>Товар</dt><dd>'+esc(o.title)+'</dd><dt>Клиент</dt><dd><a href="#client/'+o.user_id+'" data-mclose>'+esc(o.username||o.user_id)+'</a></dd><dt>Статус</dt><dd>'+badge(OST,o.status)+'</dd><dt>Цена</dt><dd class="num">'+usd(o.price)+'</dd>'
+      +(adm?'<dt>Себестоимость</dt><dd class="num">'+usd(o.cost,4)+'</dd><dt>Прибыль</dt><dd class="num">'+usd(o.profit,4)+'</dd>':'')
+      +'<dt>Создан</dt><dd>'+dt(o.created_at)+'</dd><dt>Откуда</dt><dd>'+(o.source==='api'?'API'+(o.client_ref?' · '+esc(o.client_ref):''):'Сайт')+'</dd><dt>Номер у поставщика</dt><dd class="mono">'+esc(o.supplier_order_id||'—')+'</dd>'+(o.error?'<dt>Сообщение</dt><dd>'+esc(o.error)+'</dd>':'')+'</dl>'
+      +(o.needs_review?'<div class="warnbox">Нужна проверка: поставщик не дал точного ответа. Проверьте заказ в кабинете поставщика и отметьте результат.</div>':'')
+      +'<div><b class="small">Данные заказа</b><pre class="json">'+esc(JSON.stringify(o.request,null,2))+'</pre></div>'
+      +(o.delivery?'<div><b class="small">Выдано клиенту (коды)</b><pre class="json">'+esc(JSON.stringify(o.delivery,null,2))+'</pre></div>':'')
+      +(o.supplier_response?'<details><summary class="small">Ответ поставщика</summary><pre class="json">'+esc(JSON.stringify(o.supplier_response,null,2))+'</pre></details>':'')+errP();
+    var F=$('mF');F.innerHTML='';F.hidden=false;
+    function btn(l,c,fn){var b=document.createElement('button');b.className='btn '+c;b.type='button';b.innerHTML=l;b.addEventListener('click',fn);F.appendChild(b)}
+    if(open)btn(ico('redo')+'Проверить у поставщика','',function(){this.disabled=true;api('POST','/api/admin/orders/'+o.id+'/sync').then(drawOrder,function(e){toast(e.message)})});
+    if(open&&adm){btn('Выполнен','ok',function(){noteAct(o,'complete','Отметить выполненным','Проверили в кабинете поставщика — выполнен')});
+      btn('Вернуть деньги','danger',function(){noteAct(o,'refund','Вернуть '+usd(o.price)+' клиенту','Поставщик не выполнил заказ')})}
+    btn('Закрыть','',closeModal);
+  }
+  function noteAct(o,act,title,ph){
+    $('mB').insertAdjacentHTML('beforeend','<label class="f">'+esc(title)+' — комментарий<input class="inp" id="mNote" maxlength="190" placeholder="'+esc(ph)+'"></label>');
+    $('mNote').focus();var F=$('mF');F.innerHTML='';
+    var b=document.createElement('button');b.className='btn '+(act==='refund'?'danger':'ok');b.textContent='Подтвердить';F.appendChild(b);
+    var c=document.createElement('button');c.className='btn';c.textContent='Отмена';c.addEventListener('click',function(){orderModalRe(o.id)});F.appendChild(c);
+    b.addEventListener('click',function(){var n=needNote('mNote');if(n.then){n.catch(function(e){$('mErr').textContent=e.message;$('mErr').hidden=false});return}b.disabled=true;
+      api('POST','/api/admin/orders/'+o.id+'/'+act,{note:n}).then(function(r){toast(act==='refund'?'Деньги возвращены':'Отмечен выполненным');drawOrder(r);if(PAGE==='orders')loadOrders()},function(e){b.disabled=false;$('mErr').textContent=e.message;$('mErr').hidden=false})});
+  }
+  function orderModalRe(id){api('GET','/api/admin/orders/'+encodeURIComponent(id)).then(drawOrder)}
+
+  // ---- payments ----
+  var pTab='review',pPage=1;
+  PAGES.payments=function(args){pTab=args[0]==='transfers'&&isAdmin()?'transfers':args[0]==='all'?'all':'review';ptab(pTab)};
+  $('pTabs').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(b){pPage=1;ptab(b.getAttribute('data-t'))}});
+  function ptab(t){pTab=t;[].forEach.call($('pTabs').children,function(b){b.setAttribute('aria-selected',String(b.getAttribute('data-t')===t))});
+    if(t==='review')reviewList();else if(t==='all')paysInto($('pBody'),{},pPage,function(p){pPage=p;ptab('all')});else transfers()}
+  function paysInto(box,f,page,go){
+    loading(box);f.page=page;f.limit=25;
+    api('GET','/api/admin/payments'+qs(f)).then(function(d){
+      if(!d.items.length){box.innerHTML='<p class="empty">Пополнений нет</p>';return}
+      box.innerHTML='<div class="tbl-w"><table class="tbl"><thead><tr><th>Счёт</th>'+(f.user_id?'':'<th>Клиент</th>')+'<th>Способ</th><th>Статус</th><th class="r">Сумма</th><th class="r">Зачислено</th><th>Создан</th></tr></thead><tbody>'
+        +d.items.map(function(p){return '<tr><td class="mono">'+esc(p.id)+'</td>'+(f.user_id?'':'<td><a href="#client/'+p.user_id+'">'+esc(p.username||p.user_id)+'</a></td>')+'<td>'+esc(p.method==='bank'&&p.bank?p.bank.bank_name:(METH[p.method]||p.method))+'</td><td>'+badge(PST,p.status)+(p.review_note&&p.status==='rejected'?'<div class="small muted">'+esc(p.review_note)+'</div>':'')+(p.source==='admin'?' <span class="badge">вручную</span>':'')+'</td><td class="r num">'+usd(p.method==='bank'?p.amount:p.pay_amount,p.method==='bank'?2:4)+'</td><td class="r num">'+(p.credited?usd(p.credited):'—')+'</td><td>'+dt(p.created_at)+'</td></tr>'}).join('')+'</tbody></table></div>';
+      pager(box,d,go||function(p){paysInto(box,f,p)});
+    },function(e){fail(box,e)});
+  }
+  var blobs=[];
+  function reviewList(){
+    var box=$('pBody');loading(box);blobs.forEach(URL.revokeObjectURL);blobs=[];
+    api('GET','/api/admin/payments?status=review&limit=50').then(function(d){
+      if(!d.items.length){box.innerHTML='<p class="empty">Чеков на проверке нет 👍</p>';return}
+      var adm=isAdmin();
+      box.innerHTML='<div class="rv">'+d.items.map(function(p){var b=p.bank||{};return '<div class="rv-item" data-p="'+esc(p.id)+'"><div class="rv-img" data-img="'+esc(p.id)+'">'+(adm?'Загружаем чек…':'Чек видит только администратор')+'</div><div class="grid" style="align-content:start">'
+        +'<div class="row"><div class="bank-ico">'+(b.icon_url?'<img src="'+esc(b.icon_url)+'" alt="">':ico('bank'))+'</div><div class="grow"><b style="font-size:20px" class="num">'+usd(p.amount)+'</b><div class="muted">'+esc(b.bank_name||'Банк')+' · '+esc(b.number||'')+'</div></div></div>'
+        +'<dl class="kv"><dt>Клиент</dt><dd><a href="#client/'+p.user_id+'">'+esc(p.username||p.user_id)+'</a></dd><dt>Счёт (комментарий к переводу)</dt><dd class="mono">'+esc(p.id)+'</dd><dt>Создан</dt><dd>'+dt(p.created_at)+'</dd><dt>Чек прислан</dt><dd>'+dt(p.receipt_at)+'</dd></dl>'
+        +(p.duplicate_receipt&&p.duplicate_receipt.length?'<div class="warnbox">⚠️ Этот же чек уже присылали к счёту '+esc(p.duplicate_receipt.join(', '))+'. Возможен обман.</div>':'')
+        +'<p class="small muted">Сверьте сумму и время с выпиской банка. Зачисляйте только когда деньги реально пришли.</p>'
+        +(adm?'<div class="acts"><button class="btn ok" data-ap="'+esc(p.id)+'" data-amt="'+esc(p.amount)+'">'+ico('okc')+'Деньги пришли — зачислить</button><button class="btn danger" data-rj="'+esc(p.id)+'">'+ico('xc')+'Отклонить</button></div>':'')
+        +'</div></div>'}).join('')+'</div>';
+      if(adm)d.items.forEach(function(p){fetch('/api/admin/payments/'+encodeURIComponent(p.id)+'/receipt',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(bl){
+        var u=URL.createObjectURL(bl);blobs.push(u);var el=box.querySelector('[data-img="'+p.id+'"]');if(el)el.innerHTML='<img src="'+u+'" alt="Чек к счёту '+esc(p.id)+'" data-zoom>'},function(){var el=box.querySelector('[data-img="'+p.id+'"]');if(el)el.textContent='Чек не открылся'})});
+    },function(e){fail(box,e)});
+  }
+  $('pBody').addEventListener('click',function(e){
+    var z=e.target.closest('[data-zoom]');if(z){modal({title:z.alt,wide:1,body:'<img class="big-img" src="'+z.src+'" alt="">'});return}
+    var a=e.target.closest('[data-ap]');if(a){var id=a.getAttribute('data-ap'),amt=a.getAttribute('data-amt');
+      modal({title:'Зачислить пополнение '+id,body:'<label class="f">Сколько пришло, $<small>По счёту '+usd(amt)+'. Если по выписке пришло другое — укажите фактическую сумму.</small><input class="inp num" id="mAmt" inputmode="decimal" value="'+esc((+amt).toFixed(2))+'"></label><label class="f">Комментарий (необязательно)<input class="inp" id="mNote" maxlength="190"></label>'+errP(),
+        actions:[{label:'Отмена',close:1},{label:'Зачислить',cls:'ok',run:function(){var v=$('mAmt').value.trim().replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(v)||+v<=0)return Promise.reject(new Error('Сумма: число больше нуля'));
+          return api('POST','/api/admin/payments/'+id+'/approve',{amount:v,note:$('mNote').value.trim()||null}).then(function(){toast('Зачислено '+usd(v));reviewList();counters()})}}]});return}
+    var r=e.target.closest('[data-rj]');if(r){var rid=r.getAttribute('data-rj');
+      modal({title:'Отклонить '+rid+'?',body:'<label class="f">Причина<small>Клиент увидит её в истории пополнений.</small><input class="inp" id="mNote" maxlength="190" placeholder="Перевод не найден в банке"></label>'+errP(),
+        actions:[{label:'Отмена',close:1},{label:'Отклонить',cls:'danger',run:function(){var n=needNote('mNote');if(n.then)return n;return api('POST','/api/admin/payments/'+rid+'/reject',{reason:n}).then(function(){toast('Отклонено');reviewList();counters()})}}]})}
+  });
+  function transfers(page){
+    var box=$('pBody');loading(box);
+    api('GET','/api/admin/transfers'+qs({page:page||1})).then(function(d){
+      if(!d.items.length){box.innerHTML='<p class="empty">Неопознанных переводов нет 👍 Все поступления привязаны к счетам.</p>';return}
+      box.innerHTML='<p class="card-b small muted">Крипто-переводы, которые пришли, но не совпали ни с одним счётом (другая сумма, поздно, без счёта). Узнайте у клиента TxID и привяжите.</p><div class="tbl-w"><table class="tbl"><thead><tr><th>Когда</th><th>Способ</th><th class="r">Сумма</th><th>От кого</th><th>Tx</th><th></th></tr></thead><tbody>'
+        +d.items.map(function(t){return '<tr><td>'+dt(t.happened_at)+'</td><td>'+esc(METH[t.method]||t.method)+'</td><td class="r num">'+esc(t.amount)+'</td><td class="mono small">'+esc(t.from_address||'—')+'</td><td class="mono small">'+esc(t.tx_id.slice(0,18))+'…</td><td class="r"><button class="btn sm pri" data-as="'+t.id+'">Привязать</button> <button class="btn sm" data-ig="'+t.id+'">Скрыть</button></td></tr>'}).join('')+'</tbody></table></div>';
+      pager(box,d,transfers);
+    },function(e){fail(box,e)});
+  }
+  $('pBody').addEventListener('click',function(e){
+    var a=e.target.closest('[data-as]');if(a){var id=a.getAttribute('data-as');
+      modal({title:'Привязать перевод к клиенту',body:'<label class="f">ID клиента или номер счёта (PAY-…)<input class="inp" id="mWho"></label><label class="f">Комментарий<input class="inp" id="mNote" maxlength="190" placeholder="Клиент прислал TxID в поддержку"></label>'+errP(),
+        actions:[{label:'Отмена',close:1},{label:'Зачислить',cls:'ok',run:function(){var w=$('mWho').value.trim(),n=needNote('mNote');if(n.then)return n;
+          var body={note:n};if(/^\d+$/.test(w))body.user_id=+w;else if(/^PAY-/i.test(w))body.payment_id=w.toUpperCase();else return Promise.reject(new Error('Укажите ID клиента (число) или номер счёта PAY-…'));
+          return api('POST','/api/admin/transfers/'+id+'/assign',body).then(function(){toast('Зачислено');transfers();counters()})}}]});return}
+    var g=e.target.closest('[data-ig]');if(g){var gid=g.getAttribute('data-ig');
+      modal({title:'Скрыть перевод?',body:'<p>Деньги никому не зачислятся. Например, это ваш собственный перевод или возврат.</p><label class="f">Причина<input class="inp" id="mNote" maxlength="190"></label>'+errP(),
+        actions:[{label:'Отмена',close:1},{label:'Скрыть',cls:'danger',run:function(){var n=needNote('mNote');if(n.then)return n;return api('POST','/api/admin/transfers/'+gid+'/ignore',{note:n}).then(function(){transfers();counters()})}}]})}
+  });
+
+  // ---- tickets ----
+  var tSt='open',tPage=1;
+  PAGES.tickets=function(){loadTickets()};
+  $('tSt').addEventListener('click',function(e){var b=e.target.closest('[data-s]');if(b){tSt=b.getAttribute('data-s');setChips($('tSt'),'s',tSt);tPage=1;loadTickets()}});
+  $('tQ').addEventListener('input',debounce(function(){tPage=1;loadTickets()},300));
+  var TST={open:['Ждёт ответа','warn'],answered:['Отвечено','ok'],closed:['Закрыто','']};
+  function loadTickets(){
+    var box=$('tList');loading(box);
+    api('GET','/api/admin/tickets'+qs({status:tSt,q:$('tQ').value.trim(),page:tPage})).then(function(d){
+      if(!d.items.length){box.innerHTML='<p class="empty">Обращений нет</p>';return}
+      box.innerHTML='<div class="tbl-w"><table class="tbl"><thead><tr><th>№</th><th>Тема</th><th>Клиент</th><th>Статус</th><th>Обновлено</th></tr></thead><tbody>'
+        +d.items.map(function(t){return '<tr class="click" tabindex="0" data-tk="'+t.id+'"><td>'+t.id+'</td><td>'+esc(t.topic)+(t.order_ref?' <span class="mono small muted">'+esc(t.order_ref)+'</span>':'')+'</td><td>'+esc(t.user?t.user.username:'')+'</td><td>'+badge(TST,t.status)+'</td><td>'+dt(t.updated_at)+'</td></tr>'}).join('')+'</tbody></table></div>';
+      pager(box,d,function(p){tPage=p;loadTickets()});
+    },function(e){fail(box,e)});
+  }
+  $('tList').addEventListener('click',function(e){var r=e.target.closest('[data-tk]');if(r)ticket(+r.getAttribute('data-tk'))});
+  $('tList').addEventListener('keydown',function(e){var r=e.target.closest('[data-tk]');if(r&&e.key==='Enter')ticket(+r.getAttribute('data-tk'))});
+  function ticket(id){
+    modal({title:'Обращение №'+id,wide:1,body:'<p class="muted">Загружаем…</p>'});
+    api('GET','/api/admin/tickets/'+id).then(function(t){
+      $('mT').textContent='№'+t.id+' · '+t.topic;
+      $('mB').innerHTML='<div class="row small"><a href="#client/'+t.user.id+'" data-mclose>'+esc(t.user.username)+'</a><span class="muted">'+esc(t.user.email)+'</span>'+(t.order_ref?'<span class="mono">'+esc(t.order_ref)+'</span>':'')+badge(TST,t.status)+'</div>'
+        +'<div class="thread" id="mTh">'+t.messages.map(function(m){return '<div class="msg'+(m.author==='support'?' me':'')+'">'+esc(m.body)+'<small>'+(m.author==='support'?'Поддержка':esc(t.user.username))+' · '+dt(m.created_at)+'</small></div>'}).join('')+'</div>'
+        +(t.status!=='closed'?'<label class="f">Ответ<textarea class="inp" id="mRep" maxlength="4000" placeholder="Напишите ответ клиенту"></textarea></label>':'<p class="muted">Обращение закрыто.</p>')+errP();
+      $('mTh').scrollTop=1e6;var F=$('mF');F.innerHTML='';F.hidden=false;
+      if(t.status!=='closed'){var cl=document.createElement('button');cl.className='btn';cl.textContent='Закрыть обращение';cl.addEventListener('click',function(){api('POST','/api/admin/tickets/'+id+'/close').then(function(){toast('Закрыто');closeModal();loadTickets();counters()},function(e){toast(e.message)})});F.appendChild(cl);
+        var s=document.createElement('button');s.className='btn pri';s.textContent='Отправить';s.addEventListener('click',function(){var v=$('mRep').value.trim();if(!v){$('mRep').focus();return}s.disabled=true;
+          api('POST','/api/admin/tickets/'+id+'/reply',{message:v}).then(function(){toast('Ответ отправлен');ticket(id);loadTickets();counters()},function(e){s.disabled=false;$('mErr').textContent=e.message;$('mErr').hidden=false})});F.appendChild(s)}
+    },function(e){$('mB').innerHTML='<p class="err">'+esc(e.message)+'</p>'});
+  }
+
+  // ---- analytics ----
+  var aPer='30d',aMet='revenue',AD=null;
+  var MET={revenue:['Выручка',shortMoney,'$'],profit:['Прибыль',shortMoney,'$'],orders:['Заказы',function(v){return String(Math.round(v))},''],topups:['Пополнения',shortMoney,'$'],new_users:['Новые клиенты',function(v){return String(Math.round(v))},'']};
+  PAGES.analytics=function(){
+    setChips($('aPeriod'),'p',aPer);$('aKpis').innerHTML='<div class="kpi"><span>Загружаем…</span><b>—</b></div>';
+    api('GET','/api/admin/analytics'+qs({period:aPer,tz:TZ})).then(function(a){AD=a;drawA()},function(e){fail($('aKpis'),e)});
+  };
+  function chg(v){if(v==null)return 'нет данных за прошлый период';var n=+v;return '<span class="'+(n>=0?'up':'down')+'">'+(n>=0?'▲ +':'▼ ')+n.toFixed(1)+'%</span> к прошлому периоду'}
+  function drawA(){
+    var a=AD,t=a.totals,p=a.previous;
+    $('aKpis').innerHTML=[['Выручка',usd(t.revenue),chg(p.revenue_change)],['Прибыль',usd(t.profit),'маржа '+t.margin+'% · '+chg(p.profit_change)],['Заказы',t.orders,chg(p.orders_change)],['Средний чек',usd(t.avg_check),t.refunded+' возвратов на '+usd(t.refunded_sum)]]
+      .map(function(k){return '<div class="kpi"><span>'+k[0]+'</span><b>'+esc(k[1])+'</b><small>'+k[2]+'</small></div>'}).join('');
+    drawMetric();
+    var mx=Math.max.apply(null,a.by_type.map(function(x){return +x.revenue}).concat([0.01]));
+    $('aType').innerHTML=a.by_type.length?a.by_type.map(function(x){return '<div class="hbar"><span>'+esc(TYPES[x.type]||x.type)+' <span class="muted small">· '+x.orders+' заказов · прибыль '+usd(x.profit)+'</span></span><b class="num">'+usd(x.revenue)+'</b><div class="tr"><i style="width:'+(x.revenue/mx*100).toFixed(1)+'%"></i></div></div>'}).join(''):'<p class="muted">Продаж нет</p>';
+    $('aConv').innerHTML='<dl class="kv"><dt>Покупали</dt><dd>'+t.buyers+'</dd><dt>Купили впервые</dt><dd>'+t.new_buyers+'</dd><dt>Вернулись за покупкой</dt><dd>'+t.repeat_buyers+'</dd><dt>Новые регистрации</dt><dd>'+t.new_users+'</dd><dt>Из них купили</dt><dd>'+t.new_users_bought+' ('+t.conversion+'%)</dd><dt>Пополнили баланс</dt><dd class="num">'+usd(t.topups)+'</dd></dl>';
+    $('aProd').innerHTML=tbl(['Товар','Заказов','Выручка','Прибыль'],a.top_products.map(function(x){return [esc(x.name)+'<div class="small muted">'+esc(TYPES[x.type]||x.type)+'</div>',x.orders,usd(x.revenue),usd(x.profit)]}));
+    $('aCli').innerHTML=tbl(['Клиент','Заказов','Выручка','Прибыль'],a.top_clients.map(function(x){return ['<a href="#client/'+x.user_id+'">'+esc(x.username||x.user_id)+'</a>',x.orders,usd(x.revenue),usd(x.profit)]}));
+    $('aTop').innerHTML=tbl(['Способ','Зачислений','Сумма'],a.topup_methods.map(function(x){return [esc(METH[x.method]||x.method),x.count,usd(x.total)]}));
+    var tot=a.by_source.reduce(function(s,x){return s+ +x.revenue},0)||1;
+    $('aSrc').innerHTML=a.by_source.length?a.by_source.map(function(x){return '<div class="hbar"><span>'+(x.source==='api'?'Через API (магазины партнёров)':'На сайте')+' <span class="muted small">· '+x.orders+' заказов</span></span><b class="num">'+usd(x.revenue)+'</b><div class="tr"><i style="width:'+(x.revenue/tot*100).toFixed(1)+'%"></i></div></div>'}).join(''):'<p class="muted">Продаж нет</p>';
+  }
+  function tbl(h,rows){if(!rows.length)return '<p class="empty">Пока пусто</p>';return '<table class="tbl"><thead><tr>'+h.map(function(x,i){return '<th'+(i?' class="r"':'')+'>'+x+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c,i){return '<td'+(i?' class="r num"':'')+'>'+c+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>'}
+  function drawMetric(){
+    var a=AD,m=MET[aMet];setChips($('aMetric'),'m',aMet);
+    $('aChartT').textContent=m[0]+(a.unit==='month'?' по месяцам':' по дням')+(m[2]?', $':'');
+    var rows=a.series.map(function(r){var l=bucketLabel(r.date,a.unit);return {v:+r[aMet],s:l[0],l:l[1],extra:aMet==='revenue'?[['Прибыль',usd(r.profit)],['Заказов',r.orders]]:aMet==='orders'?[['Возвратов',r.refunded]]:[]}});
+    barChart($('aChart'),rows,function(v,ax){return m[1](v,ax)},m[0]);
+    $('aTbl').innerHTML=tbl([a.unit==='month'?'Месяц':'День','Выручка','Прибыль','Заказы','Возвраты','Пополнения','Новые клиенты'],a.series.slice().reverse().map(function(r){return [bucketLabel(r.date,a.unit)[1],usd(r.revenue),usd(r.profit),r.orders,r.refunded,usd(r.topups),r.new_users]}));
+  }
+  $('aPeriod').addEventListener('click',function(e){var b=e.target.closest('[data-p]');if(b){aPer=b.getAttribute('data-p');PAGES.analytics()}});
+  $('aMetric').addEventListener('click',function(e){var b=e.target.closest('[data-m]');if(b&&AD){aMet=b.getAttribute('data-m');drawMetric()}});
+  $('aTblBtn').addEventListener('click',function(){var on=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',String(on));$('aTbl').hidden=!on;$('aChart').hidden=on});
+  var rT;window.addEventListener('resize',function(){clearTimeout(rT);rT=setTimeout(function(){if(PAGE==='analytics'&&AD)drawMetric();if(PAGE==='dash')PAGES.dash()},250)});
+
+  // ---- banks ----
+  PAGES.banks=function(){
+    var box=$('bList');box.innerHTML='<p class="muted">Загружаем…</p>';
+    api('GET','/api/admin/banks').then(function(d){
+      if(!d.items.length){box.innerHTML='<div class="card"><p class="empty">Реквизитов пока нет. Добавьте первый банк — и клиенты увидят оплату переводом.</p></div>';return}
+      box.innerHTML=d.items.map(function(b){return '<div class="card bank'+(b.active?'':' off')+'"><div class="row"><div class="bank-ico">'+(b.icon_url?'<img src="'+esc(b.icon_url)+'" alt="">':ico('bank'))+'</div><div class="grow"><b>'+esc(b.bank_name)+'</b><div class="small muted">'+(b.active?'Показывается клиентам':'Скрыт')+' · '+b.payments+' пополнений</div></div>'+(b.active?'<span class="badge ok">Вкл</span>':'<span class="badge">Выкл</span>')+'</div>'
+        +'<div class="num">'+esc(b.number)+'</div><div class="small">Получатель: <b>'+esc(b.holder)+'</b></div><div class="small muted">Сумма: '+usd(b.min)+' – '+usd(b.max)+(b.details?' · '+esc(b.details):'')+'</div>'
+        +'<div class="acts"><button class="btn sm" data-be="'+b.id+'">'+ico('edit')+'Изменить</button><button class="btn sm danger" data-bd="'+b.id+'" data-used="'+b.payments+'">'+(b.payments?'Скрыть':'Удалить')+'</button></div></div>'}).join('');
+      BANKS=d.items;
+    },function(e){fail(box,e)});
+  };
+  var BANKS=[];
+  $('bAdd').addEventListener('click',function(){bankModal(null)});
+  $('bList').addEventListener('click',function(e){
+    var ed=e.target.closest('[data-be]');if(ed){bankModal(BANKS.filter(function(b){return b.id===+ed.getAttribute('data-be')})[0])}
+    var dl=e.target.closest('[data-bd]');if(dl){var id=+dl.getAttribute('data-bd'),used=+dl.getAttribute('data-used');
+      modal({title:used?'Скрыть реквизиты?':'Удалить реквизиты?',body:'<p>'+(used?'По этим реквизитам уже были пополнения — они останутся в истории, а банк перестанет показываться клиентам.':'Банк пропадёт со страницы пополнения.')+'</p>'+errP(),
+        actions:[{label:'Отмена',close:1},{label:used?'Скрыть':'Удалить',cls:'danger',run:function(){return api('DELETE','/api/admin/banks/'+id).then(function(){toast('Готово');PAGES.banks()})}}]})}
+  });
+  function bankModal(b){
+    var icon=null,rm=false;
+    modal({title:b?'Изменить: '+b.bank_name:'Новый банк',
+      body:'<div class="drop"><div class="bank-ico" id="mIco">'+(b&&b.icon_url?'<img src="'+esc(b.icon_url)+'" alt="">':ico('img'))+'</div><div class="grow"><b class="small">Иконка банка</b><div class="small muted">PNG, JPG или WEBP до 2 МБ, лучше квадратная</div></div><label class="btn sm">'+ico('upload')+'Выбрать<input type="file" id="mFile" accept="image/png,image/jpeg,image/webp" hidden></label>'+(b&&b.icon_url?'<button class="btn sm ghost" type="button" id="mRmIco">Убрать</button>':'')+'</div>'
+        +'<label class="f">Название банка<input class="inp" id="mBn" maxlength="64" placeholder="Алиф, Эсхата, Душанбе Сити…" value="'+esc(b?b.bank_name:'')+'"></label>'
+        +'<label class="f">Номер карты / счёта / телефона<input class="inp mono" id="mNum" maxlength="64" value="'+esc(b?b.number:'')+'"></label>'
+        +'<label class="f">Получатель<small>Как в банке, чтобы клиент проверил перед переводом</small><input class="inp" id="mHold" maxlength="120" value="'+esc(b?b.holder:'')+'"></label>'
+        +'<label class="f">Подсказка клиенту (необязательно)<textarea class="inp" id="mDet" maxlength="1000" placeholder="Перевод в долларах по номеру карты. В комментарии укажите номер счёта.">'+esc(b?b.details:'')+'</textarea></label>'
+        +'<div class="row"><label class="f grow">Мин. сумма, $<input class="inp num" id="mMin" inputmode="decimal" value="'+esc(b?b.min:'5.00')+'"></label><label class="f grow">Макс. сумма, $<input class="inp num" id="mMax" inputmode="decimal" value="'+esc(b?b.max:'5000.00')+'"></label><label class="f" style="width:90px">Порядок<input class="inp num" id="mSort" inputmode="numeric" value="'+esc(b?b.sort:0)+'"></label></div>'
+        +'<label class="switch"><input type="checkbox" id="mAct"'+(!b||b.active?' checked':'')+'><i></i>Показывать клиентам</label>'+errP(),
+      actions:[{label:'Отмена',close:1},{label:b?'Сохранить':'Добавить',cls:'pri',run:function(){
+        var body={bank_name:$('mBn').value.trim(),number:$('mNum').value.trim(),holder:$('mHold').value.trim(),details:$('mDet').value.trim()||null,
+          min_usd:$('mMin').value.trim().replace(',','.'),max_usd:$('mMax').value.trim().replace(',','.'),sort:parseInt($('mSort').value,10)||0,active:$('mAct').checked};
+        if(body.bank_name.length<2)return Promise.reject(new Error('Укажите название банка'));
+        if(body.number.length<4)return Promise.reject(new Error('Укажите номер карты или счёта'));
+        if(body.holder.length<2)return Promise.reject(new Error('Укажите получателя'));
+        if(icon)body.icon=icon;if(rm)body.remove_icon=true;
+        return api(b?'PUT':'POST','/api/admin/banks'+(b?'/'+b.id:''),body).then(function(){toast(b?'Сохранено':'Банк добавлен');PAGES.banks()})}}],
+      ready:function(){
+        $('mFile').addEventListener('change',function(){var f=this.files[0];if(!f)return;if(f.size>2e6){toast('Файл больше 2 МБ');return}
+          var r=new FileReader();r.onload=function(){icon=r.result;rm=false;$('mIco').innerHTML='<img src="'+esc(icon)+'" alt="">'};r.readAsDataURL(f)});
+        var x=$('mRmIco');if(x)x.addEventListener('click',function(){icon=null;rm=true;$('mIco').innerHTML=ico('img')});
+      }});
+  }
+
+  // ---- audit ----
+  var auPage=1;
+  var ACT={balance_credit:'Начисление на баланс',balance_debit:'Списание с баланса',user_block:'Блокировка клиента',user_unblock:'Разблокировка клиента',user_api:'API / личная наценка',user_role:'Смена роли',user_2fa_reset:'Сброс входа с кодом',
+    order_refund:'Возврат за заказ',order_complete:'Заказ отмечен выполненным',payment_approve:'Зачисление банковского перевода',payment_reject:'Отклонение пополнения',transfer_assign:'Привязка перевода',transfer_ignore:'Перевод скрыт',
+    bank_create:'Добавлены реквизиты',bank_update:'Изменены реквизиты',bank_delete:'Удалены реквизиты',bank_disable:'Реквизиты скрыты',setting_markup:'Изменена наценка',setting_sales:'Продажи вкл/выкл',setting_limits:'Изменены лимиты',
+    setting_api_mode:'Режим API',ticket_reply:'Ответ в поддержке',ticket_close:'Обращение закрыто',export:'Выгрузка в Excel','2fa_enabled':'Включён вход с кодом'};
+  PAGES.audit=function(){
+    if($('aActor').options.length<2)api('GET','/api/admin/staff').then(function(d){d.items.forEach(function(s){var o=document.createElement('option');o.value=s.id;o.textContent=s.username+(s.role==='operator'?' (оператор)':'');$('aActor').appendChild(o)})},function(){});
+    auPage=1;loadAudit();
+  };
+  function auDetails(a){var d=a.details||{},p=[];
+    if(d.amount!==undefined)p.push(usd(d.amount));if(d.note)p.push(d.note);if(d.reason)p.push(d.reason);
+    if(d.old!==undefined&&d.new!==undefined&&typeof d.old!=='object')p.push(d.old+' → '+d.new);
+    if(a.action==='setting_limits'&&d.new)p.push('заказ до $'+d.new.max_order_usd+', в сутки до $'+d.new.daily_user_usd);
+    if(d.enabled!==undefined)p.push(d.enabled?'включены':'выключены');if(d.mode)p.push(d.mode==='all'?'для всех':'по одобрению');
+    if(d.api_enabled!==undefined)p.push('API: '+(d.api_enabled===null?'как у всех':d.api_enabled?'вкл':'выкл'));if(d.markup_percent!==undefined)p.push('наценка: '+(d.markup_percent===null?'общая':d.markup_percent+'%'));
+    if(d.bank)p.push(d.bank+(d.number?' '+d.number:''));if(d.changes)p.push('изменено: '+Object.keys(d.changes).join(', '));if(d.rows!==undefined)p.push(d.rows+' строк, '+d.period);if(d.invoice&&d.invoice!==d.amount)p.push('по счёту '+usd(d.invoice));
+    return p.join(' · ')}
+  function loadAudit(){
+    var box=$('auList');loading(box);
+    api('GET','/api/admin/audit'+qs({actor_id:$('aActor').value,action:$('aAction').value,page:auPage})).then(function(d){
+      if(!d.items.length){box.innerHTML='<p class="empty">Записей нет</p>';return}
+      box.innerHTML='<div class="tbl-w"><table class="tbl"><thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Клиент / объект</th><th>Подробности</th><th>IP</th></tr></thead><tbody>'
+        +d.items.map(function(a){return '<tr><td>'+dt(a.at)+'</td><td><b>'+esc(a.actor||a.actor_id)+'</b></td><td>'+esc(ACT[a.action]||a.action)+'</td><td>'+(a.target_user_id?'<a href="#client/'+a.target_user_id+'">'+esc(a.target_user||a.target_user_id)+'</a> ':'')+'<span class="mono small muted">'+esc(a.target||'')+'</span></td><td class="small">'+esc(auDetails(a))+'</td><td class="mono small muted">'+esc(a.ip||'')+'</td></tr>'}).join('')+'</tbody></table></div>';
+      pager(box,d,function(p){auPage=p;loadAudit()});
+    },function(e){fail(box,e)});
+  }
+  $('aActor').addEventListener('change',function(){auPage=1;loadAudit()});$('aAction').addEventListener('change',function(){auPage=1;loadAudit()});
+
+  // ---- export ----
+  function ymd(d){return d.toISOString().slice(0,10)}
+  function quick(q){var t=today(),d=new Date(t+'T12:00:00Z'),f,to=t;
+    if(q==='7'||q==='30'){f=ymd(new Date(d.getTime()-(+q-1)*864e5))}
+    else if(q==='month'){f=t.slice(0,8)+'01'}
+    else{var p=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),0));f=ymd(p).slice(0,8)+'01';to=ymd(p)}
+    $('eFrom').value=f;$('eTo').value=to}
+  PAGES.export=function(){if(!$('eFrom').value)quick('30')};
+  $('eQuick').addEventListener('click',function(e){var b=e.target.closest('[data-q]');if(b)quick(b.getAttribute('data-q'))});
+  $('fExport').addEventListener('submit',function(e){e.preventDefault();var f=$('eFrom').value,t=$('eTo').value;if(!f||!t||f>t){toast('Проверьте даты');return}
+    var a=document.createElement('a');a.href='/api/admin/export/'+$('eKind').value+'.csv'+qs({from:f,to:t,tz:TZ});a.download='';document.body.appendChild(a);a.click();a.remove();toast('Файл скачивается')});
+
+  // ---- settings ----
+  PAGES.settings=function(){
+    api('GET','/api/admin/settings/markup').then(function(d){$('sMarkup').value=+d.percent});
+    api('GET','/api/admin/settings/sales').then(function(d){$('sSales').checked=d.enabled});
+    api('GET','/api/admin/settings/limits').then(function(d){$('sMax').value=+d.max_order_usd;$('sDay').value=+d.daily_user_usd});
+    api('GET','/api/admin/settings/api').then(function(d){$('sApi').checked=d.mode==='all'});
+    $('sTz').value=TZ;
+    api('GET','/api/admin/staff').then(function(d){$('sStaff').innerHTML='<dl class="kv">'+d.items.map(function(s){return '<dt><a href="#client/'+s.id+'">'+esc(s.username)+'</a></dt><dd>'+(s.role==='admin'?'Администратор':'Оператор')+' · '+(s.totp_enabled?'<span class="badge ok">2FA</span>':'<span class="badge warn">без 2FA</span>')+'</dd>'}).join('')+'</dl><p class="small muted" style="margin-top:10px">Оператора назначают в карточке клиента → «Аккаунт и API». Администраторы задаются в настройках сервера (ADMIN_EMAILS).</p>'},function(e){fail($('sStaff'),e)});
+  };
+  function saved(p){return p.then(function(){toast('Сохранено')},function(e){toast(e.message)})}
+  $('fMarkup').addEventListener('submit',function(e){e.preventDefault();saved(api('PUT','/api/admin/settings/markup',{percent:$('sMarkup').value.trim().replace(',','.')}))});
+  $('fLimits').addEventListener('submit',function(e){e.preventDefault();saved(api('PUT','/api/admin/settings/limits',{max_order_usd:$('sMax').value.trim().replace(',','.'),daily_user_usd:$('sDay').value.trim().replace(',','.')}))});
+  $('sSales').addEventListener('change',function(){var on=this.checked;saved(api('PUT','/api/admin/settings/sales',{enabled:on})).then(function(){if(!on)toast('Продажи остановлены')})});
+  $('sApi').addEventListener('change',function(){saved(api('PUT','/api/admin/settings/api',{mode:this.checked?'all':'approval'}))});
+  $('sTz').addEventListener('change',function(){TZ=this.value;try{localStorage.setItem('adm-tz',TZ)}catch(x){}tzName();toast('Отчёты теперь в этом часовом поясе')});
+  $('sCache').addEventListener('click',function(){saved(api('POST','/api/admin/cache/clear'))});
+  function tzName(){var o=$('sTz').querySelector('option[value="'+TZ+'"]');$('tzName').textContent=o?o.textContent.replace(/ \(.*/,''):TZ}
+  tzName();
+
+  boot();
+})();
+</script>
+</body>
+</html>
