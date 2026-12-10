@@ -1250,7 +1250,15 @@ html:not(.live) [data-live]{display:none!important}
 .tk-m{padding:10px 12px;border-radius:14px;background:#f1f5f9;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .tk-m.support{background:#efecfd}
 .tk-m small{display:block;margin-top:4px;font-size:12px;color:#64748b}
-.tk.click{cursor:pointer}.tk.click:hover{border-color:#c4b5fd}
+.tk.click{cursor:pointer}
+html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
+.od-r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eef0f4;font-size:14px}
+.od-r span{color:#64748b}.od-r b{text-align:right;overflow-wrap:anywhere;color:#0f172a}
+.od-codes{display:grid;gap:8px;margin:6px 0 10px}
+.od-code{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:#f8fafc;border:1px solid #e8ebf0}
+.od-code code{flex:1;font-size:14px;overflow-wrap:anywhere;color:#0f172a}
+.form-msg code{background:#f1f5f9;border-radius:6px;padding:1px 6px}
+#shOrder .o-l{display:block;margin:16px 0 8px}#prMsg a,#stMsg a,#gMsg a{color:#6d4aff;font-weight:700;text-decoration:underline}.tk.click:hover{border-color:#c4b5fd}
 .tk em.answered{background:#dcfce7;color:#166534}.tk em.closed{background:#f1f5f9;color:#64748b}
 </style>
 
@@ -1808,8 +1816,8 @@ html:not(.live) [data-live]{display:none!important}
       <h2>Быстрые действия</h2>
       <a class="a-qi" href="#orders"><span><b>Заказы</b><small>История заказов и статусы обработки.</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
       <a class="a-qi" href="#topups"><span><b>Пополнение игр и сервисов</b><small>Каталог и API</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
-      <a class="a-qi" href="#cards" data-demo><span><b>Подарочные карты и коды</b><small>Коды и ваучеры</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
-      <a class="a-qi" href="#steam" data-demo><span><b>Пополнить Steam</b><small>Пополнение по логину</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
+      <a class="a-qi" href="#cards"><span><b>Подарочные карты и коды</b><small>Коды и ваучеры</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
+      <a class="a-qi" href="#steam"><span><b>Пополнить Steam</b><small>Пополнение по логину</small></span><i><svg class="ico"><use href="#i-arrow"/></svg></i></a>
     </section>
 
     <section class="a-card a-orders">
@@ -1891,7 +1899,7 @@ html:not(.live) [data-live]{display:none!important}
       <h2>Сводка</h2>
       <p class="a-osub">Цифры обновляются при вводе суммы.</p>
       <div class="st-rows" aria-live="polite">
-        <div class="st-row"><span>Скидка</span><b class="pos" id="stDisc">2.5%</b></div>
+        <div class="st-row" data-demo><span>Скидка</span><b class="pos" id="stDisc">2.5%</b></div>
         <div class="st-row"><span>Получит на аккаунт</span><b id="stGet">—</b></div>
         <div class="st-row"><span>Получит в USD</span><b id="stUsd">—</b></div>
         <div class="st-row st-total"><span>К оплате</span><b id="stPay">—</b></div>
@@ -2305,7 +2313,7 @@ html:not(.live) [data-live]{display:none!important}
       <label class="field"><span>URL для уведомлений</span><input class="inp" id="hookUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://your-shop.com/webhook" aria-describedby="hookUrl-e"><small class="err" id="hookUrl-e" hidden></small></label>
       <p class="st-help">Мы отправим POST-запрос при смене статуса заказа: создан, выполнен, возврат.</p>
       <div data-live id="hookLive" hidden>
-        <p class="st-help">Секрет подписи (заголовок X-Signature): <code id="hookSecret">—</code></p>
+        <p class="st-help">Секрет подписи (заголовок X-Webhook-Signature): <code id="hookSecret">—</code></p>
         <div class="lv-row"><button class="lv-btn" type="button" id="hookTest">Отправить тест</button><button class="lv-btn" type="button" id="hookRotate">Новый секрет</button></div>
       </div>
       <button class="st-go sh-save" type="submit">Сохранить</button>
@@ -2332,6 +2340,17 @@ html:not(.live) [data-live]{display:none!important}
       <div class="lv-row"><button class="st-go sh-save" type="submit">Отправить</button><button class="lv-btn danger" type="button" id="thClose">Закрыть заявку</button></div>
     </form>
     <p class="p-sheet-note" id="thNote" role="status"></p>
+  </div>
+  <div class="sheet" id="shOrder" role="dialog" aria-modal="true" aria-labelledby="shOrderT" hidden>
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <div class="sheet-h"><h2 id="shOrderT">Заказ</h2><button class="sheet-x" type="button" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-close"/></svg></button></div>
+    <div id="odBody" aria-live="polite"></div>
+    <div id="odChat" hidden>
+      <span class="o-l">Чат с исполнителем</span>
+      <div class="tk-thread" id="odMsgs" aria-live="polite"></div>
+      <form id="odForm" class="lv-row" novalidate><input class="inp" id="odMsg" maxlength="2000" autocomplete="off" placeholder="Сообщение" aria-label="Сообщение исполнителю"><button class="lv-btn" type="submit">Отправить</button></form>
+      <p class="p-sheet-note" id="odNote" role="status"></p>
+    </div>
   </div>
   <div class="sheet tp-sheet" id="shTopup" role="dialog" aria-modal="true" aria-labelledby="shTopupT" hidden>
     <span class="sheet-handle" aria-hidden="true"></span>
@@ -2478,6 +2497,22 @@ html:not(.live) [data-live]{display:none!important}
       orders:u.orders_total!=null?String(u.orders_total):null,created:u.created_at?L.time(u.created_at):null};
     [].forEach.call(document.querySelectorAll('[data-k]'),function(el){var v=map[el.getAttribute('data-k')];if(v!=null)el.textContent=v});
   };
+  L.codes=function(v){ // codes/keys/cards of an order, whatever shape the supplier used
+    var out=[],K=['code','key','pin','serial','number','card_number','cvv','password','login','url','link'];
+    (function walk(x){
+      if(x==null||x==='')return;
+      if(typeof x!=='object'){out.push(String(x));return}
+      if(Array.isArray(x)){x.forEach(walk);return}
+      var parts=[];K.forEach(function(k){if(x[k]!=null&&x[k]!=='')parts.push((k==='code'||k==='key'?'':k.toUpperCase()+': ')+x[k])});
+      if(parts.length)out.push(parts.join(' · '));else Object.keys(x).forEach(function(k){walk(x[k])});
+    })(v);
+    return out;
+  };
+  L.orderMsg=function(o){
+    var st=o.status==='completed'?'выполнен.':o.status==='refunded'?'не выполнен, деньги вернулись на баланс.'+(o.message?' '+L.esc(o.message):''):'принят и выполняется.';
+    var c=o.delivery?L.codes(o.delivery):[];
+    return 'Заказ <b>'+L.esc(o.id)+'</b> '+st+(c.length?'<br>Коды: '+c.map(function(x){return '<code>'+L.esc(x)+'</code>'}).join(' '):'')+' <a href="#orders" data-order="'+L.esc(o.id)+'">Подробнее</a>';
+  };
   L.summary=function(){return L.api('GET','/api/account/summary').then(function(u){L.user=u;L.fill(u);return u},function(){})};
   var PH=[];
   L.onPage=function(names,fn){PH.push([[].concat(names),fn])};
@@ -2613,7 +2648,7 @@ html:not(.live) [data-live]{display:none!important}
   (function(){
     var V={pay:'v-pay',login:'v-login',signup:'v-signup',app:'v-app',orders:'v-app',tx:'v-app',steam:'v-app',gifts:'v-app',telegram:'v-app',keys:'v-app',manual:'v-app',cards:'v-app',topups:'v-app',balance:'v-app',stats:'v-app',profile:'v-app',settings:'v-app',support:'v-app',product:'v-app'},PAGES={app:'appMain',orders:'appOrdersPage',tx:'appTxPage',steam:'appSteamPage',gifts:'appGiftPage',telegram:'appTgPage',keys:'appKeysPage',manual:'appManualPage',cards:'appCardsPage',topups:'appTopupsPage',balance:'appBalancePage',stats:'appStatsPage',profile:'appProfilePage',settings:'appSettingsPage',support:'appSupportPage',product:'appProductPage'};
     var home=document.getElementById('main'),current=null;
-    var SOON={steam:1,gifts:1,keys:1,manual:1,cards:1}; // live: catalogue sections that open later
+    var SOON={}; // live: catalogue sections that are not open yet
     function show(h){
       var v=V[h]?h:'home',changed=v!==current;
       if(LIVE){
@@ -2739,7 +2774,7 @@ html:not(.live) [data-live]{display:none!important}
       ['Дополнительно',[['zap','Дополнительно']]],
       ['Аккаунт',[['chartl','Статистика','#stats'],['user','Профиль','#profile'],['gear','Настройки','#settings'],['head','Поддержка','#support'],['logout','Выйти','#top']]]
     ];
-    var LSOON={'#steam':1,'#gifts':1,'#keys':1,'#manual':1,'#cards':1};
+    var LSOON={};
     document.getElementById('appMenuNav').innerHTML=MENU.filter(function(s){return !(LIVE&&s[0]==='Дополнительно')}).map(function(s){
       return '<section class="am-sec"><h2>'+s[0]+'</h2><ul>'+s[1].map(function(it){
         var attr=it[2]&&!(LIVE&&LSOON[it[2]])?'href="'+it[2]+'"'+(LIVE&&it[1]==='Выйти'?' data-logout':''):'href="#" data-soon="'+(LIVE&&it[2]?'Этот раздел скоро откроется':SOON)+'"';
@@ -2796,8 +2831,8 @@ html:not(.live) [data-live]{display:none!important}
     // dropdown helper (same look as the reference)
     function makeSel(root,labelId,opts,onChange){
       var val=opts[0][0],hi=0,uid=root.id;
-      root.innerHTML='<button type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="'+labelId+' '+uid+'-v"><span id="'+uid+'-v">'+opts[0][1]+'</span><svg class="ico"><use href="#i-down"/></svg></button>'
-        +'<ul role="listbox" tabindex="-1" aria-labelledby="'+labelId+'" hidden>'+opts.map(function(o,i){return '<li role="option" id="'+uid+'-'+i+'" aria-selected="'+(i===0)+'">'+o[1]+'</li>'}).join('')+'</ul>';
+      root.innerHTML='<button type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="'+labelId+' '+uid+'-v"><span id="'+uid+'-v">'+L.esc(opts[0][1])+'</span><svg class="ico"><use href="#i-down"/></svg></button>'
+        +'<ul role="listbox" tabindex="-1" aria-labelledby="'+labelId+'" hidden>'+opts.map(function(o,i){return '<li role="option" id="'+uid+'-'+i+'" aria-selected="'+(i===0)+'">'+L.esc(o[1])+'</li>'}).join('')+'</ul>';
       var btn=root.firstChild,list=root.lastChild,li=[].slice.call(list.children);
       function mark(i){hi=(i+li.length)%li.length;li.forEach(function(x,k){x.classList.toggle('act',k===hi&&x.getAttribute('aria-selected')!=='true')});list.setAttribute('aria-activedescendant',li[hi].id)}
       function open(){closeAll(root);list.hidden=false;btn.setAttribute('aria-expanded','true');mark(opts.findIndex(function(o){return o[0]===val}));list.focus({preventScroll:true})}
@@ -2852,7 +2887,7 @@ html:not(.live) [data-live]{display:none!important}
     var TYQ={steam:'steam_topup',gift:'steam_gift',tg:'telegram',card:'gift_card',key:'game_key',topup:'topup',manual:'manual'};
     var STS={completed:'done',processing:'proc',refunded:'ref'},STQ={proc:'processing',done:'completed',ref:'refunded'},seq=0;
     function fromApi(o){return {id:o.id,ty:TYS[o.type]||'topup',st:STS[o.status]||'proc',desc:o.title+(o.status==='refunded'&&o.message?' — '+o.message:''),price:L.usd(o.price,4),time:L.time(o.created_at)}}
-    L.orderCard=function(o,sm){return card(fromApi(o),sm)};
+    L.orderCard=function(o,sm){return card(fromApi(o),sm).replace('<article class="a-order','<article tabindex="0" role="button" class="a-order')};
     function liveRender(scroll){
       var my=++seq;listEl.classList.add('lv-busy');
       L.api('GET','/api/orders'+L.qs({page:f.page,limit:PER,q:f.q,status:STQ[f.st],type:TYQ[f.ty]})).then(function(d){
@@ -2948,10 +2983,10 @@ html:not(.live) [data-live]{display:none!important}
     var cur='RUB',curs=document.getElementById('stCurs');
     curs.innerHTML=Object.keys(RATES).map(function(c){return '<button type="button" class="st-cur" role="radio" aria-checked="'+(c===cur)+'" tabindex="'+(c===cur?0:-1)+'" data-c="'+c+'">'+FLAGS[c]+c+'</button>'}).join('');
     function fx(v,c){return v.toFixed(2)+' '+c}
-    function lim(){return [MIN_USD*RATES[cur],MAX_USD*RATES[cur]]}
+    function lim(){return LIVE?[0,Infinity]:[MIN_USD*RATES[cur],MAX_USD*RATES[cur]]}
     function setCur(c,focus){
       cur=c;[].forEach.call(curs.children,function(b){var on=b.dataset.c===c;b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;if(on&&focus)b.focus()});
-      var l=lim();document.getElementById('stLimits').textContent='Минимум: '+fx(l[0],cur)+' • Максимум: '+fx(l[1],cur);calc();
+      var l=lim();document.getElementById('stLimits').textContent=LIVE?'Сумма — в выбранной валюте: столько придёт на кошелёк Steam.':'Минимум: '+fx(l[0],cur)+' • Максимум: '+fx(l[1],cur);calc();
     }
     curs.addEventListener('click',function(e){var b=e.target.closest('.st-cur');if(b)setCur(b.dataset.c,false)});
     curs.addEventListener('keydown',function(e){
@@ -2963,7 +2998,8 @@ html:not(.live) [data-live]{display:none!important}
     function val(){var v=parseFloat(amt.value.replace(/\s/g,'').replace(',','.'));return isFinite(v)?v:NaN}
     function calc(){
       var v=val(),g=document.getElementById('stGet'),u=document.getElementById('stUsd'),p=document.getElementById('stPay');
-      if(!(v>0)){g.textContent=u.textContent=p.textContent='—';return}
+      if(!(v>0)){g.textContent=u.textContent=p.textContent='—';if(LIVE)sReset();return}
+      if(LIVE)return liveCalc(v,g,u,p);
       var usd=v/RATES[cur];g.textContent=fx(v,cur);u.textContent='$'+usd.toFixed(4);p.textContent='$'+(usd*(1-DISC)).toFixed(4);
     }
     amt.addEventListener('input',function(){amt.value=amt.value.replace(/[^\d.,]/g,'');calc();if(amt.getAttribute('aria-invalid'))chkAmt()});
@@ -2975,6 +3011,7 @@ html:not(.live) [data-live]{display:none!important}
       e.preventDefault();var m=document.getElementById('stMsg');
       var ok=chkLogin();ok=chkAmt()&&ok;
       if(!ok){m.hidden=true;var x=document.querySelector('#stForm [aria-invalid="true"]');if(x)x.focus();return}
+      if(LIVE)return liveSubmit(m);
       var pay=val()/RATES[cur]*(1-DISC);
       m.textContent=pay>BALANCE?'Не хватает средств: к оплате $'+pay.toFixed(4)+', на балансе $'+BALANCE.toFixed(4)+'. Пополните баланс.':'Это демо: заказ не создаётся. На сервере здесь спишется $'+pay.toFixed(4)+' с баланса.';
       m.hidden=false;
@@ -2982,11 +3019,45 @@ html:not(.live) [data-live]{display:none!important}
     // tooltip and rates popover
     function toggle(btn,box,open){box.hidden=!open;btn.setAttribute('aria-expanded',String(open))}
     var tb=document.getElementById('stTipBtn'),tip=document.getElementById('stTip'),rb=document.getElementById('stRatesBtn'),rp=document.getElementById('stRates');
-    rp.innerHTML='<b>Курс к 1 USD</b>'+Object.keys(RATES).filter(function(c){return c!=='USD'}).map(function(c){return '<div><span>'+c+'</span><span>'+RATES[c].toFixed(2)+'</span></div>'}).join('')+'<small>Примерные курсы для демо. Настоящие подставит сервер.</small>';
+    function drawRates(){rp.innerHTML='<b>Курс к 1 USD</b>'+Object.keys(RATES).filter(function(c){return c!=='USD'}).map(function(c){return '<div><span>'+c+'</span><span>'+(RATES[c]?RATES[c].toFixed(2):'…')+'</span></div>'}).join('')+'<small>'+(LIVE?'Курсы обновляются автоматически.':'Примерные курсы для демо. Настоящие подставит сервер.')+'</small>'}
+    drawRates();
     tb.addEventListener('click',function(e){e.stopPropagation();toggle(tb,tip,tip.hidden);toggle(rb,rp,false)});
     rb.addEventListener('click',function(e){e.stopPropagation();toggle(rb,rp,rp.hidden);toggle(tb,tip,false)});
     document.addEventListener('click',function(e){if(!e.target.closest('.st-tip,.st-pop')){toggle(tb,tip,false);toggle(rb,rp,false)}});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'){toggle(tb,tip,false);toggle(rb,rp,false)}});
+    // ---- live: real rates, exact price from the server, login check, order from the balance ----
+    var goBtn=document.querySelector('button[form="stForm"]'),sq=0,sQuote=null,sStep=0,sBusy=false,sLoaded=0,sT=null;
+    if(LIVE){RATES.RUB=RATES.KZT=RATES.UAH=0}
+    function sReset(){sStep=0;goBtn.textContent='Продолжить'}
+    function amtStr(){return amt.value.trim().replace(/\s/g,'').replace(',','.')}
+    function liveCalc(v,g,u,p){
+      g.textContent=fx(v,cur);sReset();sQuote=null;p.textContent='…';
+      u.textContent=RATES[cur]?'$'+(Math.ceil((cur==='USD'?v:v/RATES[cur])*100-1e-9)/100).toFixed(2):'…';
+      var my=++sq,a=amtStr(),c=cur;clearTimeout(sT);
+      sT=setTimeout(function(){L.api('GET','/api/catalog/steam/quote'+L.qs({currency:c,amount:a})).then(function(d){if(my!==sq)return;sQuote=d;u.textContent='$'+d.usd;p.textContent='$'+d.price},function(){if(my===sq)p.textContent='—'})},300);
+    }
+    function liveSubmit(m){
+      if(sBusy)return;var a=amtStr(),dp=cur==='USD'?2:4,lg=login.value.trim();
+      if(!new RegExp('^\\d+(\\.\\d{1,'+dp+'})?$').test(a)){err(amt,'stAmount-e','В '+cur+' — не больше '+dp+' знаков после точки');amt.focus();return}
+      if(!sQuote||sQuote.currency!==cur||+sQuote.amount!==+a){m.textContent='Считаем цену — нажмите ещё раз через секунду.';m.hidden=false;return}
+      if(sStep===0){
+        sBusy=true;goBtn.disabled=true;
+        L.api('POST','/api/catalog/steam/check-login',{login:lg}).then(function(r){
+          if(!r.can_refill&&!r.unverified){err(login,'stLogin-e','Этот аккаунт Steam не может получить пополнение. Проверьте логин.');login.focus();m.hidden=true;return}
+          sStep=1;goBtn.textContent='Оплатить $'+sQuote.price;
+          m.textContent=(r.unverified?'Логин не удалось проверить заранее: если он неверный, деньги вернутся на баланс. ':'Аккаунт найден. ')+'На кошелёк '+lg+' придёт '+fx(+a,cur)+'. С баланса спишется $'+sQuote.price+'.';m.hidden=false;
+        },function(e){m.textContent=e.message;m.hidden=false}).then(function(){sBusy=false;goBtn.disabled=false});
+        return;
+      }
+      sBusy=true;goBtn.disabled=true;
+      L.api('POST','/api/orders/steam-topup',{login:lg,currency:cur,amount:a,expected_price:sQuote.price}).then(function(o){m.innerHTML=L.orderMsg(o);m.hidden=false;L.summary()},
+        function(e){m.textContent=e.message;m.hidden=false;if(e.status===409)calc()}).then(function(){sBusy=false;goBtn.disabled=false;sReset()});
+    }
+    login.addEventListener('input',function(){if(LIVE)sReset()});
+    if(LIVE)L.onPage('steam',function(){
+      if(Date.now()-sLoaded<300000)return;
+      L.api('GET','/api/catalog/steam/rates').then(function(d){sLoaded=Date.now();Object.keys(d.rates).forEach(function(k){if(k in RATES)RATES[k]=+d.rates[k]});drawRates();calc()},function(e){L.toast(e.message)});
+    });
     setCur('RUB',false);
   })();
 
@@ -3011,25 +3082,30 @@ html:not(.live) [data-live]{display:none!important}
     function renderGames(q){
       q=(q||'').toLowerCase().trim();
       var list=GAMES.filter(function(x){return !q||x[0].toLowerCase().indexOf(q)>-1||String(x[1]).indexOf(q)>-1});
-      $('gGames').innerHTML=list.length?list.map(function(x){var i=GAMES.indexOf(x);return '<div class="g-game" role="option" id="gg'+i+'" data-i="'+i+'" aria-selected="'+(g===x)+'">'+cov(x)+'<span><b>'+x[0]+'</b><small>AppID · '+x[1]+'</small></span></div>'}).join(''):'<p class="g-empty">Игра не найдена. Проверьте название или AppID.</p>';
+      var extra=0;if(LIVE&&list.length>60){extra=list.length-60;list=list.slice(0,60)}
+      $('gGames').innerHTML=(list.length?list.map(function(x){var i=GAMES.indexOf(x);return '<div class="g-game" role="option" id="gg'+i+'" data-i="'+i+'" aria-selected="'+(g===x)+'">'+cov(x)+'<span><b>'+L.esc(x[0])+'</b><small>AppID · '+L.esc(x[1])+'</small></span></div>'}).join(''):'<p class="g-empty">Игра не найдена. Проверьте название или AppID.</p>')+(extra?'<p class="g-empty">Ещё '+extra+' — уточните поиск.</p>':'');
     }
     function renderEds(){
       if(!g){$('gEds').innerHTML='<p class="g-empty">Выберите игру, чтобы загрузить издания</p>';return}
-      $('gEds').innerHTML=g[3].map(function(e,i){return '<button type="button" class="g-opt" role="radio" data-i="'+i+'" aria-checked="'+(ed===e)+'"><span>'+e[0]+'<small>ID пакета · '+e[1]+'</small></span><b>от $'+(e[2]*.62).toFixed(2)+'</b></button>'}).join('');
+      if(!g[3]){$('gEds').innerHTML='<p class="g-empty">Загружаем издания…</p>';return}
+      if(!g[3].length){$('gEds').innerHTML='<p class="g-empty">Для этой игры сейчас нет изданий в подарок.</p>';return}
+      $('gEds').innerHTML=g[3].map(function(e,i){return '<button type="button" class="g-opt" role="radio" data-i="'+i+'" aria-checked="'+(ed===e)+'"><span>'+L.esc(e[0])+'<small>ID пакета · '+L.esc(e[1])+'</small></span><b>от $'+(LIVE?minp(e):(e[2]*.62).toFixed(2))+'</b></button>'}).join('');
     }
     function renderRegs(){
       if(!ed){$('gRegs').innerHTML='<p class="g-empty">Выберите издание, чтобы увидеть регионы</p>';return}
       var q=$('gRegQ').value.toLowerCase().trim();
-      var list=REG.filter(function(r){return !q||r[0].toLowerCase().indexOf(q)>-1||r[1].toLowerCase().indexOf(q)>-1});
-      $('gRegs').innerHTML=list.length?list.map(function(r){return '<button type="button" class="g-opt" role="radio" data-c="'+r[0]+'" aria-checked="'+(reg===r[0])+'"><span>'+r[1]+'<small>'+r[0]+'</small></span><b>$'+price(ed[2],r[0]).toFixed(3)+'</b></button>'}).join(''):'<p class="g-empty">Регион не найден. Введите страну или код ISO.</p>';
+      var src=LIVE?ed[3].map(function(r){return [r.region,regName(r.region),r.price]}):REG;
+      var list=src.filter(function(r){return !q||r[0].toLowerCase().indexOf(q)>-1||r[1].toLowerCase().indexOf(q)>-1});
+      $('gRegs').innerHTML=list.length?list.map(function(r){return '<button type="button" class="g-opt" role="radio" data-c="'+L.esc(r[0])+'" aria-checked="'+(reg===r[0])+'"><span>'+L.esc(r[1])+'<small>'+L.esc(r[0])+'</small></span><b>$'+(LIVE?L.esc(r[2]):price(ed[2],r[0]).toFixed(3))+'</b></button>'}).join(''):'<p class="g-empty">Регион не найден. Введите страну или код ISO.</p>';
     }
     function sum(){
       $('gsApp').textContent=g?g[1]:'-';$('gsPkg').textContent=ed?ed[1]:'-';$('gsEd').textContent=ed?ed[0]:'-';
-      $('gsReg').textContent=reg?REG.filter(function(r){return r[0]===reg})[0][1]+' ('+reg+')':'-';
-      $('gsPrice').textContent='$'+(ed&&reg?price(ed[2],reg):0).toFixed(3);
+      $('gsReg').textContent=reg?regName(reg)+' ('+reg+')':'-';
+      $('gsPrice').textContent=LIVE?(ed&&reg?'$'+regPrice():'—'):'$'+(ed&&reg?price(ed[2],reg):0).toFixed(3);
+      if(LIVE)gReset();
       var v=$('gInvite').value.trim();$('gsInv').textContent=v||'-';
     }
-    $('gGames').addEventListener('click',function(e){var c=e.target.closest('.g-game');if(!c)return;g=GAMES[+c.dataset.i];ed=g[3].length===1?g[3][0]:null;reg=null;renderGames($('gSearch').value);renderEds();renderRegs();sum();$('gMsg').hidden=true});
+    $('gGames').addEventListener('click',function(e){var c=e.target.closest('.g-game');if(!c)return;if(LIVE)return pickLive(+c.dataset.i);g=GAMES[+c.dataset.i];ed=g[3].length===1?g[3][0]:null;reg=null;renderGames($('gSearch').value);renderEds();renderRegs();sum();$('gMsg').hidden=true});
     $('gGames').addEventListener('keydown',function(e){
       var items=[].slice.call(this.querySelectorAll('.g-game'));if(!items.length)return;
       var i=items.findIndex(function(x){return x.getAttribute('aria-selected')==='true'});
@@ -3049,9 +3125,42 @@ html:not(.live) [data-live]{display:none!important}
       var m=$('gMsg');
       if(!g||!ed||!reg){m.textContent=!g?'Выберите игру в шаге 1.':!ed?'Выберите издание в шаге 2.':'Выберите регион в шаге 3.';m.hidden=false;return}
       if(!chkInv()){m.hidden=true;inv.focus();return}
+      if(LIVE)return liveGift(m);
       m.textContent='Это демо: заказ не создаётся. На сервере здесь спишется $'+price(ed[2],reg).toFixed(3)+' с баланса.';m.hidden=false;
     });
-    renderGames('');
+    // ---- live: games list from the server (cached there), editions and regional prices, order ----
+    var RN={};REG.forEach(function(r){RN[r[0]]=r[1]});
+    var DN=null;try{DN=new Intl.DisplayNames(['ru'],{type:'region'})}catch(x){}
+    function regName(c){if(RN[c])return RN[c];try{return DN?DN.of(c):c}catch(x){return c}}
+    function regPrice(){var r=ed[3].filter(function(x){return x.region===reg})[0];return r?r.price:'—'}
+    function minp(e){return e[3].reduce(function(m,r){return Math.min(m,+r.price)},1e9).toFixed(2)}
+    var GP=[['#c2410c','#f59e0b'],['#111827','#7f1d1d'],['#1e3a8a','#a16207'],['#14532d','#22c55e'],['#3f1d0b','#b45309'],['#7f1d1d','#dc2626'],['#0f172a','#475569'],['#4c1d95','#a78bfa']];
+    function hc(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return GP[Math.abs(h)%GP.length]}
+    var gStep=0,gBusy=false,gseq=0,gLoaded=0;
+    function gReset(){gStep=0;$('gGo').textContent='Продолжить'}
+    function pickLive(i){
+      g=GAMES[i];ed=null;reg=null;renderGames($('gSearch').value);renderEds();renderRegs();sum();$('gMsg').hidden=true;
+      if(g[3])return;var my=++gseq,cur=g;
+      L.api('GET','/api/catalog/steam-gifts/'+g[1]).then(function(d){
+        cur[3]=d.offers.map(function(o){return [o.name,+o.id,0,o.regions]});
+        if(my!==gseq)return;if(cur[3].length===1)ed=cur[3][0];renderEds();renderRegs();sum();
+      },function(e){if(my===gseq){$('gEds').innerHTML='<p class="g-empty">'+L.esc(e.message)+'</p>'}});
+    }
+    function liveGift(m){
+      if(gBusy)return;var price=regPrice();
+      if(gStep===0){gStep=1;$('gGo').textContent='Оплатить $'+price;m.textContent='Подарок «'+ed[0]+'» ('+regName(reg)+') придёт по ссылке-приглашению. С баланса спишется $'+price+'.';m.hidden=false;return}
+      gBusy=true;$('gGo').disabled=true;
+      L.api('POST','/api/orders/steam-gift',{app_id:g[1],sub_id:ed[1],region:reg,invite_url:inv.value.trim(),expected_price:price}).then(function(o){m.innerHTML=L.orderMsg(o);m.hidden=false;L.summary()},
+        function(e){m.textContent=e.message;m.hidden=false;if(e.status===409&&g){g[3]=null;pickLive(GAMES.indexOf(g))}}).then(function(){gBusy=false;$('gGo').disabled=false;gReset()});
+    }
+    if(LIVE){
+      GAMES=[];$('gGames').innerHTML='<p class="g-empty">Загружаем список игр…</p>';
+      L.onPage('gifts',function(){
+        if(Date.now()-gLoaded<1800000)return;
+        L.api('GET','/api/catalog/steam-gifts').then(function(d){gLoaded=Date.now();g=ed=reg=null;GAMES=d.items.map(function(x){return [x.name,+x.id,hc(x.name),null]});renderGames($('gSearch').value);renderEds();renderRegs();sum()},
+          function(e){$('gGames').innerHTML='<p class="g-empty">'+L.esc(e.message)+'</p>'});
+      });
+    }else renderGames('');
   })();
 
   // ---------- cabinet: Telegram stars & premium (example prices) ----------
@@ -3167,11 +3276,11 @@ html:not(.live) [data-live]{display:none!important}
     function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
     function card(x){
       var id=esc(x[0]);
-      return '<article class="k-card" tabindex="0" data-name="'+id+'" aria-label="'+id+', '+x[1]+', '+x[2]+'">'
+      return '<article class="k-card" tabindex="0" data-id="'+esc(String(x[3]||''))+'" data-name="'+id+'" aria-label="'+id+', '+esc(x[1])+', '+esc(x[2])+'">'
         +'<div class="k-art">'+art(x[0])+'</div>'
         +'<button type="button" class="k-star" aria-pressed="'+(!!FAV[x[0]])+'" aria-label="'+(FAV[x[0]]?'Убрать из избранного':'В избранное')+'"><svg class="ico"><use href="#i-star"/></svg></button>'
         +'<h3 class="k-name" title="'+id+'">'+esc(x[0])+'</h3>'
-        +'<div class="k-chips"><span class="k-chip k-pf"><i><svg class="ico"><use href="#i-pad"/></svg></i><span>'+x[1]+'</span></span><span class="k-chip k-rg"><i><svg class="ico"><use href="#i-globe"/></svg></i><span>'+x[2]+'</span></span></div></article>';
+        +'<div class="k-chips"><span class="k-chip k-pf"><i><svg class="ico"><use href="#i-pad"/></svg></i><span>'+esc(x[1])+'</span></span><span class="k-chip k-rg"><i><svg class="ico"><use href="#i-globe"/></svg></i><span>'+esc(x[2])+'</span></span></div></article>';
     }
     var grid=$('kGrid'),more=$('kMore'),loading=false;
     function filter(){
@@ -3198,16 +3307,30 @@ html:not(.live) [data-live]{display:none!important}
         if(FAV[n])delete FAV[n];else FAV[n]=1;saveFav();
         st.setAttribute('aria-pressed',String(!!FAV[n]));st.setAttribute('aria-label',FAV[n]?'Убрать из избранного':'В избранное');
         if(f.fav&&!FAV[n])filter();return}
-      var c=e.target.closest('.k-card');if(c)toastSoon('Страницу ключа с ценами сделаем на следующем шаге');
+      var c=e.target.closest('.k-card');if(c&&LIVE)return openKey(c);if(c)toastSoon('Страницу ключа с ценами сделаем на следующем шаге');
     });
-    grid.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('k-card')){e.preventDefault();toastSoon('Страницу ключа с ценами сделаем на следующем шаге')}});
+    function openKey(c){window.GemProduct(c.getAttribute('data-name'),'#keys',c.getAttribute('data-id'),'key')}
+    grid.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('k-card')){e.preventDefault();if(LIVE)return openKey(e.target);toastSoon('Страницу ключа с ценами сделаем на следующем шаге')}});
     function toastSoon(t){var el=$('toast');if(!el)return;el.textContent=t;el.hidden=false;clearTimeout(toastSoon.t);toastSoon.t=setTimeout(function(){el.hidden=true},2600)}
     var tq;$('kSearch').addEventListener('input',function(e){clearTimeout(tq);var v=e.target.value.trim();tq=setTimeout(function(){f.q=v;filter()},150)});
     var PLs=['Steam','EA','Epic','GOG','Rockstar','Ubisoft','Xbox'],RGs=['GLOBAL','СНГ','ROW','EU'];
-    UI.makeSel($('kPl'),'kPlL',[['all','Все']].concat(PLs.map(function(p){return [p,p]})),function(v){f.pl=v;filter()});
-    UI.makeSel($('kRg'),'kRgL',[['all','Все']].concat(RGs.map(function(p){return [p,p]})),function(v){f.rg=v;filter()});
+    function sels(){
+      UI.makeSel($('kPl'),'kPlL',[['all','Все']].concat(PLs.map(function(p){return [p,p]})),function(v){f.pl=v;filter()});
+      UI.makeSel($('kRg'),'kRgL',[['all','Все']].concat(RGs.map(function(p){return [p,p]})),function(v){f.rg=v;filter()});
+    }
+    sels();
     $('kFav').addEventListener('click',function(){f.fav=!f.fav;this.setAttribute('aria-pressed',String(f.fav));this.setAttribute('aria-label',f.fav?'Показать все игры':'Только избранное');filter()});
-    filter();
+    if(LIVE){
+      var kAt=0;G=[];grid.innerHTML='<p class="k-empty">Загружаем каталог…</p>';
+      L.onPage('keys',function(){
+        if(Date.now()-kAt<600000)return;
+        L.api('GET','/api/catalog/gamekeys').then(function(d){
+          kAt=Date.now();G=d.items.map(function(x){return [x.name,x.platform||'—',x.region||'—',x.id]});
+          function uniq(i){var o={};G.forEach(function(x){o[x[i]]=1});return Object.keys(o).sort()}
+          PLs=uniq(1);RGs=uniq(2);f.pl=f.rg='all';sels();filter();
+        },function(e){grid.innerHTML='<p class="k-empty">'+L.esc(e.message)+'</p>'});
+      });
+    }else filter();
   })();
 
   // ---------- cabinet: manual services + gift cards (shared catalogue, own covers) ----------
@@ -3250,7 +3373,7 @@ html:not(.live) [data-live]{display:none!important}
       if('IntersectionObserver' in window){new IntersectionObserver(function(es){if(!es[0].isIntersecting||loading||shown>=rows.length||$(o.page).hidden)return;loading=true;setTimeout(function(){add();loading=false},450)},{rootMargin:'200px'}).observe(more)}
       else more.addEventListener('click',add);
       function toast(t){var el=$('toast');if(!el)return;el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2600)}
-      function open(c){if(c.classList.contains('off'))return toast('Эта позиция временно недоступна');if(o.onOpen&&window.GemProduct)return window.GemProduct(c.getAttribute('data-name'),'#'+o.back,c.getAttribute('data-id'));toast(o.soon)}
+      function open(c){if(c.classList.contains('off'))return toast('Эта позиция временно недоступна');if(o.onOpen&&window.GemProduct)return window.GemProduct(c.getAttribute('data-name'),'#'+o.back,c.getAttribute('data-id'),o.kind||'topup');toast(o.soon)}
       grid.addEventListener('click',function(e){
         var st=e.target.closest('.k-star');
         if(st){var n=st.closest('.c-card').getAttribute('data-name').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&lt;/g,'<');
@@ -3264,22 +3387,27 @@ html:not(.live) [data-live]{display:none!important}
       filter();
       return {set:function(items){o.items=items;filter()}};
     }
-    catalog({page:'appManualPage',grid:'mGrid',more:'mMore',search:'mSearch',fav:'mFav',key:'gem-man-fav',manual:true,w:410,h:152,step:6,
+    var MANS=catalog({onOpen:LIVE,back:'manual',kind:'manual',page:'appManualPage',grid:'mGrid',more:'mMore',search:'mSearch',fav:'mFav',key:'gem-man-fav',manual:true,w:410,h:152,step:6,
       soon:'Страницу услуги с ценами сделаем на следующем шаге',
       items:[['9+ iTunes Loaded Accounts (US)'],['Xbox Loaded Accounts (US)'],['Razer Gold Loaded Accounts (Global)'],['Razer Gold Loaded Accounts (China)',1],['PlayStation Loaded Accounts (US)'],['Steam Loaded Accounts (KZ)'],['Nintendo eShop Loaded Accounts (US)'],['Google Play Loaded Accounts (TR)'],['Battle.net Balance Top-up (EU)',1],['EA Play Activation (Global)']]});
     var TOPS=catalog({onOpen:true,back:'topups',page:'appTopupsPage',grid:'tpGrid',more:'tpMore',search:'tpSearch',fav:'tpFav',key:'gem-top-fav',w:198,h:192,step:8,
       soon:'Страницу пополнения с пакетами и полем ID игрока сделаем на следующем шаге',
       items:[['PUBG Mobile (Auto)'],['PUBG Mobile (Manual)'],['Free Fire (CIS)'],['Free Fire (MENA)'],['Free Fire (LATAM)'],['Wuthering Waves'],['Zenless Zone Zero (Global)'],['Honkai: Star Rail (Global)'],['Mobile Legends (RU)'],['Mobile Legends (Philippines)'],['Mobile Legends (Indonesia)'],['Genshin Impact (Global)'],['Badlanders'],['Ballistic Hero VNG'],['Be The King'],['Bigo Live'],['Black Clover M (Asia)'],['Call of Duty Mobile (Global)'],['Clash of Clans'],['Brawl Stars'],['Honor of Kings (Global)',1],['Delta Force (Global)']]});
-    catalog({page:'appCardsPage',grid:'cGrid',more:'cMore',search:'cSearch',fav:'cFav',key:'gem-card-fav',w:198,h:170,step:8,
+    var CARDS=catalog({onOpen:LIVE,back:'cards',kind:'card',page:'appCardsPage',grid:'cGrid',more:'cMore',search:'cSearch',fav:'cFav',key:'gem-card-fav',w:198,h:170,step:8,
       soon:'Страницу карты с номиналами сделаем на следующем шаге',
       items:[['App Store & iTunes (TR) · Instant use'],['PUBG: BATTLEGROUNDS (Global) · Instant use'],['Jawaker Gift Card · Instant use'],['IMO · Instant use'],['Black Clover M Redeem Card'],['Blacknut Gift Card'],['Candy Crush Gift Card (US)'],['Carrom Gold'],['Cherry Credits Gift Card'],['Delta Force Coins (Steam)'],['Google Play (US) · Instant use'],['Steam Wallet Code (Global)'],['PlayStation Store (US)'],['Xbox Gift Card (US)'],['Netflix (TR)'],['Spotify Premium (US)'],['Roblox Gift Card (Global)'],['Razer Gold (Global)'],['Nintendo eShop (US)'],['Amazon Gift Card (US)',1],['Discord Nitro (Global)'],['Valorant Points (TR)'],['Free Fire Diamonds Voucher'],['Mobile Legends Diamonds Voucher']]});
-    if(LIVE){
-      var tpAt=0;TOPS.set([]);$('tpGrid').innerHTML='<p class="k-empty">Загружаем каталог…</p>';
-      L.onPage('topups',function(){
-        if(Date.now()-tpAt<600000)return;
-        L.api('GET','/api/catalog/topups').then(function(d){tpAt=Date.now();TOPS.set(d.items.map(function(x){return [x.name,0,x.id]}))})
-          .catch(function(e){$('tpGrid').innerHTML='<p class="k-empty">'+L.esc(e.message)+'</p>'});
+    function liveCat(ctl,grid,page,url){ // live: the catalogue comes from the server, refreshed every 10 minutes
+      var at=0;ctl.set([]);$(grid).innerHTML='<p class="k-empty">Загружаем каталог…</p>';
+      L.onPage(page,function(){
+        if(Date.now()-at<600000)return;
+        L.api('GET',url).then(function(d){at=Date.now();ctl.set(d.items.map(function(x){return [x.name,0,x.id]}))})
+          .catch(function(e){$(grid).innerHTML='<p class="k-empty">'+L.esc(e.message)+'</p>'});
       });
+    }
+    if(LIVE){
+      liveCat(TOPS,'tpGrid','topups','/api/catalog/topups');
+      liveCat(CARDS,'cGrid','cards','/api/catalog/giftcards');
+      liveCat(MANS,'mGrid','manual','/api/catalog/manual');
     }
   })();
 
@@ -3441,7 +3569,7 @@ html:not(.live) [data-live]{display:none!important}
     function close(){if(!cur)return;cur.hidden=true;scrim.hidden=true;document.documentElement.style.overflow='';var b=back;cur=null;if(b)b.focus({preventScroll:true})}
     window.GemSheet={open:open,close:close};
     document.addEventListener('click',function(e){var b=e.target.closest('[data-sheet]');if(b){e.preventDefault();open(b.dataset.sheet,b)}});
-    ['shSec','shNotif','shTz','shHook','shTicket','shTopup','shThread'].forEach(function(id){$(id).querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',close)})});
+    ['shSec','shNotif','shTz','shHook','shTicket','shTopup','shThread','shOrder'].forEach(function(id){$(id).querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',close)})});
     scrim.addEventListener('click',close);
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&cur)close()});
     window.addEventListener('hashchange',function(){if(cur){cur.hidden=true;scrim.hidden=true;document.documentElement.style.overflow='';cur=null}});
@@ -3739,7 +3867,7 @@ html:not(.live) [data-live]{display:none!important}
     };
     function kind(n){n=n.toLowerCase();return n.indexOf('pubg')>-1?'pubg':n.indexOf('free fire')>-1?'ff':n.indexOf('mobile legends')>-1?'ml':/genshin|honkai|zenless|wuthering/.test(n)?'uid':'gen'}
     var cur={name:'PUBG Mobile (Auto)',k:'pubg',sel:0},FAV={};
-    function fav(){try{FAV=JSON.parse(localStorage.getItem('gem-top-fav')||'{}')}catch(x){FAV={}}}
+    function fav(){try{FAV=JSON.parse(localStorage.getItem(LIVE?FK():'gem-top-fav')||'{}')}catch(x){FAV={}}}
     function render(){
       if(LIVE)return liveRender();
       var d=P[cur.k];fav();
@@ -3751,10 +3879,10 @@ html:not(.live) [data-live]{display:none!important}
       sum();
     }
     function sum(){if(LIVE)return liveSum();var d=P[cur.k],it=d.items[cur.sel];$('prsGame').textContent=cur.name;$('prsProd').textContent=it[0];$('prsPrice').textContent='$'+it[1].toFixed(4);$('prsPay').textContent='$'+it[1].toFixed(4)}
-    $('prList').addEventListener('click',function(e){var b=e.target.closest('.pr-p');if(!b)return;cur.sel=+b.dataset.i;
+    $('prList').addEventListener('click',function(e){var b=e.target.closest('.pr-p');if(!b)return;cur.sel=+b.dataset.i;if(LIVE&&LC&&(KIND[LK].qty||LC.offers[cur.sel].note)){var keepV={};[].forEach.call($('prFields').querySelectorAll('[data-key]'),function(x){keepV[x.id]=x.value});liveRender();Object.keys(keepV).forEach(function(k){if($(k))$(k).value=keepV[k]});$('prMsg').hidden=true;return}
       [].forEach.call(this.children,function(x){x.setAttribute('aria-checked',String(x===b))});sum();$('prMsg').hidden=true});
     $('prPin').addEventListener('click',function(){var on=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',String(on));$('prList').classList.toggle('full',on);$('prMore').hidden=on||(LIVE?(LC?LC.offers.length:0):P[cur.k].items.length)<6});
-    $('prFav').addEventListener('click',function(){fav();if(FAV[cur.name])delete FAV[cur.name];else FAV[cur.name]=1;try{localStorage.setItem('gem-top-fav',JSON.stringify(FAV))}catch(x){}render()});
+    $('prFav').addEventListener('click',function(){fav();if(FAV[cur.name])delete FAV[cur.name];else FAV[cur.name]=1;try{localStorage.setItem(LIVE?FK():'gem-top-fav',JSON.stringify(FAV))}catch(x){}render()});
     function err(m){var e=$('prId-e');[$('prId'),$('prZone')].forEach(function(i){if(m)i.setAttribute('aria-invalid','true');else i.removeAttribute('aria-invalid')});e.textContent=m;e.hidden=!m;return !m}
     function chk(){var d=P[cur.k],v=$('prId').value.trim(),z=$('prZone').value.trim();
       return err(!v?'Введите '+d.id:!d.re.test(v)?d.hint:d.zone&&!/^\d{1,6}$/.test(z)?'Введите Zone ID: от 1 до 6 цифр':'')}
@@ -3765,53 +3893,84 @@ html:not(.live) [data-live]{display:none!important}
       var d=P[cur.k],it=d.items[cur.sel],id=$('prId').value.trim()+(d.zone?' ('+$('prZone').value.trim()+')':'');
       m.textContent='Это демо: заказ не создаётся. На сервере здесь спишется $'+it[1].toFixed(4)+' за «'+it[0]+'» на '+d.id+' '+id+'.';m.hidden=false;
     });
-    // ---- live: packages, fields and prices from the server; ID check; order from the balance ----
-    var LC=null,LNAME='',lseq=0,step=0,lbusy=false;
-    function liveOpen(name,back,id){
-      var my=++lseq;LC=null;LNAME=name;cur={name:name,k:'gen',sel:0,id:id};
-      $('prBack').setAttribute('href',back||'#topups');$('prMsg').hidden=true;$('prId-e').hidden=true;
+    // ---- live: one product page for top-ups, gift cards, game keys and manual services ----
+    var KIND={
+      topup:{url:'/api/catalog/topups/',fav:'gem-top-fav',h:'Пополнение игр и сервисов',p:'Каталог пополнений для игр и сервисов.',back:'Назад к каталогу'},
+      card:{url:'/api/catalog/giftcards/',fav:'gem-card-fav',h:'Подарочные карты',p:'Коды и ваучеры: код придёт сразу после оплаты.',back:'Назад к картам',qty:1},
+      key:{url:'/api/catalog/gamekeys/',fav:'gem-key-fav',h:'Ключи игр',p:'Ключ придёт сразу после оплаты.',back:'Назад к ключам',qty:1},
+      manual:{url:'/api/catalog/manual/',fav:'gem-man-fav',h:'Ручные услуги',p:'Услугу выполняет специалист, срок указан в описании.',back:'Назад к услугам'}
+    };
+    var LC=null,LNAME='',LK='topup',lseq=0,step=0,lbusy=false;
+    function FK(){return KIND[LK].fav}
+    function liveOpen(name,back,id,kind){
+      var my=++lseq;LC=null;LNAME=name;LK=KIND[kind]?kind:'topup';cur={name:name,k:'gen',sel:0,id:id};
+      var K=KIND[LK];$('prHero').querySelector('h1').textContent=K.h;$('prHero').querySelector('.a-sub').textContent=K.p;
+      $('prBack').setAttribute('href',back||'#topups');$('prBack').lastChild.textContent=K.back;
+      $('prMsg').hidden=true;$('prId-e').hidden=true;var q=$('prQty');if(q)q.value='1';
       liveRender();$('prList').innerHTML='<p class="lv-note">Загружаем…</p>';$('prNote').textContent='';
       if(location.hash!=='#product')location.hash='product';else window.scrollTo(0,0);
-      L.api('GET','/api/catalog/topups/'+encodeURIComponent(id)).then(function(d){if(my!==lseq)return;LC=d;liveRender()})
+      L.api('GET',K.url+encodeURIComponent(id)).then(function(d){if(my!==lseq)return;LC=norm(d);liveRender();if(LK==='key'&&d.region_restriction)regions(id,my)})
         .catch(function(e){if(my===lseq)$('prList').innerHTML='<p class="lv-note lv-err">'+L.esc(e.message)+'</p>'});
     }
+    function norm(d){
+      var n=[];
+      if(LK==='key')n.push('Платформа: '+(d.platform||'—')+' · Регион: '+(d.region||'—'));
+      if(d.note)n.push(d.note);if(d.info)n.push(d.info);
+      if(LK==='card'||LK==='key')n.push('Код появится в заказе сразу после оплаты — его можно скопировать.');
+      return {id:d.id,offers:d.offers||[],fields:d.fields||[],can_check_id:!!d.can_check_id,note:n.join('\n')};
+    }
+    function regions(id,my){
+      L.api('GET','/api/catalog/gamekeys/'+encodeURIComponent(id)+'/regions').then(function(r){
+        if(my!==lseq||!LC)return;var nm=function(xs){return xs.slice(0,40).map(function(x){return x.name||x.code}).join(', ')+(xs.length>40?' и ещё '+(xs.length-40):'')};
+        if(r.available.length)LC.note+='\nРаботает в: '+nm(r.available);else if(r.unavailable.length)LC.note+='\nНе работает в: '+nm(r.unavailable);
+        liveRender();
+      },function(){});
+    }
+    function qty(){var q=$('prQty');return q&&KIND[LK].qty?Math.max(1,parseInt(q.value,10)||1):1}
+    function total(it){return (Math.round(+it.price*100)*qty()/100).toFixed(2)}
     function liveRender(){
       fav();$('prName').textContent=LNAME;$('prCov').innerHTML=window.GemArt?window.GemArt(LNAME,200,200).replace(/(id="|url\(#)c([gd])/g,'$1pr$2'):'';
       var on=!!FAV[LNAME];$('prFav').setAttribute('aria-pressed',String(on));$('prFav').querySelector('span').textContent=on?'В избранном':'В избранное';
       $('prId').closest('.pr-r').hidden=true;$('prZoneRow').hidden=true;
-      if(!LC){liveSum();return}
-      $('prList').innerHTML=LC.offers.length?LC.offers.map(function(x,i){return '<button type="button" class="pr-p" role="radio" data-i="'+i+'" aria-checked="'+(i===cur.sel)+'"><b>'+L.esc(x.name)+'</b><span>$'+L.esc(x.price)+'</span></button>'}).join('')
-        :'<p class="lv-note">Сейчас нет доступных пакетов. Загляните позже.</p>';
-      $('prMore').hidden=LC.offers.length<6||$('prList').classList.contains('full');
-      $('prNote').textContent=LC.note||'Пополнение по данным аккаунта. Зачисление автоматическое, обычно за минуту.';
       var box=$('prFields');if(!box){box=document.createElement('div');box.id='prFields';$('prId-e').parentNode.insertBefore(box,$('prId-e'));
-        box.addEventListener('input',function(){resetGo();$('prId-e').hidden=true;$('prMsg').hidden=true})}
-      box.innerHTML=LC.fields.map(function(f,i){
+        box.addEventListener('input',function(){resetGo();$('prId-e').hidden=true;$('prMsg').hidden=true;if(KIND[LK].qty)liveSum()})}
+      if(!LC){box.innerHTML='';liveSum();return}
+      $('prList').innerHTML=LC.offers.length?LC.offers.map(function(x,i){return '<button type="button" class="pr-p" role="radio" data-i="'+i+'" aria-checked="'+(i===cur.sel)+'"><b>'+L.esc(x.name)+(x.minutes?' · ≈'+x.minutes+' мин':'')+'</b><span>$'+L.esc(x.price)+'</span></button>'}).join('')
+        :'<p class="lv-note">Сейчас нет в наличии. Загляните позже.</p>';
+      $('prMore').hidden=LC.offers.length<6||$('prList').classList.contains('full');
+      var it=LC.offers[cur.sel];
+      $('prNote').textContent=(LC.note||'Зачисление автоматическое, обычно за минуту.')+(it&&it.note?'\n'+it.note:'');
+      var html=LC.fields.map(function(f,i){
         var lbl=L.esc(f.label||f.key),id='prF'+i;
         if(f.type==='select'&&f.options&&f.options.length)return '<div class="pr-r pr-id"><label for="'+id+'">'+lbl+' *</label><select class="inp" id="'+id+'" data-key="'+L.esc(f.key)+'" data-label="'+lbl+'"><option value="">Выберите</option>'
           +f.options.map(function(o){var v=o&&typeof o==='object'?(o.value!=null?o.value:o.label):o,t=o&&typeof o==='object'?(o.label||o.name||v):o;return '<option value="'+L.esc(v)+'">'+L.esc(t)+'</option>'}).join('')+'</select></div>';
         return '<div class="pr-r pr-id"><label for="'+id+'">'+lbl+' *</label><input id="'+id+'" data-key="'+L.esc(f.key)+'" data-label="'+lbl+'" type="text" autocomplete="off" spellcheck="false" placeholder="'+lbl+'" aria-describedby="prId-e"></div>';
       }).join('');
+      if(KIND[LK].qty){var mx=it?it.max:1;html+='<div class="pr-r pr-id"><label for="prQty">Количество *</label><input id="prQty" type="number" inputmode="numeric" min="'+(it?it.min:1)+'" max="'+mx+'" value="'+Math.min(qty(),mx)+'" aria-describedby="prId-e"></div>'}
+      box.innerHTML=html;
       liveSum();
     }
     function liveSum(){
       var it=LC&&LC.offers[cur.sel];resetGo();
-      $('prsGame').textContent=LNAME;$('prsProd').textContent=it?it.name:'—';$('prsPrice').textContent=it?'$'+it.price:'—';$('prsPay').textContent=it?'$'+it.price:'—';
+      $('prsGame').textContent=LNAME;$('prsProd').textContent=it?it.name+(qty()>1?' × '+qty():''):'—';
+      $('prsPrice').textContent=it?'$'+it.price:'—';$('prsPay').textContent=it?'$'+total(it):'—';
+      if(it&&KIND[LK].qty&&$('prQty')){$('prQty').max=it.max;$('prQty').min=it.min}
     }
     function resetGo(){step=0;$('prGo').textContent='Продолжить';var ok=$('prOk');if(ok)ok.parentNode.removeChild(ok)}
     function confirmStep(it,who){
-      resetGo();step=1;$('prGo').textContent='Оплатить $'+it.price;
+      resetGo();step=1;var t=total(it);$('prGo').textContent='Оплатить $'+t;
       var ok=document.createElement('p');ok.className='pr-ok';ok.id='prOk';
-      ok.textContent=(who?who+'. ':'')+'Проверьте данные и нажмите «Оплатить $'+it.price+'» — сумма спишется с баланса.';
+      ok.textContent=(who?who+'. ':'')+'Проверьте данные и нажмите «Оплатить $'+t+'» — сумма спишется с баланса.';
       $('prGo').parentNode.insertBefore(ok,$('prGo'));
     }
     function liveGo(){
       var m=$('prMsg'),e=$('prId-e');if(lbusy||!LC)return;var it=LC.offers[cur.sel];if(!it)return;
       var vals={},miss=null;[].forEach.call($('prFields').querySelectorAll('[data-key]'),function(el){var v=el.value.trim();if(!v&&!miss)miss=el;vals[el.getAttribute('data-key')]=v});
       if(miss){e.textContent='Заполните поле «'+miss.getAttribute('data-label')+'»';e.hidden=false;miss.focus();return}
+      var n=qty();if(KIND[LK].qty&&(n<it.min||n>it.max)){e.textContent='Количество: от '+it.min+' до '+it.max;e.hidden=false;$('prQty').focus();return}
       e.hidden=true;m.hidden=true;
       if(step===0){
-        if(!LC.can_check_id)return confirmStep(it,'');
+        if(LK!=='topup'||!LC.can_check_id)return confirmStep(it,'');
         lbusy=true;$('prGo').disabled=true;
         L.api('POST','/api/catalog/topups/'+encodeURIComponent(LC.id)+'/check-id',{fields:vals}).then(function(r){
           if(r.supported&&!r.valid){e.textContent=r.message||'Аккаунт с таким ID не найден. Проверьте данные.';e.hidden=false;return}
@@ -3819,16 +3978,19 @@ html:not(.live) [data-live]{display:none!important}
         },function(){confirmStep(it,'')}).then(function(){lbusy=false;$('prGo').disabled=false});
         return;
       }
+      var t=total(it),req=LK==='card'?['/api/orders/giftcard',{category_id:LC.id,card_id:it.id,quantity:n,expected_price:t}]
+        :LK==='key'?['/api/orders/gamekey',{game_id:LC.id,key_id:it.id,quantity:n,expected_price:t}]
+        :LK==='manual'?['/api/orders/manual',{service_id:LC.id,product_id:it.id,fields:vals,expected_price:t}]
+        :['/api/orders/topup',{category_id:LC.id,offer_id:it.id,fields:vals,expected_price:t}];
       lbusy=true;$('prGo').disabled=true;
-      L.api('POST','/api/orders/topup',{category_id:LC.id,offer_id:it.id,fields:vals,expected_price:it.price}).then(function(o){
-        resetGo();m.innerHTML='Заказ <b>'+L.esc(o.id)+'</b> '+(o.status==='completed'?'выполнен.':o.status==='refunded'?'не выполнен, деньги вернулись на баланс.'+(o.message?' '+L.esc(o.message):''):'принят и выполняется.')+' <a href="#orders">Мои заказы</a>';m.hidden=false;L.summary();
-      }).catch(function(x){
+      L.api('POST',req[0],req[1]).then(function(o){resetGo();m.innerHTML=L.orderMsg(o);m.hidden=false;L.summary()})
+      .catch(function(x){
         m.textContent=x.message;m.hidden=false;resetGo();
-        if(x.status===409&&cur.id){var keep=it.id;L.api('GET','/api/catalog/topups/'+encodeURIComponent(cur.id)).then(function(d){LC=d;cur.sel=Math.max(0,d.offers.map(function(o){return o.id}).indexOf(keep));liveRender();m.hidden=false},function(){})}
+        if(x.status===409&&cur.id){var keep=it.id,my=lseq;L.api('GET',KIND[LK].url+encodeURIComponent(cur.id)).then(function(d){if(my!==lseq)return;LC=norm(d);cur.sel=Math.max(0,LC.offers.map(function(o){return o.id}).indexOf(keep));liveRender();m.hidden=false},function(){})}
       }).then(function(){lbusy=false;$('prGo').disabled=false});
     }
-    window.GemProduct=function(name,back,id){
-      if(LIVE)return liveOpen(name,back,id);
+    window.GemProduct=function(name,back,id,kind){
+      if(LIVE)return liveOpen(name,back,id,kind);
       var k=kind(name);cur={name:name,k:k,sel:0};$('prId').value='';$('prZone').value='';err('');$('prMsg').hidden=true;
       $('prBack').setAttribute('href',back||'#topups');render();if(location.hash!=='#product')location.hash='product';else window.scrollTo(0,0);
     };
@@ -3881,6 +4043,42 @@ html:not(.live) [data-live]{display:none!important}
         $('histNote').textContent=d.items.length?'Последние 20 событий. Не узнаёте вход — смените пароль в настройках.':'Пока пусто.';
       }).catch(function(e){$('histNote').textContent=e.message});
     });
+  })();
+
+  // ---------- live: order details (codes, status, chat for manual services) ----------
+  if(LIVE)(function(){
+    var $=function(id){return document.getElementById(id)},od=null;
+    var ST={completed:'Выполнен',processing:'В обработке',refunded:'Возврат на баланс'};
+    function row(k,v){return '<div class="od-r"><span>'+k+'</span><b>'+v+'</b></div>'}
+    function draw(o){
+      od=o;$('shOrderT').textContent='Заказ '+o.id;var c=o.delivery?L.codes(o.delivery):[];
+      $('odBody')._codes=c;
+      $('odBody').innerHTML=row('Товар',L.esc(o.title))+row('Статус',ST[o.status]||L.esc(o.status))+row('Сумма',L.usd(o.price,2))+row('Создан',L.time(o.created_at))+(o.message?row('Причина',L.esc(o.message)):'')
+        +(c.length?'<span class="o-l">Коды</span><div class="od-codes">'+c.map(function(x,i){return '<div class="od-code"><code>'+L.esc(x)+'</code><button type="button" class="lv-btn" data-copy-i="'+i+'">Копировать</button></div>'}).join('')+'</div>':'')
+        +(o.status==='processing'?'<p class="lv-note">Статус обновится сам — откройте заказ ещё раз через пару минут.</p>':'');
+      $('odChat').hidden=o.type!=='manual';if(o.type==='manual')chat();
+    }
+    L.openOrder=function(id,from){
+      window.GemSheet.open('shOrder',from);$('odBody').innerHTML='<p class="lv-note">Загружаем…</p>';$('odChat').hidden=true;$('odNote').textContent='';
+      L.api('GET','/api/orders/'+encodeURIComponent(id)).then(draw,function(e){$('odBody').innerHTML='<p class="lv-note lv-err">'+L.esc(e.message)+'</p>'});
+    };
+    $('odBody').addEventListener('click',function(e){var b=e.target.closest('[data-copy-i]');if(b)L.copy($('odBody')._codes[+b.getAttribute('data-copy-i')])});
+    function drawChat(d){
+      $('odMsgs').innerHTML=d.messages.length?d.messages.map(function(m){return '<div class="tk-m'+(m.author==='user'?'':' support')+'">'+L.esc(m.body)+'<small>'+(m.author==='user'?'Вы':'Исполнитель')+(m.created_at?' · '+L.time(m.created_at):'')+'</small></div>'}).join('')
+        :'<p class="lv-note">Сообщений пока нет. Если исполнителю что-то понадобится, он напишет здесь.</p>';
+      $('odForm').hidden=!!d.read_only;$('odNote').textContent=d.read_only?'Чат закрыт для сообщений.':'';$('odMsgs').scrollTop=1e6;
+    }
+    function chat(){$('odMsgs').innerHTML='<p class="lv-note">Загружаем чат…</p>';L.api('GET','/api/orders/'+encodeURIComponent(od.id)+'/chat').then(drawChat,function(e){$('odMsgs').innerHTML='';$('odForm').hidden=true;$('odNote').textContent=e.message})}
+    $('odForm').addEventListener('submit',function(e){
+      e.preventDefault();var v=$('odMsg').value.trim();if(!v||!od)return;var b=this.querySelector('button');b.disabled=true;
+      L.api('POST','/api/orders/'+encodeURIComponent(od.id)+'/chat',{message:v}).then(function(d){$('odMsg').value='';drawChat(d)},function(x){$('odNote').textContent=x.message}).then(function(){b.disabled=false});
+    });
+    function fromCard(c){var b=c.querySelector('.a-ot b');if(b)L.openOrder(b.textContent,c)}
+    document.addEventListener('click',function(e){
+      var a=e.target.closest('[data-order]');if(a){e.preventDefault();L.openOrder(a.getAttribute('data-order'),a);return}
+      var c=e.target.closest('#oList .a-order,#appOrders .a-order');if(c)fromCard(c);
+    });
+    document.addEventListener('keydown',function(e){var c=e.target.closest&&e.target.closest('#oList .a-order,#appOrders .a-order');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();fromCard(c)}});
   })();
 
   document.getElementById('year').textContent=new Date().getFullYear();
