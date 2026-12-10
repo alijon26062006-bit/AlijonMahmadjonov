@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from decimal import Decimal
 
@@ -8,7 +9,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """All settings come from environment / .env. Secrets never live in code."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # on the server the file is /etc/shop/shop.env (SHOP_ENV_FILE), locally ./.env
+    model_config = SettingsConfigDict(env_file=os.environ.get("SHOP_ENV_FILE", ".env"), env_file_encoding="utf-8",
+                                      extra="ignore")
 
     database_url: str = "postgresql+psycopg://shop:shop_dev_pw@localhost:5432/shop"
     secret_key: str = Field(default="", min_length=0)
@@ -52,6 +55,9 @@ class Settings(BaseSettings):
     api_rate_per_minute: int = 60
     max_api_keys_per_user: int = 10
     public_base_url: str = "http://localhost:8000"  # used in docs / emails
+
+    # folder with the website (index.html, img/); empty = API only
+    frontend_dir: str = ""
 
     admin_emails: str = ""
     cors_origins: str = "http://localhost:5173"

@@ -1,0 +1,26 @@
+from fastapi.testclient import TestClient
+
+from app.config import get_settings
+from app.main import create_app
+
+
+def test_serves_website_with_headers(engine, tmp_path, monkeypatch):
+    (tmp_path / "index.html").write_text("<!doctype html><title>shop</title>", encoding="utf-8")
+    (tmp_path / "img").mkdir()
+    (tmp_path / "img" / "a.webp").write_bytes(b"RIFF")
+    monkeypatch.setattr(get_settings(), "frontend_dir", str(tmp_path))
+    with TestClient(create_app()) as c:
+        r = c.get("/")
+        assert r.status_code == 200 and "shop" in r.text
+        assert r.headers["cache-control"] == "no-cache" and r.headers["x-frame-options"] == "DENY"
+        assert c.get("/img/a.webp").headers["cache-control"].startswith("public")
+        h = c.get("/api/health")
+        assert h.json() == {"ok": True} and h.headers["cache-control"] == "no-store"
+        assert c.get("/api/nope").status_code == 404  # API 404s are not swallowed by the website
+
+
+def test_no_website_folder_means_api_only(engine, monkeypatch):
+    monkeypatch.setattr(get_settings(), "frontend_dir", "")
+    with TestClient(create_app()) as c:
+        assert c.get("/").status_code == 404
+        assert c.get("/api/health").status_code == 200

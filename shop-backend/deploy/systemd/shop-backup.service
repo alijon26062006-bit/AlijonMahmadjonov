@@ -1,0 +1,6 @@
+[Unit]
+Description=Shop database backup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/shop/current/backend/deploy/backup.sh daily

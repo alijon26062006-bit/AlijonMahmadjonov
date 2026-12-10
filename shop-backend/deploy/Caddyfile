@@ -1,0 +1,17 @@
+{$DOMAIN} {
+    encode zstd gzip
+    request_body {
+        max_size 2MB
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8000
+    log {
+        output file /var/log/caddy/shop.log {
+            roll_size 20mb
+            roll_keep 5
+        }
+    }
+}

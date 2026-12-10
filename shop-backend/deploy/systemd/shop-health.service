@@ -1,0 +1,6 @@
+[Unit]
+Description=Shop health check
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/shop/current/backend/deploy/healthcheck.sh

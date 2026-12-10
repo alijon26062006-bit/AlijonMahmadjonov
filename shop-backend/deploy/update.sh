@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Safe update: backup → new code → dependencies → migrations → switch → check → automatic rollback.
+#   cd <папка репозитория> && git pull && sudo bash shop-backend/deploy/update.sh
+source "$(dirname "$0")/lib.sh"
+need_root "$@"
+[ -f "$ENV_FILE" ] || die "Сайт ещё не установлен. Сначала: sudo bash install.sh"
+
+say "1/6 Резервная копия базы перед обновлением"
+bash "$DEPLOY_DIR/backup.sh" before-update
+
+say "2/6 Копирую новую версию"
+prev="$(readlink -f "$CURRENT" 2>/dev/null || true)"
+rel="$(make_release)"
+ok "$rel"
+
+say "3/6 Устанавливаю зависимости"
+install_requirements "$rel" || { rm -rf "$rel"; die "Не удалось установить зависимости. Сайт работает на старой версии."; }
+
+say "4/6 Обновляю структуру базы"
+migrate "$rel" || { rm -rf "$rel"; die "Миграция не прошла, база не изменена. Сайт работает на старой версии."; }
+
+say "5/6 Переключаю сайт на новую версию"
+install -m 644 "$rel/backend/deploy/systemd/"*.service "$rel/backend/deploy/systemd/"*.timer /etc/systemd/system/
+systemctl daemon-reload
+switch_to "$rel"
+systemctl restart shop
+
+say "6/6 Проверяю, что сайт отвечает"
+if wait_healthy; then
+  prune_releases
+  ok "Готово: сайт обновлён ($(basename "$rel"))"
+  tg "✅ Сайт обновлён: $(basename "$rel")"
+else
+  warn "Новая версия не отвечает — возвращаю предыдущую"
+  if [ -n "$prev" ] && [ -d "$prev" ]; then
+    switch_to "$prev"; systemctl restart shop
+    if wait_healthy; then warn "Вернул предыдущую версию, сайт работает."; else warn "Сайт не отвечает! journalctl -u shop -n 100"; fi
+  fi
+  rm -rf "$rel"
+  tg "❗ Обновление не удалось, возвращена прежняя версия ($(hostname))"
+  die "Обновление не удалось. Подробности: journalctl -u shop -n 100. Копия базы: $BACKUPS"
+fi

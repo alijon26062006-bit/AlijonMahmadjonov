@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# First install on a clean Ubuntu 24.04 server:
+#   sudo bash install.sh --domain shop.example.com --admin-email you@example.com [--www]
+# Safe to run again: existing passwords and settings are kept.
+source "$(dirname "$0")/lib.sh"
+need_root "$@"
+
+DOMAIN=""; ADMIN_EMAIL=""; WITH_WWW=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --domain) DOMAIN="${2:-}"; shift 2 ;;
+    --admin-email) ADMIN_EMAIL="${2:-}"; shift 2 ;;
+    --www) WITH_WWW=1; shift ;;
+    *) die "Неизвестный параметр: $1" ;;
+  esac
+done
+[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "Укажите домен: --domain shop.example.com"
+[[ "$ADMIN_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "Укажите почту администратора: --admin-email you@example.com"
+grep -q 'VERSION_ID="24.04"' /etc/os-release || warn "Скрипт проверен на Ubuntu 24.04 — на другой версии возможны отличия"
+
+say "1/9 Системные пакеты"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -q
+apt-get install -y -q python3 python3-venv python3-pip postgresql caddy curl ufw ca-certificates tar
+ok "Пакеты установлены"
+
+say "2/9 Пользователь и папки"
+id "$APP_USER" >/dev/null 2>&1 || useradd --system --home "$BASE" --shell /usr/sbin/nologin "$APP_USER"
+mkdir -p "$RELEASES" /etc/shop "$BACKUPS"
+chmod 750 /etc/shop; chown root:"$APP_USER" /etc/shop; chmod 700 "$BACKUPS"
+ok "Пользователь $APP_USER, код в $BASE, настройки в $ENV_FILE"
+
+say "3/9 База данных PostgreSQL"
+systemctl enable --now postgresql
+if [ -f "$ENV_FILE" ] && grep -q '^DATABASE_URL=' "$ENV_FILE"; then
+  ok "База уже настроена — пароль не меняю"
+else
+  DB_PASS="$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
+  if runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$APP_USER'" | grep -q 1; then
+    runuser -u postgres -- psql -q -c "ALTER ROLE $APP_USER WITH LOGIN PASSWORD '$DB_PASS'"
+  else
+    runuser -u postgres -- psql -q -c "CREATE ROLE $APP_USER WITH LOGIN PASSWORD '$DB_PASS'"
+  fi
+  runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1 \
+    || runuser -u postgres -- createdb -O "$APP_USER" "$DB_NAME"
+fi
+
+say "4/9 Файл настроек $ENV_FILE"
+if [ ! -f "$ENV_FILE" ]; then
+  SECRET="$(python3 -c 'import secrets;print(secrets.token_urlsafe(48))')"
+  umask 027
+  {
+    echo "# Настройки магазина. Ключи и пароли — ТОЛЬКО здесь. После изменений: sudo systemctl restart shop"
+    echo "DATABASE_URL=postgresql+psycopg://$APP_USER:$DB_PASS@localhost:5432/$DB_NAME"
+    echo "SECRET_KEY=$SECRET"
+    echo "COOKIE_SECURE=true"
+    echo "CORS_ORIGINS=https://$DOMAIN"
+    echo "PUBLIC_BASE_URL=https://$DOMAIN"
+    echo "ADMIN_EMAILS=$ADMIN_EMAIL"
+    echo
+    sed -n '/^# API поставщика/,$p' "$BACKEND_SRC/.env.example" \
+      | grep -vE '^(DATABASE_URL|SECRET_KEY|COOKIE_SECURE|CORS_ORIGINS|PUBLIC_BASE_URL|ADMIN_EMAILS)='
+  } > "$ENV_FILE"
+  umask 022
+  ok "Создан. Ключи поставщика, кошелёк и Bybit впишете в него позже."
+else
+  ok "Уже есть — не трогаю"
+fi
+chown root:"$APP_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
+
+say "5/9 Код сайта и зависимости Python"
+rel="$(make_release)"
+install_requirements "$rel"
+ok "$rel"
+
+say "6/9 Таблицы базы"
+migrate "$rel"
+switch_to "$rel"
+ok "Готово"
+
+say "7/9 Автозапуск, ежедневные копии базы, проверка работы"
+install -m 644 "$rel/backend/deploy/systemd/"*.service "$rel/backend/deploy/systemd/"*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now shop.service shop-backup.timer shop-health.timer
+if wait_healthy; then ok "Приложение работает"; else die "Приложение не запустилось: journalctl -u shop -n 100"; fi
+
+say "8/9 HTTPS (Caddy, сертификат Let's Encrypt выпускается сам)"
+{
+  echo "{"
+  echo "    email $ADMIN_EMAIL"
+  echo "}"
+  echo
+  sed "s/{\$DOMAIN}/$DOMAIN/g" "$rel/backend/deploy/Caddyfile"
+  if [ "$WITH_WWW" = 1 ]; then
+    echo
+    echo "www.$DOMAIN {"
+    echo "    redir https://$DOMAIN{uri} permanent"
+    echo "}"
+  fi
+} > /etc/caddy/Caddyfile
+mkdir -p /var/log/caddy; chown caddy:caddy /var/log/caddy
+caddy fmt --overwrite /etc/caddy/Caddyfile >/dev/null 2>&1 || true
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+systemctl enable caddy; systemctl reload-or-restart caddy
+ok "https://$DOMAIN"
+
+say "9/9 Файрвол: открыты только SSH, 80 и 443"
+ssh_port="$(echo "${SSH_CONNECTION:-}" | awk '{print $4}')"; ssh_port="${ssh_port:-22}"
+ufw allow "$ssh_port"/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
+ufw --force enable >/dev/null
+ok "SSH порт $ssh_port оставлен открытым"
+
+if bash "$DEPLOY_DIR/backup.sh" after-install >/dev/null; then ok "Первая копия базы сделана"; fi
+
+cat <<MSG
+
+==================== ГОТОВО ====================
+Сайт:            https://$DOMAIN   (если DNS домена уже указывает на этот сервер)
+API и документация: https://$DOMAIN/api/v1/docs
+
+Дальше:
+ 1) Зарегистрируйтесь на сайте с почтой $ADMIN_EMAIL — она сразу получит права администратора.
+ 2) Впишите ключи в $ENV_FILE:  sudo nano $ENV_FILE
+    (ключ поставщика, адрес кошелька TRC20, Bybit, Telegram-бот), затем: sudo systemctl restart shop
+ 3) Обновление сайта:  git pull && sudo bash shop-backend/deploy/update.sh
+ Копии базы: $BACKUPS (каждый день, хранятся $KEEP_BACKUP_DAYS дней). Журнал: journalctl -u shop -f
+================================================
+MSG

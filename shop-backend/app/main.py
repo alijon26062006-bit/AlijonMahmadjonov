@@ -3,7 +3,11 @@ import logging
 from decimal import Decimal
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
@@ -89,7 +93,33 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     def health():
+        """For the server's health check: also confirms the database answers."""
+        gen = dbmod.get_db()
+        db = next(gen)
+        try:
+            db.execute(text("SELECT 1"))
+        finally:
+            gen.close()
         return {"ok": True}
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        path = request.url.path
+        if path.startswith("/api/"):
+            resp.headers.setdefault("Cache-Control", "no-store")
+        elif path == "/" or path.endswith(".html"):
+            resp.headers.setdefault("Cache-Control", "no-cache")
+        elif path.startswith("/img/"):
+            resp.headers.setdefault("Cache-Control", "public, max-age=604800")
+        return resp
+
+    front = Path(s.frontend_dir) if s.frontend_dir else None
+    if front and (front / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=front, html=True), name="web")
 
     return app
 

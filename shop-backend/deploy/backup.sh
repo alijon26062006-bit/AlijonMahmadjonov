@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Database backup: sudo bash backup.sh [label]   (runs daily by itself via shop-backup.timer)
+source "$(dirname "$0")/lib.sh"
+need_root "$@"
+label="${1:-daily}"
+mkdir -p "$BACKUPS"; chmod 700 "$BACKUPS"
+file="$BACKUPS/shop-$(date +%Y%m%d-%H%M%S)-$label.dump"
+if ! runuser -u postgres -- pg_dump -Fc "$DB_NAME" > "$file.part"; then
+  rm -f "$file.part"
+  tg "❗ Резервная копия базы НЕ создана ($(hostname))"
+  die "Не удалось сделать копию базы"
+fi
+mv "$file.part" "$file"; chmod 600 "$file"
+cp "$ENV_FILE" "$BACKUPS/shop.env.backup"; chmod 600 "$BACKUPS/shop.env.backup"
+find "$BACKUPS" -name 'shop-*.dump' -mtime +"$KEEP_BACKUP_DAYS" -delete
+ok "Копия базы: $file ($(du -h "$file" | cut -f1))"
