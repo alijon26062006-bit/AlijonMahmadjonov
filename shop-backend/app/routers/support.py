@@ -1,14 +1,15 @@
 """Support requests: the customer writes from the cabinet, the admin answers from the admin panel."""
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..deps import admin_user, current_user
+from ..audit import audit
+from ..deps import current_user, staff_user
 from ..models import Ticket, TicketMessage, User
 from ..notify import esc, notify
 
@@ -136,7 +137,7 @@ def my_close(ticket_id: int, user: User = Depends(current_user), db: Session = D
 @admin_router.get("")
 def admin_tickets(status: str | None = Query(None, pattern="^(open|answered|closed)$"),
                   q: str | None = Query(None, max_length=64), page: int = Query(1, ge=1),
-                  limit: int = Query(20, ge=1, le=100), _: User = Depends(admin_user), db: Session = Depends(get_db)):
+                  limit: int = Query(20, ge=1, le=100), me: User = Depends(staff_user), db: Session = Depends(get_db)):
     cond = []
     if status:
         cond.append(Ticket.status == status)
@@ -153,7 +154,7 @@ def admin_tickets(status: str | None = Query(None, pattern="^(open|answered|clos
 
 
 @admin_router.get("/{ticket_id}")
-def admin_ticket(ticket_id: int, _: User = Depends(admin_user), db: Session = Depends(get_db)):
+def admin_ticket(ticket_id: int, me: User = Depends(staff_user), db: Session = Depends(get_db)):
     t = db.get(Ticket, ticket_id)
     if t is None:
         raise HTTPException(404, "Обращение не найдено")
@@ -161,22 +162,25 @@ def admin_ticket(ticket_id: int, _: User = Depends(admin_user), db: Session = De
 
 
 @admin_router.post("/{ticket_id}/reply")
-def admin_reply(ticket_id: int, data: MessageIn, _: User = Depends(admin_user), db: Session = Depends(get_db)):
+def admin_reply(ticket_id: int, data: MessageIn, request: Request, me: User = Depends(staff_user),
+                db: Session = Depends(get_db)):
     t = db.get(Ticket, ticket_id)
     if t is None:
         raise HTTPException(404, "Обращение не найдено")
     now = datetime.now(timezone.utc)
     db.add(TicketMessage(ticket_id=t.id, author="support", body=data.message, created_at=now))
     t.status, t.updated_at = "answered", now
+    audit(db, request, me, "ticket_reply", target_user_id=t.user_id, target=str(t.id))
     db.commit()
     return ticket_out(t, _messages(db, t.id), db.get(User, t.user_id))
 
 
 @admin_router.post("/{ticket_id}/close")
-def admin_close(ticket_id: int, _: User = Depends(admin_user), db: Session = Depends(get_db)):
+def admin_close(ticket_id: int, request: Request, me: User = Depends(staff_user), db: Session = Depends(get_db)):
     t = db.get(Ticket, ticket_id)
     if t is None:
         raise HTTPException(404, "Обращение не найдено")
     t.status, t.updated_at = "closed", datetime.now(timezone.utc)
+    audit(db, request, me, "ticket_close", target_user_id=t.user_id, target=str(t.id))
     db.commit()
     return ticket_out(t)

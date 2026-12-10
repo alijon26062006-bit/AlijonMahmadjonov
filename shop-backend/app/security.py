@@ -35,3 +35,18 @@ def read_token(token: str) -> tuple[int, int] | None:
         return int(data["sub"]), int(data.get("v", 0))
     except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
+
+
+def make_2fa_ticket(user_id: int, version: int = 0) -> str:
+    """Password was right, the 2FA code is still needed: valid 5 minutes, cannot be used as a session."""
+    exp = datetime.now(timezone.utc) + timedelta(minutes=5)
+    return jwt.encode({"sub": str(user_id), "v": version, "exp": exp, "aud": "2fa"}, get_settings().secret_key,
+                      algorithm=ALGO)
+
+
+def read_2fa_ticket(token: str) -> tuple[int, int] | None:
+    try:
+        data = jwt.decode(token, get_settings().secret_key, algorithms=[ALGO], audience="2fa")
+        return int(data["sub"]), int(data.get("v", 0))
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
+        return None

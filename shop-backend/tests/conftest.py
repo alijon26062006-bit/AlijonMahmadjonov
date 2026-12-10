@@ -5,6 +5,8 @@ os.environ.setdefault("ADMIN_EMAILS", "boss@example.com")
 os.environ.setdefault("DEFAULT_MARKUP_PERCENT", "10")
 os.environ["ORDER_SYNC_ENABLED"] = "false"
 os.environ["PAYMENT_CHECK_ENABLED"] = "false"
+os.environ["STAFF_2FA_REQUIRED"] = "false"  # tests of 2FA switch it on themselves
+os.environ.setdefault("UPLOAD_DIR", os.path.join(os.path.dirname(__file__), "..", ".test_uploads"))
 os.environ["TG_BOT_TOKEN"] = ""
 os.environ["TRC20_ADDRESS"] = "TShopTestAddress1111111111111111111"
 os.environ["BYBIT_UID"] = "123456789"

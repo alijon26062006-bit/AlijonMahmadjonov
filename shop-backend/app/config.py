@@ -62,6 +62,15 @@ class Settings(BaseSettings):
     support_email: str = ""
     max_open_tickets_per_user: int = 5
 
+    # ---- bank transfers (requisites are added in the admin panel) ----
+    bank_payment_ttl_hours: int = 24  # how long the client has to send the receipt
+    receipt_max_mb: int = 8
+    # uploaded pictures (bank icons, receipts). On the server: /var/lib/shop/uploads
+    upload_dir: str = "./uploads"
+
+    # ---- staff ----
+    staff_2fa_required: bool = True  # admins/operators must turn on two-factor login before using the panel
+
     # folder with the website (index.html, img/); empty = API only
     frontend_dir: str = ""
 

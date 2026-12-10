@@ -15,5 +15,11 @@ if ! runuser -u postgres -- pg_restore --clean --if-exists --no-owner --role="$A
   systemctl start shop
   die "Восстановление не удалось. Сайт снова запущен. Копия перед восстановлением лежит в $BACKUPS"
 fi
+up="${dump%.dump}-uploads.tar.gz"
+if [ -f "$up" ]; then
+  mkdir -p /var/lib/shop && rm -rf /var/lib/shop/uploads && tar -C /var/lib/shop -xzf "$up"
+  chown -R "$APP_USER":"$APP_USER" /var/lib/shop/uploads
+  ok "Картинки (иконки банков, чеки) восстановлены"
+fi
 systemctl start shop
 if wait_healthy; then ok "Восстановлено, сайт работает"; else die "Сайт не отвечает — смотрите: journalctl -u shop -n 100"; fi

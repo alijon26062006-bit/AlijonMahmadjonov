@@ -9,9 +9,12 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import current_user
-from ..models import Payment, User
-from ..payments_service import (METHOD_INFO, PaymentError, aware, available_methods, check_method,
-                                create_payment, get_watchers, is_overdue)
+from ..config import get_settings
+from ..models import BankAccount, Payment, User
+from ..payments_service import (METHOD_INFO, PaymentError, attach_receipt, available_methods, aware, bank_icon_url,
+                                bank_methods, check_method, create_bank_payment, create_payment, get_watchers,
+                                is_overdue)
+from ..uploads import UploadError, decode_data_url
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
@@ -20,10 +23,23 @@ _last_manual_check: dict[str, float] = {}
 MANUAL_CHECK_EVERY = 15  # seconds, for all customers together
 
 
-def payment_out(p: Payment) -> dict:
+def bank_out(b: BankAccount | None) -> dict | None:
+    if b is None:
+        return None
+    return {"id": b.id, "bank_name": b.bank_name, "holder": b.holder, "number": b.number, "details": b.details or "",
+            "icon_url": bank_icon_url(b.icon)}
+
+
+def payment_out(p: Payment, db: Session | None = None) -> dict:
     status = "expired" if is_overdue(p) else p.status
     info = METHOD_INFO.get(p.method, {})
-    return {"id": p.public_id, "method": p.method, "method_title": info.get("title", p.method),
+    extra = {}
+    if p.method == "bank":
+        b = db.get(BankAccount, p.bank_account_id) if db is not None and p.bank_account_id else None
+        extra = {"bank": bank_out(b), "has_receipt": bool(p.receipt),
+                 "reject_reason": p.review_note if p.status == "rejected" else None,
+                 "receipt_at": aware(p.receipt_at).isoformat() if p.receipt_at else None}
+    return {**extra, "id": p.public_id, "method": p.method, "method_title": info.get("title", p.method),
             "network": info.get("network"), "asset": info.get("asset", "USDT"),
             "amount": f"{p.amount:.2f}", "pay_amount": f"{p.expected_amount:.4f}", "pay_to": p.pay_to,
             "status": status, "credited": f"{p.credited:.4f}" if p.credited is not None else None,
@@ -32,18 +48,28 @@ def payment_out(p: Payment) -> dict:
 
 
 @router.get("/methods")
-def methods():
-    return {"items": available_methods()}
+def methods(db: Session = Depends(get_db)):
+    items = available_methods()
+    banks = bank_methods(db)
+    if banks:
+        items.append({"method": "bank", **METHOD_INFO["bank"], "banks": banks,
+                      "ttl_minutes": get_settings().bank_payment_ttl_hours * 60})
+    return {"items": items}
 
 
 class PaymentIn(BaseModel):
     method: str = Field(min_length=2, max_length=16)
     amount: Decimal = Field(gt=0, le=1_000_000)
+    bank_id: int | None = None
 
 
 @router.post("", status_code=201)
 def create(data: PaymentIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     try:
+        if data.method == "bank":
+            if not data.bank_id:
+                raise PaymentError("Выберите банк", 422)
+            return payment_out(create_bank_payment(db, user.id, data.bank_id, data.amount), db)
         return payment_out(create_payment(db, user.id, data.method, data.amount))
     except PaymentError as e:
         raise HTTPException(e.status, str(e))
@@ -55,7 +81,7 @@ def my_payments(page: int = Query(1, ge=1), limit: int = Query(10, ge=1, le=100)
     total = db.scalar(select(func.count()).select_from(Payment).where(Payment.user_id == user.id))
     rows = db.scalars(select(Payment).where(Payment.user_id == user.id).order_by(Payment.id.desc())
                       .offset((page - 1) * limit).limit(limit)).all()
-    return {"items": [payment_out(p) for p in rows], "total": total, "page": page, "limit": limit}
+    return {"items": [payment_out(p, db) for p in rows], "total": total, "page": page, "limit": limit}
 
 
 def _mine(db: Session, user: User, public_id: str) -> Payment:
@@ -67,7 +93,24 @@ def _mine(db: Session, user: User, public_id: str) -> Payment:
 
 @router.get("/{public_id}")
 def one(public_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return payment_out(_mine(db, user, public_id))
+    return payment_out(_mine(db, user, public_id), db)
+
+
+class ReceiptIn(BaseModel):
+    image: str = Field(min_length=20, max_length=12_000_000, description="data:image/jpeg;base64,…")
+
+
+@router.post("/{public_id}/receipt")
+def receipt(public_id: str, data: ReceiptIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Bank transfer: photo or screenshot of the receipt. The admin checks it and credits the balance."""
+    p = _mine(db, user, public_id)
+    try:
+        raw = decode_data_url(data.image, get_settings().receipt_max_mb * 1_000_000)
+        return payment_out(attach_receipt(db, p, raw), db)
+    except UploadError as e:
+        raise HTTPException(422, str(e))
+    except PaymentError as e:
+        raise HTTPException(e.status, str(e))
 
 
 @router.post("/{public_id}/check")
@@ -84,4 +127,4 @@ def check_now(public_id: str, user: User = Depends(current_user), db: Session = 
         if due:
             check_method(db, p.method, w)
         db.refresh(p)
-    return payment_out(p)
+    return payment_out(p, db)

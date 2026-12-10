@@ -10,6 +10,10 @@ Group=shop
 WorkingDirectory=/opt/shop/current/backend
 Environment=SHOP_ENV_FILE=/etc/shop/shop.env
 Environment=FRONTEND_DIR=/opt/shop/current/web
+# pictures people upload (bank icons, payment receipts) — the only place the app may write
+StateDirectory=shop
+StateDirectoryMode=0750
+Environment=UPLOAD_DIR=/var/lib/shop/uploads
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/shop/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header --timeout-graceful-shutdown 20
 Restart=always

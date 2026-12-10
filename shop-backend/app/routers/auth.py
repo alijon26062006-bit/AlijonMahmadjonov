@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_db
 from ..deps import current_user
+from ..audit import user_event
 from ..models import LoginEvent, User
-from ..security import COOKIE_NAME, hash_password, make_token, verify_password
+from ..security import COOKIE_NAME, hash_password, make_token, make_2fa_ticket, read_2fa_ticket, verify_password
+from .. import totp
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
@@ -53,6 +55,8 @@ class UserOut(BaseModel):
     username: str
     role: str
     balance: str
+    need_2fa: bool = False
+    ticket: str | None = None
 
 
 def user_out(u: User) -> UserOut:
@@ -88,8 +92,9 @@ def register(data: RegisterIn, request: Request, response: Response, db: Session
     return user_out(user)
 
 
-@router.post("/login", response_model=UserOut)
+@router.post("/login", response_model=UserOut, response_model_exclude_none=True)
 def login(data: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    """With two-factor login on, the answer is {need_2fa: true, ticket} — send the code to /login/2fa."""
     email = data.email.lower()
     key = f"{request.client.host if request.client else '-'}|{email}"
     if _too_many(key):
@@ -97,10 +102,48 @@ def login(data: LoginIn, request: Request, response: Response, db: Session = Dep
     user = db.scalar(select(User).where(func.lower(User.email) == email))
     if not user or not verify_password(user.password_hash, data.password):
         _FAILS[key].append(time.monotonic())
+        if user:
+            user_event(db, request, user.id, "login_failed")
+            db.commit()
         raise HTTPException(401, "Неверная почта или пароль")
     if user.is_blocked:
         raise HTTPException(403, "Аккаунт заблокирован. Напишите в поддержку.")
     _FAILS.pop(key, None)
+    if user.totp_enabled:
+        out = user_out(user)
+        return UserOut(id=out.id, email=out.email, username=out.username, role=out.role, balance="0",
+                       need_2fa=True, ticket=make_2fa_ticket(user.id, user.session_version or 0))
+    _log_event(db, request, user.id, "login")
+    db.commit()
+    _set_cookie(response, user)
+    return user_out(user)
+
+
+class TwoFactorIn(BaseModel):
+    ticket: str = Field(min_length=10, max_length=600)
+    code: str = Field(min_length=6, max_length=8)
+
+
+@router.post("/login/2fa", response_model=UserOut, response_model_exclude_none=True)
+def login_2fa(data: TwoFactorIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Second step of the login: the 6-digit code from the authenticator app."""
+    t = read_2fa_ticket(data.ticket)
+    if t is None:
+        raise HTTPException(401, "Время на ввод кода вышло. Войдите заново.")
+    key = f"2fa|{t[0]}"
+    if _too_many(key):
+        raise HTTPException(429, "Слишком много попыток. Подождите 10 минут.")
+    user = db.execute(select(User).where(User.id == t[0]).with_for_update()).scalar_one_or_none()
+    if user is None or (user.session_version or 0) != t[1] or not user.totp_enabled or user.is_blocked:
+        raise HTTPException(401, "Войдите заново.")
+    step = totp.verify(user.totp_secret, data.code, user.totp_last_step)
+    if step is None:
+        _FAILS[key].append(time.monotonic())
+        user_event(db, request, user.id, "2fa_failed")
+        db.commit()
+        raise HTTPException(401, "Неверный код. Проверьте время на телефоне и введите новый код.")
+    _FAILS.pop(key, None)
+    user.totp_last_step = step
     _log_event(db, request, user.id, "login")
     db.commit()
     _set_cookie(response, user)
@@ -143,7 +186,8 @@ def change_password(data: PasswordIn, request: Request, response: Response, user
 
 
 @router.post("/logout-all", status_code=204)
-def logout_all(response: Response, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def logout_all(request: Request, response: Response, user: User = Depends(current_user), db: Session = Depends(get_db)):
     user.session_version = (user.session_version or 0) + 1
+    user_event(db, request, user.id, "logout_all")
     db.commit()
     response.delete_cookie(COOKIE_NAME, path="/")

@@ -26,9 +26,31 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
+def staff_no_2fa(user: User = Depends(current_user)) -> User:
+    """Admin or operator — even before two-factor login is set up (used only by the 2FA setup screens)."""
+    if not user.is_staff:
+        raise HTTPException(403, "Только для сотрудников")
+    return user
+
+
+def _need_2fa(user: User) -> None:
+    from .config import get_settings
+    if get_settings().staff_2fa_required and not user.totp_enabled:
+        raise HTTPException(403, detail={"code": "2fa_setup_required",
+                                         "message": "Сначала включите двухфакторный вход в админ-панели"})
+
+
+def staff_user(user: User = Depends(staff_no_2fa)) -> User:
+    """Admin or operator: sees clients and orders, answers tickets."""
+    _need_2fa(user)
+    return user
+
+
 def admin_user(user: User = Depends(current_user)) -> User:
+    """Admin only: money, settings, requisites, exports."""
     if user.role != "admin":
         raise HTTPException(403, "Только для администратора")
+    _need_2fa(user)
     return user
 
 

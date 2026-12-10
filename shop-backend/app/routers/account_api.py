@@ -1,7 +1,9 @@
 """Personal cabinet → API: keys, webhook address and secret, test webhook."""
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..audit import user_event
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -66,7 +68,7 @@ class KeyIn(BaseModel):
 
 
 @router.post("/keys", status_code=201)
-def create_key(data: KeyIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def create_key(data: KeyIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """The full key is returned ONLY in this answer — store it safely."""
     _require_access(db, user)
     n = db.scalar(select(func.count()).select_from(ApiKey).where(ApiKey.user_id == user.id,
@@ -77,16 +79,18 @@ def create_key(data: KeyIn, user: User = Depends(current_user), db: Session = De
     k = ApiKey(user_id=user.id, name=data.name.strip(), prefix=prefix, key_hash=h, is_test=data.test,
                ip_allowlist=data.ip_allowlist)
     db.add(k)
+    user_event(db, request, user.id, "api_key_created", name=k.name, prefix=k.prefix, test=k.is_test)
     db.commit()
     return {**key_out(k), "key": full}
 
 
 @router.delete("/keys/{key_id}", status_code=204)
-def revoke_key(key_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def revoke_key(key_id: int, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     k = db.get(ApiKey, key_id)
     if k is None or k.user_id != user.id or k.revoked_at is not None:
         raise HTTPException(404, "Ключ не найден")
     k.revoked_at = datetime.now(timezone.utc)
+    user_event(db, request, user.id, "api_key_revoked", name=k.name, prefix=k.prefix)
     db.commit()
 
 
@@ -95,7 +99,7 @@ class WebhookIn(BaseModel):
 
 
 @router.put("/webhook")
-def set_webhook(data: WebhookIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def set_webhook(data: WebhookIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     _require_access(db, user)
     url = (data.url or "").strip() or None
     if url:
@@ -105,6 +109,7 @@ def set_webhook(data: WebhookIn, user: User = Depends(current_user), db: Session
     user.webhook_url = url
     if url and not user.webhook_secret:
         user.webhook_secret = new_secret()
+    user_event(db, request, user.id, "webhook_changed", url=url)
     db.commit()
     return {"url": user.webhook_url, "secret": user.webhook_secret}
 

@@ -311,3 +311,105 @@ def ignore_transfer(db: Session, transfer_id: int, note: str) -> IncomingTransfe
     tr.status, tr.note = "ignored", note[:255]
     db.commit()
     return tr
+
+
+# ---------------- bank transfers (Tajik banks, USD), checked by a person ----------------
+# The client picks a bank, gets the requisites and the invoice number to write in the transfer comment,
+# sends a photo/screenshot of the receipt; the admin compares it with the bank statement and approves.
+
+BANK_INFO = {"title": "Банковский перевод", "network": "Банк", "asset": "USD"}
+METHOD_INFO["bank"] = BANK_INFO
+
+
+def bank_methods(db: Session) -> list[dict]:
+    from .models import BankAccount
+    rows = db.scalars(select(BankAccount).where(BankAccount.active.is_(True))
+                      .order_by(BankAccount.sort, BankAccount.id)).all()
+    return [bank_public(b) for b in rows]
+
+
+def bank_icon_url(name: str | None) -> str | None:
+    return f"/api/files/banks/{name}" if name else None
+
+
+def bank_public(b) -> dict:
+    return {"id": b.id, "bank_name": b.bank_name, "icon_url": bank_icon_url(b.icon),
+            "min": f"{b.min_usd:.2f}", "max": f"{b.max_usd:.2f}"}
+
+
+def create_bank_payment(db: Session, user_id: int, bank_id: int, amount: Decimal) -> Payment:
+    from .models import BankAccount
+    s = get_settings()
+    b = db.get(BankAccount, bank_id)
+    if b is None or not b.active:
+        raise PaymentError("Эти реквизиты сейчас недоступны. Выберите другой банк.", 400)
+    amount = d(amount)
+    if amount != amount.quantize(CENT):
+        raise PaymentError("Сумма — не больше двух знаков после точки", 422)
+    if not (b.min_usd <= amount <= b.max_usd):
+        raise PaymentError(f"Сумма перевода в {b.bank_name}: от ${b.min_usd:.2f} до ${b.max_usd:.2f}", 422)
+    now = utcnow()
+    open_n = db.scalar(select(func.count()).select_from(Payment).where(
+        Payment.user_id == user_id, Payment.status.in_(("pending", "review")), Payment.expires_at > now))
+    if open_n >= s.max_open_payments_per_user:
+        raise PaymentError("У вас уже есть неоплаченные счета. Оплатите или дождитесь, пока они истекут.", 429)
+    p = Payment(public_id=new_public_id(), user_id=user_id, method="bank", amount=q4(amount),
+                expected_amount=q4(amount), status="pending", status_open=None, bank_account_id=b.id,
+                pay_to=b.number[:128], expires_at=now + timedelta(hours=s.bank_payment_ttl_hours), created_at=now)
+    db.add(p)
+    db.commit()
+    return p
+
+
+def attach_receipt(db: Session, p: Payment, raw: bytes) -> Payment:
+    """Store the client's receipt and put the invoice in the admin's queue."""
+    from . import uploads
+    p = _lock_payment(db, p.id)
+    if p.method != "bank" or p.status not in ("pending", "review"):
+        db.rollback()
+        raise PaymentError("Чек можно приложить только к неоплаченному банковскому счёту", 409)
+    if p.status == "pending" and is_overdue(p):
+        db.rollback()
+        raise PaymentError("Время счёта вышло. Создайте новый.", 409)
+    try:
+        name, digest = uploads.save_image("receipts", raw, 2000, "jpg")
+    except uploads.UploadError as e:
+        db.rollback()
+        raise PaymentError(str(e), 422)
+    old = p.receipt
+    p.receipt, p.receipt_hash, p.receipt_at, p.status = name, digest, utcnow(), "review"
+    db.commit()
+    if old:
+        uploads.remove("receipts", old)
+    user = db.get(User, p.user_id)
+    dup = db.scalar(select(func.count()).select_from(Payment).where(Payment.receipt_hash == digest, Payment.id != p.id))
+    notify(f"🧾 Чек на проверку: <b>${esc(f'{p.amount:.2f}')}</b> · счёт {esc(p.public_id)}\n"
+           f"Клиент: {esc(user.username if user else p.user_id)}"
+           + ("\n⚠️ Такой же чек уже присылали к другому счёту!" if dup else "")
+           + "\nАдминка → Платежи → На проверке.")
+    return p
+
+
+def approve_bank_payment(db: Session, payment_id: int, admin_id: int, amount: Decimal | None, note: str | None) -> Payment:
+    p = _lock_payment(db, payment_id)
+    if p.method != "bank" or p.status not in ("pending", "review", "expired"):
+        db.rollback()
+        raise PaymentError("Этот счёт уже обработан", 409)
+    amount = q4(d(amount)) if amount is not None else p.amount
+    if amount <= 0:
+        db.rollback()
+        raise PaymentError("Сумма должна быть больше нуля", 422)
+    p.reviewed_by = admin_id
+    complete_locked(db, p, amount, None, "admin", note=("Банк: " + note) if note else "Банковский перевод")
+    db.commit()
+    return p
+
+
+def reject_bank_payment(db: Session, payment_id: int, admin_id: int, reason: str) -> Payment:
+    p = _lock_payment(db, payment_id)
+    if p.method != "bank" or p.status not in ("pending", "review", "expired"):
+        db.rollback()
+        raise PaymentError("Этот счёт уже обработан", 409)
+    p.status, p.status_open, p.reviewed_by, p.review_note = "rejected", None, admin_id, reason[:255]
+    db.commit()
+    return p

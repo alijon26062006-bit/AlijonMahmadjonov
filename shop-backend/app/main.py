@@ -5,7 +5,8 @@ from contextlib import asynccontextmanager
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,7 +17,7 @@ from .notify import esc, notify
 from .orders_service import sync_pending
 from .payments_service import check_all
 from .dev_api import create_dev_app
-from .routers import account, account_api, admin, auth, catalog, orders, payments, support
+from .routers import account, account_api, admin, admin_panel, auth, catalog, orders, payments, support
 from .webhooks import send_due
 from .supplier import SupplierError, get_supplier
 
@@ -90,7 +91,12 @@ def create_app() -> FastAPI:
     app.include_router(account.router)
     app.include_router(support.router)
     app.include_router(support.admin_router)
+    app.include_router(admin.staff)
     app.include_router(admin.router)
+    app.include_router(admin_panel.me_router)
+    app.include_router(admin_panel.staff)
+    app.include_router(admin_panel.router)
+    app.include_router(admin_panel.public)
 
     app.mount("/api/v1", create_dev_app())
 
@@ -121,6 +127,15 @@ def create_app() -> FastAPI:
         return resp
 
     front = Path(s.frontend_dir) if s.frontend_dir else None
+
+    @app.get("/admin", include_in_schema=False)
+    def admin_page():
+        """The admin panel (one page). Data is only given to staff by /api/admin/*."""
+        page = front / "admin.html" if front else None
+        if page is None or not page.is_file():
+            raise HTTPException(404, "Админ-панель не установлена")
+        return FileResponse(page, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow"})
+
     if front and (front / "index.html").is_file():
         app.mount("/", StaticFiles(directory=front, html=True), name="web")
 

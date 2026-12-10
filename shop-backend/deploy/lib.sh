@@ -59,6 +59,7 @@ make_release() {
   tar -C "$BACKEND_SRC" --exclude=.venv --exclude=.env --exclude=tests --exclude='__pycache__' \
       --exclude='*.db' --exclude=.pytest_cache -cf - . | tar -C "$rel/backend" -xf -
   cp "$WEB_SRC/index.html" "$rel/web/"
+  [ -f "$WEB_SRC/admin.html" ] && cp "$WEB_SRC/admin.html" "$rel/web/"
   [ -d "$WEB_SRC/img" ] && cp -r "$WEB_SRC/img" "$rel/web/"
   chown -R root:"$APP_USER" "$rel"
   chmod -R u=rwX,g=rX,o= "$rel"

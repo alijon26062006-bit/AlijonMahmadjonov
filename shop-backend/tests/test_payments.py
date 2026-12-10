@@ -269,7 +269,8 @@ def test_blocked_user_cannot_pay(client, trc):
     assert client.post(f"/api/admin/users/{uid}/block", json={"blocked": True}).status_code == 200
     client.cookies.clear()
     client.cookies.set("session", buyer)
-    assert client.post("/api/payments", json={"method": "trc20", "amount": "10"}).status_code == 403
+    # blocking logs the client out everywhere at once; logging in again is refused
+    assert client.post("/api/payments", json={"method": "trc20", "amount": "10"}).status_code == 401
 
 
 # ---------------- provider response parsing (formats from public docs) ----------------
