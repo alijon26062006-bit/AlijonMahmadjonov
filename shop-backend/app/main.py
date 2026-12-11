@@ -16,6 +16,7 @@ from . import db as dbmod
 from .notify import esc, notify
 from .orders_service import sync_pending
 from .payments_service import check_all
+from .api_v2 import create_v2_app
 from .dev_api import create_dev_app
 from .routers import account, account_api, admin, admin_panel, auth, catalog, orders, payments, support
 from .webhooks import send_due
@@ -99,6 +100,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_panel.public)
 
     app.mount("/api/v1", create_dev_app())
+    app.mount("/api/v2", create_v2_app())
 
     @app.get("/api/health")
     def health():
@@ -135,6 +137,14 @@ def create_app() -> FastAPI:
         if page is None or not page.is_file():
             raise HTTPException(404, "Админ-панель не установлена")
         return FileResponse(page, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow"})
+
+    @app.get("/docs", include_in_schema=False)
+    def docs_page():
+        """Developer documentation (one static page; the API itself is at /api/v2)."""
+        page = front / "docs.html" if front else None
+        if page is None or not page.is_file():
+            raise HTTPException(404, "Документация не установлена")
+        return FileResponse(page, headers={"Cache-Control": "no-cache"})
 
     if front and (front / "index.html").is_file():
         app.mount("/", StaticFiles(directory=front, html=True), name="web")

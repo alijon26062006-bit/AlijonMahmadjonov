@@ -60,6 +60,7 @@ make_release() {
       --exclude='*.db' --exclude=.pytest_cache -cf - . | tar -C "$rel/backend" -xf -
   cp "$WEB_SRC/index.html" "$rel/web/"
   [ -f "$WEB_SRC/admin.html" ] && cp "$WEB_SRC/admin.html" "$rel/web/"
+  [ -f "$WEB_SRC/docs.html" ] && cp "$WEB_SRC/docs.html" "$rel/web/"
   [ -d "$WEB_SRC/img" ] && cp -r "$WEB_SRC/img" "$rel/web/"
   chown -R root:"$APP_USER" "$rel"
   chmod -R u=rwX,g=rX,o= "$rel"

@@ -1301,7 +1301,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     </a>
     <nav class="nav" aria-label="Основное меню">
       <a href="#catalog">Каталог</a>
-      <a href="#api">Документация</a>
+      <a href="#api" data-docs>Документация</a>
       <a href="#why">Для кого</a>
       <a href="#about">О платформе</a>
       <a href="#services">Услуги</a>
@@ -1321,7 +1321,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       <nav aria-label="Меню">
         <a class="m-link" href="#catalog">Каталог</a>
         <a class="m-link" href="#" data-soon>Блог</a>
-        <a class="m-link" href="#api">Документация</a>
+        <a class="m-link" href="#api" data-docs>Документация</a>
         <a class="m-link" href="#" data-soon>ИИ-агенты</a>
         <a class="m-link" href="#why">Для кого</a>
         <a class="m-link" href="#about">О платформе</a>
@@ -1559,7 +1559,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
         <h2>Интеграция API</h2>
         <p class="sub">Мощный REST API для бесшовной интеграции</p>
         <ul><li><span><svg class="ico"><use href="#i-check"/></svg></span>REST API</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>Webhooks</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>Ограничение запросов</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>SDK доступны</li></ul>
-        <a class="btn btn-primary lg" href="#" data-soon>Читать документацию API</a>
+        <a class="btn btn-primary lg" href="#" data-soon data-docs>Читать документацию API</a>
       </div>
       <div class="code">
         <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="n">api-example.js</span></div>
@@ -2193,9 +2193,9 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
         <div class="lv-once" id="lvKeyOnce" hidden><b>Ключ создан. Сохраните его сейчас — больше он не покажется.</b><code id="lvKeyFull"></code><div class="lv-row"><button class="lv-btn" type="button" id="lvKeyCopy">Скопировать</button><button class="lv-btn" type="button" id="lvKeyHide">Я сохранил</button></div></div>
       </div>
       <div class="p-doc">
-        <h3>Документация OpenAPI</h3>
-        <p>Интерактивная спецификация: схемы запросов, примеры и Swagger UI.</p>
-        <a class="p-docbtn" id="lvDocs" href="/api/v1/docs" target="_blank" rel="noopener">Открыть документацию</a>
+        <h3>Документация API</h3>
+        <p>Руководство с примерами на cURL, PHP, Python и JavaScript. Оттуда же можно открыть Swagger и отправить запрос прямо из браузера.</p>
+        <a class="p-docbtn" id="lvDocs" href="/docs" target="_blank" rel="noopener">Открыть документацию</a>
       </div>
     </section>
     <section class="a-card p-api p-ai" data-demo>
@@ -2481,7 +2481,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
 <footer class="footer" id="footer">
   <div class="wrap">
     <a class="f-brand" href="#top">Gemora</a>
-    <nav class="f-links" aria-label="Разделы сайта"><a href="#catalog">Каталог</a><a href="#" data-soon>Активация кода</a><a href="#" data-soon>Блог</a><a href="#api">Документация</a><a href="#" data-soon>Интеграции</a><a href="#" data-soon>ИИ-агенты</a><a href="#why">Для кого</a><a href="#about">О платформе</a><a href="#" data-soon>Партнёрство</a><a href="#pricing">Тарифы</a><a href="#" data-soon>В цифрах</a><a href="#resources">Ресурсы</a><a href="#" data-soon>Сравнения</a><a href="#" data-soon>Сценарии</a><a href="#" data-soon>Глоссарий</a><a href="#services">Услуги</a><a href="#pricing">Тарифы</a><a href="#faq">FAQ</a></nav>
+    <nav class="f-links" aria-label="Разделы сайта"><a href="#catalog">Каталог</a><a href="#" data-soon>Активация кода</a><a href="#" data-soon>Блог</a><a href="#api" data-docs>Документация</a><a href="#" data-soon>Интеграции</a><a href="#" data-soon>ИИ-агенты</a><a href="#why">Для кого</a><a href="#about">О платформе</a><a href="#" data-soon>Партнёрство</a><a href="#pricing">Тарифы</a><a href="#" data-soon>В цифрах</a><a href="#resources">Ресурсы</a><a href="#" data-soon>Сравнения</a><a href="#" data-soon>Сценарии</a><a href="#" data-soon>Глоссарий</a><a href="#services">Услуги</a><a href="#pricing">Тарифы</a><a href="#faq">FAQ</a></nav>
     <button class="f-lang" type="button" data-soon="Английская версия появится на следующем шаге" aria-label="Switch to English">EN</button>
     <div class="f-block">
       <h4>Оптовые продукты</h4>
@@ -2580,6 +2580,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     }
     [].forEach.call(document.querySelectorAll('[data-k="balance"],[data-k="spent"],[data-k="orders"],[data-k="created"]'),function(el){el.textContent='—'});
     [].forEach.call(document.querySelectorAll('.a-mail'),function(a){a.removeAttribute('data-soon');a.setAttribute('href','#profile')});
+    [].forEach.call(document.querySelectorAll('[data-docs]'),function(a){a.removeAttribute('data-soon');a.setAttribute('href','/docs')});
     L.fill(L.user);
     L.onPage(['app','balance','profile'],L.summary);
     document.addEventListener('click',function(e){
@@ -3953,7 +3954,11 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     function forget(){PID=null;try{sessionStorage.removeItem('gem-pay')}catch(x){}}
     function finish(p){forget();done(true,(p.method==='bank'?'Перевод через '+((p.bank&&p.bank.bank_name)||'банк')+' подтверждён.':'Получено '+p.pay_amount+' USDT.')+' На баланс зачислено $'+(+(p.credited||p.amount)).toFixed(2)+'.');L.summary()}
     function expired(){forget();done(false,'Если вы уже отправили перевод — напишите в поддержку, укажите сумму и TxID: если перевод можно зачислить, его зачислят.')}
-    function route(){if(location.hash==='#pay')start();else stop()}
+    function route(){
+      var m=/^#pay\/(PAY-[A-Z0-9]{4,32})$/.exec(location.hash); // a link from the API: paymentUrl
+      if(m){try{sessionStorage.setItem('gem-pay',m[1])}catch(x){}location.replace('#pay');return}
+      if(location.hash==='#pay')start();else stop()
+    }
     window.addEventListener('hashchange',route);route();
   })();
 

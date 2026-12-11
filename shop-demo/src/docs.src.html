@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Документация API</title>
+<meta name="description" content="Документация партнёрского API: каталог, заказы, баланс, вебхуки. Примеры на cURL, PHP, Python и JavaScript.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+:root{
+  color-scheme:light;
+  --acc:#7e5bff;--acc-hover:#6c47f2;--tile:#efebff;
+  --ink:#1a1d24;--text:#4b5563;--mute:#6b7280;--line:#e5e7eb;--bg:#fafbfc;--card:#fff;
+  --code-bg:#15171e;--code-ink:#e6e8ef;--code-mute:#8b93a7;--code-str:#b8f397;--code-num:#ffc777;--code-key:#a99bff;--code-line:#272a35;
+  --get:#0f7b4f;--get-bg:#e3f6ec;--post:#5b3fd9;--post-bg:#efebff;--put:#9a5b00;--put-bg:#fff2d9;--del:#b42318;--del-bg:#fde7e5;
+  --ok:#16a34a;--warn-bg:#fff7e6;--warn-line:#f5d9a3;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--font);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,h4{color:var(--ink);margin:0;line-height:1.25}
+p{margin:0 0 12px}
+code{font-family:var(--mono);font-size:.86em;background:#f1f2f5;border-radius:6px;padding:1px 6px;color:var(--ink);overflow-wrap:anywhere}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--card);padding:10px 14px;border-radius:10px;z-index:100}
+.skip:focus{left:16px}
+
+/* header */
+.top{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.9);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.top-in{height:60px;display:flex;align-items:center;gap:12px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));max-width:1440px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:700;font-size:17px}
+.logo:hover{text-decoration:none}
+.logo svg{width:32px;height:32px;display:block}
+.logo small{font-weight:600;font-size:12px;color:var(--acc);background:var(--tile);border-radius:999px;padding:2px 8px}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:6px}
+.tbtn{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:10px;font-size:14px;font-weight:600;color:var(--ink)}
+.tbtn:hover{background:#f3f4f6;text-decoration:none}
+.tbtn.pri{background:var(--acc);color:#fff}
+.tbtn.pri:hover{background:var(--acc-hover)}
+.tbtn .lbl{display:none}
+.menu-btn{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--ink)}
+.menu-btn:hover{background:#f3f4f6}
+
+/* layout */
+.layout{max-width:1440px;margin:0 auto;display:block}
+.side{position:fixed;inset:60px 0 0 0;z-index:35;background:var(--card);padding:14px 14px 40px;overflow-y:auto;transform:translateX(-100%);transition:transform .2s ease;visibility:hidden}
+.side.open{transform:none;visibility:visible}
+.main{min-width:0;padding:24px max(16px,env(safe-area-inset-right,0px)) 80px max(16px,env(safe-area-inset-left,0px))}
+.content{max-width:860px}
+
+/* sidebar */
+.search{position:relative;margin-bottom:12px}
+.search .ico{position:absolute;left:11px;top:11px;color:var(--mute)}
+.search input{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 12px 0 36px;font:inherit;font-size:14px;color:var(--ink);background:var(--bg)}
+.search input:focus{outline:2px solid var(--acc);outline-offset:-1px;background:#fff}
+.nav-g{margin:14px 0 4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);padding:0 8px}
+.nav a{display:flex;align-items:center;gap:8px;min-height:34px;padding:5px 8px;border-radius:8px;font-size:14px;color:var(--text);line-height:1.3}
+.nav a:hover{background:#f3f4f6;text-decoration:none;color:var(--ink)}
+.nav a.on{background:var(--tile);color:var(--ink);font-weight:600}
+.nav a .mb{font-size:10px;min-width:38px;height:18px}
+.nav-empty{font-size:14px;color:var(--mute);padding:8px}
+.nav [hidden]{display:none!important}
+
+/* method badge */
+.mb{display:inline-flex;align-items:center;justify-content:center;font:600 11px/1 var(--mono);border-radius:6px;padding:0 6px;height:22px;letter-spacing:.02em;flex:none}
+.mb.get{color:var(--get);background:var(--get-bg)}
+.mb.post{color:var(--post);background:var(--post-bg)}
+.mb.put{color:var(--put);background:var(--put-bg)}
+.mb.delete{color:var(--del);background:var(--del-bg)}
+
+/* content */
+.hero{padding:8px 0 28px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.hero .kick{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--acc);background:var(--tile);border-radius:999px;padding:4px 10px;margin-bottom:14px}
+.hero h1{font-size:32px;letter-spacing:-.02em;margin-bottom:12px}
+.hero p{font-size:17px;max-width:680px}
+.base{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.base span{font-size:13px;font-weight:600;color:var(--mute)}
+.base code{background:none;padding:0;font-size:14px}
+.cards{display:grid;grid-template-columns:1fr;gap:12px;margin-top:20px}
+.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;color:var(--text)}
+.card:hover{border-color:#cfc4ff;text-decoration:none}
+.card b{display:flex;align-items:center;gap:8px;color:var(--ink);margin-bottom:4px}
+.card b .ico{color:var(--acc)}
+.card p{margin:0;font-size:14px}
+
+.sec{padding:36px 0 8px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec>h2{font-size:24px;letter-spacing:-.01em;margin-bottom:14px}
+.sec h3{font-size:17px;margin:22px 0 8px}
+.grp-h{padding:44px 0 4px}
+.grp-h h2{font-size:26px;letter-spacing:-.01em;margin-bottom:8px}
+.grp-h p{max-width:700px}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0 0 16px}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 14px 40px}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--tile);color:var(--acc);font-weight:700;font-size:14px;display:grid;place-items:center}
+ol.steps b{color:var(--ink)}
+ul.dots{padding-left:20px;margin:0 0 12px}
+ul.dots li{margin-bottom:6px}
+.note{display:flex;gap:10px;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:12px;padding:12px 14px;margin:14px 0;font-size:15px;color:#5b4a1f}
+.note .ico{color:#b7791f;margin-top:3px}
+.note.info{background:#f4f1ff;border-color:#ddd3ff;color:#3d3170}
+.note.info .ico{color:var(--acc)}
+.note p{margin:0}
+
+/* tables */
+.tbl-wrap{overflow-x:auto;margin:10px 0 16px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-weight:600;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em;background:#f9fafb}
+td code{white-space:nowrap}
+td.d code{white-space:normal}
+.req{font-size:11px;font-weight:600;color:#b42318;background:var(--del-bg);border-radius:5px;padding:1px 5px;margin-left:4px;white-space:nowrap}
+.typ{font:500 12px var(--mono);color:var(--mute);white-space:nowrap}
+
+/* method */
+.m{padding:30px 0 10px;border-bottom:1px solid var(--line)}
+.m-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.m-h h3{font-size:19px;margin:0}
+.m-path{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.m-path code{font-size:14px;background:none;padding:0;color:var(--ink)}
+.m-path .cp{margin-left:2px}
+.m-tags{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.tag{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:#f1f2f5;color:var(--text)}
+.tag.idem{background:#e9f7ef;color:#0f6b43}
+.tag.st{background:#f1f2f5;font-family:var(--mono);font-weight:500}
+.m h4{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:16px 0 6px}
+
+/* code */
+.code{background:var(--code-bg);border-radius:14px;margin:10px 0 14px;overflow:hidden}
+.code-bar{display:flex;align-items:center;gap:2px;padding:6px 6px 0 6px;border-bottom:1px solid var(--code-line);overflow-x:auto}
+.code-bar .tab{height:34px;padding:0 11px;border-radius:8px 8px 0 0;font-size:13px;font-weight:600;color:var(--code-mute);white-space:nowrap}
+.code-bar .tab:hover{color:var(--code-ink)}
+.code-bar .tab[aria-selected="true"]{color:#fff;box-shadow:inset 0 -2px 0 var(--acc)}
+.code-bar .lab{height:34px;display:flex;align-items:center;padding:0 8px;font-size:13px;font-weight:600;color:var(--code-mute)}
+.code-bar .cp{margin-left:auto;color:var(--code-mute);flex:none}
+.code-bar .cp:hover{color:#fff;background:#262936}
+pre{margin:0;padding:14px 16px;overflow-x:auto;font:500 13px/1.6 var(--mono);color:var(--code-ink);tab-size:2}
+pre .s{color:var(--code-str)}
+pre .n{color:var(--code-num)}
+pre .k{color:var(--code-key)}
+pre .c{color:var(--code-mute)}
+.cp{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--mute)}
+.cp:hover{background:#f1f2f5;color:var(--ink)}
+.cp .ico{width:16px;height:16px}
+.cp.done{color:var(--ok)!important}
+
+.foot{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.foot p{margin:0 0 4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:#fff;font-size:14px;padding:9px 14px;border-radius:10px;transition:.2s;pointer-events:none;z-index:60}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+@media (max-width:639px){
+  .ptbl thead{display:none}
+  .ptbl tr{display:block;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .ptbl tr:last-child{border-bottom:0}
+  .ptbl td{display:inline;border:0;padding:0;margin-right:6px}
+  .ptbl td.d{display:block;margin:4px 0 0}
+}
+@media (min-width:640px){
+  .cards{grid-template-columns:1fr 1fr}
+  .tbtn .lbl{display:inline}
+  .hero h1{font-size:38px}
+}
+@media (min-width:1024px){
+  .menu-btn{display:none}
+  .layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+  .side{position:sticky;top:60px;height:calc(100vh - 60px);transform:none;visibility:visible;border-right:1px solid var(--line);background:transparent;padding:18px 14px 40px}
+  .main{padding:32px 40px 100px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.side,.toast{transition:none}}
+</style>
+</head>
+<body data-icons="close">
+{{SPRITE}}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b14bff"/><stop offset=".55" stop-color="#7e5bff"/><stop offset="1" stop-color="#3f6bff"/></linearGradient></defs></svg>
+<a class="skip" href="#content">К содержимому</a>
+
+<header class="top">
+  <div class="top-in">
+    <button class="menu-btn" id="menuBtn" type="button" aria-label="Содержание" aria-expanded="false" aria-controls="side"><svg class="ico"><use href="#i-menu"/></svg></button>
+    <a class="logo" href="/" aria-label="На главную">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M18 2.6 30.6 9.8v14.4L18 33.4 5.4 24.2V9.8Z" fill="#fff" stroke="url(#lg)" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M11 15.5 14.4 11h7.2l3.4 4.5L18 25.5Z" fill="url(#lg)"/>
+        <path d="M11 15.5h14M15.6 11l-1 4.5L18 25.5l3.4-10-1-4.5" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/>
+      </svg>
+      <span>Gemora</span><small>API v2</small>
+    </a>
+    <div class="top-r">
+      <a class="tbtn" id="swLink" href="/api/v2/docs" target="_blank" rel="noopener" aria-label="Swagger"><svg class="ico"><use href="#i-ext"/></svg><span class="lbl">Swagger</span></a>
+      <a class="tbtn pri" href="/#profile" aria-label="Получить ключ"><svg class="ico"><use href="#i-key"/></svg><span class="lbl">Получить ключ</span></a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side" id="side" aria-label="Содержание">
+    <div class="search"><svg class="ico"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Поиск метода" aria-label="Поиск по документации" autocomplete="off"></div>
+    <nav class="nav" id="nav"></nav>
+  </aside>
+
+  <main class="main" id="content">
+    <div class="content" id="doc">
+
+      <section class="hero" id="overview">
+        <span class="kick"><svg class="ico"><use href="#i-code"/></svg>Для разработчиков</span>
+        <h1>Партнёрское API</h1>
+        <p>Подключите наш каталог к своему магазину, Telegram-боту или приложению. Через API вы видите товары с вашими ценами, покупаете их с баланса и автоматически получаете результат: коды, ключи или статус пополнения.</p>
+        <div class="base"><span>Базовый адрес</span><code id="baseUrl">/api/v2</code><button class="cp" type="button" data-copy-from="baseUrl" aria-label="Скопировать адрес"><svg class="ico"><use href="#i-copy"/></svg></button></div>
+        <div class="cards">
+          <a class="card" href="#quickstart"><b><svg class="ico"><use href="#i-zap"/></svg>Быстрый старт</b><p>Первый заказ за пять минут: ключ, баланс, покупка.</p></a>
+          <a class="card" href="#webhooks"><b><svg class="ico"><use href="#i-bell"/></svg>Вебхуки</b><p>Мы сами сообщим вашему серверу, когда заказ готов.</p></a>
+          <a class="card" href="#errors"><b><svg class="ico"><use href="#i-shield"/></svg>Ошибки</b><p>Все коды ответов и что с ними делать.</p></a>
+          <a class="card" id="swCard" href="/api/v2/docs" target="_blank" rel="noopener"><b><svg class="ico"><use href="#i-book"/></svg>Swagger</b><p>Интерактивная схема: отправляйте запросы прямо из браузера.</p></a>
+        </div>
+      </section>
+
+      <section class="sec" id="basics">
+        <h2>Как устроено API</h2>
+        <ul class="dots">
+          <li>Обычный REST поверх HTTPS. Тело запросов и ответов — JSON в кодировке UTF-8.</li>
+          <li>Все цены и суммы — в долларах США (USD), передаются строкой: <code>"4.86"</code>. Так не теряются копейки при округлении.</li>
+          <li>Время — в формате ISO 8601, часовой пояс UTC: <code>2026-12-11T10:15:02Z</code>.</li>
+          <li>Цены в API уже с вашей наценкой — это ровно те суммы, которые спишутся с баланса.</li>
+          <li>Картинок брендов API не отдаёт. Поле <code>imageurl</code> (при <code>include_ui=1</code>) всегда <code>null</code> — используйте свои изображения.</li>
+        </ul>
+      </section>
+
+      <section class="sec" id="quickstart">
+        <h2>Быстрый старт</h2>
+        <ol class="steps">
+          <li><b>Создайте ключ.</b> Войдите на сайт → «Профиль» → блок «API для разработчиков» → «Создать ключ». Ключ показывается один раз — сразу сохраните его в надёжном месте.</li>
+          <li><b>Пополните баланс.</b> Заказы оплачиваются с баланса аккаунта. Пополнить можно на сайте или через API — раздел <a href="#g-payment">«Пополнение баланса»</a>.</li>
+          <li><b>Проверьте ключ.</b> Запросите баланс — если пришёл <code>"ok": true</code>, всё работает.</li>
+          <li><b>Сделайте заказ.</b> Возьмите игру из <code>GET /topups</code>, пакет из <code>GET /topups/offers</code> и отправьте <code>POST /topups/order</code>.</li>
+          <li><b>Узнайте результат.</b> Включите <a href="#webhooks">вебхук</a> или проверяйте заказ через <code>GET /orders/{orderId}</code>.</li>
+        </ol>
+        <div id="qsCode"></div>
+      </section>
+
+      <section class="sec" id="auth">
+        <h2>Ключи и авторизация</h2>
+        <p>Каждый запрос должен содержать ключ. Подходят оба варианта — выберите любой:</p>
+        <div class="code"><div class="code-bar"><span class="lab">Заголовки</span><button class="cp" type="button" data-copy aria-label="Скопировать"><svg class="ico"><use href="#i-copy"/></svg></button></div><pre>X-API-Key: sk_live_ваш_ключ
+<span class="c"># или</span>
+Authorization: Bearer sk_live_ваш_ключ</pre></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Ключ</th><th>Что делает</th></tr></thead>
+          <tbody>
+            <tr><td><code>sk_live_…</code></td><td class="d">Рабочий ключ. Заказы настоящие, деньги списываются с баланса.</td></tr>
+            <tr><td><code>sk_test_…</code></td><td class="d">Тестовый ключ (песочница). Деньги не списываются, заказы никуда не отправляются. Подробнее — <a href="#sandbox">ниже</a>.</td></tr>
+          </tbody>
+        </table></div>
+        <ul class="dots">
+          <li>Ключей может быть несколько — например, отдельный для сайта и для бота. Ненужный ключ удаляется в профиле одной кнопкой.</li>
+          <li>Для каждого ключа можно задать белый список IP. Запросы с других адресов получат <code>403 ip_not_allowed</code>.</li>
+          <li>В профиле видно, когда и с какого IP ключ использовали в последний раз.</li>
+        </ul>
+        <div class="note"><svg class="ico"><use href="#i-lock"/></svg><p>Храните ключ только на своём сервере — в переменных окружения или файле <code>.env</code>. Никогда не вставляйте его в код сайта, мобильного приложения или в публичный репозиторий: по ключу можно тратить ваш баланс.</p></div>
+      </section>
+
+      <section class="sec" id="format">
+        <h2>Формат ответа</h2>
+        <p>У каждого ответа есть поле <code>ok</code>. При успехе рядом лежат данные:</p>
+        <div class="js" data-json='{"ok":true,"balance":"250.0000","currency":"USD"}'></div>
+        <p>При ошибке — текст для человека в <code>error</code> и постоянный машинный код в <code>code</code>. В коде программы проверяйте именно <code>code</code>: текст может меняться.</p>
+        <div class="js" data-json='{"ok":false,"error":"Недостаточно средств на балансе. Пополните баланс.","code":"insufficient_balance"}'></div>
+        <p>Если не прошла проверка полей запроса, ответ будет <code>400 invalid_request</code> с подробностями в <code>details</code>:</p>
+        <div class="js" data-json='{"ok":false,"error":"Неверное поле offer_id: Field required","code":"invalid_request","details":[{"field":"offer_id","message":"Field required"}]}'></div>
+      </section>
+
+      <section class="sec" id="errors">
+        <h2>Коды ошибок</h2>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>HTTP</th><th>code</th><th>Что случилось и что делать</th></tr></thead>
+          <tbody id="errRows"></tbody>
+        </table></div>
+        <div class="note info"><svg class="ico"><use href="#i-info"/></svg><p>Если заказ не получилось выполнить уже после оплаты, деньги автоматически возвращаются на баланс, а заказ получает статус <code>refunded</code>.</p></div>
+      </section>
+
+      <section class="sec" id="idempotency">
+        <h2>Защита от двойных заказов</h2>
+        <p>Сеть иногда обрывается: запрос дошёл, а ответ — нет. Чтобы повтор не создал второй заказ, передавайте в каждом запросе на покупку заголовок <code>Idempotency-Key</code> — любую уникальную строку до 255 символов. Подойдёт UUID или номер заказа в вашем магазине, например <code>order-1001</code>.</p>
+        <div class="code"><div class="code-bar"><span class="lab">Заголовок</span><button class="cp" type="button" data-copy aria-label="Скопировать"><svg class="ico"><use href="#i-copy"/></svg></button></div><pre>Idempotency-Key: 3f2b8c1e-9d4a-4f6b-a7e2-5c8d1b9e0a47</pre></div>
+        <ul class="dots">
+          <li><b>Тот же ключ и то же тело</b> — вернётся уже созданный заказ, ответ <code>200</code> с заголовком <code>Idempotent-Replayed: true</code>. Второго списания не будет.</li>
+          <li><b>Тот же ключ, но другое тело</b> — <code>409 idempotency_conflict</code>. Для нового заказа нужен новый ключ.</li>
+          <li>Потеряли ответ совсем? Найдите заказ по ключу: <a href="#m-get-orders-by-key-idempotencykey"><code>GET /orders/by-key/{idempotencyKey}</code></a>.</li>
+        </ul>
+        <h3>Фиксация цены</h3>
+        <p>Во все запросы на покупку можно добавить поле <code>expected_price</code> — цену, которую вы показали покупателю. Если к моменту заказа цена изменилась, заказ не создастся, а вы получите <code>409 price_changed</code> с новой ценой в тексте ошибки.</p>
+      </section>
+
+      <section class="sec" id="pagination">
+        <h2>Списки и страницы</h2>
+        <p><b>Каталоги</b> (<code>/topups</code>, <code>/giftcards</code>, <code>/gamekeys</code>) отдаются частями через курсор. Возьмите <code>meta.next_cursor</code> из ответа и передайте его в <code>cursor</code> следующего запроса. Когда <code>has_more</code> равно <code>false</code> — это последняя часть.</p>
+        <div class="js" data-json='{"meta":{"total":412,"limit":200,"next_cursor":"bzoyMDA","has_more":true}}'></div>
+        <p><b>Заказы и история баланса</b> листаются обычными страницами: параметры <code>page</code> (с 1) и <code>limit</code>, в ответе есть <code>total</code>.</p>
+      </section>
+
+      <section class="sec" id="sandbox">
+        <h2>Тестовый режим</h2>
+        <p>Ключ <code>sk_test_…</code> работает со всеми методами каталога и заказов, но ничего не покупает по-настоящему:</p>
+        <ul class="dots">
+          <li>деньги с баланса не списываются, дневные лимиты не действуют;</li>
+          <li>заказ несколько секунд в статусе <code>processing</code>, потом становится <code>completed</code>;</li>
+          <li>для карт и ключей в <code>delivery.codes</code> приходят явно ненастоящие коды вида <code>TEST-1A2B3C4D-1</code>;</li>
+          <li>чтобы проверить возврат, добавьте в любое поле заказа слово <code>test_fail</code> — заказ станет <code>refunded</code>;</li>
+          <li>вебхуки приходят так же, как в рабочем режиме;</li>
+          <li>тестовые и рабочие заказы не смешиваются: тестовый ключ видит только тестовые заказы.</li>
+        </ul>
+        <p>Пополнять баланс тестовым ключом нельзя — ответ <code>403 test_key</code>.</p>
+      </section>
+
+      <section class="sec" id="statuses">
+        <h2>Статусы заказа</h2>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>status</th><th>Значение</th></tr></thead>
+          <tbody>
+            <tr><td><code>processing</code></td><td class="d">Оплачен и выполняется. Обычно это секунды, для ручных услуг — до срока исполнения.</td></tr>
+            <tr><td><code>completed</code></td><td class="d">Готово. Если товар — код или ключ, он лежит в <code>delivery</code>.</td></tr>
+            <tr><td><code>refunded</code></td><td class="d">Не получилось. Деньги уже вернулись на баланс, причина — в <code>message</code>.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Объект заказа одинаковый во всех методах:</p>
+        <div class="js" id="orderObj"></div>
+      </section>
+
+      <section class="sec" id="webhooks">
+        <h2>Вебхуки</h2>
+        <p>Вместо того чтобы постоянно спрашивать статус заказа, укажите адрес своего сервера. Когда заказ, созданный через API, завершится, мы отправим туда POST-запрос.</p>
+        <ol class="steps">
+          <li><b>Задайте адрес</b> через <a href="#m-put-account-webhook"><code>PUT /account/webhook</code></a>. Адрес должен начинаться с <code>https://</code> и вести в интернет, а не во внутреннюю сеть.</li>
+          <li><b>Сохраните секрет</b> <code>whsec_…</code> из ответа — им подписан каждый запрос.</li>
+          <li><b>Проверьте связь</b> через <a href="#m-post-account-webhook-test"><code>POST /account/webhook/test</code></a> — придёт событие <code>ping</code>.</li>
+        </ol>
+        <h3>События</h3>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Событие</th><th>Когда приходит</th></tr></thead>
+          <tbody>
+            <tr><td><code>order.completed</code></td><td class="d">Заказ выполнен.</td></tr>
+            <tr><td><code>order.refunded</code></td><td class="d">Заказ отменён, деньги вернулись на баланс.</td></tr>
+            <tr><td><code>ping</code></td><td class="d">Тестовое событие по вашему запросу.</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Что приходит</h3>
+        <div class="code"><div class="code-bar"><span class="lab">Заголовки</span></div><pre>Content-Type: application/json
+X-Webhook-Event: order.completed
+X-Webhook-Id: evt_1842
+X-Webhook-Timestamp: 1765448130
+X-Webhook-Signature: sha256=5d41c0e8…</pre></div>
+        <div class="js" id="whBody"></div>
+        <h3>Проверка подписи</h3>
+        <p>Склейте значение <code>X-Webhook-Timestamp</code>, точку и <b>сырое</b> тело запроса (до разбора JSON). Посчитайте HMAC-SHA256 с вашим секретом и сравните с подписью. Запросы старше 5 минут лучше отклонять.</p>
+        <div id="sigCode"></div>
+        <h3>Правила доставки</h3>
+        <ul class="dots">
+          <li>Ответьте кодом <code>2xx</code> в течение 10 секунд. Тяжёлую работу делайте уже после ответа.</li>
+          <li>Если ответа нет или код другой, повторим через 1 мин, 5 мин, 30 мин, 2 ч, 6 ч, 12 ч и 24 ч.</li>
+          <li>Одно событие может прийти дважды — проверяйте <code>X-Webhook-Id</code> и не обрабатывайте его повторно.</li>
+          <li>История последних 50 отправок — в <a href="#m-get-account-webhook-deliveries"><code>GET /account/webhook/deliveries</code></a>.</li>
+        </ul>
+      </section>
+
+      <section class="sec" id="limits">
+        <h2>Лимиты</h2>
+        <ul class="dots">
+          <li>До 60 запросов в минуту на один ключ. При превышении — <code>429 rate_limited</code> и заголовок <code>Retry-After</code> (сколько секунд подождать).</li>
+          <li>Каталог меняется не чаще раза в несколько минут — кешируйте его у себя, а не запрашивайте перед каждой покупкой.</li>
+          <li>На аккаунт может действовать дневной лимит покупок. Если его не хватает — напишите в поддержку.</li>
+        </ul>
+      </section>
+
+      <div id="methods"></div>
+
+      <footer class="foot">
+        <p>Нашли ошибку в документации или нужен метод, которого нет? Напишите в поддержку из личного кабинета.</p>
+        <p>© <span id="yr">2026</span> Gemora · независимый сервис, не связан с правообладателями игр.</p>
+      </footer>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var ico=function(n){return '<svg class="ico"><use href="#i-'+n+'"/></svg>'};
+
+/* where the API lives: the same site when served by our server, a placeholder otherwise */
+var ORIGIN=/^https?:$/.test(location.protocol)&&!/claude|localhost:0/.test(location.hostname)?location.origin:'https://ваш-сайт';
+var BASE=ORIGIN+'/api/v2';
+$('baseUrl').textContent=BASE;
+$('swLink').href=$('swCard').href=BASE+'/docs';
+$('yr').textContent=new Date().getFullYear();
+
+/* ---------- example objects ---------- */
+var T0='2026-12-11T10:15:02Z',T1='2026-12-11T10:15:09Z';
+function order(o){return Object.assign({id:'GM-7F3A91C2D4',client_ref:'3f2b8c1e-9d4a-4f6b-a7e2-5c8d1b9e0a47',type:'topup',title:'PUBG Mobile (Global) • 325 UC',status:'processing',price:'4.86',currency:'USD',test:false,request:{category_id:'pubg',offer_id:'325',fields:{player_id:'5123456789'}},delivery:null,message:null,created_at:T0,updated_at:T0,price_usd:'4.86'},o||{})}
+var PAY={id:'PAY-3C9E1A7B5D',network:'trc20',amount:'50.00',uniqueAmount:'50.0137',address:'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',memo:null,binanceId:null,displayName:'USDT · TRC20',status:'pending',verifyAttempts:0,paymentUrl:ORIGIN+'/#pay/PAY-3C9E1A7B5D',credited:null,expiresAt:'2026-12-11T10:45:02Z',completedAt:null,cancelledAt:null,createdAt:T0};
+var WH={url:'https://shop.example.com/hooks/orders',secret:'whsec_q8Zt3vYk2mN7pL4xR9sW1cF6hJ0bD5aG',enabled:true,consecutive_failures:0,last_success_at:T1,last_failure_at:null,last_failure_reason:null,events:['order.completed','order.refunded']};
+
+/* ---------- error table ---------- */
+var ERR=[
+ [400,'invalid_request','Поля запроса не прошли проверку. Подробности — в <code>details</code>.'],
+ [400,'bad_request','Неверное значение параметра (например, <code>appid</code>).'],
+ [400,'invalid_cursor','Курсор испорчен. Берите его только из <code>meta.next_cursor</code>.'],
+ [400,'invalid_username','Неверное имя пользователя Telegram: 5–32 символа, латиница, цифры и «_».'],
+ [400,'invalid_invite_url','Ссылка-приглашение Steam в неверном формате.'],
+ [400,'invalid_url','Адрес вебхука не подходит: нужен https и публичный домен.'],
+ [400,'invalid_amount','Сумма пополнения вне допустимых границ.'],
+ [400,'method_unavailable','Такой способ пополнения сейчас недоступен — смотрите <code>/payments/methods</code>.'],
+ [400,'not_configured','Вебхук ещё не задан.'],
+ [400,'limit_exceeded','Превышен дневной лимит покупок аккаунта.'],
+ [401,'unauthorized','Нет ключа или ключ неверный / удалён.'],
+ [402,'insufficient_balance','Не хватает денег на балансе. Пополните и повторите.'],
+ [403,'forbidden','Аккаунт заблокирован. В ответе есть поле <code>blockReason</code>.'],
+ [403,'api_disabled','Доступ к API для аккаунта выключен. Напишите в поддержку.'],
+ [403,'ip_not_allowed','Запрос пришёл с IP, которого нет в белом списке ключа.'],
+ [403,'test_key','Действие недоступно тестовому ключу (пополнение баланса).'],
+ [404,'not_found','Товар, заказ или счёт не найден.'],
+ [404,'not_supported','Для этой игры проверка ID игрока недоступна.'],
+ [409,'idempotency_conflict','Этот <code>Idempotency-Key</code> уже использован с другим телом запроса.'],
+ [409,'price_changed','Цена не совпала с <code>expected_price</code>. Обновите цену у себя и повторите.'],
+ [409,'offer_unavailable','Пакет закончился или снят с продажи.'],
+ [409,'too_many_open_payments','Слишком много неоплаченных счетов. Оплатите или дождитесь истечения старых.'],
+ [409,'chat_not_ready','Чат по заказу ещё не открыт (или это тестовый заказ).'],
+ [409,'chat_closed','Чат по заказу закрыт для новых сообщений.'],
+ [422,'invalid_field','Неверные данные игрока (ID, сервер и т. п.).'],
+ [422,'id_not_confirmed','Проверка не подтвердила ID игрока.'],
+ [429,'rate_limited','Слишком много запросов. Подождите столько секунд, сколько в <code>Retry-After</code>.'],
+ [502,'upstream_unavailable','Сервис временно не отвечает. Повторите через минуту с тем же <code>Idempotency-Key</code>.'],
+ [503,'sales_paused','Продажи временно приостановлены (техработы).']
+];
+$('errRows').innerHTML=ERR.map(function(e){return '<tr><td><code>'+e[0]+'</code></td><td><code>'+e[1]+'</code></td><td class="d">'+e[2]+'</td></tr>'}).join('');
+
+/* ---------- methods ---------- */
+var GROUPS=[
+ ['account','Аккаунт','Профиль, баланс, история операций и настройки вебхука.'],
+ ['orders','Заказы','Все заказы, созданные через API этим типом ключа (рабочим или тестовым).'],
+ ['payment','Пополнение баланса','Счёт на пополнение криптовалютой: вы получаете адрес и точную сумму, баланс зачисляется автоматически после перевода.'],
+ ['topup','Пополнение игр','Внутриигровая валюта по ID игрока: выберите игру, пакет и передайте данные игрока.'],
+ ['telegram','Telegram','Звёзды и Premium на любой аккаунт Telegram по имени пользователя.'],
+ ['giftcards','Подарочные карты','Коды карт разных брендов и регионов. Коды приходят в <code>delivery.codes</code>.'],
+ ['gamekeys','Игровые ключи','Ключи активации для ПК и консолей. Ключи приходят в <code>delivery.codes</code>.'],
+ ['steamtopup','Steam: пополнение кошелька','Пополнение баланса Steam по логину в выбранной валюте.'],
+ ['steamgifts','Steam: подарки','Игра отправляется подарком на аккаунт Steam по ссылке-приглашению в друзья.'],
+ ['manual','Ручные услуги','Услуги, которые выполняет человек: например, подписки или донаты. По заказу есть чат с исполнителем.']
+];
+var LIM=['limit','integer',0,'Сколько записей вернуть: 1–500, по умолчанию 200.'],
+    CUR=['cursor','string',0,'Курсор следующей части из <code>meta.next_cursor</code>.'],
+    UI=['include_ui','string',0,'<code>1</code> — добавить поле <code>imageurl</code> (всегда <code>null</code>).'],
+    PG=['page','integer',0,'Номер страницы, с 1.'],
+    EXP=['expected_price','string',0,'Цена, которую вы ожидаете. Не совпала — <code>409 price_changed</code>.'];
+var M=[
+ /* account */
+ {g:'account',m:'GET',p:'/me',t:'Профиль аккаунта',d:'Логин, баланс, режим ключа (<code>live</code> или <code>test</code>) и сводка по заказам.',
+  r:{ok:true,login:'demo_reseller',email:'demo@example.com',plan:'standard',planExpiresAt:null,planAutoRenew:false,subscriptionActive:true,summary:{totalSpent:'184.2000',totalOrders:37},balance:'250.0000',currency:'USD',mode:'live',createdAt:'2026-10-02T08:30:00Z',lastActiveAt:T0}},
+ {g:'account',m:'GET',p:'/balance',t:'Баланс',d:'Текущий баланс в USD, четыре знака после точки.',r:{ok:true,balance:'250.0000',currency:'USD'}},
+ {g:'account',m:'GET',p:'/transactions',t:'История баланса',d:'Все движения денег: пополнения, оплаты заказов, возвраты. Новые — первыми.',
+  q:[PG,['limit','integer',0,'Записей на странице: 1–100, по умолчанию 50.']],qx:{page:1,limit:20},
+  r:{ok:true,items:[{id:'1093',type:'debit',status:'completed',amount:'4.8600',balanceBefore:'254.8600',balanceAfter:'250.0000',note:'PUBG Mobile (Global) • 325 UC',reason:'order',order_id:'GM-7F3A91C2D4',createdAt:T0}],total:58,page:1,limit:20}},
+ {g:'account',m:'GET',p:'/transactions/{transactionId}',t:'Одна операция',d:'Операция по её <code>id</code> из истории.',
+  pp:[['transactionId','string',1,'ID операции.']],px:{transactionId:'1093'},
+  r:{ok:true,transaction:{id:'1093',type:'debit',status:'completed',amount:'4.8600',balanceBefore:'254.8600',balanceAfter:'250.0000',note:'PUBG Mobile (Global) • 325 UC',reason:'order',order_id:'GM-7F3A91C2D4',createdAt:T0}}},
+ {g:'account',m:'GET',p:'/account/webhook',t:'Настройки вебхука',d:'Адрес, секрет подписи и состояние доставки. Если вебхук не задан — <code>"webhook": null</code>.',r:{ok:true,webhook:WH}},
+ {g:'account',m:'PUT',p:'/account/webhook',t:'Задать адрес вебхука',d:'Сохраняет адрес. При первом сохранении создаётся секрет <code>whsec_…</code>. <code>enabled: false</code> выключает вебхук и удаляет адрес.',
+  b:[['url','string',1,'Адрес вашего сервера, только <code>https://</code>.'],['enabled','boolean',0,'По умолчанию <code>true</code>.']],ex:{url:'https://shop.example.com/hooks/orders',enabled:true},r:{ok:true,webhook:WH}},
+ {g:'account',m:'DELETE',p:'/account/webhook',t:'Удалить вебхук',d:'Выключает уведомления и удаляет адрес и секрет.',r:{ok:true}},
+ {g:'account',m:'POST',p:'/account/webhook/secret/regenerate',t:'Новый секрет подписи',d:'Создаёт новый секрет. Старый перестаёт работать сразу — обновите его на своём сервере.',r:{ok:true,secret:'whsec_N3c8vP1kQ7tZ0wY5rM2xL9fH4jB6sD8a'}},
+ {g:'account',m:'POST',p:'/account/webhook/test',t:'Отправить тестовое событие',d:'Сразу отправляет событие <code>ping</code> на ваш адрес (без повторов) и говорит, дошло ли оно.',r:{ok:true,status:200,error:null}},
+ {g:'account',m:'GET',p:'/account/webhook/deliveries',t:'Последние 50 отправок',d:'Журнал доставки: событие, попытка, код ответа вашего сервера, ошибка и время следующей попытки.',
+  r:{ok:true,deliveries:[{id:'1842',event:'order.completed',event_id:'evt_1842',attempt:1,status:'sent',response_status:200,error:null,created_at:T1,next_retry_at:null}]}},
+ /* orders */
+ {g:'orders',m:'GET',p:'/orders',t:'Список заказов',d:'Заказы, сделанные через API. Новые — первыми.',
+  q:[PG,['limit','integer',0,'Записей на странице: 1–100, по умолчанию 50.'],['status','string',0,'Фильтр: <code>processing</code>, <code>completed</code> или <code>refunded</code>.']],qx:{status:'completed',limit:20},
+  r:{ok:true,items:[order({status:'completed',updated_at:T1})],total:37,page:1,limit:20}},
+ {g:'orders',m:'GET',p:'/orders/by-key/{idempotencyKey}',t:'Найти заказ по Idempotency-Key',d:'Если ответ на покупку потерялся — найдите заказ по ключу, с которым его отправляли.',
+  pp:[['idempotencyKey','string',1,'Значение заголовка <code>Idempotency-Key</code>.']],px:{idempotencyKey:'3f2b8c1e-9d4a-4f6b-a7e2-5c8d1b9e0a47'},r:{ok:true,order:order()}},
+ {g:'orders',m:'GET',p:'/orders/{orderId}',t:'Один заказ',d:'Свежий статус заказа. Пока заказ в работе, мы заодно уточняем его состояние.',
+  pp:[['orderId','string',1,'ID заказа, например <code>GM-7F3A91C2D4</code>.']],px:{orderId:'GM-7F3A91C2D4'},r:{ok:true,order:order({status:'completed',updated_at:T1})}},
+ /* payment */
+ {g:'payment',m:'GET',p:'/payments/methods',t:'Способы пополнения',d:'Доступные способы, минимальная и максимальная сумма и сколько минут действует счёт.',
+  r:{ok:true,items:[{code:'usdt',label:'USDT · TRC20',network:'TRON (TRC20)',minAmountUsd:1,maxAmountUsd:30000,expiresInMinutes:30,memoRequired:false},{code:'bybit_uid',label:'Bybit · перевод по UID',network:'Bybit UID',minAmountUsd:1,maxAmountUsd:30000,expiresInMinutes:30,memoRequired:false}]}},
+ {g:'payment',m:'POST',p:'/payments/create',t:'Создать счёт на пополнение',st:201,d:'Создаёт счёт. Переведите <b>ровно</b> <code>uniqueAmount</code> на <code>address</code> до <code>expiresAt</code> — по точной сумме мы узнаём ваш перевод. Можно просто отправить пользователя по <code>paymentUrl</code>. Только рабочий ключ.',
+  b:[['method','string',1,'<code>usdt</code> (то же, что <code>trc20</code>) или <code>bybit_uid</code>.'],['amount','number',1,'Сумма в USD.']],ex:{method:'usdt',amount:50},r:{ok:true,payment:PAY}},
+ {g:'payment',m:'GET',p:'/payments/direct/networks',t:'Сети для перевода',d:'То же, что <code>/payments/methods</code>, — для совместимости.',r:{ok:true,items:[{code:'usdt',label:'USDT · TRC20',network:'TRON (TRC20)',minAmountUsd:1,maxAmountUsd:30000,expiresInMinutes:30,memoRequired:false}]}},
+ {g:'payment',m:'POST',p:'/payments/direct',t:'Создать счёт (адрес и сумма)',st:201,d:'То же, что <code>/payments/create</code>, но поле называется <code>network</code>.',
+  b:[['network','string',1,'<code>usdt</code>, <code>trc20</code> или <code>bybit_uid</code>.'],['amount','number',1,'Сумма в USD.']],ex:{network:'trc20',amount:50},r:{ok:true,payment:PAY}},
+ {g:'payment',m:'GET',p:'/payments/{paymentId}',t:'Статус счёта',d:'<code>pending</code> — ждём перевод, <code>completed</code> — зачислено (сумма в <code>credited</code>), <code>expired</code> — время вышло.',
+  pp:[['paymentId','string',1,'ID счёта, например <code>PAY-3C9E1A7B5D</code>.']],px:{paymentId:'PAY-3C9E1A7B5D'},
+  r:{ok:true,payment:Object.assign({},PAY,{status:'completed',credited:'50.0137',completedAt:'2026-12-11T10:21:40Z'})}},
+ /* topup */
+ {g:'topup',m:'GET',p:'/topups',t:'Игры и сервисы',d:'Список игр, которые можно пополнить.',q:[LIM,CUR,UI],qx:{limit:200},
+  r:{ok:true,kind:'topup',items:[{category_id:'pubg',name:'PUBG Mobile (Global)'},{category_id:'ml',name:'Mobile Legends (RU)'}],meta:{total:2,limit:200,next_cursor:null,has_more:false}}},
+ {g:'topup',m:'GET',p:'/topups/offers',t:'Пакеты, цены и поля игрока',d:'Пакеты с вашими ценами и список полей, которые нужно передать в заказе (<code>fields</code>). У полей с <code>options</code> выбирайте значение из списка.',
+  q:[['category_id','string',1,'ID игры из <code>/topups</code>.'],UI],qx:{category_id:'pubg'},
+  r:{ok:true,kind:'topup',category_id:'pubg',name:'PUBG Mobile (Global)',offers:[{offer_id:'60',name:'60 UC',price_usd:'1.00'},{offer_id:'325',name:'325 UC',price_usd:'4.86'}],fields:[{key:'player_id',label:'Player ID',type:'text',options:[]}],can_validate_id:true}},
+ {g:'topup',m:'POST',p:'/topups/order',t:'Купить пополнение',idem:1,d:'Списывает цену пакета с баланса и отправляет пополнение игроку.',
+  b:[['category_id','string',1,'ID игры.'],['offer_id','string',1,'ID пакета.'],['fields','object',0,'Данные игрока: ключи из <code>fields</code> в <code>/topups/offers</code>.'],EXP],
+  ex:{category_id:'pubg',offer_id:'325',fields:{player_id:'5123456789'},expected_price:'4.86'},r:{ok:true,order:order()}},
+ {g:'topup',m:'GET',p:'/topups/validate-id',t:'Игры с проверкой ID',d:'Для каких игр работает проверка ID игрока перед покупкой.',r:{ok:true,kind:'topup',items:[{category_id:'pubg',name:'PUBG Mobile (Global)',fields:[{key:'player_id',label:'Player ID',type:'text',options:[]}]}]}},
+ {g:'topup',m:'POST',p:'/topups/validate-id',t:'Проверить ID игрока',d:'Убедитесь, что ID существует, и покажите покупателю ник — до списания денег. Нет проверки для игры — <code>404 not_supported</code>.',
+  b:[['category_id','string',1,'ID игры.'],['fields','object',1,'Данные игрока, как в заказе.']],ex:{category_id:'pubg',fields:{player_id:'5123456789'}},
+  r:{ok:true,category_id:'pubg',valid:true,player_name:'Shadow_Fox',player_id:'5123456789',region:null}},
+ /* telegram */
+ {g:'telegram',m:'GET',p:'/telegram/stars',t:'Цена звёзд',d:'Цена одной звезды с вашей наценкой и допустимое количество в заказе.',r:{ok:true,kind:'telegram_stars',price_per_star:'0.0169125',min_amount:50,max_amount:100000,rates_updated_at:null}},
+ {g:'telegram',m:'GET',p:'/telegram/premium',t:'Цены Premium',d:'Цены подписки Premium на 3, 6 и 12 месяцев.',r:{ok:true,kind:'telegram_premium',rates_updated_at:null,plans:[{months:3,price_usd:'12.29'},{months:6,price_usd:'16.39'},{months:12,price_usd:'29.72'}]}},
+ {g:'telegram',m:'POST',p:'/telegram/stars/buy',t:'Купить звёзды',st:201,idem:1,d:'Звёзды приходят на аккаунт получателя. Имя пользователя — без «@» или с ним, без разницы.',
+  b:[['telegram_username','string',1,'Имя пользователя Telegram.'],['quantity','integer',1,'Сколько звёзд.'],EXP],ex:{telegram_username:'durov_fan',quantity:100},
+  r:{ok:true,order:order({type:'telegram_stars',title:'Telegram Stars • 100 зв. • @durov_fan',price:'1.70',price_usd:'1.70',request:{telegram_username:'durov_fan',quantity:100}})}},
+ {g:'telegram',m:'POST',p:'/telegram/premium/buy',t:'Купить Premium',st:201,idem:1,d:'Подарок Premium на выбранный срок.',
+  b:[['telegram_username','string',1,'Имя пользователя Telegram.'],['months','integer',1,'<code>3</code>, <code>6</code> или <code>12</code>.'],EXP],ex:{telegram_username:'durov_fan',months:3},
+  r:{ok:true,order:order({type:'telegram_premium',title:'Telegram Premium • 3 мес. • @durov_fan',price:'12.29',price_usd:'12.29',request:{telegram_username:'durov_fan',months:3}})}},
+ /* gift cards */
+ {g:'giftcards',m:'GET',p:'/giftcards',t:'Бренды карт',d:'Список брендов и регионов подарочных карт.',q:[LIM,CUR,UI],qx:{limit:200},
+  r:{ok:true,kind:'gift_card',items:[{category_id:'gp-us',name:'Google Play (US)'},{category_id:'it-us',name:'iTunes (US)'}],meta:{total:2,limit:200,next_cursor:null,has_more:false}}},
+ {g:'giftcards',m:'GET',p:'/giftcards/cards',t:'Номиналы и наличие',d:'Номиналы карты, цена за один код и сколько кодов есть. Передайте <code>category_id</code> или <code>card_id</code>.',
+  q:[['category_id','string',0,'ID бренда из <code>/giftcards</code>.'],['card_id','string',0,'Или ID конкретного номинала.'],UI],qx:{category_id:'gp-us'},
+  r:{ok:true,kind:'gift_card',category_id:'gp-us',name:'Google Play (US)',note:'Только для US-аккаунтов',offers:[{card_id:'10',name:'$10',price_usd:'10.45',stock:5,min_order_quantity:1,max_order_quantity:5}]}},
+ {g:'giftcards',m:'POST',p:'/giftcards/order',t:'Купить коды карт',idem:1,d:'Цена — за один код, умноженная на количество. Коды придут в <code>delivery.codes</code>.',
+  b:[['category_id','string',1,'ID бренда.'],['card_id','string',1,'ID номинала.'],['quantity','integer',0,'Количество, по умолчанию 1.'],EXP],ex:{category_id:'gp-us',card_id:'10',quantity:2},
+  r:{ok:true,order:order({type:'gift_card',title:'Google Play (US) • $10 × 2',price:'20.90',price_usd:'20.90',status:'completed',request:{category_id:'gp-us',card_id:'10',quantity:2},delivery:{codes:['XXXX-XXXX-XXXX-1111','XXXX-XXXX-XXXX-2222']},updated_at:T1})}},
+ /* game keys */
+ {g:'gamekeys',m:'GET',p:'/gamekeys',t:'Игры с ключами',d:'Список игр, площадка и регион ключа.',q:[LIM,CUR,UI],qx:{limit:200},
+  r:{ok:true,kind:'game_key',items:[{name:'Space Raiders',game_id:'g1',region:'Global',platform:'Steam',region_restriction:false}],meta:{total:1,limit:200,next_cursor:null,has_more:false}}},
+ {g:'gamekeys',m:'GET',p:'/gamekeys/keys',t:'Варианты ключей',d:'Издания игры, цена за ключ и наличие.',q:[['game_id','string',1,'ID игры из <code>/gamekeys</code>.'],UI],qx:{game_id:'g1'},
+  r:{ok:true,kind:'game_key',game_id:'g1',GameName:'Space Raiders',region:'Global',platform:'Steam',region_restriction:false,keys:[{key_id:'std',name:'Standard Edition',price_usd:'12.40',stock:14,min_order_quantity:1,max_order_quantity:10}]}},
+ {g:'gamekeys',m:'GET',p:'/gamekeys/region-restriction',t:'Где работает ключ',d:'Списки стран, где ключ активируется и где нет. Проверьте перед продажей покупателю из другой страны.',
+  q:[['game_id','string',1,'ID игры.']],qx:{game_id:'g2'},r:{ok:true,kind:'game_key',game_id:'g2',region_type:'whitelist',has_availability:true,available:['DE','FR','PL'],unavailable:['RU','BY']}},
+ {g:'gamekeys',m:'POST',p:'/gamekeys/order',t:'Купить ключи',idem:1,d:'Ключи придут в <code>delivery.codes</code>.',
+  b:[['game_id','string',1,'ID игры.'],['key_id','string',1,'ID издания.'],['quantity','integer',0,'Количество, по умолчанию 1.'],EXP],ex:{game_id:'g1',key_id:'std',quantity:1},
+  r:{ok:true,order:order({type:'game_key',title:'Ключ • Space Raiders • Standard Edition',price:'12.40',price_usd:'12.40',status:'completed',request:{game_id:'g1',key_id:'std',quantity:1},delivery:{codes:['ABCDE-FGHIJ-KLMNO']},updated_at:T1})}},
+ /* steam top-up */
+ {g:'steamtopup',m:'GET',p:'/steam-topup/rates',t:'Курсы валют',d:'Сколько единиц валюты кошелька стоит 1 USD.',r:{ok:true,base:'USD',rates:{USD:1,RUB:80.5,KZT:480,UAH:41},updated_at:null}},
+ {g:'steamtopup',m:'GET',p:'/steam-topup/quote',t:'Сколько стоит пополнение',d:'Цена с вашей наценкой для суммы в валюте кошелька.',
+  q:[['currency','string',1,'Валюта кошелька: <code>RUB</code>, <code>KZT</code>, <code>UAH</code>, <code>USD</code>…'],['amount','number',1,'Сколько зачислить в этой валюте.']],qx:{currency:'RUB',amount:500},
+  r:{ok:true,currency:'RUB',amount:'500',nominal_usd:'6.22',price_usd:'6.85'}},
+ {g:'steamtopup',m:'POST',p:'/steam-topup/check-login',t:'Проверить логин Steam',d:'Можно ли пополнить этот аккаунт. Логин — тот, что вводят при входе в Steam, а не ник.',
+  b:[['steamLogin','string',1,'Логин аккаунта Steam.']],ex:{steamLogin:'gamer_login'},r:{ok:true,can_refill:true,unverified:false}},
+ {g:'steamtopup',m:'POST',p:'/steam-topup/order',t:'Пополнить кошелёк Steam',st:201,idem:1,d:'Зачисляет сумму в валюте кошелька. Списывается цена из <code>/steam-topup/quote</code>.',
+  b:[['steamLogin','string',1,'Логин аккаунта Steam.'],['currency','string',1,'Валюта кошелька.'],['amount','number',1,'Сумма в этой валюте.'],EXP],ex:{steamLogin:'gamer_login',currency:'RUB',amount:500},
+  r:{ok:true,order:order({type:'steam_topup',title:'Steam • пополнение 500 RUB • gamer_login',price:'6.85',price_usd:'6.85',request:{steamLogin:'gamer_login',currency:'RUB',amount:'500'}})}},
+ /* steam gifts */
+ {g:'steamgifts',m:'GET',p:'/steam-gifts/games',t:'Игры для подарка',d:'Игры, которые можно отправить подарком.',q:[['limit','integer',0,'Сколько игр вернуть.']],qx:{limit:50},
+  r:{ok:true,games:[{name:'Space Raiders',appid:730},{name:'Forest Tale',appid:570}],meta:{total:2,returned:2,truncated:false}}},
+ {g:'steamgifts',m:'GET',p:'/steam-gifts/games/{appid}',t:'Издания и цены по регионам',d:'Издания игры (<code>sub_id</code>) и цена в USD для каждого региона (<code>price</code>).',
+  pp:[['appid','integer',1,'ID игры в Steam.']],px:{appid:730},
+  r:{ok:true,appid:730,offers:[{sub_id:54029,name:'Standard',regions:[{region:'KZ',price:'8.15'},{region:'TR',price:'6.90'}]}]}},
+ {g:'steamgifts',m:'POST',p:'/steam-gifts/order',t:'Отправить игру подарком',st:201,idem:1,d:'Бот добавит покупателя в друзья по ссылке-приглашению и отправит подарок. Регион должен совпадать с регионом аккаунта покупателя.',
+  b:[['invite_url','string',1,'Ссылка-приглашение в друзья Steam (<code>https://s.team/p/…</code>).'],['app_id','integer',1,'ID игры.'],['sub_id','integer',1,'ID издания.'],['region','string',1,'Регион аккаунта, например <code>KZ</code>.'],EXP],
+  ex:{invite_url:'https://s.team/p/abcd-efgh/XYZ12345',app_id:730,sub_id:54029,region:'KZ'},
+  r:{ok:true,order:order({type:'steam_gift',title:'Steam гифт • Standard • KZ',price:'8.15',price_usd:'8.15',request:{invite_url:'https://s.team/p/abcd-efgh/XYZ12345',app_id:730,sub_id:54029,region:'KZ'}})}},
+ /* manual */
+ {g:'manual',m:'GET',p:'/manual-services',t:'Ручные услуги',d:'Список услуг. <code>chat: true</code> — по заказу будет чат с исполнителем.',q:[UI],
+  r:{ok:true,items:[{id:'m1',name:'Подписка на 1 месяц',kind:'replenishment',chat:true,info:''}]}},
+ {g:'manual',m:'GET',p:'/manual-services/{manualServiceId}/offers',t:'Варианты и цены',d:'Варианты услуги, цена, примерное время выполнения и поля, которые нужно заполнить.',
+  pp:[['manualServiceId','string',1,'ID услуги.']],q:[UI],px:{manualServiceId:'m1'},
+  r:{ok:true,manual_service_id:'m1',category:{id:'m1',name:'Подписка на 1 месяц',kind:'replenishment',chat:true},items:[{id:'p1',name:'Стандарт',price_usd:'9.90',delivery_minutes:60}],info:'',fields:[{code:'email',name:'Почта аккаунта'}]}},
+ {g:'manual',m:'POST',p:'/manual-services/order',t:'Заказать ручную услугу',idem:1,d:'Создаёт заказ и списывает цену. Дальше общение с исполнителем — через чат заказа.',
+  b:[['manual_service_id','string',1,'ID услуги.'],['product_id','string',1,'ID варианта.'],['fields','object',0,'Заполненные поля услуги.'],EXP],ex:{manual_service_id:'m1',product_id:'p1',fields:{email:'buyer@example.com'}},
+  r:{ok:true,order_id:'GM-2B7C40E9A1',status:'created',category_id:'m1',category_name:'Подписка на 1 месяц',product_id:'p1',product_name:'Стандарт',price_usd:'9.90',deadline_at:null,chat_required:true,chat_status:'not_opened',order:order({id:'GM-2B7C40E9A1',type:'manual',title:'Подписка на 1 месяц • Стандарт',price:'9.90',price_usd:'9.90',request:{manual_service_id:'m1',product_id:'p1',fields:{email:'buyer@example.com'}}})}},
+ {g:'manual',m:'GET',p:'/manual-services/orders/{orderId}/chat',t:'Чат с исполнителем',d:'Сообщения по заказу. <code>partner</code> — ваши, <code>support</code> — исполнителя.',
+  pp:[['orderId','string',1,'ID заказа.']],px:{orderId:'GM-2B7C40E9A1'},
+  r:{ok:true,chat_frozen:false,chat_opened:true,chat_read_only:false,messages:[{sender:'support',body:'Здравствуйте! Нужен код из письма для входа.',image_url:null,image_urls:[],created_at:'2026-12-11T10:20:00Z'}]}},
+ {g:'manual',m:'POST',p:'/manual-services/orders/{orderId}/chat',t:'Написать исполнителю',d:'Текст от 1 до 2000 символов. Можно отправить JSON <code>{"body": "…"}</code> или форму с полем <code>body</code>.',
+  pp:[['orderId','string',1,'ID заказа.']],px:{orderId:'GM-2B7C40E9A1'},b:[['body','string',1,'Текст сообщения.']],ex:{body:'Код: 482913'},
+  r:{ok:true,message:{sender:'partner',body:'Код: 482913',image_url:null,image_urls:[],created_at:'2026-12-11T10:22:31Z'}}}
+];
+window.__DOC_METHODS=M.map(function(x){return x.m+' '+x.p});
+
+/* ---------- code samples ---------- */
+var LANGS=[['curl','cURL'],['php','PHP'],['py','Python'],['js','JavaScript']];
+var lang='curl';try{lang=localStorage.getItem('gem-doc-lang')||'curl'}catch(e){}
+if(!LANGS.some(function(l){return l[0]===lang}))lang='curl';
+
+function slug(x){return ('m-'+x.m+'-'+x.p).toLowerCase().replace(/[{}]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/-+$/,'')}
+function pathOf(x){return x.p.replace(/\{(\w+)\}/g,function(_,k){return x.px&&x.px[k]!=null?encodeURIComponent(x.px[k]):k})}
+function qs(o){if(!o)return '';var a=Object.keys(o).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(o[k])});return a.length?'?'+a.join('&'):''}
+function J(o,ind){return JSON.stringify(o,null,ind==null?2:ind)}
+function indent(s,n){var p=new Array(n+1).join(' ');return s.split('\n').map(function(l,i){return i?p+l:l}).join('\n')}
+function pyVal(o,ind){return J(o,4).replace(/\btrue\b/g,'True').replace(/\bfalse\b/g,'False').replace(/\bnull\b/g,'None')}
+function phpVal(o){
+  if(o===null)return 'null';
+  if(Array.isArray(o))return '['+o.map(phpVal).join(', ')+']';
+  if(typeof o==='object'){var ks=Object.keys(o);return '[\n'+ks.map(function(k){return '    '+"'"+k+"' => "+indent(phpVal(o[k]),4)}).join(",\n")+',\n]'}
+  if(typeof o==='string')return "'"+o.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"'";
+  return String(o);
+}
+function sample(x,l){
+  var url=BASE+pathOf(x)+qs(x.qx),hasB=!!x.ex,idem=!!x.idem,m=x.m;
+  if(l==='curl'){
+    var s='curl -s'+(m!=='GET'?' -X '+m:'')+' "'+url+'" \\\n  -H "X-API-Key: $API_KEY"';
+    if(hasB)s+=' \\\n  -H "Content-Type: application/json"';
+    if(idem)s+=' \\\n  -H "Idempotency-Key: order-1001"';
+    if(hasB)s+=" \\\n  -d '"+J(x.ex,0).replace(/'/g,"'\\''")+"'";
+    return s;
+  }
+  if(l==='py'){
+    var h='{"X-API-Key": os.environ["API_KEY"]'+(idem?', "Idempotency-Key": str(uuid.uuid4())':'')+'}';
+    return 'import os'+(idem?', uuid':'')+'\nimport requests\n\nr = requests.'+m.toLowerCase()+'(\n    "'+BASE+pathOf(x)+'",\n    headers='+h+','+
+      (x.qx?'\n    params='+indent(pyVal(x.qx),4)+',':'')+(hasB?'\n    json='+indent(pyVal(x.ex),4)+',':'')+'\n    timeout=30,\n)\ndata = r.json()\nif not data["ok"]:\n    raise RuntimeError(f\'{data["code"]}: {data["error"]}\')\nprint(data)';
+  }
+  if(l==='js'){
+    var hs='"X-API-Key": process.env.API_KEY'+(hasB?',\n    "Content-Type": "application/json"':'')+(idem?',\n    "Idempotency-Key": crypto.randomUUID()':'');
+    return '// Node.js 18+\nconst res = await fetch("'+url+'", {\n  method: "'+m+'",\n  headers: {\n    '+hs+'\n  },'+(hasB?'\n  body: JSON.stringify('+indent(J(x.ex),2)+'),':'')+'\n});\nconst data = await res.json();\nif (!data.ok) throw new Error(`${data.code}: ${data.error}`);\nconsole.log(data);';
+  }
+  /* php */
+  var hp="    'X-API-Key: ' . getenv('API_KEY'),"+(hasB?"\n    'Content-Type: application/json',":'')+(idem?"\n    'Idempotency-Key: ' . bin2hex(random_bytes(16)),":'');
+  return "<?php\n"+(hasB?'$body = '+phpVal(x.ex)+";\n\n":'')+'$ch = curl_init(\''+url+"');\ncurl_setopt_array($ch, [\n    CURLOPT_CUSTOMREQUEST => '"+m+"',\n    CURLOPT_RETURNTRANSFER => true,\n    CURLOPT_TIMEOUT => 30,\n    CURLOPT_HTTPHEADER => [\n    "+indent(hp,4)+"\n    ],"+(hasB?'\n    CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE),':'')+"\n]);\n$data = json_decode(curl_exec($ch), true);\nif (!$data['ok']) {\n    throw new Exception($data['code'] . ': ' . $data['error']);\n}\nprint_r($data);";
+}
+
+/* tiny highlighters (escape first, then wrap tokens) */
+function hlJson(s){
+  return esc(s).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(-?\d+(?:\.\d+)?)\b|\b(true|false|null)\b/g,function(m,str,colon,num,lit){
+    if(str)return colon?'<span class="k">'+str+'</span>'+colon:'<span class="s">'+str+'</span>';
+    if(num)return '<span class="n">'+num+'</span>';
+    return '<span class="n">'+lit+'</span>';
+  });
+}
+function hlCode(s){
+  return esc(s).split('\n').map(function(line){
+    if(/^\s*(#|\/\/)/.test(line))return '<span class="c">'+line+'</span>';
+    return line.replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;|&#39;(?:[^&]|&(?!#39;))*?&#39;)/g,'<span class="s">$1</span>');
+  }).join('\n');
+}
+function jsonBlock(obj,label){
+  return '<div class="code"><div class="code-bar"><span class="lab">'+esc(label||'JSON')+'</span><button class="cp" type="button" data-copy aria-label="Скопировать"><svg class="ico"><use href="#i-copy"/></svg></button></div><pre>'+hlJson(J(obj))+'</pre></div>';
+}
+var tabSeq=0;
+function codeTabs(get){
+  var id='ct'+(++tabSeq);
+  return '<div class="code" data-tabs="'+id+'"><div class="code-bar" role="tablist" aria-label="Язык примера">'+
+    LANGS.map(function(l){return '<button class="tab" type="button" role="tab" data-lang="'+l[0]+'" aria-selected="'+(l[0]===lang)+'" tabindex="'+(l[0]===lang?0:-1)+'">'+l[1]+'</button>'}).join('')+
+    '<button class="cp" type="button" data-copy aria-label="Скопировать код"><svg class="ico"><use href="#i-copy"/></svg></button></div>'+
+    LANGS.map(function(l){return '<pre role="tabpanel" data-lang="'+l[0]+'"'+(l[0]===lang?'':' hidden')+'>'+hlCode(get(l[0]))+'</pre>'}).join('')+'</div>';
+}
+function rowsTable(rows,head){
+  return '<div class="tbl-wrap"><table class="ptbl"><thead><tr><th>'+head+'</th><th>Тип</th><th>Описание</th></tr></thead><tbody>'+
+    rows.map(function(r){return '<tr><td><code>'+r[0]+'</code>'+(r[2]?'<span class="req">обяз.</span>':'')+'</td><td class="typ">'+r[1]+'</td><td class="d">'+r[3]+'</td></tr>'}).join('')+'</tbody></table></div>';
+}
+
+/* static JSON examples */
+[].forEach.call(document.querySelectorAll('.js[data-json]'),function(el){el.outerHTML=jsonBlock(JSON.parse(el.getAttribute('data-json')))});
+$('orderObj').outerHTML=jsonBlock(order({status:'completed',updated_at:T1}),'Заказ');
+$('whBody').outerHTML=jsonBlock({event:'order.completed',data:order({status:'completed',updated_at:T1,price_usd:undefined})},'Тело запроса');
+
+/* quick start */
+$('qsCode').outerHTML=codeTabs(function(l){
+  var bal=sample(M[1],l),ord=sample(M.filter(function(x){return x.p==='/topups/order'})[0],l);
+  if(l==='curl')return '# 1. Ключ — в переменную окружения\nexport API_KEY="sk_live_ваш_ключ"\n\n# 2. Проверить баланс\n'+bal+'\n\n# 3. Купить 325 UC\n'+ord;
+  return ord;
+});
+
+/* signature check samples */
+$('sigCode').outerHTML=codeTabs(function(l){
+  if(l==='py')return 'import hmac, hashlib, os, time\n\nSECRET = os.environ["WEBHOOK_SECRET"].encode()\n\ndef is_valid(headers, raw_body: bytes) -> bool:\n    ts = headers.get("X-Webhook-Timestamp", "")\n    sig = headers.get("X-Webhook-Signature", "")\n    if not ts.isdigit() or abs(time.time() - int(ts)) > 300:\n        return False\n    mac = hmac.new(SECRET, ts.encode() + b"." + raw_body, hashlib.sha256).hexdigest()\n    return hmac.compare_digest("sha256=" + mac, sig)';
+  if(l==='js')return 'import crypto from "node:crypto";\n\n// rawBody — Buffer с телом запроса ДО JSON.parse\nfunction isValid(headers, rawBody) {\n  const ts = headers["x-webhook-timestamp"] || "";\n  const sig = headers["x-webhook-signature"] || "";\n  if (!/^\\d+$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;\n  const mac = crypto.createHmac("sha256", process.env.WEBHOOK_SECRET)\n    .update(ts + ".").update(rawBody).digest("hex");\n  const a = Buffer.from("sha256=" + mac), b = Buffer.from(sig);\n  return a.length === b.length && crypto.timingSafeEqual(a, b);\n}';
+  if(l==='php')return "<?php\n$raw = file_get_contents('php://input');\n$ts  = $_SERVER['HTTP_X_WEBHOOK_TIMESTAMP'] ?? '';\n$sig = $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] ?? '';\n\n$mac = 'sha256=' . hash_hmac('sha256', $ts . '.' . $raw, getenv('WEBHOOK_SECRET'));\nif (!ctype_digit($ts) || abs(time() - (int)$ts) > 300 || !hash_equals($mac, $sig)) {\n    http_response_code(401);\n    exit;\n}\n\n$event = json_decode($raw, true);\nhttp_response_code(200); // ответьте сразу, обработку — потом";
+  return '# Проверка подписи вручную (bash + openssl)\nTS="1765448130"\nBODY=\'{"event":"ping","data":{"message":"test"}}\'\nprintf "%s.%s" "$TS" "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET"\n# сравните результат с X-Webhook-Signature (без «sha256=»)';
+});
+
+/* method sections */
+var html='';
+GROUPS.forEach(function(g){
+  html+='<section class="grp-h" id="g-'+g[0]+'"><h2>'+g[1]+'</h2><p>'+g[2]+'</p></section>';
+  M.filter(function(x){return x.g===g[0]}).forEach(function(x){
+    x.id=slug(x);
+    html+='<article class="m" id="'+x.id+'"><div class="m-h"><span class="mb '+x.m.toLowerCase()+'">'+x.m+'</span><h3>'+esc(x.t)+'</h3></div>'+
+      '<div class="m-path"><code>'+esc(x.p)+'</code><button class="cp" type="button" data-copy-text="'+esc(BASE+x.p)+'" aria-label="Скопировать адрес"><svg class="ico"><use href="#i-copy"/></svg></button></div>'+
+      '<div class="m-tags"><span class="tag st">'+(x.st||200)+' '+(x.st===201?'Created':'OK')+'</span>'+(x.idem?'<span class="tag idem">Idempotency-Key</span>':'')+'</div>'+
+      '<p>'+x.d+'</p>'+
+      (x.pp?'<h4>Параметры пути</h4>'+rowsTable(x.pp,'Параметр'):'')+
+      (x.q?'<h4>Параметры запроса</h4>'+rowsTable(x.q,'Параметр'):'')+
+      (x.b?'<h4>Тело запроса</h4>'+rowsTable(x.b,'Поле'):'')+
+      '<h4>Пример запроса</h4>'+codeTabs(function(l){return sample(x,l)})+
+      '<h4>Пример ответа</h4>'+jsonBlock(x.r,(x.st||200)+' · JSON')+'</article>';
+  });
+});
+$('methods').innerHTML=html;
+
+/* ---------- sidebar ---------- */
+var INTRO=[['overview','Обзор'],['quickstart','Быстрый старт'],['auth','Ключи и авторизация'],['format','Формат ответа'],['errors','Коды ошибок'],['idempotency','Двойные заказы и цена'],['pagination','Списки и страницы'],['sandbox','Тестовый режим'],['statuses','Статусы заказа'],['webhooks','Вебхуки'],['limits','Лимиты']];
+var nav='<div class="nav-g">Начало</div>'+INTRO.map(function(i){return '<a href="#'+i[0]+'" data-s="'+esc(i[1].toLowerCase())+'">'+esc(i[1])+'</a>'}).join('');
+GROUPS.forEach(function(g){
+  nav+='<div class="nav-g" data-grp>'+g[1]+'</div>'+M.filter(function(x){return x.g===g[0]}).map(function(x){
+    return '<a href="#'+x.id+'" data-s="'+esc((x.t+' '+x.m+' '+x.p+' '+g[1]).toLowerCase())+'"><span class="mb '+x.m.toLowerCase()+'">'+(x.m==='DELETE'?'DEL':x.m)+'</span><span>'+esc(x.t)+'</span></a>';
+  }).join('');
+});
+nav+='<p class="nav-empty" id="navEmpty" hidden>Ничего не нашлось</p>';
+$('nav').innerHTML=nav;
+
+$('q').addEventListener('input',function(){
+  var v=this.value.trim().toLowerCase(),any=false,links=[].slice.call($('nav').querySelectorAll('a'));
+  links.forEach(function(a){var hit=!v||a.getAttribute('data-s').indexOf(v)>=0;a.hidden=!hit;if(hit)any=true});
+  [].forEach.call($('nav').querySelectorAll('.nav-g'),function(h){
+    var n=h.nextElementSibling,vis=false;while(n&&n.tagName==='A'){if(!n.hidden)vis=true;n=n.nextElementSibling}h.hidden=!vis;
+  });
+  $('navEmpty').hidden=any;
+});
+
+/* mobile drawer */
+var side=$('side'),mb=$('menuBtn');
+function drawer(open){side.classList.toggle('open',open);mb.setAttribute('aria-expanded',open);mb.innerHTML=ico(open?'close':'menu');document.body.style.overflow=open?'hidden':''}
+mb.addEventListener('click',function(){drawer(!side.classList.contains('open'))});
+$('nav').addEventListener('click',function(e){if(e.target.closest('a')&&matchMedia('(max-width:1023px)').matches)drawer(false)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&side.classList.contains('open')){drawer(false);mb.focus()}});
+
+/* active section in sidebar */
+var links={};[].forEach.call($('nav').querySelectorAll('a'),function(a){links[a.getAttribute('href').slice(1)]=a});
+var cur=null,secs=Object.keys(links).map(function(id){return $(id)}).filter(Boolean),raf=0;
+function spy(){
+  raf=0;var on=secs[0];
+  for(var i=0;i<secs.length;i++){if(secs[i].getBoundingClientRect().top<=90)on=secs[i];else break}
+  var a=links[on.id];if(a===cur)return;
+  if(cur)cur.classList.remove('on');cur=a;a.classList.add('on');
+  var box=$('side'),r=a.getBoundingClientRect(),br=box.getBoundingClientRect(); // keep the active link visible in the sidebar
+  if(r.top<br.top+60||r.bottom>br.bottom-20)box.scrollTop+=r.top-br.top-br.height/3;
+}
+window.addEventListener('scroll',function(){if(!raf)raf=requestAnimationFrame(spy)},{passive:true});
+spy();
+
+/* language tabs: one choice for the whole page */
+function setLang(l,keep){
+  lang=l;try{localStorage.setItem('gem-doc-lang',l)}catch(e){}
+  [].forEach.call(document.querySelectorAll('[data-tabs]'),function(box){
+    [].forEach.call(box.querySelectorAll('.tab'),function(t){var on=t.getAttribute('data-lang')===l;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
+    [].forEach.call(box.querySelectorAll('pre[data-lang]'),function(p){p.hidden=p.getAttribute('data-lang')!==l});
+  });
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('.tab');
+  if(t){var box=t.closest('[data-tabs]'),y=box.getBoundingClientRect().top;setLang(t.getAttribute('data-lang'));window.scrollBy(0,box.getBoundingClientRect().top-y);return}
+  var c=e.target.closest('.cp');if(!c)return;
+  var text;
+  if(c.hasAttribute('data-copy-text'))text=c.getAttribute('data-copy-text');
+  else if(c.hasAttribute('data-copy-from'))text=$(c.getAttribute('data-copy-from')).textContent;
+  else{var box=c.closest('.code'),pre=box.querySelector('pre:not([hidden])');text=pre.textContent}
+  copy(text,c);
+});
+document.addEventListener('keydown',function(e){
+  var t=e.target.closest&&e.target.closest('.tab');if(!t||(e.key!=='ArrowRight'&&e.key!=='ArrowLeft'))return;
+  var tabs=[].slice.call(t.parentNode.querySelectorAll('.tab')),i=tabs.indexOf(t)+(e.key==='ArrowRight'?1:-1);
+  i=(i+tabs.length)%tabs.length;setLang(tabs[i].getAttribute('data-lang'));tabs[i].focus();
+});
+var toastT;
+function toast(s){var t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('show')},1600)}
+function copy(text,btn){
+  function done(){btn.classList.add('done');btn.innerHTML=ico('check');toast('Скопировано');setTimeout(function(){btn.classList.remove('done');btn.innerHTML=ico('copy')},1400)}
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(done,fallback);else fallback();
+  function fallback(){var ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){toast('Не удалось скопировать')}document.body.removeChild(ta)}
+}
+if(location.hash&&$(location.hash.slice(1)))setTimeout(function(){$(location.hash.slice(1)).scrollIntoView()},0);
+})();
+</script>
+</body>
+</html>

@@ -17,6 +17,11 @@ def test_serves_website_with_headers(engine, tmp_path, monkeypatch):
         h = c.get("/api/health")
         assert h.json() == {"ok": True} and h.headers["cache-control"] == "no-store"
         assert c.get("/api/nope").status_code == 404  # API 404s are not swallowed by the website
+        assert c.get("/docs").status_code == 404  # docs page not installed in this folder
+    (tmp_path / "docs.html").write_text("<!doctype html><title>docs</title>", encoding="utf-8")
+    with TestClient(create_app()) as c:
+        r = c.get("/docs")
+        assert r.status_code == 200 and "docs" in r.text and r.headers["cache-control"] == "no-cache"
 
 
 def test_no_website_folder_means_api_only(engine, monkeypatch):

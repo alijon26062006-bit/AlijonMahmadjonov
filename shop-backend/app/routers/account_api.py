@@ -42,8 +42,9 @@ def overview(user: User = Depends(current_user), db: Session = Depends(get_db)):
     last = db.scalars(select(WebhookDelivery).where(WebhookDelivery.user_id == user.id)
                       .order_by(WebhookDelivery.id.desc()).limit(10)).all() if allowed else []
     return {"allowed": allowed, "access_mode": api_access_mode(db),
-            "base_url": get_settings().public_base_url.rstrip("/") + "/api/v1",
-            "docs_url": get_settings().public_base_url.rstrip("/") + "/api/v1/docs",
+            "base_url": get_settings().public_base_url.rstrip("/") + "/api/v2",
+            "docs_url": get_settings().public_base_url.rstrip("/") + "/docs",
+            "swagger_url": get_settings().public_base_url.rstrip("/") + "/api/v2/docs",
             "keys": [key_out(k) for k in keys],
             "webhook": {"url": user.webhook_url, "secret": user.webhook_secret if allowed else None},
             "deliveries": [{"id": d.id, "event": d.event, "status": d.status, "attempts": d.attempts,
