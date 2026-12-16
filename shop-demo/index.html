@@ -1,6 +1,6 @@
-<title>Gemora Reseller</title>
+<title>DonatHub — донат в игры и цифровые коды</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="B2B платформа для реселлеров цифровых товаров.">
+<meta name="description" content="Донат в игры, Telegram Stars, пополнение Steam, подарочные карты и ключи. Оплата USDT, Bybit и банками Таджикистана. Выдача за секунды.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600&display=swap">
@@ -198,7 +198,7 @@ h1,h2,h3{color:var(--ink)}
   .header .wrap{height:67px}
   .logo b{display:block}
   .nav{display:flex;gap:4px;margin-left:28px}
-  .nav a{padding:8px 12px;border-radius:10px;font-weight:500;font-size:14px;color:var(--text)}
+  .nav a{white-space:nowrap;padding:8px 12px;border-radius:10px;font-weight:500;font-size:14px;color:var(--text)}
   .nav a:hover{color:var(--ink);background:#f3f4f6}
   .btn-login{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:12px;background:var(--acc);color:#fff;font-weight:600;font-size:14px}
   .burger,.menu{display:none}
@@ -215,6 +215,7 @@ h1,h2,h3{color:var(--ink)}
   .stats{grid-template-columns:repeat(5,1fr)}
   .stat b{font-size:36px;line-height:40px}
   .cat-grid{grid-template-columns:1fr 1fr}
+  .cat-grid.pay3{grid-template-columns:repeat(3,1fr)}
   .svc-grid{grid-template-columns:1fr 1fr}
   .f-grid{grid-template-columns:1.6fr 1fr 1fr}
 }
@@ -370,7 +371,8 @@ h1,h2,h3{color:var(--ink)}
 .f-pay{margin-top:32px;padding-block:24px 30px;border-top:1px solid var(--line);text-align:center}
 .f-pay small{display:block;font-size:12px;line-height:16px;color:var(--text)}
 .f-pay .row{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 0;font-size:14px;line-height:24px;color:var(--text)}
-.f-pay .row svg{width:24px;height:24px;flex:none}
+.f-pay .row svg{width:20px;height:20px;flex:none;color:var(--acc)}
+.a-lang{display:none!important}
 .f-pay small + .row{margin-top:10px}
 .f-pay .row + .row{margin-top:11px}
 .f-pay .row + small{margin-top:31px}
@@ -1381,27 +1383,23 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
 
 <header class="header">
   <div class="wrap">
-    <a class="logo" href="#top" aria-label="Gemora — на главную">
+    <a class="logo" href="#top" aria-label="DonatHub — на главную">
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b14bff"/><stop offset=".55" stop-color="#7e5bff"/><stop offset="1" stop-color="#3f6bff"/></linearGradient></defs>
-        <path d="M18 2.6 30.6 9.8v14.4L18 33.4 5.4 24.2V9.8Z" fill="#fff" stroke="url(#lg)" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M11 15.5 14.4 11h7.2l3.4 4.5L18 25.5Z" fill="url(#lg)"/>
-        <path d="M11 15.5h14M15.6 11l-1 4.5L18 25.5l3.4-10-1-4.5" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/>
+        <rect x="2" y="2" width="32" height="32" rx="9" fill="url(#lg)"/>
+        <path d="M20.2 6.8 11.4 19.6h6.1l-1.7 9.6 8.8-12.8h-6.1Z" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
       </svg>
-      <b>Gemora</b>
+      <b>DonatHub</b>
     </a>
     <nav class="nav" aria-label="Основное меню">
       <a href="#catalog">Каталог</a>
-      <a href="#api" data-docs>Документация</a>
-      <a href="#why">Для кого</a>
-      <a href="#about">О платформе</a>
-      <a href="#services">Услуги</a>
-      <a href="#pricing">Тарифы</a>
-      <a href="#faq">FAQ</a>
+      <a href="#how">Как купить</a>
+      <a href="#payment">Оплата</a>
+      <a href="#api">API</a>
+      <a href="#faq">Вопросы</a>
     </nav>
     <div class="h-right">
-      <button class="lang-btn" type="button" data-soon="Английская версия появится на следующем шаге" aria-label="Switch to English">EN</button>
-      <a class="btn-login" href="#login">Вход в панель</a>
+      <a class="btn-login" href="#login">Войти</a>
       <button class="burger" id="burger" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="menu">
         <svg class="ico"><use href="#i-menu"/></svg>
       </button>
@@ -1411,18 +1409,15 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     <div class="wrap">
       <nav aria-label="Меню">
         <a class="m-link" href="#catalog">Каталог</a>
-        <a class="m-link" href="#" data-soon>Блог</a>
-        <a class="m-link" href="#api" data-docs>Документация</a>
-        <a class="m-link" href="#" data-soon>ИИ-агенты</a>
-        <a class="m-link" href="#why">Для кого</a>
-        <a class="m-link" href="#about">О платформе</a>
-        <a class="m-link" href="#services">Услуги</a>
-        <a class="m-link" href="#pricing">Тарифы</a>
-        <a class="m-link" href="#faq">FAQ</a>
+        <a class="m-link" href="#how">Как купить</a>
+        <a class="m-link" href="#payment">Оплата</a>
+        <a class="m-link" href="#api">API для магазинов</a>
+        <a class="m-link" href="#faq">Вопросы</a>
+        <a class="m-link" href="#rules">Правила</a>
       </nav>
       <div class="m-actions">
-        <a class="m-p" href="#signup" data-plan="trial">Попробовать бесплатно</a>
-        <a class="m-s" href="#login">Вход в панель</a>
+        <a class="m-p" href="#signup">Создать аккаунт</a>
+        <a class="m-s" href="#login">Войти</a>
       </div>
     </div>
   </div>
@@ -1435,210 +1430,169 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       <div class="mock-wrap" aria-hidden="true">
        <div class="tilt">
         <div class="mock">
-          <div class="mock-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="mock-url">reseller.gemora.com</span></div>
+          <div class="mock-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="mock-url"><span data-host>donathub.com</span>/#orders</span></div>
           <div class="mock-body">
             <div class="rows" id="mockRows">
-              <div class="mrow"><svg class="ico"><use href="#i-code"/></svg><span class="t">GET /api/v2/orders</span></div>
-              <div class="mrow"><svg class="ico"><use href="#i-box"/></svg><span class="t">Steam $50 — Delivered</span><span class="ok"><svg class="ico"><use href="#i-check"/></svg></span></div>
-              <div class="mrow"><svg class="ico"><use href="#i-box"/></svg><span class="t">Roblox 800 Robux — Delivered</span><span class="ok"><svg class="ico"><use href="#i-check"/></svg></span></div>
-              <div class="mrow"><svg class="ico"><use href="#i-box"/></svg><span class="t">Discord Nitro — Delivered</span><span class="ok"><svg class="ico"><use href="#i-check"/></svg></span></div>
+              <div class="mrow"><svg class="ico"><use href="#i-wallet"/></svg><span class="t">Баланс пополнен: $25.00</span></div>
+              <div class="mrow"><svg class="ico"><use href="#i-box"/></svg><span class="t">PUBG Mobile 325 UC — выдано</span><span class="ok"><svg class="ico"><use href="#i-check"/></svg></span></div>
+              <div class="mrow"><svg class="ico"><use href="#i-box"/></svg><span class="t">Telegram Stars 100 — выдано</span><span class="ok"><svg class="ico"><use href="#i-check"/></svg></span></div>
+              <div class="mrow"><svg class="ico"><use href="#i-box"/></svg><span class="t">Пополнение Steam $10 — выдано</span><span class="ok"><svg class="ico"><use href="#i-check"/></svg></span></div>
             </div>
             <div class="mfold" id="mockFold"><div>
-              <div class="mbtn"><svg class="ico"><use href="#i-send"/></svg>Отправить запрос</div>
+              <div class="mbtn"><svg class="ico"><use href="#i-send"/></svg>Купить</div>
               <div class="mbtns">
-                <div class="mbtn"><svg class="ico"><use href="#i-plus"/></svg>Купить ещё</div>
-                <div class="mbtn"><svg class="ico"><use href="#i-redo"/></svg>Заказать снова</div>
+                <div class="mbtn"><svg class="ico"><use href="#i-plus"/></svg>Пополнить баланс</div>
+                <div class="mbtn"><svg class="ico"><use href="#i-redo"/></svg>Повторить заказ</div>
               </div>
             </div></div>
           </div>
         </div>
         <span class="tag tag-l">API</span>
-        <span class="tag tag-r">Instant</span>
+        <span class="tag tag-r">за секунды</span>
        </div>
       </div>
 
       <div class="hero-text">
-        <span class="pill"><svg class="ico"><use href="#i-zap"/></svg>B2B платформа для реселлеров</span>
-        <h1>Продавайте цифровые продукты&nbsp;с&nbsp;<span class="brand-word">Gemora</span></h1>
-        <p class="lead">10 000+ продуктов в одном API — подарочные карты, ключи игр, Steam, пополнения игр и подписки по 700+ играм и 1 000+ категориям. Постройте свой магазин или бота. Мгновенная доставка, оптовые цены.</p>
+        <span class="pill"><svg class="ico"><use href="#i-zap"/></svg>Донат в игры и цифровые коды</span>
+        <h1>Донат в игры за&nbsp;секунды с&nbsp;<span class="brand-word">DonatHub</span></h1>
+        <p class="lead">Пополните баланс в долларах и покупайте сами или для своих клиентов: UC, алмазы, Telegram Stars, пополнение Steam, подарочные карты и ключи игр. Выдача автоматическая — за секунды.</p>
         <div class="cta">
-          <a class="btn btn-primary" href="#signup" data-plan="trial">Начать бесплатно — 5 дней Gold <svg class="ico"><use href="#i-arrow"/></svg></a>
-          <a class="btn btn-ghost" href="#catalog">Каталог</a>
+          <a class="btn btn-primary" href="#signup">Создать аккаунт <svg class="ico"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ghost" href="#catalog">Что можно купить</a>
         </div>
-        <p class="note">Карта не нужна · полный доступ · 5 дней</p>
+        <p class="note">Регистрация бесплатная · оплата USDT, Bybit и банки Таджикистана</p>
       </div>
     </div>
   </section>
 
-  <!-- FEATURES -->
+  <!-- FEATURES: the four promises + what the account gives -->
   <section class="sec" id="features">
     <div class="wrap">
       <div class="sec-head">
-        <h2>В каждом тарифе</h2>
-        <p>Полный доступ с первого дня. Без скрытых платежей и минимумов. Каждая подписка Gemora включает полный каталог, API, веб-панель и автоматическую доставку.</p>
+        <h2>Почему DonatHub</h2>
+        <p>Без подписок и тарифов: регистрируетесь бесплатно и платите только за товары.</p>
       </div>
       <div class="features">
-        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-box"/></svg></span><div><h3>10000+ продуктов</h3><p>10 000+ товаров в 1 000+ категориях и 700+ играх — подарочные карты, ключи игр, пополнения игр, Steam-кошелёк, гифты и подписки. Один каталог для всех цифровых товаров.</p></div></article>
-        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-code"/></svg></span><div><h3>Полный доступ к API</h3><p>REST API с webhooks и документацией. Интегрируйте заказы, статусы и доставку в ваш магазин или приложение.</p></div></article>
-        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-dash"/></svg></span><div><h3>Веб-панель</h3><p>Покупка товаров, отслеживание заказов, управление балансом и просмотр каталога. Код не требуется.</p></div></article>
-        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-zap"/></svg></span><div><h3>Мгновенная доставка</h3><p>Автоматическое выполнение за секунды. Большинство заказов — без участия оператора. Клиенты получают коды мгновенно.</p></div></article>
-        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-gift"/></svg></span><div><h3>Карты и пополнения</h3><p>Steam, Xbox, PlayStation, Discord, Spotify и сотни других. Ритейл, игры, стриминг — всё в одном месте.</p></div></article>
-        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-head"/></svg></span><div><h3>Поддержка 24/7</h3><p>Помощь с интеграцией API, масштабированием и решением проблем. Команда поддерживает реселлеров на всех этапах.</p></div></article>
-        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-globe"/></svg></span><div><h3>Глобальное покрытие</h3><p>Множество регионов и валют. Продавайте клиентам по всему миру с учётом локальной доступности товаров.</p></div></article>
-        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-shield"/></svg></span><div><h3>Безопасно и надёжно</h3><p>99.9% uptime, шифрование, безопасная обработка платежей. Инфраструктура корпоративного уровня.</p></div></article>
+        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-zap"/></svg></span><div><h3>Выдача за секунды</h3><p>Большинство заказов выполняются автоматически, без ожидания оператора. Код или зачисление — сразу в заказе.</p></div></article>
+        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-send"/></svg></span><div><h3>Поддержка в Telegram</h3><p>Вопрос по заказу или оплате — пишите нам в Telegram или оставьте заявку в личном кабинете.</p></div></article>
+        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-bank"/></svg></span><div><h3>USDT и банки Таджикистана</h3><p>Пополняйте баланс через USDT (TRC20), перевод по Bybit UID или банковский перевод с чеком. Все цены в долларах.</p></div></article>
+        <article class="card feature"><span class="tile"><svg class="ico"><use href="#i-undo"/></svg></span><div><h3>Возврат денег на баланс</h3><p>Если заказ не удалось выполнить, деньги автоматически возвращаются на ваш баланс.</p></div></article>
       </div>
-      <p class="after-link"><a class="link" href="#pricing">Выбрать тариф <svg class="ico"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
-  <!-- STATS -->
-  <section class="divided" aria-label="Цифры">
-    <div class="wrap stats">
-      <div class="stat"><b data-to="10000" data-suf="+">10000+</b><span>10000+ продуктов</span></div>
-      <div class="stat"><b data-to="1000" data-suf="+">1000+</b><span>Категорий</span></div>
-      <div class="stat"><b>Instant</b><span>Мгновенная доставка</span></div>
-      <div class="stat"><b data-to="99.9" data-dec="1" data-suf="%">99.9%</b><span>99.9% uptime</span></div>
-      <div class="stat"><b>24/7</b><span>Поддержка 24/7</span></div>
-    </div>
-  </section>
-
-  <!-- CATALOG -->
+  <!-- CATALOG: every card opens a real section of the account -->
   <section class="sec" id="catalog">
     <div class="wrap">
       <div class="sec-head tight">
-        <h2>Каталог продуктов</h2>
-        <p>10 000+ цифровых товаров в одном месте. Подарочные карты и пополнения игр — оптом для магазинов и ботов.</p>
+        <h2>Что можно купить</h2>
+        <p>Цены и наличие — в каталоге после входа. Нажмите на раздел, чтобы открыть его.</p>
       </div>
       <div class="cat-grid">
         <article class="card cat">
-          <h3>Подарочные карты</h3>
-          <p>Steam, Roblox, iTunes, Xbox, PlayStation, Netflix — оптом для магазинов и ботов.</p>
-          <div class="chips">
-            <a class="chip" href="#" data-soon>Amazon</a><a class="chip" href="#" data-soon>Steam</a><a class="chip" href="#" data-soon>Roblox</a><a class="chip" href="#" data-soon>PlayStation</a>
-            <a class="chip" href="#" data-soon>Xbox</a><a class="chip" href="#" data-soon>Google Play</a><a class="chip" href="#" data-soon>iTunes</a><a class="chip" href="#" data-soon>Netflix</a>
-            <a class="chip" href="#" data-soon>Spotify</a><a class="chip" href="#" data-soon>Nintendo</a><a class="chip" href="#" data-soon>Discord</a>
-            <a class="chip" href="#" data-soon>Battle.net</a><a class="chip" href="#" data-soon>Razer</a><a class="chip" href="#" data-soon>Apple</a><a class="chip" href="#" data-soon>Twitch</a>
-            <a class="chip" href="#" data-soon>Игровые ключи</a>
-          </div>
-          <a class="link" href="#" data-soon>Смотреть другие подарочные карты <svg class="ico"><use href="#i-chev"/></svg></a>
+          <h3>Донат в мобильные игры</h3>
+          <p>Пополнение по ID игрока: вводите ID, выбираете пакет — валюта приходит на аккаунт. Для части игр ID проверяется до оплаты.</p>
+          <div class="chips"><span class="chip">PUBG Mobile UC</span><span class="chip">Free Fire</span><span class="chip">Mobile Legends</span><span class="chip">Genshin Impact</span><span class="chip">и другие</span></div>
+          <a class="link" href="#topups">Открыть раздел <svg class="ico"><use href="#i-chev"/></svg></a>
         </article>
         <article class="card cat">
-          <h3>Пополнение игр</h3>
-          <p>Steam по логину, Steam Gift, Telegram Stars, PUBG UC, Free Fire — автоматическая выдача.</p>
-          <div class="chips">
-            <a class="chip" href="#" data-soon>PUBG</a><a class="chip" href="#" data-soon>Free Fire</a><a class="chip" href="#" data-soon>Genshin Impact</a>
-            <a class="chip" href="#" data-soon>Mobile Legends</a><a class="chip" href="#" data-soon>League of Legends</a>
-            <a class="chip" href="#" data-soon>Valorant</a><a class="chip" href="#" data-soon>Call of Duty</a><a class="chip" href="#" data-soon>Clash of Clans</a>
-            <a class="chip" href="#" data-soon>EA</a>
-          </div>
-          <a class="link" href="#" data-soon>Смотреть другие пополнения игр <svg class="ico"><use href="#i-chev"/></svg></a>
+          <h3>Telegram Stars и Premium</h3>
+          <p>Звёзды и Premium на любой Telegram-аккаунт по юзернейму — себе или в подарок.</p>
+          <div class="chips"><span class="chip">Stars</span><span class="chip">Premium</span></div>
+          <a class="link" href="#telegram">Открыть раздел <svg class="ico"><use href="#i-chev"/></svg></a>
         </article>
-      </div>
-      <div class="center mt-8"><a class="btn btn-primary lg" href="#" data-soon>Открыть полный каталог</a></div>
-    </div>
-  </section>
-
-  <!-- SERVICES -->
-  <section class="sec" id="services">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>Наши услуги</h2>
-        <p>Всё необходимое для развития бизнеса цифровых продуктов. Gemora предлагает широкий спектр категорий — от игр и стриминга до ритейла и софта.</p>
-      </div>
-      <div class="svc-grid">
-        <article class="card svc">
-          <span class="tile"><svg class="ico"><use href="#i-gift"/></svg></span>
-          <h3>Подарочные карты</h3>
-          <div class="body"><p>1000+ позиций подарочных карт по сотням брендов и регионов для сервисов, игр и платформ. Глобальное покрытие по конкурентным оптовым ценам. Amazon, iTunes, Google Play и сотни других.</p><a class="link" href="#" data-soon>Подробнее <span class="arr">→</span></a></div>
-          <div class="art" data-art="cards" aria-hidden="true"></div>
-        </article>
-        <article class="card svc">
-          <span class="tile"><svg class="ico"><use href="#i-pad"/></svg></span>
+        <article class="card cat">
           <h3>Пополнение Steam</h3>
-          <div class="body"><p>Пополнение кошелька Steam по логину для СНГ и других регионов: опт в рублях и соседних валютах, REST API, быстрая выдача. Скидки по подписке на линию: Bronze 2,5%, Silver 3%, Gold 3,55%; до 5% при большом обороте — подробности на странице сервиса.</p><a class="link" href="#" data-soon>Подробнее <span class="arr">→</span></a></div>
-          <div class="art" data-art="wallet" aria-hidden="true"></div>
+          <p>Деньги на кошелёк Steam по логину. Перед оплатой видно, сколько придёт на аккаунт.</p>
+          <div class="chips"><span class="chip">По логину</span><span class="chip">Расчёт до оплаты</span></div>
+          <a class="link" href="#steam">Открыть раздел <svg class="ico"><use href="#i-chev"/></svg></a>
         </article>
-        <article class="card svc">
-          <span class="tile"><svg class="ico"><use href="#i-box"/></svg></span>
-          <h3>Steam подарки</h3>
-          <div class="body"><p>Подарки игр из витрины Steam для 40+ регионов. Опт часто ниже цены в клиенте Steam — до порядка 15%. Достаточно ссылки-приглашения в друзья; выдача автоматическая, без ручной обработки.</p><a class="link" href="#" data-soon>Подробнее <span class="arr">→</span></a></div>
-          <div class="art" data-art="gift" aria-hidden="true"></div>
+        <article class="card cat">
+          <h3>Игры Steam в подарок</h3>
+          <p>Игра приходит подарком на аккаунт Steam по ссылке на профиль.</p>
+          <div class="chips"><span class="chip">Подарок на аккаунт</span><span class="chip">Разные регионы</span></div>
+          <a class="link" href="#gifts">Открыть раздел <svg class="ico"><use href="#i-chev"/></svg></a>
         </article>
-        <article class="card svc">
-          <span class="tile"><svg class="ico"><use href="#i-key"/></svg></span>
+        <article class="card cat">
+          <h3>Подарочные карты</h3>
+          <p>Коды пополнения магазинов и сервисов. Код появляется в заказе сразу после покупки.</p>
+          <div class="chips"><span class="chip">Магазины приложений</span><span class="chip">Игровые платформы</span><span class="chip">Сервисы</span></div>
+          <a class="link" href="#cards">Открыть раздел <svg class="ico"><use href="#i-chev"/></svg></a>
+        </article>
+        <article class="card cat">
           <h3>Ключи игр</h3>
-          <div class="body"><p>Цифровые ключи для ПК и консольных витрин: Steam, Xbox, Epic Games Store, Rockstar Games Launcher и другие площадки. Более 500 игр и изданий для разных регионов — оптом для магазинов, ботов и интеграций.</p><a class="link" href="#" data-soon>Подробнее <span class="arr">→</span></a></div>
-          <div class="art" data-art="key" aria-hidden="true"></div>
+          <p>Ключи активации для ПК и консолей. Перед покупкой видно, в каком регионе ключ работает.</p>
+          <div class="chips"><span class="chip">Steam</span><span class="chip">Xbox</span><span class="chip">другие площадки</span></div>
+          <a class="link" href="#keys">Открыть раздел <svg class="ico"><use href="#i-chev"/></svg></a>
         </article>
-        <article class="card svc">
-          <span class="tile"><svg class="ico"><use href="#i-music"/></svg></span>
-          <h3>Подписки</h3>
-          <div class="body"><p>Стриминговые и игровые подписки, внутриигровые донаты, складские аккаунты с играми или балансом и зачисление на Xbox, Apple ID и другие профили покупателя — где есть автоматизация API, плюс ручные линии поставщиков для нестандартных SKU.</p><a class="link" href="#" data-soon>Подробнее <span class="arr">→</span></a></div>
-          <div class="art" data-art="subs" aria-hidden="true"></div>
+        <article class="card cat">
+          <h3>Ручные услуги</h3>
+          <p>То, что нельзя выдать автоматически: исполнитель берёт заказ в работу, а вы переписываетесь с ним прямо в заказе.</p>
+          <div class="chips"><span class="chip">Чат в заказе</span><span class="chip">Статус в кабинете</span></div>
+          <a class="link" href="#manual">Открыть раздел <svg class="ico"><use href="#i-chev"/></svg></a>
         </article>
-        <article class="card svc">
-          <span class="tile"><svg class="ico"><use href="#i-tablet"/></svg></span>
-          <h3>Пополнения платформ</h3>
-          <div class="body"><p>Пополнения для реселлеров: PUBG Mobile, Genshin Impact, MLBB, Free Fire, Zenless Zone Zero (ZZZ), Telegram Stars и Premium, Arena Breakout, Brawl Stars и другие — одно API.</p><a class="link" href="#" data-soon>Подробнее <span class="arr">→</span></a></div>
-          <div class="art" data-art="phone" aria-hidden="true"></div>
-        </article>
-      </div>
-      <div class="center mt-12"><a class="btn btn-ghost sm" href="#" data-soon>Смотреть полный каталог</a></div>
-    </div>
-  </section>
-
-  <!-- WHY -->
-  <section class="sec why" id="why">
-    <div class="wrap">
-      <div class="sec-head"><h2>Почему Gemora</h2></div>
-      <div class="why-list">
-        <article class="why-item">
-          <div class="why-ill"><img src="img/why-1.webp" alt="" width="1200" height="763" loading="lazy" decoding="async"></div>
-          <div><h3>Gemora берёт всё на себя</h3><p>Одна платформа. Все поставщики. Автоматическая доставка. Мы создали Gemora, чтобы вы могли сосредоточиться на росте — а не тушить пожары.</p></div>
-        </article>
-        <article class="why-item">
-          <div class="why-ill"><img src="img/why-2.webp" alt="" width="1200" height="789" loading="lazy" decoding="async"></div>
-          <div><h3>Всё необходимое в одном месте</h3><p>Мы объединяем поставщиков, продукты и автоматизацию в единую платформу. Вам остаётся только продавать.</p></div>
-        </article>
-        <article class="why-item">
-          <div class="why-ill"><img src="img/why-3.webp" alt="" width="1200" height="847" loading="lazy" decoding="async"></div>
-          <div><h3>Все поставщики — без головной боли</h3><p>Больше не нужно проверять наличие на разных сервисах. Gemora объединяет десятки поставщиков и автоматически управляет остатками. Меньше сбоев, стабильные поставки, проще управление.</p></div>
-        </article>
-        <article class="why-item">
-          <div class="why-ill"><img src="img/why-4.webp" alt="" width="1200" height="800" loading="lazy" decoding="async"></div>
-          <div><h3>Автоматизируйте магазин с нашим API</h3><p>Создавайте заказы, отслеживайте выполнение, доставляйте коды — всё автоматически через REST API. Интеграция занимает часы, а не дни. Ваш магазин работает 24/7 без ручной работы.</p></div>
-        </article>
-        <article class="why-item">
-          <div class="why-ill"><img src="img/why-5.webp" alt="" width="1200" height="806" loading="lazy" decoding="async"></div>
-          <div><h3>Цены, которые позволяют конкурировать</h3><p>Благодаря крупным закупкам и собственной инфраструктуре мы предлагаем одни из самых выгодных оптовых цен. Выше маржа, сильнее позиция, масштабируемые продажи.</p></div>
-        </article>
-        <article class="why-item">
-          <div class="why-ill"><img src="img/why-6.webp" alt="" width="1200" height="758" loading="lazy" decoding="async"></div>
-          <div><h3>Глобальный охват, локальный эффект</h3><p>Мобильные игры, игровые платформы, подарочные карты, цифровые сервисы — если это есть на рынке, скорее всего у нас это есть. Все основные регионы и платформы поддерживаются.</p></div>
+        <article class="card cat">
+          <h3>Весь каталог — на вашем сайте</h3>
+          <p>Есть свой магазин или Telegram-бот? Подключите каталог по API: цены, заказы и статусы приходят автоматически.</p>
+          <div class="chips"><span class="chip">REST API</span><span class="chip">Webhooks</span><span class="chip">Тестовый ключ</span></div>
+          <a class="link" href="#api">Как подключить <svg class="ico"><use href="#i-chev"/></svg></a>
         </article>
       </div>
-    </div>
-  </section>
-
-  <!-- ABOUT -->
-  <section class="sec about" id="about">
-    <div class="wrap narrow">
-      <h2>О Gemora: единая платформа для продажи цифровых продуктов</h2>
-      <div class="prose"><p>Gemora — это B2B-платформа для реселлеров, которая позволяет интернет-магазинам, маркетплейсам и предпринимателям продавать цифровые товары: подарочные карты, пополнения игр, подписки и ключи — через один API и веб-панель. Вместо интеграции с десятками поставщиков, ручной проверки наличия и самостоятельной обработки заказов Gemora объединяет более 10 000 продуктов из 1 000+ категорий в единый каталог.</p><p>Независимо от того, ведёте ли вы игровой магазин, маркетплейс подарочных карт или магазин цифровых товаров, Gemora обеспечивает мгновенную доставку, конкурентные оптовые цены и круглосуточное автоматическое выполнение заказов. Наш REST API позволяет создавать заказы программно, получать webhooks о статусе и встраивать доставку товаров прямо на ваш сайт или в приложение. Без ручной обработки и проблем с учётом остатков — подключитесь, добавьте товары и начните продавать.</p><p>Платформа поддерживает популярные категории: коды пополнения Steam, Roblox Robux, Discord Nitro, подписки Xbox и PlayStation, Spotify Premium, пополнения мобильных игр (PUBG, Genshin Impact, Mobile Legends) и тысячи подарочных карт для ритейла, игр и стриминговых сервисов. Все товары доставляются автоматически за секунды, а панель управления позволяет обрабатывать заказы, отслеживать баланс и просматривать каталог без написания кода.</p><p>Gemora создана для реселлеров, которые хотят масштабировать бизнес без роста нагрузки. Начните с бесплатного пробного периода, выберите тариф под объём продаж и развивайте бизнес цифровых товаров с одной платформой вместо множества.</p></div>
-      <h3>Почему реселлеры выбирают Gemora</h3>
-      <ul><li>Один API и панель для 10 000+ цифровых продуктов: подарочные карты, пополнения игр, подписки</li><li>Мгновенная автоматическая доставка — большинство заказов выполняются за секунды без участия оператора</li><li>Конкурентные оптовые цены и скидки по уровням для увеличения маржи</li><li>Глобальное покрытие с поддержкой множества регионов, валют и платформ</li><li>Криптоплатежи: Binance Pay, USDT (TRC20, BEP20, TON, Aptos)</li></ul>
     </div>
   </section>
 
   <!-- HOW -->
   <section class="sec" id="how">
     <div class="wrap">
-      <div class="sec-head"><h2>Как это работает</h2><p>Начните за минуты с нашей платформой самообслуживания</p></div>
+      <div class="sec-head"><h2>Как это работает</h2><p>Первая покупка — за пару минут</p></div>
       <div class="steps">
-        <div class="step"><span class="step-ico"><svg class="ico"><use href="#i-userplus"/></svg><b>1</b></span><h3>Регистрация</h3><p>Создайте аккаунт и выберите тариф</p></div>
-        <div class="step"><span class="step-ico"><svg class="ico"><use href="#i-plug"/></svg><b>2</b></span><h3>Подключение</h3><p>Используйте панель или интегрируйтесь через API</p></div>
-        <div class="step"><span class="step-ico"><svg class="ico"><use href="#i-grid"/></svg><b>3</b></span><h3>Каталог</h3><p>Доступ к 10000+ продуктам мгновенно</p></div>
-        <div class="step"><span class="step-ico"><svg class="ico"><use href="#i-trend"/></svg><b>4</b></span><h3>Заработок</h3><p>Продавайте клиентам с вашей наценкой</p></div>
+        <div class="step"><span class="step-ico"><svg class="ico"><use href="#i-userplus"/></svg><b>1</b></span><h3>Регистрация</h3><p>Почта и пароль — больше ничего не нужно</p></div>
+        <div class="step"><span class="step-ico"><svg class="ico"><use href="#i-wallet"/></svg><b>2</b></span><h3>Пополните баланс</h3><p>USDT, Bybit или банк Таджикистана, от $<span data-topup-min>1</span></p></div>
+        <div class="step"><span class="step-ico"><svg class="ico"><use href="#i-grid"/></svg><b>3</b></span><h3>Выберите товар</h3><p>Игра, пакет и данные получателя</p></div>
+        <div class="step"><span class="step-ico"><svg class="ico"><use href="#i-zap"/></svg><b>4</b></span><h3>Получите</h3><p>Зачисление или код — в разделе «Заказы»</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAYMENT -->
+  <section class="sec" id="payment">
+    <div class="wrap">
+      <div class="sec-head tight"><h2>Как пополнить баланс</h2><p>Баланс только в долларах США. Пополнение — в разделе «Баланс» личного кабинета.</p></div>
+      <div class="cat-grid pay3">
+        <article class="card cat">
+          <h3>USDT (TRC20)</h3>
+          <p>Отправьте точную сумму, которую покажет сайт, на наш адрес в сети TRON. Деньги зачисляются автоматически после подтверждения сети — обычно за несколько минут.</p>
+        </article>
+        <article class="card cat">
+          <h3>Bybit — перевод по UID</h3>
+          <p>Внутренний перевод USDT внутри Bybit, без комиссии сети. Зачисление автоматическое.</p>
+        </article>
+        <article class="card cat">
+          <h3>Банки Таджикистана</h3>
+          <p>Переведите деньги по реквизитам из кабинета и загрузите фото чека. Оператор проверит платёж и зачислит сумму на баланс.</p>
+        </article>
+      </div>
+      <div class="center mt-12"><a class="btn btn-ghost sm" href="#balance">Пополнить баланс</a></div>
+    </div>
+  </section>
+
+  <!-- WHO -->
+  <section class="sec why" id="why">
+    <div class="wrap">
+      <div class="sec-head"><h2>Для кого</h2></div>
+      <div class="why-list">
+        <article class="why-item">
+          <div class="why-ill"><img src="img/why-5.webp" alt="" width="1200" height="806" loading="lazy" decoding="async"></div>
+          <div><h3>Для игроков</h3><p>Донатьте себе и друзьям: пополнили баланс один раз — и покупаете UC, алмазы, звёзды и коды, когда нужно, без поиска продавцов.</p></div>
+        </article>
+        <article class="why-item">
+          <div class="why-ill"><img src="img/why-3.webp" alt="" width="1200" height="847" loading="lazy" decoding="async"></div>
+          <div><h3>Для продавцов доната</h3><p>Принимаете заказы в соцсетях или в магазине? Покупайте у нас и перепродавайте со своей наценкой. Вся история заказов и платежей — в кабинете.</p></div>
+        </article>
+        <article class="why-item">
+          <div class="why-ill"><img src="img/why-4.webp" alt="" width="1200" height="800" loading="lazy" decoding="async"></div>
+          <div><h3>Для сайтов и Telegram-ботов</h3><p>Подключите свой магазин или бота через API: каталог, цены, заказы и уведомления о статусе. Ключи API — в личном кабинете.</p></div>
+        </article>
       </div>
     </div>
   </section>
@@ -1647,136 +1601,73 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
   <section class="sec api" id="api">
     <div class="wrap">
       <div>
-        <h2>Интеграция API</h2>
-        <p class="sub">Мощный REST API для бесшовной интеграции</p>
-        <ul><li><span><svg class="ico"><use href="#i-check"/></svg></span>REST API</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>Webhooks</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>Ограничение запросов</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>SDK доступны</li></ul>
-        <a class="btn btn-primary lg" href="#" data-soon data-docs>Читать документацию API</a>
+        <h2>API для магазинов и ботов</h2>
+        <p class="sub">Продавайте наш каталог на своём сайте или в боте — заказы выполняются автоматически</p>
+        <ul><li><span><svg class="ico"><use href="#i-check"/></svg></span>REST API, ответы в JSON</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>Уведомления о статусе заказа (webhooks)</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>Тестовый ключ — проверка без списания денег</li><li><span><svg class="ico"><use href="#i-check"/></svg></span>Защита от двойных заказов</li></ul>
+        <a class="btn btn-primary lg" href="#" data-soon="Документация открывается на рабочем сайте" data-docs>Читать документацию API</a>
       </div>
       <div class="code">
-        <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="n">api-example.js</span></div>
-<pre tabindex="0" aria-label="Пример кода"><span class="c-g">// Public API v2 — profile &amp; plan</span>
-<span class="c-g">const profile = await fetch(`https://reseller.gemora.com/api/v2/profile`, {</span>
-  headers: {
-    <span class="c-o">'X-API-Key'</span>: <span class="c-o">'YOUR_API_KEY'</span>, <span class="c-o">// or Authorization: Bearer</span>
-    Accept: <span class="c-o">'application/json'</span>,
-  },
-}).then((r) =&gt; r.json());
-<span class="c-g">// { ok: true, login, email, plan, planExpiresAt }</span>
-<span class="c-g">// Gift card order (get category_id &amp; card_id from the catalog)</span>
-<span class="c-g">const order = await fetch(`https://reseller.gemora.com/api/v2/orders`, {</span>
+        <div class="code-bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="n">example.js</span></div>
+<pre tabindex="0" aria-label="Пример кода"><span class="c-g">// Баланс</span>
+const api = <span class="c-o">'https://<span data-host>donathub.com</span>/api/v2'</span>;
+const headers = {
+  <span class="c-o">'X-API-Key'</span>: <span class="c-o">'ВАШ_КЛЮЧ'</span>,
+  <span class="c-o">'Content-Type'</span>: <span class="c-o">'application/json'</span>,
+};
+const bal = await fetch(api + <span class="c-o">'/balance'</span>, { headers })
+  .then((r) =&gt; r.json());
+
+<span class="c-g">// Заказ: 325 UC в PUBG Mobile</span>
+const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
   method: <span class="c-o">'POST'</span>,
-  headers: {
-    <span class="c-o">'X-API-Key'</span>: <span class="c-o">'YOUR_API_KEY'</span>,
-    <span class="c-o">'Content-Type'</span>: <span class="c-o">'application/json'</span>,
-  },
+  headers: { ...headers, <span class="c-o">'Idempotency-Key'</span>: <span class="c-o">'order-1001'</span> },
   body: JSON.stringify({
-    category_id: <span class="c-o">'YOUR_CATEGORY_ID'</span>,
-    card_id: <span class="c-o">'YOUR_CARD_ID'</span>,
-    quantity: 1,
+    category_id: <span class="c-o">'pubg'</span>,
+    offer_id: <span class="c-o">'325'</span>,
+    fields: { player_id: <span class="c-o">'5123456789'</span> },
   }),
 }).then((r) =&gt; r.json());</pre>
       </div>
     </div>
   </section>
 
-  <!-- PRICING -->
-  <section class="sec pricing" id="pricing">
-    <div class="wrap">
-      <div class="trial">
-        <span class="tile"><svg class="ico"><use href="#i-gift"/></svg></span>
-        <div><h3>Попробуйте бесплатно</h3><p>Получите бесплатную 5-дневную подписку Gold — полный доступ, карта не нужна</p></div>
-        <a class="btn btn-primary lg" href="#signup" data-plan="trial">Получить пробный период</a>
-      </div>
-      <div class="sec-head">
-        <h2>Простое и прозрачное ценообразование</h2>
-        <p>Выберите тариф под ваш бизнес</p>
-        <div class="promo"><svg class="ico"><use href="#i-gift"/></svg><span>Получите бесплатную 5-дневную подписку Gold — полный доступ, карта не нужна</span></div>
-      </div>
-      <div class="plans">
-        <article class="card plan">
-          <h3>Bronze</h3>
-          <p class="price"><b>$3.99</b><span>/мес</span></p>
-          <ul><li><svg class="ico"><use href="#i-check"/></svg>Полный каталог 10 000+ продуктов</li><li><svg class="ico"><use href="#i-check"/></svg>Доступ к API и webhooks</li><li><svg class="ico"><use href="#i-check"/></svg>Веб-панель управления</li><li><svg class="ico"><use href="#i-check"/></svg>Базовые скидки</li><li><svg class="ico"><use href="#i-check"/></svg>Steam пополнение — скидка 2,5%</li><li><svg class="ico"><use href="#i-check"/></svg>Документация и примеры кода</li></ul>
-          <div class="foot"><a class="btn btn-ghost sm" href="#signup" data-plan="bronze">Начать</a></div>
-        </article>
-        <article class="card plan">
-          <h3>Silver</h3>
-          <p class="price"><b>$6.99</b><span>/мес</span></p>
-          <ul><li><svg class="ico"><use href="#i-check"/></svg>Полный каталог 10 000+ продуктов</li><li><svg class="ico"><use href="#i-check"/></svg>Доступ к API и webhooks</li><li><svg class="ico"><use href="#i-check"/></svg>Веб-панель управления</li><li><svg class="ico"><use href="#i-check"/></svg>Расширенные скидки</li><li><svg class="ico"><use href="#i-check"/></svg>Steam пополнение — скидка 3%</li><li><svg class="ico"><use href="#i-check"/></svg>Помощь с интеграцией API</li></ul>
-          <div class="foot"><a class="btn btn-ghost sm" href="#signup" data-plan="silver">Начать</a></div>
-        </article>
-        <article class="card plan pop"><span class="badge">Популярный</span>
-          <h3>Gold</h3>
-          <p class="price"><b>$9.99</b><span>/мес</span></p>
-          <ul><li><svg class="ico"><use href="#i-check"/></svg>Полный каталог 10 000+ продуктов</li><li><svg class="ico"><use href="#i-check"/></svg>Доступ к API и webhooks</li><li><svg class="ico"><use href="#i-check"/></svg>Веб-панель управления</li><li><svg class="ico"><use href="#i-check"/></svg>Максимальные скидки</li><li><svg class="ico"><use href="#i-check"/></svg>Steam пополнение — скидка 3,55%</li><li><svg class="ico"><use href="#i-check"/></svg>Персональная помощь с интеграцией</li></ul>
-          <div class="foot"><a class="btn btn-primary" href="#signup" data-plan="gold">Начать</a></div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- REVIEWS -->
-  <section class="sec reviews" id="reviews">
-    <div class="wrap">
-      <div class="sec-head"><h2>Что говорят реселлеры</h2><p>Отзывы бизнесов, использующих Gemora. Имена скрыты для конфиденциальности.</p><p class="rating">Средний рейтинг появится после первых отзывов</p></div>
-      <div class="rev-grid">
-        <article class="rev">
-          <div class="rev-top"><b>Пример отзыва</b><span class="stars" aria-hidden="true"><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg></span></div>
-          <p>Здесь будет отзыв вашего клиента. Этот текст показывает только оформление карточки: настоящие отзывы появятся после запуска.</p>
-          <small>Дата отзыва</small>
-        </article>
-        <article class="rev">
-          <div class="rev-top"><b>Пример отзыва</b><span class="stars" aria-hidden="true"><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico off"><use href="#i-star"/></svg></span></div>
-          <p>Здесь будет отзыв вашего клиента. Этот текст показывает только оформление карточки: настоящие отзывы появятся после запуска.</p>
-          <small>Дата отзыва</small>
-        </article>
-        <article class="rev">
-          <div class="rev-top"><b>Пример отзыва</b><span class="stars" aria-hidden="true"><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg><svg class="ico"><use href="#i-star"/></svg></span></div>
-          <p>Здесь будет отзыв вашего клиента. Этот текст показывает только оформление карточки: настоящие отзывы появятся после запуска.</p>
-          <small>Дата отзыва</small>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- RESOURCES -->
-  <section class="sec resources" id="resources">
-    <div class="wrap">
-      <div class="sec-head tight"><h2>Ресурсы</h2><p>Гайды, сравнения и справочники для реселлеров.</p></div>
-      <div class="res-grid">
-        <a class="res" href="#" data-soon><span class="res-top"><span><svg class="ico"><use href="#i-compare"/></svg></span><b>Сравнения</b></span><p>Gemora против Bitrefill, Reloadly, Codashop, G2A и других — feature-таблицы.</p></a>
-        <a class="res" href="#" data-soon><span class="res-top"><span><svg class="ico"><use href="#i-rocket"/></svg></span><b>Гайды для реселлеров</b></span><p>Как начать продавать подарочные карты, PUBG UC, Free Fire, Robux и запустить магазин на API.</p></a>
-        <a class="res" href="#" data-soon><span class="res-top"><span><svg class="ico"><use href="#i-compass"/></svg></span><b>Сценарии</b></span><p>Telegram-бот, Discord, сайт, маркетплейс, white-label — пошаговые гайды.</p></a>
-        <a class="res" href="#" data-soon><span class="res-top"><span><svg class="ico"><use href="#i-code"/></svg></span><b>API Cookbook</b></span><p>Готовые сниппеты на curl, Node.js, Python и Go — копируйте и вставляйте.</p></a>
-        <a class="res" href="#" data-soon><span class="res-top"><span><svg class="ico"><use href="#i-book"/></svg></span><b>Глоссарий</b></span><p>Короткие определения: API, webhooks, USDT, прямые ID-пополнения, white-label.</p></a>
-        <a class="res" href="#" data-soon><span class="res-top"><span><svg class="ico"><use href="#i-chart"/></svg></span><b>В цифрах</b></span><p>Каталог, скорость, API, способы оплаты, охват — в одном месте.</p></a>
-      </div>
-      <p class="res-all"><a class="link" href="#" data-soon>Все ресурсы на одной странице <span class="arr">→</span></a></p>
-    </div>
-  </section>
-
   <!-- FAQ -->
   <section class="sec faq" id="faq">
-    <div class="wrap narrow">
-      <div class="sec-head"><h2>Часто задаваемые вопросы</h2></div>
+    <div class="wrap">
+      <div class="sec-head"><h2>Частые вопросы</h2></div>
       <div class="faq-list">
-        <div class="faq-item"><button class="faq-q" type="button" id="fq0" aria-expanded="false" aria-controls="fa0"><span>Какие продукты можно продавать с Gemora?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa0" role="region" aria-labelledby="fq0" hidden>Подарочные карты, ключи игр, пополнения игр, Steam-кошелёк, гифты и подписки: 10 000+ товаров в 1 000+ категориях.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq1" aria-expanded="false" aria-controls="fa1"><span>Как быстро выполняется заказ?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa1" role="region" aria-labelledby="fq1" hidden>Большинство заказов выполняется автоматически за секунды, без участия оператора.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq2" aria-expanded="false" aria-controls="fa2"><span>Нужны ли технические навыки для интеграции Gemora?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa2" role="region" aria-labelledby="fq2" hidden>Нет. Покупать товары и следить за заказами можно в веб-панели без кода. API нужен только для автоматизации.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq3" aria-expanded="false" aria-controls="fa3"><span>Можно ли использовать панель без интеграции API?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa3" role="region" aria-labelledby="fq3" hidden>Да. В веб-панели можно покупать товары, отслеживать заказы и управлять балансом без кода.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq4" aria-expanded="false" aria-controls="fa4"><span>Какие способы оплаты поддерживает Gemora?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa4" role="region" aria-labelledby="fq4" hidden>Binance Pay и USDT (TRC20, BEP20, TON, Aptos).</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq5" aria-expanded="false" aria-controls="fa5"><span>Есть ли бесплатный пробный период?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa5" role="region" aria-labelledby="fq5" hidden>Да. Бесплатная 5-дневная подписка Gold: полный доступ, карта не нужна.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq6" aria-expanded="false" aria-controls="fa6"><span>Чем Gemora отличается от работы с несколькими поставщиками?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa6" role="region" aria-labelledby="fq6" hidden>Один каталог, один API и одна панель вместо десятков поставщиков. Остатки и доставка управляются автоматически.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq7" aria-expanded="false" aria-controls="fa7"><span>Какие регионы и валюты поддерживает Gemora?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa7" role="region" aria-labelledby="fq7" hidden>Ответ на этот вопрос пока не добавлен.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq8" aria-expanded="false" aria-controls="fa8"><span>Gemora только для B2B / реселлеров?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa8" role="region" aria-labelledby="fq8" hidden>Ответ на этот вопрос пока не добавлен.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq9" aria-expanded="false" aria-controls="fa9"><span>Можно ли интегрировать Gemora с Telegram-ботом?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa9" role="region" aria-labelledby="fq9" hidden>Ответ на этот вопрос пока не добавлен.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq10" aria-expanded="false" aria-controls="fa10"><span>Gemora поддерживает вебхуки для статуса заказов?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa10" role="region" aria-labelledby="fq10" hidden>Да. REST API отправляет webhooks о статусе заказа.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq11" aria-expanded="false" aria-controls="fa11"><span>Как оплатить подписку реселлера через Binance Pay или USDT?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa11" role="region" aria-labelledby="fq11" hidden>Ответ на этот вопрос пока не добавлен.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq12" aria-expanded="false" aria-controls="fa12"><span>Чем оптовый API подарочных карт отличается от розничных сайтов?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa12" role="region" aria-labelledby="fq12" hidden>Ответ на этот вопрос пока не добавлен.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq13" aria-expanded="false" aria-controls="fa13"><span>Можно ли продавать пополнения мобильных игр (PUBG Mobile, Free Fire) через Gemora?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa13" role="region" aria-labelledby="fq13" hidden>Да. PUBG Mobile, Free Fire, Genshin Impact, MLBB и другие пополнения доступны через одно API.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq14" aria-expanded="false" aria-controls="fa14"><span>Какой базовый URL у API Gemora и как авторизоваться?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa14" role="region" aria-labelledby="fq14" hidden>Ответ на этот вопрос пока не добавлен.</div></div>
-        <div class="faq-item"><button class="faq-q" type="button" id="fq15" aria-expanded="false" aria-controls="fa15"><span>Как работают возвраты и неуспешные заказы?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa15" role="region" aria-labelledby="fq15" hidden>Ответ на этот вопрос пока не добавлен.</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq0" aria-expanded="false" aria-controls="fa0"><span>Нужно ли платить за подписку?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa0" role="region" aria-labelledby="fq0" hidden>Нет. Регистрация и личный кабинет бесплатные. Вы платите только за купленные товары.</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq1" aria-expanded="false" aria-controls="fa1"><span>Как быстро приходит заказ?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa1" role="region" aria-labelledby="fq1" hidden>Большинство заказов выполняются автоматически за секунды. Ручные услуги выполняет исполнитель — статус и переписка видны в заказе.</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq2" aria-expanded="false" aria-controls="fa2"><span>Как пополнить баланс?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa2" role="region" aria-labelledby="fq2" hidden>В личном кабинете откройте «Баланс» и выберите способ: USDT (TRC20), перевод по Bybit UID или банк Таджикистана. Для USDT отправьте точную сумму, которую покажет сайт, — по ней мы узнаём ваш платёж.</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq3" aria-expanded="false" aria-controls="fa3"><span>Когда деньги появятся на балансе?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa3" role="region" aria-labelledby="fq3" hidden>USDT и Bybit — автоматически, обычно за несколько минут. Банковский перевод — после того как оператор проверит чек.</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq4" aria-expanded="false" aria-controls="fa4"><span>В какой валюте цены?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa4" role="region" aria-labelledby="fq4" hidden>Только в долларах США. Баланс тоже хранится в долларах.</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq5" aria-expanded="false" aria-controls="fa5"><span>Что будет, если заказ не выполнится?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa5" role="region" aria-labelledby="fq5" hidden>Деньги автоматически вернутся на ваш баланс. Это видно в разделе «Транзакции».</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq6" aria-expanded="false" aria-controls="fa6"><span>Я ошибся в ID игрока. Что делать?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa6" role="region" aria-labelledby="fq6" hidden>Проверяйте ID перед оплатой — для многих игр сайт показывает ник игрока до покупки. Если заказ уже выполнен на чужой аккаунт, отменить его обычно нельзя. Напишите в поддержку — постараемся помочь.</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq7" aria-expanded="false" aria-controls="fa7"><span>Можно ли подключить свой магазин или Telegram-бота?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa7" role="region" aria-labelledby="fq7" hidden>Да. Создайте ключ API в личном кабинете («Профиль» → «API для разработчиков») и подключайте по документации. Есть тестовый ключ: заказы с ним не списывают деньги.</div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq8" aria-expanded="false" aria-controls="fa8"><span>Как связаться с поддержкой?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa8" role="region" aria-labelledby="fq8" hidden>В личном кабинете откройте «Поддержка» и оставьте заявку — ответ придёт туда же.<span data-sup-tg hidden> Или напишите нам в Telegram: <a class="link" href="#" target="_blank" rel="noopener"></a>.</span></div></div>
+        <div class="faq-item"><button class="faq-q" type="button" id="fq9" aria-expanded="false" aria-controls="fa9"><span>DonatHub связан с разработчиками игр?</span><svg class="ico"><use href="#i-down"/></svg></button><div class="faq-a" id="fa9" role="region" aria-labelledby="fq9" hidden>Нет. Мы независимый сервис и не связаны с правообладателями игр. Названия игр и сервисов указаны только чтобы описать товар.</div></div>
       </div>
+    </div>
+  </section>
+
+  <!-- RULES -->
+  <section class="sec about" id="rules">
+    <div class="wrap narrow">
+      <h2>Правила и возвраты</h2>
+      <ul>
+        <li>• Все цены и баланс — в долларах США. Цена товара фиксируется в момент покупки.</li>
+        <li>• Перед оплатой проверьте данные получателя: ID игрока, юзернейм Telegram, логин или ссылку Steam. Заказ выполняется на те данные, которые вы ввели.</li>
+        <li>• Если заказ не удалось выполнить, деньги автоматически возвращаются на баланс.</li>
+        <li>• Выданный код или выполненное пополнение вернуть нельзя: товар цифровой.</li>
+        <li>• Платёж, отправленный с неверной суммой или в другой сети, не зачислится автоматически — напишите в поддержку, разберёмся вручную.</li>
+        <li>• Запрещено использовать сервис для обмана, отмывания денег и оплаты украденными средствами. Такие аккаунты блокируются.</li>
+      </ul>
+      <h3 id="privacy">Ваши данные</h3>
+      <ul>
+        <li>• Мы храним почту, историю заказов и платежей — только чтобы сервис работал и чтобы помочь вам при вопросе.</li>
+        <li>• Данные получателя (например, ID игрока) передаются только для выполнения заказа.</li>
+        <li>• Пароль хранится в зашифрованном виде. Мы никогда не спрашиваем пароль в чате поддержки.</li>
+      </ul>
     </div>
   </section>
 
@@ -1785,9 +1676,9 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     <div class="wrap">
       <div class="cta-card">
         <div class="hs"><img src="img/cta-hands.webp" alt="" width="480" height="264" loading="lazy" decoding="async"></div>
-        <h2>Готовы начать продавать?</h2>
-        <p>Присоединяйтесь к тысячам реселлеров, развивающих бизнес с Gemora.</p>
-        <a class="btn btn-primary lg" href="#signup" data-plan="trial">Начать бесплатно</a>
+        <h2>Готовы задонатить?</h2>
+        <p>Создайте аккаунт, пополните баланс и купите первый товар за пару минут.</p>
+        <a class="btn btn-primary lg" href="#signup">Создать аккаунт</a>
       </div>
     </div>
   </section>
@@ -1799,7 +1690,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       <a class="back" href="#top"><svg class="ico"><use href="#i-back"/></svg>На главную</a>
       <div class="auth-title">
         <span class="tile"><svg class="ico"><use href="#i-grid2"/></svg></span>
-        <div><h1>Вход в панель</h1><p>Введите почту и пароль для доступа</p></div>
+        <div><h1>Вход</h1><p>Введите почту и пароль</p></div>
       </div>
     </div>
     <div class="auth-body">
@@ -1821,11 +1712,11 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
           <input class="inp" id="li-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 цифр из Google Authenticator" aria-describedby="li-code-e">
           <small class="err" id="li-code-e" hidden></small>
         </label>
-        <p class="forgot"><a href="#" data-soon="Восстановление пароля появится на шаге с сервером">Забыли пароль?</a></p>
+        <p class="forgot"><a href="#" data-forgot data-soon="Чтобы восстановить пароль, напишите в поддержку">Забыли пароль?</a></p>
         <button class="auth-btn" type="submit">Войти</button>
         <p class="form-msg" id="li-msg" role="status" hidden></p>
       </form>
-      <p class="auth-alt">Нет аккаунта? <a href="#signup">Получить пробный период</a></p>
+      <p class="auth-alt">Нет аккаунта? <a href="#signup">Зарегистрироваться</a></p>
       <h2 class="incl-h">В панели вам доступны</h2>
       <ul class="incl">
         <li><svg class="ico"><use href="#i-check"/></svg>Полный каталог 10 000+ продуктов</li>
@@ -1843,21 +1734,11 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       <a class="back" href="#top"><svg class="ico"><use href="#i-back"/></svg>На главную</a>
       <div class="auth-title">
         <span class="tile"><svg class="ico"><use href="#i-gift"/></svg></span>
-        <div data-demo><h1>Получить пробный период</h1><p>5 дней Gold — полный доступ, карта не нужна</p></div><div data-live><h1>Регистрация</h1><p>Создайте аккаунт — это бесплатно</p></div>
+        <div><h1>Регистрация</h1><p>Создайте аккаунт — это бесплатно</p></div>
       </div>
     </div>
     <div class="auth-body">
       <form id="signupForm" novalidate>
-        <span class="tarif-l" id="su-plan-l" data-demo>Тариф</span>
-        <div class="sel" data-demo>
-          <button class="sel-btn" id="su-plan" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="su-plan-l su-plan-v"><span id="su-plan-v">Пробный период</span><svg class="ico"><use href="#i-down"/></svg></button>
-          <ul class="sel-list" id="su-plan-list" role="listbox" aria-labelledby="su-plan-l" tabindex="-1" hidden>
-            <li role="option" id="pl-trial" data-v="trial" aria-selected="true">Пробный период</li>
-            <li role="option" id="pl-bronze" data-v="bronze" aria-selected="false">Bronze</li>
-            <li role="option" id="pl-silver" data-v="silver" aria-selected="false">Silver</li>
-            <li role="option" id="pl-gold" data-v="gold" aria-selected="false">Gold</li>
-          </ul>
-        </div>
         <label class="field first"><span>Email</span>
           <input class="inp" id="su-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="your@email.com" aria-describedby="su-email-e">
           <small class="err" id="su-email-e" hidden></small>
@@ -1877,9 +1758,9 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
         <button class="auth-btn" type="submit">Создать аккаунт</button>
         <p class="form-msg" id="su-msg" role="status" hidden></p>
       </form>
-      <div class="incl-box" data-demo>
-        <h2>что входит</h2>
-        <ul class="incl" id="su-incl"></ul>
+      <div class="incl-box">
+        <h2>что вы получите</h2>
+        <ul class="incl"><li><svg class="ico"><use href="#i-check"/></svg>Каталог доната и цифровых товаров</li><li><svg class="ico"><use href="#i-check"/></svg>Баланс в долларах: USDT, Bybit, банки Таджикистана</li><li><svg class="ico"><use href="#i-check"/></svg>Историю заказов и платежей</li><li><svg class="ico"><use href="#i-check"/></svg>Ключи API для своего магазина или бота</li><li><svg class="ico"><use href="#i-check"/></svg>Поддержку в Telegram и в кабинете</li></ul>
       </div>
     </div>
   </div>
@@ -1887,13 +1768,13 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
 
 
 <div id="v-app" class="app" hidden>
-  <header class="sup-head"><a class="sup-back" href="#app"><svg class="ico"><use href="#i-chevl"/></svg>Вернуться в панель</a><div class="a-lang" role="group" aria-label="Язык"><button type="button" aria-pressed="true">RU</button><button type="button" aria-pressed="false" data-soon="Английская версия появится на следующем шаге">EN</button></div><span class="sup-user" data-k="username">demo_reseller</span></header>
+  <header class="sup-head"><a class="sup-back" href="#app"><svg class="ico"><use href="#i-chevl"/></svg>Вернуться в панель</a><div class="a-lang" role="group" aria-label="Язык"><button type="button" aria-pressed="true">RU</button></div><span class="sup-user" data-k="username">demo_reseller</span></header>
   <header class="app-head">
     <button class="a-btn a-burger" id="appBurger" type="button" aria-label="Открыть меню кабинета" aria-expanded="false" aria-controls="appMenu"><svg class="ico"><use href="#i-menu"/></svg></button>
     <div class="a-right">
       <div class="a-lang" role="group" aria-label="Язык">
         <button type="button" aria-pressed="true">RU</button>
-        <button type="button" aria-pressed="false" data-soon="Английская версия появится на следующем шаге">EN</button>
+        
       </div>
       <button data-demo class="a-btn a-bell" type="button" aria-label="Уведомления: 3 новых" data-soon="Уведомления появятся на шаге с сервером"><svg class="ico"><use href="#i-bell"/></svg><b>3</b></button>
       <button data-demo class="a-btn a-moon" type="button" aria-label="Тёмная тема" data-soon="Тёмная тема появится позже"><svg class="ico"><use href="#i-moon"/></svg></button>
@@ -1902,7 +1783,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
 
   <main class="app-main" id="appMain">
     <section class="a-hero">
-      <p class="a-eyebrow">Панель реселлера</p>
+      <p class="a-eyebrow">Личный кабинет</p>
       <h1>Обзор</h1>
       <p class="a-sub">Ключевые показатели и недавняя активность.</p>
       <div class="a-hero-btns">
@@ -1919,13 +1800,6 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
         <div class="a-stat"><span>Всего потрачено</span><b data-k="spent">$1,248.5320</b><small>За всё время</small></div>
         <div class="a-stat"><span>Всего заказов</span><b data-k="orders">214</b><small>Создано</small></div>
         <div class="a-stat"><span>Баланс</span><b data-k="balance">$58.4100</b><small>Доступно сейчас</small></div>
-      </div>
-      <div class="a-subcard" data-demo>
-        <div class="a-sub-top"><div><span>Подписка</span><b>Bronze</b></div><strong>$3.99</strong></div>
-        <div class="a-sub-row">
-          <span class="a-active"><i><svg class="ico"><use href="#i-check"/></svg></i>Активна</span>
-          <a class="a-change" href="#pricing" data-soon="Смена тарифа появится на шаге с сервером">Поменять</a>
-        </div>
       </div>
     </section>
 
@@ -2234,7 +2108,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
   <main class="app-main" id="appProfilePage" hidden>
     <section class="a-hero a-hero-sm">
       <h1>Профиль</h1>
-      <p class="a-sub" data-demo>Подписка, баланс и Partner API в одном месте.</p><p class="a-sub" data-live>Баланс, данные аккаунта и API в одном месте.</p>
+      <p class="a-sub">Баланс, данные аккаунта и API в одном месте.</p>
     </section>
     <section class="a-card p-head">
       <h2 class="a-name" data-k="username">demo_reseller</h2>
@@ -2246,13 +2120,6 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     <section class="p-box"><span>Баланс</span><b data-k="balance">$58.4100</b><i class="p-sp"></i></section>
     <section class="p-box"><span>Всего заказов</span><b data-k="orders">214</b><a class="p-more" href="#orders">К списку заказов <svg class="ico"><use href="#i-arrow"/></svg></a></section>
     <section class="p-box"><span>Всего потрачено</span><b data-k="spent">$1,248.5320</b><small>За всё время</small></section>
-    <section class="p-sub" data-demo>
-      <span class="p-cap">Подписка</span>
-      <b class="p-plan" id="pPlan">Bronze</b>
-      <b class="p-price" id="pPrice">$3.99</b>
-      <div class="p-active"><i><svg class="ico"><use href="#i-check"/></svg></i><div><b>Активна</b><span id="pUntil">Действует до 12.12.2026 18:52</span></div></div>
-      <button class="p-lav" id="pPlanBtn" type="button" aria-haspopup="dialog">План и продление</button>
-    </section>
     <h2 class="p-sec">Аккаунт</h2>
     <section class="p-box"><span>Email</span><b class="p-mail" data-k="email">demo@example.com</b></section>
     <section class="p-box"><span>Валюта счёта</span><b>USD</b></section>
@@ -2297,7 +2164,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
         <button class="p-ibtn" type="button" id="pAiNew" aria-label="Выпустить новую ссылку"><svg class="ico"><use href="#i-swap"/></svg></button>
         <button class="p-ibtn" type="button" id="pAiDel" aria-label="Отключить ссылку"><svg class="ico"><use href="#i-trash"/></svg></button>
       </div>
-      <div class="p-secret" id="pAi" data-v="https://mcp.gemora.demo/u/7c2e91ab" aria-live="polite">•••••••••••</div>
+      <div class="p-secret" id="pAi" data-v="https://mcp.donathub.demo/u/7c2e91ab" aria-live="polite">•••••••••••</div>
       <p class="p-note p-last" id="pAiLast">Последнее использование: ещё не использовалась</p>
     </section>
   </main>
@@ -2368,22 +2235,11 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
   </main>
 
   <footer class="a-foot">
-    <p>© <span id="appYear">2026</span> <span data-brand>Gemora</span><span data-demo> · демо, данные примерные</span><span data-live> · независимый сервис, не связан с правообладателями игр</span></p>
-    <nav aria-label="Документы"><a href="#" data-soon>Условия</a><a href="#" data-soon>Конфиденциальность</a><a href="#support">Поддержка</a></nav>
+    <p>© <span id="appYear">2026</span> <span data-brand>DonatHub</span><span data-demo> · демо, данные примерные</span><span data-live> · независимый сервис, не связан с правообладателями игр</span></p>
+    <nav aria-label="Документы"><a href="#rules">Правила</a><a href="#privacy">Ваши данные</a><a href="#support">Поддержка</a></nav>
   </footer>
 
   <div class="sheet-scrim" id="sheetScrim" hidden></div>
-  <div class="sheet" id="planSheet" role="dialog" aria-modal="true" aria-labelledby="planSheetT" hidden>
-    <span class="sheet-handle" aria-hidden="true"></span>
-    <div class="sheet-h"><h2 id="planSheetT">План и автопродление</h2><button class="sheet-x" type="button" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-close"/></svg></button></div>
-    <span class="o-l" id="pSelL">План</span>
-    <div class="p-sel">
-      <button type="button" id="pSelBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="pSelL pSelV"><span id="pSelV">Bronze</span><b id="pSelP">$3.99</b><svg class="ico"><use href="#i-down"/></svg></button>
-      <ul role="listbox" id="pSelList" aria-labelledby="pSelL" tabindex="-1" hidden></ul>
-    </div>
-    <label class="p-auto"><span>Автопродление</span><input type="checkbox" id="pAuto" checked role="switch"><i aria-hidden="true"></i></label>
-    <p class="p-sheet-note" id="pSheetNote" role="status"></p>
-  </div>
   <div class="sheet" id="histSheet" role="dialog" aria-modal="true" aria-labelledby="histSheetT" hidden>
     <span class="sheet-handle" aria-hidden="true"></span>
     <div class="sheet-h"><h2 id="histSheetT">История входов</h2><button class="sheet-x" type="button" data-close aria-label="Закрыть"><svg class="ico"><use href="#i-close"/></svg></button></div>
@@ -2491,10 +2347,10 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
 
 <main id="v-pay" class="pay" hidden>
   <header class="pay-top">
-    <b class="pay-brand">Gemora</b>
-    <div class="a-lang pay-lang" role="group" aria-label="Язык"><button type="button" aria-pressed="true">RU</button><button type="button" aria-pressed="false" data-soon="Английская версия появится на следующем шаге">EN</button></div>
+    <b class="pay-brand">DonatHub</b>
+    <div class="a-lang pay-lang" role="group" aria-label="Язык"><button type="button" aria-pressed="true">RU</button></div>
   </header>
-  <h1 class="pay-title">Пополнение баланса Gemora</h1>
+  <h1 class="pay-title">Пополнение баланса DonatHub</h1>
 
   <section id="payS1">
     <div class="pay-total"><span>К оплате</span><i aria-hidden="true"></i><b id="payTotal">100.00 <small>USDT</small></b></div>
@@ -2528,7 +2384,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     <hr>
     <div class="pay-qr-row"><div class="pay-qr" id="payQr" aria-label="QR-код адреса"></div><p class="pay-muted">В QR-коде только адрес — сумму введите в кошельке сами</p></div>
     <hr>
-    <div class="pay-info"><svg class="ico"><use href="#i-info"/></svg><div><p>Неточная сумма или перевод после таймера не зачисляются сами — напишите в поддержку магазина: если перевод можно зачислить, его зачислят.</p><p>Отправляя перевод, вы принимаете <a href="#" data-soon>правила оплаты</a>.</p></div></div>
+    <div class="pay-info"><svg class="ico"><use href="#i-info"/></svg><div><p>Неточная сумма или перевод после таймера не зачисляются сами — напишите в поддержку магазина: если перевод можно зачислить, его зачислят.</p><p>Отправляя перевод, вы принимаете <a href="#rules">правила сервиса</a>.</p></div></div>
     <button type="button" class="pay-sim" id="paySim">Демо: показать, как выглядит зачисление</button>
   </section>
 
@@ -2571,23 +2427,18 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
 
 <footer class="footer" id="footer">
   <div class="wrap">
-    <a class="f-brand" href="#top">Gemora</a>
-    <nav class="f-links" aria-label="Разделы сайта"><a href="#catalog">Каталог</a><a href="#" data-soon>Активация кода</a><a href="#" data-soon>Блог</a><a href="#api" data-docs>Документация</a><a href="#" data-soon>Интеграции</a><a href="#" data-soon>ИИ-агенты</a><a href="#why">Для кого</a><a href="#about">О платформе</a><a href="#" data-soon>Партнёрство</a><a href="#pricing">Тарифы</a><a href="#" data-soon>В цифрах</a><a href="#resources">Ресурсы</a><a href="#" data-soon>Сравнения</a><a href="#" data-soon>Сценарии</a><a href="#" data-soon>Глоссарий</a><a href="#services">Услуги</a><a href="#pricing">Тарифы</a><a href="#faq">FAQ</a></nav>
-    <button class="f-lang" type="button" data-soon="Английская версия появится на следующем шаге" aria-label="Switch to English">EN</button>
-    <div class="f-block">
-      <h4>Оптовые продукты</h4>
-      <p>Покупайте дёшево для перепродажи — PUBG Mobile UC, Robux, подарочные карты, пополнения игр. Мгновенная доставка, API или панель.</p>
-      <div class="f-chips"><a href="#" data-soon>PUBG Mobile UC оптом</a><a href="#" data-soon>Roblox подарочные карты и Robux дёшево</a><a href="#" data-soon>Roblox Robux через GamePass оптом</a><a href="#" data-soon>Опт робуксов и пополнение для реселлеров</a><a href="#" data-soon>Steam-кошелёк и пополнение СНГ</a><a href="#" data-soon>Free Fire алмазы оптом</a><a href="#" data-soon>iTunes и App Store карты оптом</a><a href="#" data-soon>Карты Amazon оптом</a><a href="#" data-soon>PlayStation и PSN оптом</a><a href="#" data-soon>Google Play gift cards оптом</a><a href="#" data-soon>Xbox и Game Pass оптом</a><a href="#" data-soon>Nintendo eShop и Switch Online оптом</a><a href="#" data-soon>Valorant VP оптом для реселлеров</a><a href="#" data-soon>Ключи для PC и консолей оптом</a></div>
-    </div>
+    <a class="f-brand" href="#top">DonatHub</a>
+    <nav class="f-links" aria-label="Разделы сайта"><a href="#catalog">Каталог</a><a href="#how">Как купить</a><a href="#payment">Оплата</a><a href="#why">Для кого</a><a href="#api">API для магазинов</a><a href="#api" data-docs>Документация API</a><a href="#faq">Вопросы</a><a href="#rules">Правила и возвраты</a><a href="#privacy">Ваши данные</a><a href="#login">Вход</a><a href="#signup">Регистрация</a></nav>
     <div class="f-pay">
-      <small>Способы оплаты</small>
-      <div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#f3ba2f"/><path fill="#fff" d="m12 5.6 2 2-2 2-2-2Zm-4.4 4.4 2 2-2 2-2-2Zm8.8 0 2 2-2 2-2-2ZM12 10.4l1.6 1.6-1.6 1.6-1.6-1.6Zm0 4 2 2-2 2-2-2Z"/></svg>Binance Pay</div>
-      <div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#50af95"/><path fill="#fff" d="M6.8 6.6h10.4v2.6h-3.9v1.5c2.4.1 4.1.6 4.1 1.2s-1.7 1.1-4.1 1.2v4.5h-2.6v-4.5c-2.4-.1-4.1-.6-4.1-1.2s1.7-1.1 4.1-1.2V9.2H6.8Z"/></svg>USDT (TRC20, BEP20, TON, Aptos)</div>
-      <small>Наши соцсети</small>
-      <div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#229ed9"/><path fill="#fff" d="m5.4 11.7 11.2-4.6c.5-.2 1 .1.8.9l-1.9 9c-.1.6-.5.8-1 .5l-2.9-2.2-1.4 1.4c-.2.2-.3.3-.6.3l.2-3 5.4-4.9c.2-.2 0-.3-.4-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.2-.9Z"/></svg>Telegram</div>
+      <small>Пополнение баланса</small>
+      <div class="row"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg>USDT (TRC20)</div>
+      <div class="row"><svg class="ico" aria-hidden="true"><use href="#i-swap"/></svg>Bybit — перевод по UID</div>
+      <div class="row"><svg class="ico" aria-hidden="true"><use href="#i-bank"/></svg>Банки Таджикистана</div>
+      <small>Поддержка</small>
+      <div class="row" data-sup-tg hidden><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg><a class="link" href="#" target="_blank" rel="noopener">Telegram</a></div>
+      <div class="row"><svg class="ico" aria-hidden="true"><use href="#i-head"/></svg><a class="link" href="#support">Заявка в личном кабинете</a></div>
     </div>
-    <div class="f-legal"><a href="#" data-soon>API Reference</a> <span aria-hidden="true">·</span> <a href="#" data-soon>Партнёрство</a> <span aria-hidden="true">·</span> <a href="#" data-soon>White Label</a> <span aria-hidden="true">·</span> <a href="#" data-soon>Поставщикам</a> <span aria-hidden="true">·</span> <a href="#" data-soon>Условия использования</a> <span aria-hidden="true">·</span> <a href="#" data-soon>Политика конфиденциальности</a> <span aria-hidden="true">·</span> <a href="#" data-soon>Контакты</a> <span aria-hidden="true">·</span> <a href="#" data-soon>Карта сайта</a> <span aria-hidden="true">·</span> <a href="#" data-soon>llms.txt</a> <span aria-hidden="true">·</span> <a href="#" data-soon>GitHub</a></div>
-    <p class="f-copy">© <span id="year">2026</span> Gemora. Независимый сервис, не связан с правообладателями игр. Названия игр и сервисов принадлежат их владельцам и указаны только для описания товаров.</p>
+    <p class="f-copy">© <span id="year">2026</span> DonatHub — независимый сервис, не связан с правообладателями игр. Названия игр и сервисов принадлежат их владельцам и указаны только для описания товаров.</p>
   </div>
 </footer>
 
@@ -2664,16 +2515,30 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
   document.addEventListener('gem:page',function(e){PH.forEach(function(h){if(h[0].indexOf(e.detail)>-1)h[1](e.detail)})});
   if(LIVE){
     document.documentElement.classList.add('live');
-    if(SHOP.brand&&SHOP.brand!=='Gemora'){ // shop name from the server settings
+    if(SHOP.brand&&SHOP.brand!=='DonatHub'){ // shop name from the server settings
       var tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),nd;
-      while((nd=tw.nextNode()))if(nd.nodeValue.indexOf('Gemora')>-1)nd.nodeValue=nd.nodeValue.split('Gemora').join(SHOP.brand);
-      document.title=document.title.split('Gemora').join(SHOP.brand);
+      while((nd=tw.nextNode()))if(nd.nodeValue.indexOf('DonatHub')>-1)nd.nodeValue=nd.nodeValue.split('DonatHub').join(SHOP.brand);
+      document.title=document.title.split('DonatHub').join(SHOP.brand);
+      [].forEach.call(document.querySelectorAll('[aria-label*="DonatHub"]'),function(el){el.setAttribute('aria-label',el.getAttribute('aria-label').split('DonatHub').join(SHOP.brand))});
     }
+    // real host in examples, real minimum top-up, support contacts from the server settings
+    [].forEach.call(document.querySelectorAll('[data-host]'),function(el){el.textContent=location.host});
+    if(SHOP.topup&&SHOP.topup.min!=null)[].forEach.call(document.querySelectorAll('[data-topup-min]'),function(el){el.textContent=String(SHOP.topup.min).replace(/\.0+$/,'')});
+    var sup=SHOP.support||{},tg=String(sup.telegram||'').trim().replace(/^https?:\/\/t\.me\//,'').replace(/^@/,''),tgUrl=tg?'https://t.me/'+encodeURIComponent(tg):'';
+    if(tgUrl)[].forEach.call(document.querySelectorAll('[data-sup-tg]'),function(el){el.hidden=false;var a=el.querySelector('a');a.href=tgUrl;if(!a.textContent||a.textContent==='Telegram')a.textContent='@'+tg});
+    [].forEach.call(document.querySelectorAll('[data-forgot]'),function(a){
+      if(tgUrl){a.removeAttribute('data-soon');a.href=tgUrl;a.target='_blank';a.rel='noopener';a.title='Напишите в поддержку — поможем восстановить доступ'}
+      else if(sup.email){a.removeAttribute('data-soon');a.href='mailto:'+sup.email+'?subject='+encodeURIComponent('Восстановление пароля')}
+    });
     [].forEach.call(document.querySelectorAll('[data-k="balance"],[data-k="spent"],[data-k="orders"],[data-k="created"]'),function(el){el.textContent='—'});
     [].forEach.call(document.querySelectorAll('.a-mail'),function(a){a.removeAttribute('data-soon');a.setAttribute('href','#profile')});
     [].forEach.call(document.querySelectorAll('[data-docs]'),function(a){a.removeAttribute('data-soon');a.setAttribute('href','/docs')});
     L.fill(L.user);
     L.onPage(['app','balance','profile'],L.summary);
+    // header button: «Войти» for guests, «Мой кабинет» after login
+    var authBtns=[].slice.call(document.querySelectorAll('.btn-login,.m-s'));
+    function authBtn(){authBtns.forEach(function(a){a.textContent=L.user?'Мой кабинет':'Войти';a.setAttribute('href',L.user?'#app':'#login')})}
+    authBtn();document.addEventListener('gem:page',authBtn);
     document.addEventListener('click',function(e){
       var a=e.target.closest('[data-logout]');if(!a)return;e.preventDefault();
       L.api('POST','/api/auth/logout').then(null,function(){}).then(function(){L.user=null;location.hash='top'});
@@ -2870,38 +2735,6 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     }).catch(function(e){m.textContent=e.message;m.hidden=false;if(TICKET&&e.status===401&&/заново|истекло|вышло/i.test(e.message)){TICKET=null;document.getElementById('li-code-w').hidden=true}}).then(function(){b.disabled=false});
   }
 
-  var INCL={
-    trial:['Полный каталог 10 000+ продуктов','Доступ к API и webhooks','Веб-панель управления','Максимальные скидки','Steam пополнение — скидка 3,55%','Персональная помощь с интеграцией'],
-    bronze:['Полный каталог 10 000+ продуктов','Доступ к API и webhooks','Веб-панель управления','Базовые скидки','Steam пополнение — скидка 2,5%','Документация и примеры кода'],
-    silver:['Полный каталог 10 000+ продуктов','Доступ к API и webhooks','Веб-панель управления','Расширенные скидки','Steam пополнение — скидка 3%','Помощь с интеграцией API']
-  };
-  INCL.gold=INCL.trial;
-  var selBtn=document.getElementById('su-plan'),list=document.getElementById('su-plan-list'),opts=[].slice.call(list.children),plan='trial',hi=0;
-  function setPlan(v){
-    plan=v;
-    opts.forEach(function(o){o.setAttribute('aria-selected',String(o.dataset.v===v))});
-    document.getElementById('su-plan-v').textContent=opts.filter(function(o){return o.dataset.v===v})[0].textContent;
-    document.getElementById('su-incl').innerHTML=INCL[v].map(function(t){return '<li><svg class="ico"><use href="#i-check"/></svg>'+t+'</li>'}).join('');
-  }
-  function mark(i){hi=(i+opts.length)%opts.length;opts.forEach(function(o,k){o.classList.toggle('act',k===hi)});list.setAttribute('aria-activedescendant',opts[hi].id)}
-  function openSel(){list.hidden=false;selBtn.setAttribute('aria-expanded','true');mark(opts.findIndex(function(o){return o.dataset.v===plan}));list.focus()}
-  function closeSel(back){list.hidden=true;selBtn.setAttribute('aria-expanded','false');if(back)selBtn.focus()}
-  selBtn.addEventListener('click',function(){list.hidden?openSel():closeSel(true)});
-  selBtn.addEventListener('keydown',function(e){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();openSel()}});
-  list.addEventListener('keydown',function(e){
-    if(e.key==='ArrowDown'){e.preventDefault();mark(hi+1)}
-    else if(e.key==='ArrowUp'){e.preventDefault();mark(hi-1)}
-    else if(e.key==='Enter'||e.key===' '){e.preventDefault();setPlan(opts[hi].dataset.v);closeSel(true)}
-    else if(e.key==='Escape'||e.key==='Tab'){closeSel(e.key==='Escape')}
-  });
-  opts.forEach(function(o,k){
-    o.addEventListener('mousemove',function(){if(hi!==k)mark(k)});
-    o.addEventListener('click',function(){setPlan(o.dataset.v);closeSel(true)});
-  });
-  document.addEventListener('click',function(e){if(!list.hidden&&!e.target.closest('.sel'))closeSel(false)});
-  setPlan('trial');
-  // plan buttons on the home page preselect the plan
-  document.querySelectorAll('[data-plan]').forEach(function(a){a.addEventListener('click',function(){setPlan(a.dataset.plan)})});
 
   document.getElementById('signupForm').addEventListener('submit',function(e){
     e.preventDefault();
@@ -3691,7 +3524,7 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     function rnd(n){var s='',c='0123456789abcdef';for(var i=0;i<n;i++)s+=c[Math.floor(Math.random()*16)];return s}
     var ai=$('pAi'),eyeAi=document.querySelector('[data-reveal="pAi"]'),delArm=0;
     function hideAi(){eyeAi.setAttribute('aria-pressed','false');eyeAi.querySelector('use').setAttribute('href','#i-eye')}
-    $('pAiNew').addEventListener('click',function(){ai.dataset.v='https://mcp.gemora.demo/u/'+rnd(8);ai.textContent='•••••••••••';hideAi();eyeAi.disabled=false;$('pAiDel').disabled=false;
+    $('pAiNew').addEventListener('click',function(){ai.dataset.v='https://mcp.donathub.demo/u/'+rnd(8);ai.textContent='•••••••••••';hideAi();eyeAi.disabled=false;$('pAiDel').disabled=false;
       $('pAiLast').textContent='Последнее использование: ещё не использовалась';toast('Выпущена новая ссылка. Старая больше не работает.')});
     $('pAiDel').addEventListener('click',function(){
       if(Date.now()-delArm>3000){delArm=Date.now();toast('Нажмите корзину ещё раз, чтобы отключить ссылку');return}
@@ -3701,27 +3534,12 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
     // bottom sheets
     var scrim=$('sheetScrim'),openSheet=null,back=null;
     function show(id,from){openSheet=$(id);back=from;scrim.hidden=false;openSheet.hidden=false;document.documentElement.style.overflow='hidden';openSheet.querySelector('[data-close]').focus()}
-    function hide(){if(!openSheet)return;openSheet.hidden=true;scrim.hidden=true;document.documentElement.style.overflow='';closeSel(false);openSheet=null;if(back)back.focus({preventScroll:true})}
+    function hide(){if(!openSheet)return;openSheet.hidden=true;scrim.hidden=true;document.documentElement.style.overflow='';openSheet=null;if(back)back.focus({preventScroll:true})}
     scrim.addEventListener('click',hide);
     document.querySelectorAll('.sheet [data-close]').forEach(function(b){b.addEventListener('click',hide)});
-    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&openSheet&&$('pSelList').hidden)hide()});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&openSheet)hide()});
     window.addEventListener('hashchange',function(){if(openSheet){openSheet.hidden=true;scrim.hidden=true;document.documentElement.style.overflow='';openSheet=null}});
-    $('pPlanBtn').addEventListener('click',function(){$('pSheetNote').textContent='';show('planSheet',this)});
     $('pHistBtn').addEventListener('click',function(){show('histSheet',this)});
-    // plan select
-    var PL=[['Bronze',3.99],['Silver',6.99],['Gold',9.99]],cur=0,hi=0,list=$('pSelList'),btn=$('pSelBtn');
-    list.innerHTML=PL.map(function(p,i){return '<li role="option" id="pl'+i+'" aria-selected="'+(i===0)+'"><span>'+p[0]+'</span><span>$'+p[1].toFixed(2)+'</span></li>'}).join('');
-    var li=[].slice.call(list.children);
-    function mark(i){hi=(i+li.length)%li.length;li.forEach(function(x,k){x.classList.toggle('act',k===hi)});list.setAttribute('aria-activedescendant',li[hi].id)}
-    function openSel(){list.hidden=false;btn.setAttribute('aria-expanded','true');mark(cur);list.focus()}
-    function closeSel(f){list.hidden=true;btn.setAttribute('aria-expanded','false');if(f)btn.focus()}
-    function pick(i){cur=i;li.forEach(function(x,k){x.setAttribute('aria-selected',String(k===i))});$('pSelV').textContent=PL[i][0];$('pSelP').textContent='$'+PL[i][1].toFixed(2);
-      $('pPlan').textContent=PL[i][0];$('pPrice').textContent='$'+PL[i][1].toFixed(2);
-      $('pSheetNote').textContent='Это демо: тариф '+PL[i][0]+' показан на странице, но ничего не списано.'}
-    btn.addEventListener('click',function(){list.hidden?openSel():closeSel(true)});
-    list.addEventListener('keydown',function(e){if(e.key==='ArrowDown'){e.preventDefault();mark(hi+1)}else if(e.key==='ArrowUp'){e.preventDefault();mark(hi-1)}else if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(hi);closeSel(true)}else if(e.key==='Escape'){e.stopPropagation();closeSel(true)}});
-    li.forEach(function(x,k){x.addEventListener('mousemove',function(){if(hi!==k)mark(k)});x.addEventListener('click',function(){pick(k);closeSel(true)})});
-    $('pAuto').addEventListener('change',function(){$('pSheetNote').textContent=this.checked?'Автопродление включено: тариф продлится сам, если хватит баланса.':'Автопродление выключено: после окончания тариф не продлится.'});
   })();
 
   // ---------- generic bottom sheets (settings, support) ----------
@@ -3887,11 +3705,11 @@ html.live .a-order{cursor:pointer}html.live .a-order:hover{border-color:#c4b5fd}
       window.GemSheet.close();if(location.hash==='#pay')start();else location.hash='pay'});
     // payment page
     var NETS=[
-      {id:'trc',n:'TRON',s:'TRC20',c:'#ef4444',g:'T',name:'TRON (TRC20)',lbl:'Адрес',addr:'TDemoGemoraAddrNotReal7xQ1k9Pz3Wm',tail:true,wallet:true,
+      {id:'trc',n:'TRON',s:'TRC20',c:'#ef4444',g:'T',name:'TRON (TRC20)',lbl:'Адрес',addr:'TDemoDonatHubAddrNotReal7xQ1k9Pz3Wm',tail:true,wallet:true,
         warn:'<b>Только USDT в сети TRON (TRC20).</b> Другая монета или сеть — можно потерять деньги'},
-      {id:'bep',n:'BNB Chain',s:'BEP20',c:'#f3ba2f',g:'B',name:'BNB Chain (BEP20)',lbl:'Адрес',addr:'0xDe00DemoGemora0000NotReal00000000Beef',tail:true,wallet:true,
+      {id:'bep',n:'BNB Chain',s:'BEP20',c:'#f3ba2f',g:'B',name:'BNB Chain (BEP20)',lbl:'Адрес',addr:'0xDe00DemoDonatHub0000NotReal00000000Beef',tail:true,wallet:true,
         warn:'<b>Только USDT в сети BNB Chain (BEP20).</b> Другая монета или сеть — можно потерять деньги'},
-      {id:'ton',n:'TON',s:'',c:'#0098ea',g:'◆',name:'TON',lbl:'Адрес',addr:'UQDemoGemoraNotRealAddress000000000000000TonX',tail:true,wallet:true,
+      {id:'ton',n:'TON',s:'',c:'#0098ea',g:'◆',name:'TON',lbl:'Адрес',addr:'UQDemoDonatHubNotRealAddress000000000000000TonX',tail:true,wallet:true,
         warn:'<b>Только USDT в сети TON.</b> Другая монета или сеть — можно потерять деньги'},
       {id:'bybit',n:'Bybit',s:'Перевод по UID, без комиссии',c:'#1f2937',g:'BY',name:'Bybit — перевод по UID',lbl:'UID получателя в Bybit',addr:'100000000',tail:true,wallet:false,
         warn:'<b>Внутренний перевод Bybit по UID.</b> В Bybit: Активы → Перевести → «UID», монета USDT'},

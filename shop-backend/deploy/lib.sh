@@ -99,3 +99,19 @@ prune_releases() {
       [ "$(readlink -f "$d")" = "$cur" ] || rm -rf "$d"
     done
 }
+
+# Settings added in newer versions: append the missing keys (with their default values) to shop.env.
+# Existing values are never changed. Prints the names it added.
+sync_env_keys() {
+  local line key added=""
+  while IFS= read -r line; do
+    [[ "$line" =~ ^([A-Z][A-Z0-9_]*)= ]] || continue
+    key="${BASH_REMATCH[1]}"
+    case "$key" in DATABASE_URL|SECRET_KEY|COOKIE_SECURE|CORS_ORIGINS|PUBLIC_BASE_URL|ADMIN_EMAILS) continue;; esac
+    grep -qE "^${key}=" "$ENV_FILE" && continue
+    [ -z "$added" ] && printf '\n# Добавлено при обновлении %s\n' "$(date +%F)" >> "$ENV_FILE"
+    printf '%s\n' "$line" >> "$ENV_FILE"
+    added="$added $key"
+  done < "$BACKEND_SRC/.env.example"
+  echo "${added# }"
+}

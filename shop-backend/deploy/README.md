@@ -49,6 +49,11 @@ sudo bash shop-backend/deploy/install.sh --domain ваш-домен.com --admin-
    - `TRC20_ADDRESS` — адрес вашего USDT-кошелька TRC20 (**только адрес**, сид-фразу — никогда);
    - `BYBIT_UID`, `BYBIT_API_KEY`, `BYBIT_API_SECRET` — суб-аккаунт Bybit, ключ **только чтение**;
    - `TG_BOT_TOKEN`, `TG_ADMIN_CHAT_ID` — уведомления вам в Telegram.
+   - `SUPPORT_TELEGRAM` (например `@donathub_support`) и `SUPPORT_EMAIL` — контакты поддержки на сайте;
+     по ним же клиент восстанавливает пароль;
+   - `BRAND_NAME` — название магазина на сайте (по умолчанию DonatHub).
+
+   При обновлении (`update.sh`) новые настройки сами дописываются в конец `shop.env`; ваши значения не меняются.
 3. Откройте **админ-панель: `https://ваш-домен.com/admin`**. При первом входе она попросит включить
    вход с кодом: отсканируйте QR-код приложением Google Authenticator (или Aegis, 1Password) и введите код.
    Дальше вход в админку — пароль + 6 цифр из приложения.

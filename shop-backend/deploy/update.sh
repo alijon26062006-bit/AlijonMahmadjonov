@@ -20,6 +20,8 @@ say "4/6 Обновляю структуру базы"
 migrate "$rel" || { rm -rf "$rel"; die "Миграция не прошла, база не изменена. Сайт работает на старой версии."; }
 
 say "5/6 Переключаю сайт на новую версию"
+new_keys="$(sync_env_keys)"
+[ -n "$new_keys" ] && ok "Новые настройки в $ENV_FILE: $new_keys"
 install -m 644 "$rel/backend/deploy/systemd/"*.service "$rel/backend/deploy/systemd/"*.timer /etc/systemd/system/
 systemctl daemon-reload
 switch_to "$rel"

@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"  # used in docs / emails
 
     # ---- website ----
-    brand_name: str = "Gemora"
+    brand_name: str = "DonatHub"
     support_telegram: str = ""  # e.g. @your_support (shown on the site)
     support_email: str = ""
     max_open_tickets_per_user: int = 5
