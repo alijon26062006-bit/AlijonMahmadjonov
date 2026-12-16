@@ -77,6 +77,9 @@ CREATE TABLE IF NOT EXISTS merchants (
     blocked       INTEGER NOT NULL DEFAULT 0,
     webhook_url   TEXT,                        -- куда сообщать сайту об оплате (API)
     webhook_secret TEXT,                       -- ключ подписи этих уведомлений
+    trial_until   TEXT,                        -- до какого времени без комиссии
+    trial_notified INTEGER NOT NULL DEFAULT 0, -- сказали, что пробный период кончился
+    low_notified  INTEGER NOT NULL DEFAULT 0,  -- сказали, что баланс почти пуст
     created_at    TEXT NOT NULL
 );
 
@@ -165,6 +168,29 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS ix_events_merchant ON events(merchant_id, id);
 CREATE INDEX IF NOT EXISTS ix_events_due ON events(delivery, next_attempt_at);
 
+-- Баланс продавца: пополнения (+) и комиссия за оплаченные счета (−).
+-- Баланс = сумма amount. Строки пишет триггер при оплате счёта и админ.
+CREATE TABLE IF NOT EXISTS ledger (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    merchant_id  INTEGER NOT NULL,
+    kind         TEXT NOT NULL,                -- fee | topup | gift
+    amount       INTEGER NOT NULL,             -- дирамы со знаком
+    invoice_id   INTEGER,
+    note         TEXT,
+    admin_id     INTEGER,
+    notified     INTEGER NOT NULL DEFAULT 0,   -- продавцу уже сообщили
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_ledger_merchant ON ledger(merchant_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_ledger_invoice ON ledger(kind, invoice_id) WHERE invoice_id IS NOT NULL;
+
+-- Счета-пополнения: выставлены в магазине владельца, деньги — на баланс продавца.
+CREATE TABLE IF NOT EXISTS topups (
+    invoice_id   INTEGER PRIMARY KEY,
+    merchant_id  INTEGER NOT NULL,
+    created_at   TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS receipts (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     invoice_id  INTEGER NOT NULL REFERENCES invoices(id),
@@ -202,7 +228,9 @@ def connect(path: str | Path) -> sqlite3.Connection:
 _NEW_COLUMNS = {
     "users": (("first_name", "TEXT"), ("username", "TEXT"),
               ("blocked_bot", "INTEGER NOT NULL DEFAULT 0"), ("last_seen", "TEXT")),
-    "merchants": (("webhook_url", "TEXT"), ("webhook_secret", "TEXT")),
+    "merchants": (("webhook_url", "TEXT"), ("webhook_secret", "TEXT"), ("trial_until", "TEXT"),
+                  ("trial_notified", "INTEGER NOT NULL DEFAULT 0"),
+                  ("low_notified", "INTEGER NOT NULL DEFAULT 0")),
     "invoices": (("source", "TEXT NOT NULL DEFAULT 'bot'"), ("order_id", "TEXT"),
                  ("metadata", "TEXT"), ("return_url", "TEXT")),
 }
@@ -221,6 +249,31 @@ BEGIN
            strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now')
     FROM merchants m WHERE m.id = NEW.merchant_id;
 END;
+
+-- Оплата сервиса. Срабатывает при любой оплате счёта (банк, чек, вручную).
+CREATE TRIGGER IF NOT EXISTS tr_invoice_billing AFTER UPDATE OF status ON invoices
+WHEN NEW.status = 'paid' AND OLD.status <> 'paid'
+BEGIN
+    -- счёт-пополнение: деньги на баланс продавца
+    INSERT OR IGNORE INTO ledger(merchant_id, kind, amount, invoice_id, created_at)
+    SELECT t.merchant_id, 'topup', NEW.amount, NEW.id, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now')
+    FROM topups t WHERE t.invoice_id = NEW.id;
+    UPDATE merchants SET low_notified = 0
+    WHERE id = (SELECT merchant_id FROM topups WHERE invoice_id = NEW.id);
+
+    -- обычная оплата после пробного периода: комиссия
+    INSERT OR IGNORE INTO ledger(merchant_id, kind, amount, invoice_id, notified, created_at)
+    SELECT NEW.merchant_id, 'fee',
+           -CAST(COALESCE((SELECT value FROM settings WHERE key = 'fee'), '10') AS INTEGER),
+           NEW.id, 1, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now')
+    WHERE COALESCE((SELECT value FROM settings WHERE key = 'billing'), 'on') = 'on'
+      AND CAST(COALESCE((SELECT value FROM settings WHERE key = 'fee'), '10') AS INTEGER) > 0
+      AND NOT EXISTS (SELECT 1 FROM topups WHERE invoice_id = NEW.id)
+      AND NEW.merchant_id <> COALESCE((SELECT CAST(value AS INTEGER) FROM settings
+                                       WHERE key = 'billing_shop'), 0)
+      AND COALESCE((SELECT trial_until FROM merchants WHERE id = NEW.merchant_id), '')
+          <= strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now');
+END;
 """
 
 
@@ -231,6 +284,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
         for column, ddl in columns:
             if column not in have:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+                if (table, column) == ("merchants", "trial_until"):
+                    # Продавцы, которые были до платной версии, получают пробные дни с сегодня.
+                    conn.execute("UPDATE merchants SET trial_until=?",
+                                 (iso(utcnow() + timedelta(days=trial_days(conn))),))
     conn.executescript(_AFTER_MIGRATION)
 
 
@@ -303,6 +360,99 @@ def registration_open(conn: sqlite3.Connection) -> bool:
     return get_setting(conn, "registration", "open") == "open"
 
 
+# ── оплата сервиса ──────────────────────────────────────────────────────────
+
+DEFAULT_FEE = 10          # дирамов за оплаченный счёт (0.10 TJS)
+DEFAULT_TRIAL_DAYS = 3
+
+
+def billing_on(conn: sqlite3.Connection) -> bool:
+    return get_setting(conn, "billing", "on") == "on"
+
+
+def fee(conn: sqlite3.Connection) -> int:
+    raw = get_setting(conn, "fee", str(DEFAULT_FEE))
+    return int(raw) if raw.isdigit() else DEFAULT_FEE
+
+
+def trial_days(conn: sqlite3.Connection) -> int:
+    raw = get_setting(conn, "trial_days", str(DEFAULT_TRIAL_DAYS))
+    return int(raw) if raw.isdigit() else DEFAULT_TRIAL_DAYS
+
+
+def billing_shop(conn: sqlite3.Connection) -> int | None:
+    raw = get_setting(conn, "billing_shop")
+    return int(raw) if raw.isdigit() else None
+
+
+def balance(conn: sqlite3.Connection, merchant_id: int) -> int:
+    return conn.execute("SELECT COALESCE(SUM(amount), 0) FROM ledger WHERE merchant_id=?",
+                        (merchant_id,)).fetchone()[0]
+
+
+def add_ledger(conn: sqlite3.Connection, merchant_id: int, kind: str, amount: int, *,
+               note: str | None = None, admin_id: int | None = None,
+               invoice_id: int | None = None, notified: bool = False,
+               now: datetime | None = None) -> int:
+    cur = conn.execute(
+        """INSERT INTO ledger(merchant_id, kind, amount, invoice_id, note, admin_id, notified, created_at)
+           VALUES(?,?,?,?,?,?,?,?)""",
+        (merchant_id, kind, amount, invoice_id, note, admin_id, int(notified), iso(now or utcnow())))
+    if amount > 0:
+        conn.execute("UPDATE merchants SET low_notified=0 WHERE id=?", (merchant_id,))
+    return cur.lastrowid
+
+
+def ledger_page(conn: sqlite3.Connection, merchant_id: int, limit: int = 10) -> list[dict]:
+    rows = conn.execute("SELECT * FROM ledger WHERE merchant_id=? ORDER BY id DESC LIMIT ?",
+                        (merchant_id, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def extend_trial(conn: sqlite3.Connection, merchant_id: int, days: int,
+                 now: datetime | None = None) -> str:
+    """Продлить бесплатный период на days дней (от сегодня, если он уже кончился)."""
+    now = now or utcnow()
+    m = get_merchant(conn, merchant_id)
+    start = max(now, datetime.fromisoformat(m["trial_until"])) if m.get("trial_until") else now
+    until = iso(start + timedelta(days=days))
+    conn.execute("UPDATE merchants SET trial_until=?, trial_notified=0 WHERE id=?", (until, merchant_id))
+    return until
+
+
+def create_topup(conn: sqlite3.Connection, merchant_id: int, price: int,
+                 now: datetime | None = None) -> dict:
+    """Счёт на пополнение баланса — в магазине владельца сервиса."""
+    shop = billing_shop(conn)
+    if shop is None:
+        raise LookupError("billing_shop")
+    merchant = get_merchant(conn, merchant_id) or {}
+    inv = create_invoice(conn, shop, price, source="topup",
+                         note=f"Пополнение баланса · {merchant.get('shop_name') or merchant_id}"[:100],
+                         now=now)
+    conn.execute("INSERT INTO topups(invoice_id, merchant_id, created_at) VALUES(?,?,?)",
+                 (inv["id"], merchant_id, iso(now or utcnow())))
+    return inv
+
+
+def unnotified_credits(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute("SELECT * FROM ledger WHERE notified=0 ORDER BY id LIMIT 50").fetchall()
+    return [dict(r) for r in rows]
+
+
+def mark_ledger_notified(conn: sqlite3.Connection, ledger_id: int) -> None:
+    conn.execute("UPDATE ledger SET notified=1 WHERE id=?", (ledger_id,))
+
+
+def billing_stats(conn: sqlite3.Connection, since: datetime) -> dict[str, int]:
+    r = conn.execute(
+        """SELECT COALESCE(-SUM(CASE WHEN kind='fee' THEN amount END), 0) AS fees,
+                  COALESCE(SUM(CASE WHEN kind='topup' THEN amount END), 0) AS topups,
+                  COUNT(CASE WHEN kind='fee' THEN 1 END) AS fee_count
+           FROM ledger WHERE created_at>=?""", (iso(since),)).fetchone()
+    return {"fees": r["fees"], "topups": r["topups"], "fee_count": r["fee_count"]}
+
+
 # ── продавцы ────────────────────────────────────────────────────────────────
 
 def get_merchant(conn: sqlite3.Connection, merchant_id: int) -> dict | None:
@@ -310,8 +460,9 @@ def get_merchant(conn: sqlite3.Connection, merchant_id: int) -> dict | None:
 
 
 def ensure_merchant(conn: sqlite3.Connection, merchant_id: int, now: datetime | None = None) -> dict:
-    conn.execute("INSERT OR IGNORE INTO merchants(id, created_at) VALUES(?,?)",
-                 (merchant_id, iso(now or utcnow())))
+    now = now or utcnow()
+    conn.execute("INSERT OR IGNORE INTO merchants(id, created_at, trial_until) VALUES(?,?,?)",
+                 (merchant_id, iso(now), iso(now + timedelta(days=trial_days(conn)))))
     return get_merchant(conn, merchant_id)
 
 

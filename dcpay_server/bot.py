@@ -37,7 +37,7 @@ from aiogram.types import (
 from dcpay.amounts import NoFreeAmount, format_amount, parse_price
 from dcpay.parser import DUSHANBE_TZ
 
-from . import db
+from . import billing, db
 from . import keyboards as kb
 from . import login as login_mod
 from . import roles
@@ -76,6 +76,10 @@ class Edit(StatesGroup):
 
 class Buyer(StatesGroup):
     receipt = State()
+
+
+class Topup(StatesGroup):
+    amount = State()
 
 
 class ApiHook(StatesGroup):
@@ -171,6 +175,13 @@ def settings_view(conn: sqlite3.Connection, lang: str, merchant: dict) -> str:
              card=card_masked(merchant.get("card_number")), bank=bank,
              minutes=merchant["lifetime_min"],
              round=t(lang, "round_on" if merchant["allow_round"] else "round_off"))
+
+
+def price_line(conn: sqlite3.Connection, lang: str) -> str:
+    fee = db.fee(conn)
+    if not db.billing_on(conn) or fee <= 0:
+        return ""
+    return t(lang, "help_price", days=db.trial_days(conn), fee=format_amount(fee))
 
 
 def support_line(conn: sqlite3.Connection, lang: str) -> str:
@@ -274,7 +285,8 @@ async def on_help(message: Message, conn: sqlite3.Connection) -> None:
     lang = lang_of(conn, message.from_user)
     markup = (kb.main_menu(lang, admin=_admin_check(message.from_user.id))
               if merchant_ok(conn, message.from_user.id) else None)
-    await message.answer(t(lang, "help") + support_line(conn, lang), reply_markup=markup)
+    await message.answer(t(lang, "help") + price_line(conn, lang) + support_line(conn, lang),
+                         reply_markup=markup)
 
 
 # ── настройка: название и карта ─────────────────────────────────────────────
@@ -547,6 +559,8 @@ async def new_invoice(message: Message, state: FSMContext, conn: sqlite3.Connect
     if merchant_ok(conn, message.from_user.id) is None:
         await continue_setup(message, state, conn, message.from_user, lang)
         return
+    if await stop_if_unpaid(message, state, conn, message.from_user.id, lang):
+        return
     await state.set_state(Inv.amount)
     await message.answer(t(lang, "ask_amount"), reply_markup=kb.cancel_only(lang))
 
@@ -567,6 +581,8 @@ async def invoice_amount(message: Message, state: FSMContext, conn: sqlite3.Conn
     price, note = parsed
     if price > config.max_amount:
         await message.answer(t(lang, "amount_too_big", max=format_amount(config.max_amount)))
+        return
+    if await stop_if_unpaid(message, state, conn, merchant["id"], lang):
         return
     try:
         inv = db.create_invoice(conn, merchant["id"], price, note=note)
@@ -674,6 +690,123 @@ async def tell_buyer(bot: Bot, conn: sqlite3.Connection, inv: dict, key: str) ->
     with contextlib.suppress(TelegramAPIError):
         await bot.send_message(inv["buyer_id"], t(blang, key, shop=merchant.get("shop_name") or "—",
                                                   amount=format_amount(inv["amount"])))
+
+
+# ── баланс и оплата сервиса ─────────────────────────────────────────────────
+
+def ledger_line(lang: str, row: dict) -> str:
+    when = local_time(row["created_at"])
+    if row["kind"] == "fee":
+        what = t(lang, "led_fee", amount=format_amount(-row["amount"]), invoice=row["invoice_id"])
+    elif row["kind"] == "topup":
+        what = t(lang, "led_topup", amount=format_amount(row["amount"]))
+    else:
+        sign = "+" if row["amount"] > 0 else ""
+        what = t(lang, "led_gift", amount=sign + billing.money(row["amount"]))
+    return f"{when} · {what}"
+
+
+def balance_view(conn: sqlite3.Connection, lang: str, uid: int) -> tuple[str, Any]:
+    st = billing.state(conn, uid)
+    if st.exempt:
+        return (t(lang, "balance_screen_short", balance=billing.money(st.balance))
+                + "\n\n" + t(lang, "bal_exempt")), None
+    if st.in_trial:
+        status = t(lang, "bal_trial", until=local_time(st.trial_until))
+    elif st.blocked:
+        status = t(lang, "bal_empty")
+    else:
+        status = t(lang, "bal_enough", n=st.payments_left)
+    rows = db.ledger_page(conn, uid, limit=8)
+    history = (t(lang, "bal_history") + "\n" + "\n".join(ledger_line(lang, r) for r in rows)) if rows else ""
+    text = t(lang, "balance_screen", balance=billing.money(st.balance), status=status,
+             days=db.trial_days(conn), fee=format_amount(st.fee), history=history)
+    can_topup = billing.topup_available(conn)
+    if not can_topup:
+        text += "\n\n" + t(lang, "topup_unavailable") + support_line(conn, lang)
+    return text, kb.balance_screen(lang, billing.TOPUP_CHOICES, can_topup)
+
+
+async def stop_if_unpaid(message: Message, state: FSMContext, conn: sqlite3.Connection,
+                         uid: int, lang: str) -> bool:
+    """Баланса не хватает на комиссию — счёт не создаём, предлагаем пополнить."""
+    st = billing.state(conn, uid)
+    if not st.blocked:
+        return False
+    await state.clear()
+    await message.answer(t(lang, "need_topup", balance=billing.money(st.balance),
+                           fee=format_amount(st.fee)),
+                         reply_markup=kb.topup_now(lang) if billing.topup_available(conn) else None)
+    return True
+
+
+@router.message(Command("balance"))
+@router.message(F.text.in_(both("btn_balance")))
+async def on_balance(message: Message, state: FSMContext, conn: sqlite3.Connection) -> None:
+    lang = lang_of(conn, message.from_user)
+    if merchant_ok(conn, message.from_user.id) is None:
+        await continue_setup(message, state, conn, message.from_user, lang)
+        return
+    await state.clear()
+    text, markup = balance_view(conn, lang, message.from_user.id)
+    await message.answer(text, reply_markup=markup)
+
+
+async def start_topup(message: Message, conn: sqlite3.Connection, uid: int, lang: str,
+                      price: int) -> None:
+    if not billing.topup_available(conn) or uid == db.billing_shop(conn):
+        await message.answer(t(lang, "topup_unavailable") + support_line(conn, lang))
+        return
+    try:
+        inv = db.create_topup(conn, uid, price)
+    except NoFreeAmount:
+        await message.answer(t(lang, "no_free_amount", price=format_amount(price)))
+        return
+    db.set_buyer(conn, inv["id"], uid)
+    inv = db.get_invoice(conn, inv["id"])
+    shop = db.get_merchant(conn, inv["merchant_id"])
+    text, markup = pay_view(lang, inv, shop, db.utcnow())
+    await message.answer(t(lang, "topup_intro"))
+    await message.answer(text, reply_markup=markup)
+
+
+@router.callback_query(F.data.startswith("bal:"))
+async def balance_buttons(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connection) -> None:
+    lang = lang_of(conn, cb.from_user)
+    await cb.answer()
+    if merchant_ok(conn, cb.from_user.id) is None or cb.message is None:
+        return
+    parts = cb.data.split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    if action == "show":
+        text, markup = balance_view(conn, lang, cb.from_user.id)
+        await cb.message.answer(text, reply_markup=markup)
+    elif action == "top" and len(parts) > 2 and parts[2].isdigit():
+        price = int(parts[2])
+        if price in billing.TOPUP_CHOICES:
+            await state.clear()
+            await start_topup(cb.message, conn, cb.from_user.id, lang, price)
+    elif action == "other":
+        await state.set_state(Topup.amount)
+        await cb.message.answer(t(lang, "ask_topup_amount"), reply_markup=kb.cancel_only(lang))
+
+
+@router.message(Topup.amount, F.text)
+async def topup_amount(message: Message, state: FSMContext, conn: sqlite3.Connection,
+                       config: Config) -> None:
+    lang = lang_of(conn, message.from_user)
+    if merchant_ok(conn, message.from_user.id) is None:
+        await state.clear()
+        await continue_setup(message, state, conn, message.from_user, lang)
+        return
+    parsed = parse_price(message.text)
+    price = parsed[0] if parsed else 0
+    if not billing.MIN_TOPUP <= price <= config.max_amount:
+        await message.answer(t(lang, "topup_bad", max=format_amount(config.max_amount)))
+        return
+    await state.clear()
+    await start_topup(message, conn, message.from_user.id, lang, price)
+    await show_menu(message, lang)
 
 
 # ── покупатель ──────────────────────────────────────────────────────────────
@@ -1097,6 +1230,35 @@ class BotNotifier:
     async def cancelled(self, invoice: dict) -> None:
         """Счёт отменили через API — сказать покупателю, если он его открывал."""
         await tell_buyer(self.bot, self.conn, invoice, "invoice_cancelled_buyer")
+
+
+    async def billing_credit(self, merchant_id: int, row: dict, balance: int) -> None:
+        lang = self._lang(merchant_id)
+        if row["kind"] == "topup":
+            text = t(lang, "billing_topup_msg", amount=format_amount(row["amount"]),
+                     balance=billing.money(balance))
+        else:
+            note = f"\n📝 {row['note']}" if row.get("note") else ""
+            sign = "+" if row["amount"] > 0 else ""
+            text = t(lang, "billing_gift_msg", amount=sign + billing.money(row["amount"]), note=note,
+                     balance=billing.money(balance))
+        await self._send(merchant_id, text)
+
+    async def billing_trial_over(self, merchant_id: int, st: billing.State) -> None:
+        lang = self._lang(merchant_id)
+        if st.blocked:
+            after = t(lang, "trial_over_topup")
+            markup = kb.topup_now(lang) if billing.topup_available(self.conn) else None
+        else:
+            after, markup = t(lang, "bal_enough", n=st.payments_left), None
+        await self._send(merchant_id, t(lang, "trial_over_msg", fee=format_amount(st.fee),
+                                        balance=billing.money(st.balance), next=after), markup)
+
+    async def billing_low(self, merchant_id: int, st: billing.State) -> None:
+        lang = self._lang(merchant_id)
+        markup = kb.topup_now(lang) if billing.topup_available(self.conn) else None
+        await self._send(merchant_id, t(lang, "low_balance_msg", balance=billing.money(st.balance),
+                                        n=st.payments_left or 0), markup)
 
 
 class UserTracker(BaseMiddleware):

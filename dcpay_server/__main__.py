@@ -10,7 +10,7 @@ import logging
 from aiogram import Bot
 from aiogram.types import BotCommand, BotCommandScopeChat
 
-from . import api, db, roles
+from . import api, billing, db, roles
 from .admin import ADMIN_COMMANDS
 from .bot import BotNotifier, build_dispatcher
 from .broadcast import Broadcaster
@@ -32,6 +32,7 @@ async def configure(bot: Bot, admin_ids: list[int]) -> None:
     with contextlib.suppress(Exception):
         await bot.set_my_commands([
             BotCommand(command="start", description="Начать / Оғоз"),
+            BotCommand(command="balance", description="Баланс / Баланс"),
             BotCommand(command="help", description="Помощь / Кумак"),
         ])
         await bot.set_my_description(t("ru", "bot_description"))
@@ -41,13 +42,17 @@ async def configure(bot: Bot, admin_ids: list[int]) -> None:
             await bot.set_my_commands(ADMIN_COMMANDS, scope=BotCommandScopeChat(chat_id=admin_id))
 
 
-async def tick_forever(service: Service) -> None:
+async def tick_forever(service: Service, notifier: BotNotifier) -> None:
     log = logging.getLogger("dcpay")
     while True:
         try:
             await service.tick()
         except Exception:
             log.exception("Ошибка при закрытии просроченных счетов")
+        try:
+            await billing.tick(service.conn, notifier)
+        except Exception:
+            log.exception("Ошибка в оплате сервиса")
         await asyncio.sleep(TICK_SECONDS)
 
 
@@ -93,6 +98,9 @@ async def run() -> None:
         log.error("API не запустился на %s:%s (%s). Порт занят другой программой? "
                   "Запусти установку ещё раз — она подберёт свободный.",
                   config.api_host, config.api_port, exc)
+    if config.owner_id and db.billing_shop(conn) is None:
+        # Пополнения баланса продавцов идут счётом в магазин владельца.
+        db.set_setting(conn, "billing_shop", str(config.owner_id))
     if not config.owner_id:
         log.warning("Владелец не задан (DCPAY_OWNER_ID). Запусти bash setup_dcpay.sh, чтобы назначить.")
     log.info("Бот @%s запущен. База: %s", me.username, config.db_path)
@@ -100,7 +108,7 @@ async def run() -> None:
     background = [
         asyncio.create_task(listener.start()),
         asyncio.create_task(listener.poll_forever()),
-        asyncio.create_task(tick_forever(service)),
+        asyncio.create_task(tick_forever(service, notifier)),
         asyncio.create_task(webhooks.run_forever()),
     ]
     try:

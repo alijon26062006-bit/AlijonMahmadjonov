@@ -26,7 +26,7 @@ from aiohttp import web
 
 from dcpay.amounts import NoFreeAmount, format_amount
 
-from . import db
+from . import billing, db
 from .objects import Links, event_object, invoice_object, merchant_object, payment_object
 from .webhooks import Webhooks, url_problem
 
@@ -267,7 +267,24 @@ async def health(request: web.Request) -> web.Response:
 async def me(request: web.Request) -> web.Response:
     merchant = shop(request)
     deps = request.app[DEPS]
-    return ok(merchant_object(deps.conn, merchant, deps.links))
+    obj = merchant_object(deps.conn, merchant, deps.links)
+    obj["billing"] = billing_object(deps.conn, merchant["id"], deps.clock())
+    return ok(obj)
+
+
+def billing_object(conn: sqlite3.Connection, merchant_id: int, now: datetime) -> dict[str, Any]:
+    st = billing.state(conn, merchant_id, now)
+    return {
+        "balance": billing.money(st.balance),
+        "balance_dirams": st.balance,
+        "fee": format_amount(st.fee),
+        "fee_dirams": st.fee,
+        "exempt": st.exempt,
+        "trial": st.in_trial,
+        "trial_until": st.trial_until,
+        "payments_left": st.payments_left,
+        "can_create_invoices": not st.blocked,
+    }
 
 
 async def create_invoice(request: web.Request) -> web.Response:
@@ -295,6 +312,12 @@ async def create_invoice(request: web.Request) -> web.Response:
                                invoice_id=old["id"])
             return ok(invoice_object(deps.conn, old, deps.links, merchant), 200)
 
+    st = billing.state(deps.conn, merchant["id"], deps.clock())
+    if st.blocked:
+        raise ApiError(402, "balance_low",
+                       f"На балансе сервиса {billing.money(st.balance)} TJS, а комиссия за одну оплату — "
+                       f"{format_amount(st.fee)} TJS. Пополните баланс в боте: «💰 Баланс».",
+                       balance=billing.money(st.balance), fee=format_amount(st.fee))
     try:
         inv = db.create_invoice(deps.conn, merchant["id"], price, note=description, source="api",
                                 order_id=order_id, metadata=metadata, return_url=return_url,

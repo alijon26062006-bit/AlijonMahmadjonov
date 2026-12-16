@@ -63,6 +63,7 @@ def spec(base: str) -> dict[str, Any]:
                         "application/x-www-form-urlencoded": {"schema": _ref("InvoiceCreate")}}},
                     "responses": {"201": _json(_ref("Invoice"), "Создан"),
                                   "200": _json(_ref("Invoice"), "Уже есть счёт с этим order_id"),
+                                  "402": {"$ref": "#/components/responses/BalanceLow"},
                                   "409": {"$ref": "#/components/responses/Conflict"}, **ERR}},
                 "get": {
                     "summary": "Список счетов",
@@ -145,6 +146,7 @@ def spec(base: str) -> dict[str, Any]:
                     ("BadRequest", "Неверные данные"), ("Unauthorized", "Нет ключа или ключ неверный"),
                     ("Forbidden", "Магазин заблокирован"), ("NotFound", "Не найдено"),
                     ("Conflict", "Конфликт: нет свободной суммы, другой order_id…"),
+                    ("BalanceLow", "balance_low: на балансе сервиса не хватает на комиссию"),
                     ("RateLimited", "Слишком много запросов"))
             },
             "schemas": {
@@ -199,6 +201,15 @@ def spec(base: str) -> dict[str, Any]:
                     "card_number": {"type": "string"}, "invoice_lifetime_minutes": {"type": "integer"},
                     "round_amount_first": {"type": "boolean"}, "bank_connected": {"type": "boolean"},
                     "webhook_url": {"type": ["string", "null"]}, "bot_url": {"type": "string"},
+                    "billing": _ref("Billing"),
+                }},
+                "Billing": {"type": "object", "properties": {
+                    "balance": {"type": "string"}, "balance_dirams": {"type": "integer"},
+                    "fee": {"type": "string"}, "fee_dirams": {"type": "integer"},
+                    "exempt": {"type": "boolean"}, "trial": {"type": "boolean"},
+                    "trial_until": {"type": ["string", "null"], "format": "date-time"},
+                    "payments_left": {"type": ["integer", "null"]},
+                    "can_create_invoices": {"type": "boolean"},
                 }},
                 "Webhook": {"type": "object", "properties": {
                     "object": {"const": "webhook"}, "url": {"type": ["string", "null"]},

@@ -35,7 +35,7 @@ def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
     rows = [
         [KeyboardButton(text=t(lang, "btn_new_invoice"))],
         [KeyboardButton(text=t(lang, "btn_invoices")), KeyboardButton(text=t(lang, "btn_settings"))],
-        [KeyboardButton(text=t(lang, "btn_help"))],
+        [KeyboardButton(text=t(lang, "btn_balance")), KeyboardButton(text=t(lang, "btn_help"))],
     ]
     if admin:
         rows.append([KeyboardButton(text=ADMIN_BUTTON)])
@@ -149,6 +149,20 @@ def settings(lang: str) -> InlineKeyboardMarkup:
         [_ib(t(lang, "btn_set_round"), "set:round"), _ib(t(lang, "btn_set_lang"), "set:lang")],
         [_ib(t(lang, "btn_set_api"), "api:show")],
     ])
+
+
+def balance_screen(lang: str, choices: tuple[int, ...], can_topup: bool) -> InlineKeyboardMarkup | None:
+    if not can_topup:
+        return None
+    btns = [_ib(t(lang, "btn_topup_amount", amount=format_amount(c).removesuffix(".00")), f"bal:top:{c}")
+            for c in choices]
+    rows = [btns[i:i + 2] for i in range(0, len(btns), 2)]
+    rows.append([_ib(t(lang, "btn_topup_other"), "bal:other")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def topup_now(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[_ib(t(lang, "btn_topup_now"), "bal:show")]])
 
 
 def api_screen(lang: str, *, has_key: bool, has_hook: bool, docs_url: str | None) -> InlineKeyboardMarkup:

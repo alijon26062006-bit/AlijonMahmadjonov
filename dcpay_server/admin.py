@@ -29,9 +29,9 @@ from aiogram.types import (
     Message,
 )
 
-from dcpay.amounts import format_amount
+from dcpay.amounts import format_amount, parse_price
 
-from . import db, roles
+from . import billing, db, roles
 from .broadcast import Broadcaster, ButtonsError, parse_buttons
 from .keyboards import ADMIN_BUTTON
 from .login import mask_phone
@@ -58,6 +58,9 @@ class Adm(StatesGroup):
     add_admin = State()
     support = State()
     search = State()
+    gift = State()
+    fee = State()
+    days = State()
 
 
 class AdminOnly(Filter):
@@ -126,6 +129,10 @@ def stats_text(conn: sqlite3.Connection, listener: Any) -> str:
         f"🛍 Покупателей: {users['buyers']}",
         f"🚫 Остановили бота: {users['blocked_bot']}",
     ]
+    if db.billing_on(conn):
+        b = db.billing_stats(conn, now - timedelta(days=30))
+        lines += ["", f"💰 Оплата сервиса за 30 дней: комиссий {b['fee_count']} на "
+                      f"{format_amount(b['fees'])} TJS · пополнений на {format_amount(b['topups'])} TJS"]
     return "\n".join(lines)
 
 
@@ -146,6 +153,18 @@ def api_line(conn: sqlite3.Connection, merchant_id: int) -> str:
         h = db.webhook_health(conn, merchant_id)
         hook = f"\n   🔔 {m['webhook_url']} (дошло {h['ok']}, не дошло {h['failed']})"
     return f"ключ {key['hint']}{used}{hook}"
+
+
+def billing_line(conn: sqlite3.Connection, merchant_id: int) -> str:
+    st = billing.state(conn, merchant_id)
+    head = f"Баланс: {billing.money(st.balance)} TJS"
+    if st.exempt:
+        return head + " · без комиссии"
+    if st.in_trial:
+        return head + f" · бесплатно до {st.trial_until[:16].replace('T', ' ')} UTC"
+    if st.blocked:
+        return head + " · ⛔ не хватает на комиссию — счета не создаются"
+    return head + f" · осталось оплат: {st.payments_left}"
 
 
 def merchant_text(conn: sqlite3.Connection, merchant_id: int) -> str | None:
@@ -169,6 +188,7 @@ def merchant_text(conn: sqlite3.Connection, merchant_id: int) -> str | None:
         f"⏱ Ждёт оплату: {m['lifetime_min']} мин · ровная сумма: {'да' if m['allow_round'] else 'нет'}\n"
         f"🧾 Счетов: {s['invoices']} · оплачено: {s['paid']} на {format_amount(s['paid_sum'])} TJS\n"
         f"🔑 API: {api_line(conn, merchant_id)}\n"
+        f"💰 {billing_line(conn, merchant_id)}\n"
         f"📅 С нами с {m['created_at'][:10]}"
         + ("\n🚫 Остановил бота" if m.get("blocked_bot") else "")
     )
@@ -181,6 +201,7 @@ def merchant_markup(conn: sqlite3.Connection, merchant_id: int) -> InlineKeyboar
              else _b("⛔ Заблокировать", f"adm:mb:{merchant_id}"))
     return _kb(
         [_b("✉️ Написать", f"adm:dm:{merchant_id}"), _b("🧾 Его счета", f"adm:mi:{merchant_id}")],
+        [_b("💰 Начислить", f"adm:mg:{merchant_id}"), _b("🎁 +3 дня бесплатно", f"adm:mt:{merchant_id}")],
         [block],
         [_b("🔌 Отключить банк", f"adm:md:{merchant_id}")] if acc else [],
         [_b("◀️ К списку", "adm:ml:0"), BACK],
@@ -240,8 +261,54 @@ def service_markup(conn: sqlite3.Connection) -> InlineKeyboardMarkup:
     return _kb(
         [_b(reg, "adm:svreg")],
         [_b("💬 Контакт поддержки", "adm:svsup")],
+        [_b("💰 Оплата сервиса", "adm:bl")],
         [_b("🔄 Переподключить всех", "adm:svre")],
         [BACK],
+    )
+
+
+def billing_text(conn: sqlite3.Connection) -> str:
+    on = db.billing_on(conn)
+    fee = db.fee(conn)
+    shop_id = db.billing_shop(conn)
+    shop = db.get_merchant(conn, shop_id) if shop_id else None
+    if shop is None:
+        where = "⚠️ не выбран — продавцы не смогут пополнить баланс"
+    elif not db.is_ready(shop):
+        where = f"{shop_id} · ⚠️ магазин не настроен — нажмите «🏪 Мой магазин» в панели"
+    else:
+        acc = db.get_account(conn, shop_id)
+        bank = ("банк подключён — пополнения засчитываются сами" if acc and acc["status"] == "active"
+                else "⚠️ банк не подключён — пополнения придётся подтверждать по чеку")
+        where = f"«{shop['shop_name']}» · {bank}"
+    now = db.iso(db.utcnow())
+    unpaid = conn.execute(
+        """SELECT COUNT(*) FROM merchants m WHERE shop_name IS NOT NULL AND card_number IS NOT NULL
+             AND blocked=0 AND trial_until<=? AND m.id<>?
+             AND (SELECT COALESCE(SUM(amount),0) FROM ledger l WHERE l.merchant_id=m.id) < ?""",
+        (now, shop_id or 0, fee)).fetchone()[0]
+    trial = conn.execute("SELECT COUNT(*) FROM merchants WHERE trial_until>?", (now,)).fetchone()[0]
+    b = db.billing_stats(conn, db.utcnow() - timedelta(days=30))
+    return (
+        "💰 Оплата сервиса\n\n"
+        f"Статус: {'✅ включена' if on else '⏸ выключена — все работают бесплатно'}\n"
+        f"Комиссия: {format_amount(fee)} TJS за каждый оплаченный счёт\n"
+        f"Бесплатно: {db.trial_days(conn)} дн. после регистрации (для новых продавцов)\n\n"
+        f"🏪 Пополнения баланса идут в магазин: {where}\n\n"
+        f"🎁 Сейчас в бесплатном периоде: {trial}\n"
+        f"⛔ Без денег на балансе (счета не создают): {unpaid if on and fee else 0}\n"
+        f"📈 За 30 дней: комиссий {b['fee_count']} на {format_amount(b['fees'])} TJS, "
+        f"пополнений на {format_amount(b['topups'])} TJS"
+    )
+
+
+def billing_markup(conn: sqlite3.Connection) -> InlineKeyboardMarkup:
+    toggle = "⏸ Выключить оплату" if db.billing_on(conn) else "✅ Включить оплату"
+    return _kb(
+        [_b(toggle, "adm:blon")],
+        [_b("✏️ Комиссия", "adm:blfee"), _b("📅 Дней бесплатно", "adm:bldays")],
+        [_b("🏪 Пополнения — в мой магазин", "adm:blshop")],
+        [_b("◀️ Сервис", "adm:sv"), BACK],
     )
 
 
@@ -358,6 +425,27 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
             db.delete_account(conn, mid)
         await cb.answer("🔌 Отключено")
         await edit(cb, merchant_text(conn, mid), merchant_markup(conn, mid))
+
+    elif action == "mg" and arg.isdigit():
+        if not roles.is_owner(config, uid):
+            await cb.answer("Только владелец", show_alert=True)
+            return
+        await cb.answer()
+        await state.set_state(Adm.gift)
+        await state.update_data(gift_target=int(arg))
+        await cb.message.answer(
+            f"💰 Сколько начислить продавцу {arg}? Сумма в сомони и, если нужно, причина:\n\n"
+            "20 — подарок\n-5 ошибочное пополнение\n\n"
+            "Минус — списать. Продавцу придёт сообщение.", reply_markup=_kb([CANCEL_INLINE]))
+
+    elif action == "mt" and arg.isdigit():
+        if not roles.is_owner(config, uid):
+            await cb.answer("Только владелец", show_alert=True)
+            return
+        if db.get_merchant(conn, int(arg)):
+            until = db.extend_trial(conn, int(arg), 3)
+            await cb.answer("🎁 Бесплатно до " + until[:16].replace("T", " ") + " UTC", show_alert=True)
+            await edit(cb, merchant_text(conn, int(arg)), merchant_markup(conn, int(arg)))
 
     elif action == "mi" and arg.isdigit():
         await cb.answer()
@@ -486,6 +574,35 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
         await state.set_state(Adm.support)
         await cb.message.answer("💬 Напишите контакт поддержки, например @alijon_support или +992 …\n"
                                 "Чтобы убрать — отправьте «-».", reply_markup=_kb([CANCEL_INLINE]))
+
+    elif action == "bl":
+        await cb.answer()
+        await edit(cb, billing_text(conn), billing_markup(conn))
+
+    elif action in ("blon", "blfee", "bldays", "blshop"):
+        if not roles.is_owner(config, uid):
+            await cb.answer("Только владелец", show_alert=True)
+            return
+        if action == "blon":
+            db.set_setting(conn, "billing", "off" if db.billing_on(conn) else "on")
+            await cb.answer("Сохранено")
+            await edit(cb, billing_text(conn), billing_markup(conn))
+        elif action == "blshop":
+            db.set_setting(conn, "billing_shop", str(uid))
+            await cb.answer("Пополнения идут в ваш магазин")
+            await edit(cb, billing_text(conn), billing_markup(conn))
+        elif action == "blfee":
+            await cb.answer()
+            await state.set_state(Adm.fee)
+            await cb.message.answer("✏️ Комиссия за один оплаченный счёт, в сомони. Например: 0.10\n"
+                                    "0 — бесплатно для всех.", reply_markup=_kb([CANCEL_INLINE]))
+        else:
+            await cb.answer()
+            await state.set_state(Adm.days)
+            await cb.message.answer("📅 Сколько дней бесплатно новым продавцам? Число от 0 до 365.\n"
+                                    "Тем, кто уже зарегистрировался, срок не меняется — "
+                                    "продлить можно в карточке продавца.",
+                                    reply_markup=_kb([CANCEL_INLINE]))
 
     elif action == "svre":
         await cb.answer("Переподключаю…")
@@ -632,6 +749,57 @@ async def support_contact(message: Message, state: FSMContext, conn: sqlite3.Con
                          disable_web_page_preview=True)
 
 
+def parse_signed(text: str) -> tuple[int, str] | None:
+    """«-5 ошибка» → (-500, "ошибка"); «+20» → (2000, "")."""
+    raw = (text or "").strip()
+    sign = -1 if raw[:1] in ("-", "−") else 1
+    parsed = parse_price(raw.lstrip("+-− "))
+    if parsed is None:
+        return None
+    return sign * parsed[0], parsed[1]
+
+
+async def gift(message: Message, state: FSMContext, conn: sqlite3.Connection, config: Any) -> None:
+    data = await state.get_data()
+    target = data.get("gift_target")
+    parsed = parse_signed(message.text)
+    if parsed is None or not target or abs(parsed[0]) > 1_000_000:
+        await message.answer("Не понял сумму. Пример: 20 или -5 ошибка", reply_markup=_kb([CANCEL_INLINE]))
+        return
+    if not roles.is_owner(config, message.from_user.id):
+        await state.clear()
+        return
+    amount, note = parsed
+    db.add_ledger(conn, target, "gift", amount, note=note or None, admin_id=message.from_user.id)
+    await state.clear()
+    await message.answer(f"✅ Начислено {'+' if amount > 0 else ''}{billing.money(amount)} TJS.")
+    text = merchant_text(conn, target)
+    if text:
+        await message.answer(text, reply_markup=merchant_markup(conn, target))
+
+
+async def set_fee(message: Message, state: FSMContext, conn: sqlite3.Connection, config: Any) -> None:
+    raw = (message.text or "").strip()
+    parsed = parse_price(raw)
+    value = 0 if raw in ("0", "0.0", "0.00", "0,00") else (parsed[0] if parsed else None)
+    if value is None or value > 10_000 or not roles.is_owner(config, message.from_user.id):
+        await message.answer("Напишите сумму от 0 до 100, например 0.10", reply_markup=_kb([CANCEL_INLINE]))
+        return
+    db.set_setting(conn, "fee", str(value))
+    await state.clear()
+    await message.answer(billing_text(conn), reply_markup=billing_markup(conn))
+
+
+async def set_days(message: Message, state: FSMContext, conn: sqlite3.Connection, config: Any) -> None:
+    raw = (message.text or "").strip()
+    if not raw.isdigit() or int(raw) > 365 or not roles.is_owner(config, message.from_user.id):
+        await message.answer("Напишите число от 0 до 365.", reply_markup=_kb([CANCEL_INLINE]))
+        return
+    db.set_setting(conn, "trial_days", str(int(raw)))
+    await state.clear()
+    await message.answer(billing_text(conn), reply_markup=billing_markup(conn))
+
+
 async def search(message: Message, state: FSMContext, conn: sqlite3.Connection) -> None:
     query = " ".join((message.text or "").split())[:40]
     await state.set_state(None)
@@ -647,6 +815,7 @@ async def search(message: Message, state: FSMContext, conn: sqlite3.Connection) 
 ADMIN_COMMANDS = [
     BotCommand(command="admin", description="🛠 Админ-панель"),
     BotCommand(command="start", description="Начать / Оғоз"),
+    BotCommand(command="balance", description="Баланс / Баланс"),
     BotCommand(command="help", description="Помощь / Кумак"),
 ]
 
@@ -667,5 +836,8 @@ def make_router() -> Router:
     r.message.register(add_admin, Adm.add_admin)
     r.message.register(support_contact, Adm.support, F.text)
     r.message.register(search, Adm.search, F.text)
+    r.message.register(gift, Adm.gift, F.text)
+    r.message.register(set_fee, Adm.fee, F.text)
+    r.message.register(set_days, Adm.days, F.text)
     r.callback_query.register(on_callback, F.data.startswith("adm:"))
     return r

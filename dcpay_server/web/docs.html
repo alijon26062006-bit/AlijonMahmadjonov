@@ -469,7 +469,17 @@ app.post("/dcpay/webhook", express.raw({ type: "application/json" }), (req, res)
 <h2 id="me">Магазин и проверка связи</h2>
 <div class="ep"><span class="m GET">GET</span>/api/v1/me</div>
 <p>Ваш магазин: название, карта, время ожидания, <code>bank_connected</code> — подключены ли уведомления банка
-(если <code>false</code>, оплаты будут подтверждаться только по чекам), адрес вебхука.</p>
+(если <code>false</code>, оплаты будут подтверждаться только по чекам), адрес вебхука
+и <code>billing</code> — баланс оплаты сервиса:</p>
+<pre><code>"billing": {
+  "balance": "4.70", "fee": "0.10",
+  "trial": false, "trial_until": "2026-12-19T10:00:00+00:00",
+  "payments_left": 47, "can_create_invoices": true
+}</code></pre>
+<p>Первые дни после регистрации — бесплатно, потом за каждый оплаченный счёт с баланса списывается
+<code>fee</code>. Пополнить баланс — в боте, кнопка «💰 Баланс». Если <code>can_create_invoices</code> —
+<code>false</code>, новые счета не создаются (<code>402 balance_low</code>), а уже выставленные
+оплачиваются и подтверждаются как обычно.</p>
 <div class="ep"><span class="m GET">GET</span>/api/v1/health</div>
 <p>Без ключа. <code>{"ok": true}</code>, если сервис работает.</p>
 <div class="ep"><span class="m GET">GET</span>/api/v1/webhook</div>
@@ -484,6 +494,7 @@ app.post("/dcpay/webhook", express.raw({ type: "application/json" }), (req, res)
 <tr><td>400</td><td><code>amount_required</code>, <code>invalid_amount</code>, <code>amount_too_large</code></td><td>Исправить сумму.</td></tr>
 <tr><td>400</td><td><code>invalid_order_id</code>, <code>invalid_description</code>, <code>invalid_metadata</code>, <code>invalid_lifetime</code>, <code>invalid_return_url</code>, <code>invalid_json</code>, <code>invalid_limit</code>, <code>invalid_status</code>, <code>invalid_url</code></td><td>Исправить поле из <code>param</code>.</td></tr>
 <tr><td>401</td><td><code>unauthorized</code>, <code>invalid_api_key</code></td><td>Нет ключа или он отключён — создайте новый в боте.</td></tr>
+<tr><td>402</td><td><code>balance_low</code></td><td>На балансе сервиса не хватает на комиссию. Пополните в боте: «💰 Баланс».</td></tr>
 <tr><td>403</td><td><code>shop_blocked</code></td><td>Магазин заблокирован администрацией.</td></tr>
 <tr><td>404</td><td><code>invoice_not_found</code>, <code>event_not_found</code>, <code>not_found</code></td><td>Проверьте id и адрес.</td></tr>
 <tr><td>409</td><td><code>no_free_amount</code></td><td>Все 100 сумм для этой цены заняты. Повторите позже или отмените старые счета.</td></tr>
