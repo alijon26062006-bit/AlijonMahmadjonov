@@ -29,3 +29,20 @@ def test_no_website_folder_means_api_only(engine, monkeypatch):
     with TestClient(create_app()) as c:
         assert c.get("/").status_code == 404
         assert c.get("/api/health").status_code == 200
+
+
+def test_pages_are_compressed_and_revalidated_pictures_are_not(engine, tmp_path, monkeypatch):
+    page = "<!doctype html><title>shop</title>" + "<p>DonatHub</p>" * 2000
+    (tmp_path / "index.html").write_text(page, encoding="utf-8")
+    (tmp_path / "img").mkdir()
+    (tmp_path / "img" / "a.webp").write_bytes(b"RIFF" + b"\0" * 5000)
+    monkeypatch.setattr(get_settings(), "frontend_dir", str(tmp_path))
+    with TestClient(create_app()) as c:
+        r = c.get("/", headers={"Accept-Encoding": "gzip"})
+        assert r.headers["content-encoding"] == "gzip" and r.text == page
+        assert r.num_bytes_downloaded < len(page) // 5
+        again = c.get("/", headers={"Accept-Encoding": "gzip", "If-None-Match": r.headers["etag"]})
+        assert again.status_code == 304  # the browser keeps its copy until the page changes
+        img = c.get("/img/a.webp", headers={"Accept-Encoding": "gzip"})
+        assert "content-encoding" not in img.headers and img.headers["cache-control"].startswith("public")
+        assert c.get("/", headers={"Accept-Encoding": "identity"}).headers.get("content-encoding") is None

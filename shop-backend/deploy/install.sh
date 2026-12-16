@@ -181,6 +181,7 @@ if bash "$DEPLOY_DIR/backup.sh" after-install >/dev/null; then ok "Первая 
 
 # supplier key: asked here (hidden input), so it never has to be typed into a file by hand
 bash "$DEPLOY_DIR/supplier.sh" || warn "Поставщика можно подключить позже: sudo bash $DEPLOY_DIR/supplier.sh"
+bash "$DEPLOY_DIR/telegram.sh" --if-missing || warn "Telegram-бота можно подключить позже: sudo bash $DEPLOY_DIR/telegram.sh"
 
 cat <<MSG
 
@@ -194,6 +195,7 @@ cat <<MSG
  2) Впишите остальные настройки в $ENV_FILE:  sudo nano $ENV_FILE
     (адрес кошелька TRC20, Bybit, поддержка в Telegram, Telegram-бот), затем: sudo systemctl restart shop
     Ключ поставщика проверить или заменить:  sudo bash shop-backend/deploy/supplier.sh
+    Telegram-бот (чеки, аналитика, клиенты): sudo bash shop-backend/deploy/telegram.sh
  3) Обновление сайта:  git pull && sudo bash shop-backend/deploy/update.sh
  Копии базы: $BACKUPS (каждый день, хранятся $KEEP_BACKUP_DAYS дней). Журнал: journalctl -u shop -f
 ================================================

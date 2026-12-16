@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     # ---- admin notifications in Telegram (optional) ----
     tg_bot_token: str = ""
     tg_admin_chat_id: str = ""
+    tg_owner_id: str = ""  # who may use the admin bot; empty = TG_ADMIN_CHAT_ID (when it is a person)
     supplier_low_balance_usd: Decimal = Decimal("50")
 
     # ---- developer API ----

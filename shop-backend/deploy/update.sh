@@ -35,6 +35,8 @@ if wait_healthy; then
   tg "✅ Сайт обновлён: $(basename "$rel")"
   # supplier: check the key and the connection; asks for the key if it is missing or rejected
   bash "$DEPLOY_DIR/supplier.sh" || warn "Сайт обновлён, но поставщик пока не подключён — причина написана выше."
+  # the owner's Telegram bot (receipts, analytics, clients): asks for the token only if not set up yet
+  bash "$DEPLOY_DIR/telegram.sh" --if-missing || warn "Сайт обновлён, но Telegram-бот пока не работает — причина написана выше."
 else
   warn "Новая версия не отвечает — возвращаю предыдущую"
   if [ -n "$prev" ] && [ -d "$prev" ]; then

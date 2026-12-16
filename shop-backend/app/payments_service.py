@@ -383,10 +383,11 @@ def attach_receipt(db: Session, p: Payment, raw: bytes) -> Payment:
         uploads.remove("receipts", old)
     user = db.get(User, p.user_id)
     dup = db.scalar(select(func.count()).select_from(Payment).where(Payment.receipt_hash == digest, Payment.id != p.id))
-    notify(f"🧾 Чек на проверку: <b>${esc(f'{p.amount:.2f}')}</b> · счёт {esc(p.public_id)}\n"
-           f"Клиент: {esc(user.username if user else p.user_id)}"
-           + ("\n⚠️ Такой же чек уже присылали к другому счёту!" if dup else "")
-           + "\nАдминка → Платежи → На проверке.")
+    from .tgbot import receipt_alert
+    receipt_alert(p.id, f"🧾 Чек на проверку: <b>${esc(f'{p.amount:.2f}')}</b> · счёт {esc(p.public_id)}\n"
+                  f"Клиент: {esc(user.username if user else p.user_id)}"
+                  + ("\n⚠️ Такой же чек уже присылали к другому счёту!" if dup else "")
+                  + "\nАдминка → Платежи → На проверке.")
     return p
 
 

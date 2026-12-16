@@ -24,22 +24,6 @@ net_diag() {
   esac
 }
 
-save_key() {  # $1 = key; rewrites shop.env keeping every other line
-  local tmp line found=0
-  tmp="$(mktemp "$ENV_FILE.XXXXXX")"
-  while IFS= read -r line || [ -n "$line" ]; do
-    if [[ "$line" == SUPPLIER_API_KEY=* ]]; then
-      if [ "$found" -eq 0 ]; then printf 'SUPPLIER_API_KEY=%s\n' "$1"; fi
-      found=1
-    else
-      printf '%s\n' "$line"
-    fi
-  done < "$ENV_FILE" > "$tmp"
-  if [ "$found" -eq 0 ]; then printf 'SUPPLIER_API_KEY=%s\n' "$1" >> "$tmp"; fi
-  chown root:"$APP_USER" "$tmp"; chmod 640 "$tmp"
-  mv -f "$tmp" "$ENV_FILE"
-}
-
 ask_key() {
   local key
   if [ ! -t 0 ]; then warn "Чтобы вставить ключ, запустите: sudo bash $DEPLOY_DIR/supplier.sh"; return 1; fi
@@ -51,7 +35,7 @@ ask_key() {
   key="${key#SUPPLIER_API_KEY=}"
   if [ -z "$key" ]; then warn "Пропущено."; return 1; fi
   if ! [[ "$key" =~ ^[A-Za-z0-9_-]{10,200}$ ]]; then warn "Это не похоже на ключ (только буквы, цифры, _ и -). Ключ не сохранён."; return 1; fi
-  save_key "$key"
+  env_set SUPPLIER_API_KEY "$key"
   ok "Ключ сохранён в $ENV_FILE"
   systemctl restart shop
   wait_healthy && ok "Сайт перезапущен с новым ключом" || warn "Сайт не отвечает после перезапуска: journalctl -u shop -n 50"

@@ -10,9 +10,11 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 
 from .config import get_settings
 from . import db as dbmod
+from . import tgbot
 from .notify import esc, notify
 from .orders_service import sync_pending
 from .payments_service import check_all
@@ -73,7 +75,10 @@ async def lifespan(app: FastAPI):
     if s.payment_check_enabled:
         tasks.append(asyncio.create_task(_loop("payment check", s.payment_check_interval_seconds,
                                                lambda: _with_db(check_all))))
+    if s.tg_bot_token:
+        tgbot.start()  # the owner's admin bot (receipts, analytics, clients)
     yield
+    tgbot.stop()
     for t in tasks:
         t.cancel()
 
@@ -149,7 +154,27 @@ def create_app() -> FastAPI:
     if front and (front / "index.html").is_file():
         app.mount("/", StaticFiles(directory=front, html=True), name="web")
 
-    return app
+    return SmartGZip(app)
+
+
+# pictures are already compressed: squeezing them again only costs CPU
+_NO_GZIP = ("/img/", "/api/catalog/img/", "/api/files/", "/api/admin/payments/")
+
+
+class SmartGZip:
+    """Pages, scripts and JSON go out gzip-compressed (the home page shrinks ~5 times); pictures as they are."""
+
+    def __init__(self, app: FastAPI):
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=1024, compresslevel=6)
+
+    def __getattr__(self, name):  # tests and tools reach FastAPI attributes (routes, state…)
+        return getattr(self.app, name)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not scope["path"].startswith(_NO_GZIP):
+            return await self.gzip(scope, receive, send)
+        return await self.app(scope, receive, send)
 
 
 app = create_app()

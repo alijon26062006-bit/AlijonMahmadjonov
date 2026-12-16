@@ -36,6 +36,22 @@ as_app() { runuser -u "$APP_USER" -- env SHOP_ENV_FILE="$ENV_FILE" "$@"; }
 
 env_get() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true; }
 
+env_set() {  # env_set NAME VALUE — rewrites shop.env keeping every other line (value never printed)
+  local tmp line found=0
+  tmp="$(mktemp "$ENV_FILE.XXXXXX")"
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ "$line" == "$1="* ]]; then
+      if [ "$found" -eq 0 ]; then printf '%s=%s\n' "$1" "$2"; fi
+      found=1
+    else
+      printf '%s\n' "$line"
+    fi
+  done < "$ENV_FILE" > "$tmp"
+  if [ "$found" -eq 0 ]; then printf '%s=%s\n' "$1" "$2" >> "$tmp"; fi
+  chown root:"$APP_USER" "$tmp"; chmod 640 "$tmp"
+  mv -f "$tmp" "$ENV_FILE"
+}
+
 tg() {  # best-effort admin message in Telegram, if configured
   local token chat
   token="$(env_get TG_BOT_TOKEN)"; chat="$(env_get TG_ADMIN_CHAT_ID)"
