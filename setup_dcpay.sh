@@ -7,13 +7,15 @@
 #   1) токен бота от @BotFather;
 #   2) api_id и api_hash с my.telegram.org;
 #   3) «откройте бота и нажмите Старт» — так он узнаёт владельца;
-#   4) домен для API сайтов (или Enter — бесплатный адрес), HTTPS ставится сам.
+#   4) адрес для API сайтов берёт сам — бесплатный, по IP сервера (свой домен:
+#      DCPAY_DOMAIN=pay.mysite.tj), HTTPS ставится сам.
 # Потом запускает бота как службу. Повторный запуск безопасен: обновляет код
 # и спрашивает только то, чего не хватает.
 set -euo pipefail
 
 REPO_URL="https://github.com/alijon26062006-bit/AlijonMahmadjonov.git"
 BRANCH="${DCPAY_BRANCH:-claude/determined-mccarthy-ydszft}"
+WANT_DOMAIN="${DCPAY_DOMAIN:-}"   # свой домен; без него берём бесплатный адрес по IP
 
 BOLD=$'\033[1m'; DIM=$'\033[90m'; GREEN=$'\033[32m'; RED=$'\033[31m'; YELLOW=$'\033[33m'; OFF=$'\033[0m'
 say()  { printf '%s\n' "$*"; }
@@ -240,7 +242,7 @@ UNIT
   hint "Логи:      journalctl -u dcpay -f"
   hint "Обновить:  bash $ROOT/setup_dcpay.sh   (ключи спрашивать не будет)"
   hint "Настройки: $ENV_FILE"
-  hint "Сменить домен: DCPAY_RESET_DOMAIN=1 bash $ROOT/setup_dcpay.sh"
+  hint "Свой домен: DCPAY_DOMAIN=pay.mysite.tj bash $ROOT/setup_dcpay.sh"
 }
 
 # ── HTTPS для API: Caddy сам получает и продлевает сертификат ─────────────────
@@ -273,41 +275,70 @@ install_caddy() {
   $SUDO apt-get update -qq && $SUDO apt-get install -y -qq caddy >/dev/null
 }
 
-setup_web() {
-  local domain ip auto port
-  domain="$(env_get DCPAY_DOMAIN)"
-  ip="$(public_ip || true)"
-  if [ -z "$domain" ] || [ -n "${DCPAY_RESET_DOMAIN:-}" ]; then
-    auto=""
-    [ -n "$ip" ] && auto="$(printf '%s' "$ip" | tr . -).sslip.io"
-    hint "По этому адресу сайты магазинов будут создавать счета, а покупатели — видеть страницу оплаты."
-    hint "Есть свой домен? Направьте его A-запись на IP сервера ${ip:-?} и введите, например: pay.mysite.tj"
-    if [ -n "$auto" ]; then
-      hint "Нет домена — просто нажмите Enter: возьму бесплатный адрес $auto"
+clean_domain() {
+  printf '%s' "$1" | tr -d '[:space:]' | sed -E 's#^[a-zA-Z]+://##; s#[/:].*$##' | tr 'A-Z' 'a-z'
+}
+
+is_domain() {
+  grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' <<<"$1"
+}
+
+# Бесплатный адрес из IP сервера: 185.22.10.5 → 185-22-10-5.sslip.io (или nip.io).
+# Такие имена сами указывают на этот IP, покупать и настраивать ничего не надо.
+free_domain() {
+  local ip="$1" dashed name got
+  dashed="$(printf '%s' "$ip" | tr . -)"
+  for name in "$dashed.sslip.io" "$dashed.nip.io"; do
+    got="$(getent ahostsv4 "$name" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+    if [ "$got" = "$ip" ]; then
+      printf '%s' "$name"; return 0
     fi
-    while true; do
-      read -r -p "  Домен${auto:+ [Enter = $auto]}: " domain
-      domain="$(printf '%s' "$domain" | tr -d '[:space:]' | sed -E 's#^[a-zA-Z]+://##; s#[/:].*$##' | tr 'A-Z' 'a-z')"
-      [ -z "$domain" ] && domain="$auto"
-      if grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' <<<"$domain"; then
-        break
-      fi
-      bad "Это не похоже на домен. Пример: pay.mysite.tj"
-    done
-    env_set DCPAY_DOMAIN "$domain"
+  done
+  printf '%s' "$dashed.sslip.io"
+}
+
+setup_web() {
+  local domain ip port wanted
+  domain="$(env_get DCPAY_DOMAIN)"
+  wanted="$(clean_domain "${WANT_DOMAIN:-}")"
+  ip="$(public_ip || true)"
+
+  if [ -n "$wanted" ]; then
+    # Свой домен: DCPAY_DOMAIN=pay.mysite.tj bash setup_dcpay.sh
+    is_domain "$wanted" || die "DCPAY_DOMAIN=$wanted — это не домен. Пример: pay.mysite.tj"
+    domain="$wanted"
+  elif [ -z "$domain" ] || [ -n "${DCPAY_RESET_DOMAIN:-}" ]; then
+    if [ -n "$ip" ]; then
+      domain="$(free_domain "$ip")"
+      ok "Взял бесплатный адрес — покупать домен не нужно"
+    else
+      warn "Не смог узнать IP сервера, поэтому бесплатный адрес не подобрать."
+      while true; do
+        read -r -p "  Введите домен (например pay.mysite.tj): " domain
+        domain="$(clean_domain "$domain")"
+        is_domain "$domain" && break
+        bad "Это не похоже на домен. Пример: pay.mysite.tj"
+      done
+    fi
   fi
+  env_set DCPAY_DOMAIN "$domain"
   env_set DCPAY_PUBLIC_URL "https://$domain"
   ok "Адрес: https://$domain"
-
-  if [ -n "$ip" ] && [ "${domain%.sslip.io}" = "$domain" ] && command -v getent >/dev/null 2>&1; then
-    local resolved
-    resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1{print $1}' || true)"
-    if [ -z "$resolved" ]; then
-      warn "Домен $domain пока не находится в DNS. Добавьте A-запись → $ip (обновляется до часа)."
-    elif [ "$resolved" != "$ip" ]; then
-      warn "Домен $domain указывает на $resolved, а у сервера IP $ip. Исправьте A-запись."
-    fi
-  fi
+  case "$domain" in
+    *.sslip.io|*.nip.io)
+      hint "Захотите свой домен — направьте его A-запись на ${ip:-IP сервера} и запустите:"
+      hint "DCPAY_DOMAIN=pay.mysite.tj bash $ROOT/setup_dcpay.sh" ;;
+    *)
+      if [ -n "$ip" ] && command -v getent >/dev/null 2>&1; then
+        local resolved
+        resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+        if [ -z "$resolved" ]; then
+          warn "Домен $domain пока не находится в DNS. Добавьте A-запись → $ip (обновляется до часа)."
+        elif [ "$resolved" != "$ip" ]; then
+          warn "Домен $domain указывает на $resolved, а у сервера IP $ip. Исправьте A-запись."
+        fi
+      fi ;;
+  esac
 
   port="$(env_get DCPAY_API_PORT)"
   if [ -z "$port" ]; then
