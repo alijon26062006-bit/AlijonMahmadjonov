@@ -10,7 +10,7 @@ import logging
 from aiogram import Bot
 from aiogram.types import BotCommand, BotCommandScopeChat
 
-from . import db, roles
+from . import api, db, roles
 from .admin import ADMIN_COMMANDS
 from .bot import BotNotifier, build_dispatcher
 from .broadcast import Broadcaster
@@ -18,8 +18,10 @@ from .config import load_config
 from .crypto import SessionBox
 from .listener import Listener, make_client
 from .login import LoginManager
+from .objects import Links
 from .service import Service
 from .texts import t
+from .webhooks import Webhooks
 
 TICK_SECONDS = 20
 
@@ -71,9 +73,19 @@ async def run() -> None:
 
     me = await bot.get_me()
     await configure(bot, roles.all_admins(conn, config))
+    links = Links(me.username, config.public_url)
+    webhooks = Webhooks(conn, links, allow_private=config.webhook_allow_private,
+                        on_trouble=notifier.webhook_trouble)
     dispatcher = build_dispatcher(conn=conn, config=config, box=box, listener=listener,
                                   logins=logins, service=service, broadcaster=broadcaster,
-                                  bot_username=me.username)
+                                  webhooks=webhooks, bot_username=me.username)
+    app = api.make_app(api.Deps(conn=conn, links=links, webhooks=webhooks,
+                                max_amount=config.max_amount,
+                                allow_private_webhooks=config.webhook_allow_private),
+                       on_cancel=notifier.cancelled)
+    runner = await api.serve(app, config.api_host, config.api_port)
+    log.info("API: http://%s:%s (снаружи: %s)", config.api_host, config.api_port,
+             config.public_url or "адрес не задан — DCPAY_PUBLIC_URL")
     if not config.owner_id:
         log.warning("Владелец не задан (DCPAY_OWNER_ID). Запусти bash setup_dcpay.sh, чтобы назначить.")
     log.info("Бот @%s запущен. База: %s", me.username, config.db_path)
@@ -82,6 +94,7 @@ async def run() -> None:
         asyncio.create_task(listener.start()),
         asyncio.create_task(listener.poll_forever()),
         asyncio.create_task(tick_forever(service)),
+        asyncio.create_task(webhooks.run_forever()),
     ]
     try:
         await bot.delete_webhook(drop_pending_updates=False)
@@ -93,6 +106,10 @@ async def run() -> None:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
         await listener.stop()
+        with contextlib.suppress(Exception):
+            await runner.cleanup()
+        with contextlib.suppress(Exception):
+            await webhooks.close()
         with contextlib.suppress(Exception):
             await bot.session.close()
         conn.close()

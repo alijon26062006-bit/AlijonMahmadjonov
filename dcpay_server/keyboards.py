@@ -147,7 +147,34 @@ def settings(lang: str) -> InlineKeyboardMarkup:
         [_ib(t(lang, "btn_set_name"), "set:name"), _ib(t(lang, "btn_set_card"), "set:card")],
         [_ib(t(lang, "btn_set_bank"), "set:bank"), _ib(t(lang, "btn_set_time"), "set:time")],
         [_ib(t(lang, "btn_set_round"), "set:round"), _ib(t(lang, "btn_set_lang"), "set:lang")],
+        [_ib(t(lang, "btn_set_api"), "api:show")],
     ])
+
+
+def api_screen(lang: str, *, has_key: bool, has_hook: bool, docs_url: str | None) -> InlineKeyboardMarkup:
+    rows = [[_ib(t(lang, "btn_api_new"), "api:new")] if has_key
+            else [_ib(t(lang, "btn_api_create"), "api:new!")]]
+    rows.append([_ib(t(lang, "btn_api_hook"), "api:hook")])
+    if has_hook:
+        rows.append([_ib(t(lang, "btn_api_test"), "api:test"), _ib(t(lang, "btn_api_secret"), "api:secret")])
+    if docs_url:
+        rows.append([InlineKeyboardButton(text=t(lang, "btn_api_docs"), url=docs_url)])
+    if has_key:
+        rows.append([_ib(t(lang, "btn_api_off"), "api:off")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def api_confirm(lang: str, action: str) -> InlineKeyboardMarkup:
+    yes = "btn_yes_new" if action == "new" else "btn_yes_off"
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        _ib(t(lang, yes), f"api:{action}!"), _ib(t(lang, "btn_no"), "api:show"),
+    ]])
+
+
+def copy_value(lang: str, value: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=t(lang, "btn_copy_key"), copy_text=CopyTextButton(text=value)),
+    ]])
 
 
 def lifetimes(lang: str) -> InlineKeyboardMarkup:

@@ -44,6 +44,7 @@ from . import roles
 from .config import Config
 from .crypto import SessionBox
 from .listener import Listener, is_dead_session_error
+from .webhooks import Webhooks, url_problem
 from .texts import both, t
 
 log = logging.getLogger("dcpay.bot")
@@ -75,6 +76,10 @@ class Edit(StatesGroup):
 
 class Buyer(StatesGroup):
     receipt = State()
+
+
+class ApiHook(StatesGroup):
+    url = State()
 
 
 # ── мелкие помощники ────────────────────────────────────────────────────────
@@ -897,6 +902,125 @@ async def bank_buttons(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Conne
         await _refresh_settings(cb, conn, lang)
 
 
+# ── API для сайта ───────────────────────────────────────────────────────────
+
+def docs_url(config: Config) -> str | None:
+    url = getattr(config, "public_url", "")
+    return f"{url}/docs" if url else None
+
+
+def api_view(conn: sqlite3.Connection, config: Config, lang: str, uid: int) -> tuple[str, Any]:
+    merchant = db.get_merchant(conn, uid)
+    key = db.active_api_key(conn, uid)
+    hook = merchant.get("webhook_url")
+    health = ""
+    if hook:
+        h = db.webhook_health(conn, uid)
+        health = t(lang, "api_health", **{k: h[k] for k in ("ok", "waiting", "failed")})
+        if h["last_error"] and (h["waiting"] or h["failed"]):
+            health += t(lang, "api_health_error", error=h["last_error"][:120])
+    docs = docs_url(config)
+    text = t(lang, "api_screen",
+             api_key=t(lang, "api_key_on", hint=key["hint"], date=local_time(key["created_at"]))
+             if key else t(lang, "api_key_none"),
+             hook=hook or t(lang, "api_hook_none"), health=health,
+             docs=docs or t(lang, "api_not_public"))
+    return text, kb.api_screen(lang, has_key=key is not None, has_hook=bool(hook), docs_url=docs)
+
+
+@router.message(Command("api"))
+async def api_command(message: Message, state: FSMContext, conn: sqlite3.Connection,
+                      config: Config) -> None:
+    lang = lang_of(conn, message.from_user)
+    if merchant_ok(conn, message.from_user.id) is None:
+        await continue_setup(message, state, conn, message.from_user, lang)
+        return
+    await state.clear()
+    text, markup = api_view(conn, config, lang, message.from_user.id)
+    await message.answer(text, reply_markup=markup, disable_web_page_preview=True)
+
+
+@router.callback_query(F.data.startswith("api:"))
+async def api_buttons(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connection,
+                      config: Config, webhooks: Webhooks | None = None) -> None:
+    lang = lang_of(conn, cb.from_user)
+    uid = cb.from_user.id
+    action = cb.data.split(":", 1)[1]
+    if merchant_ok(conn, uid) is None:
+        await cb.answer()
+        return
+    merchant = db.get_merchant(conn, uid)
+    if action == "new":
+        await cb.answer()
+        await safe_edit(cb.message, t(lang, "api_confirm_new"), kb.api_confirm(lang, "new"))
+        return
+    if action == "off":
+        await cb.answer()
+        await safe_edit(cb.message, t(lang, "api_confirm_off"), kb.api_confirm(lang, "off"))
+        return
+    if action == "new!":
+        await cb.answer()
+        key = db.create_api_key(conn, uid)
+        await cb.message.answer(t(lang, "api_key_created", api_key=key), reply_markup=kb.copy_value(lang, key))
+    elif action == "off!":
+        db.revoke_api_keys(conn, uid)
+        await cb.answer(t(lang, "api_key_off_done"), show_alert=True)
+    elif action == "hook":
+        await cb.answer()
+        await state.set_state(ApiHook.url)
+        await cb.message.answer(t(lang, "api_ask_hook"), reply_markup=kb.cancel_only(lang),
+                                disable_web_page_preview=True)
+        return
+    elif action == "secret":
+        await cb.answer()
+        if merchant.get("webhook_secret"):
+            await cb.message.answer(t(lang, "api_secret", secret=merchant["webhook_secret"]),
+                                    reply_markup=kb.copy_value(lang, merchant["webhook_secret"]))
+        return
+    elif action == "test":
+        if not merchant.get("webhook_url"):
+            await cb.answer(t(lang, "api_need_hook"), show_alert=True)
+            return
+        await cb.answer(t(lang, "api_testing"))
+        if webhooks is None:
+            await cb.message.answer(t(lang, "api_test_fail", info="—"))
+        else:
+            delivered, info = await webhooks.ping(uid)
+            await cb.message.answer(t(lang, "api_test_ok" if delivered else "api_test_fail", info=info))
+    else:
+        await cb.answer()
+    text, markup = api_view(conn, config, lang, uid)
+    if action in ("new!", "test"):
+        await cb.message.answer(text, reply_markup=markup, disable_web_page_preview=True)
+    else:
+        await safe_edit(cb.message, text, markup)
+
+
+@router.message(ApiHook.url, F.text)
+async def api_hook_url(message: Message, state: FSMContext, conn: sqlite3.Connection,
+                       config: Config) -> None:
+    lang = lang_of(conn, message.from_user)
+    uid = message.from_user.id
+    if merchant_ok(conn, uid) is None:
+        await state.clear()
+        return
+    raw = message.text.strip()
+    if raw in ("-", "—", "–"):
+        db.set_webhook(conn, uid, None)
+        await state.clear()
+        await show_menu(message, lang, t(lang, "api_hook_removed"))
+    else:
+        problem = url_problem(raw, getattr(config, "webhook_allow_private", False))
+        if problem:
+            await message.answer(t(lang, "api_bad_hook", problem=problem), disable_web_page_preview=True)
+            return
+        db.set_webhook(conn, uid, raw)
+        await state.clear()
+        await show_menu(message, lang, t(lang, "api_hook_saved"))
+    text, markup = api_view(conn, config, lang, uid)
+    await message.answer(text, reply_markup=markup, disable_web_page_preview=True)
+
+
 # ── всё остальное ───────────────────────────────────────────────────────────
 
 @router.message()
@@ -965,6 +1089,14 @@ class BotNotifier:
     async def lost(self, merchant_id: int) -> None:
         lang = self._lang(merchant_id)
         await self._send(merchant_id, t(lang, "connection_lost"), kb.connect_bank(lang))
+
+    async def webhook_trouble(self, merchant_id: int, url: str, error: str) -> None:
+        lang = self._lang(merchant_id)
+        await self._send(merchant_id, t(lang, "api_hook_trouble", url=url, error=error))
+
+    async def cancelled(self, invoice: dict) -> None:
+        """Счёт отменили через API — сказать покупателю, если он его открывал."""
+        await tell_buyer(self.bot, self.conn, invoice, "invoice_cancelled_buyer")
 
 
 class UserTracker(BaseMiddleware):

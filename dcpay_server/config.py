@@ -23,6 +23,12 @@ class Config:
     admin_ids: frozenset[int] = frozenset()
     bank_bot: str = "dc_next_bot"
     max_amount: int = 50_000_00   # дирамы: 50 000 TJS
+    # API для сайтов. public_url — адрес, который видят сайты (https://pay.example.tj).
+    public_url: str = ""
+    api_host: str = "127.0.0.1"
+    api_port: int = 8080
+    # Разрешить вебхуки на внутренние адреса (127.0.0.1, 10.x…). Только для проверки.
+    webhook_allow_private: bool = False
 
     @property
     def root_admins(self) -> frozenset[int]:
@@ -63,4 +69,8 @@ def load_config() -> Config:
         admin_ids=_ids(os.getenv("DCPAY_ADMIN_IDS", "")),
         bank_bot=os.getenv("DCPAY_BANK_BOT", "dc_next_bot").lstrip("@").strip(),
         max_amount=int(float(os.getenv("DCPAY_MAX_AMOUNT", "50000")) * 100),
+        public_url=os.getenv("DCPAY_PUBLIC_URL", "").strip().rstrip("/"),
+        api_host=os.getenv("DCPAY_API_HOST", "127.0.0.1").strip(),
+        api_port=int(os.getenv("DCPAY_API_PORT", "8080")),
+        webhook_allow_private=os.getenv("DCPAY_WEBHOOK_ALLOW_PRIVATE", "") == "1",
     )

@@ -135,6 +135,19 @@ def who(row: dict) -> str:
     return f"{name}{nick}"
 
 
+def api_line(conn: sqlite3.Connection, merchant_id: int) -> str:
+    key = db.active_api_key(conn, merchant_id)
+    if key is None:
+        return "нет ключа"
+    m = db.get_merchant(conn, merchant_id)
+    used = f", последний запрос {key['last_used_at'][:16].replace('T', ' ')}" if key["last_used_at"] else ""
+    hook = ""
+    if m.get("webhook_url"):
+        h = db.webhook_health(conn, merchant_id)
+        hook = f"\n   🔔 {m['webhook_url']} (дошло {h['ok']}, не дошло {h['failed']})"
+    return f"ключ {key['hint']}{used}{hook}"
+
+
 def merchant_text(conn: sqlite3.Connection, merchant_id: int) -> str | None:
     rows, _ = db.list_merchants(conn, query=str(merchant_id), limit=1)
     if not rows:
@@ -155,6 +168,7 @@ def merchant_text(conn: sqlite3.Connection, merchant_id: int) -> str | None:
         f"🏦 Банк: {bank}\n"
         f"⏱ Ждёт оплату: {m['lifetime_min']} мин · ровная сумма: {'да' if m['allow_round'] else 'нет'}\n"
         f"🧾 Счетов: {s['invoices']} · оплачено: {s['paid']} на {format_amount(s['paid_sum'])} TJS\n"
+        f"🔑 API: {api_line(conn, merchant_id)}\n"
         f"📅 С нами с {m['created_at'][:10]}"
         + ("\n🚫 Остановил бота" if m.get("blocked_bot") else "")
     )
@@ -200,8 +214,13 @@ def payments_text(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def service_text(conn: sqlite3.Connection, listener: Any) -> str:
+def service_text(conn: sqlite3.Connection, listener: Any, config: Any = None) -> str:
     support = db.get_setting(conn, "support") or "не указан"
+    public = getattr(config, "public_url", "") if config else ""
+    one = lambda sql: conn.execute(sql).fetchone()[0]  # noqa: E731
+    keys = one("SELECT COUNT(DISTINCT merchant_id) FROM api_keys WHERE revoked_at IS NULL")
+    hooks = one("SELECT COUNT(*) FROM merchants WHERE COALESCE(webhook_url,'')<>''")
+    stuck = one("SELECT COUNT(*) FROM events WHERE delivery='failed' AND type<>'ping'")
     reg = "✅ открыта" if db.registration_open(conn) else "⛔ закрыта"
     return (
         "⚙️ Сервис\n\n"
@@ -209,7 +228,10 @@ def service_text(conn: sqlite3.Connection, listener: Any) -> str:
         "   (покупатели платят всегда, даже когда закрыта)\n\n"
         f"💬 Контакт поддержки: {support}\n"
         "   (виден в «Помощи» и при закрытой регистрации)\n\n"
-        f"🔌 Аккаунтов на связи: {getattr(listener, 'connected', 0)}"
+        f"🔌 Аккаунтов на связи: {getattr(listener, 'connected', 0)}\n\n"
+        f"🔑 API: {public + '/api/v1' if public else '⚠️ адрес не задан (DCPAY_PUBLIC_URL)'}\n"
+        f"   документация: {public + '/docs' if public else '—'}\n"
+        f"   магазинов с ключом: {keys} · с вебхуком: {hooks} · не дошло уведомлений: {stuck}"
     )
 
 
@@ -452,12 +474,12 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
     # ── сервис ──
     elif action == "sv":
         await cb.answer()
-        await edit(cb, service_text(conn, listener), service_markup(conn))
+        await edit(cb, service_text(conn, listener, config), service_markup(conn))
 
     elif action == "svreg":
         db.set_setting(conn, "registration", "closed" if db.registration_open(conn) else "open")
         await cb.answer("Сохранено")
-        await edit(cb, service_text(conn, listener), service_markup(conn))
+        await edit(cb, service_text(conn, listener, config), service_markup(conn))
 
     elif action == "svsup":
         await cb.answer()
@@ -602,11 +624,12 @@ async def add_admin(message: Message, state: FSMContext, conn: sqlite3.Connectio
 
 
 async def support_contact(message: Message, state: FSMContext, conn: sqlite3.Connection,
-                          listener: Any) -> None:
+                          listener: Any, config: Any) -> None:
     value = " ".join((message.text or "").split())[:64]
     db.set_setting(conn, "support", "" if value in ("", "-") else value)
     await state.clear()
-    await message.answer(service_text(conn, listener), reply_markup=service_markup(conn))
+    await message.answer(service_text(conn, listener, config), reply_markup=service_markup(conn),
+                         disable_web_page_preview=True)
 
 
 async def search(message: Message, state: FSMContext, conn: sqlite3.Connection) -> None:

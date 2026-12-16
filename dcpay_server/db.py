@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -73,6 +75,8 @@ CREATE TABLE IF NOT EXISTS merchants (
     allow_round   INTEGER NOT NULL DEFAULT 1,  -- выдавать ли ровную сумму первому
     lifetime_min  INTEGER NOT NULL DEFAULT 15, -- сколько минут ждать оплату
     blocked       INTEGER NOT NULL DEFAULT 0,
+    webhook_url   TEXT,                        -- куда сообщать сайту об оплате (API)
+    webhook_secret TEXT,                       -- ключ подписи этих уведомлений
     created_at    TEXT NOT NULL
 );
 
@@ -102,7 +106,11 @@ CREATE TABLE IF NOT EXISTS invoices (
     free_at      TEXT NOT NULL,                -- после этого сумма снова свободна
     paid_at      TEXT,
     paid_by      TEXT,                         -- auto | receipt | manual
-    payment_id   INTEGER
+    payment_id   INTEGER,
+    source       TEXT NOT NULL DEFAULT 'bot',  -- bot | api — кто создал
+    order_id     TEXT,                         -- номер заказа на сайте (API)
+    metadata     TEXT,                         -- JSON от сайта, отдаём как есть
+    return_url   TEXT                          -- куда вернуть покупателя после оплаты
 );
 CREATE INDEX IF NOT EXISTS ix_inv_merchant ON invoices(merchant_id, id);
 CREATE INDEX IF NOT EXISTS ix_inv_status ON invoices(status, expires_at);
@@ -127,6 +135,35 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_pay_code
     ON payments(merchant_id, bank_code) WHERE bank_code IS NOT NULL;
+
+-- Ключи API. Храним только хеш: сам ключ показываем продавцу один раз.
+CREATE TABLE IF NOT EXISTS api_keys (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    merchant_id   INTEGER NOT NULL REFERENCES merchants(id),
+    key_hash      TEXT NOT NULL UNIQUE,
+    hint          TEXT NOT NULL,               -- dcp_Ab12…xY9z
+    created_at    TEXT NOT NULL,
+    last_used_at  TEXT,
+    revoked_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_keys_merchant ON api_keys(merchant_id, revoked_at);
+
+-- События для сайта: счёт оплачен / истёк / отменён. Их же отправляем вебхуком.
+CREATE TABLE IF NOT EXISTS events (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    merchant_id      INTEGER NOT NULL,
+    invoice_id       INTEGER,
+    type             TEXT NOT NULL,            -- invoice.paid | invoice.expired | invoice.cancelled | ping
+    payload          TEXT,                     -- JSON; собирается при первой отправке или чтении
+    delivery         TEXT NOT NULL,            -- pending | delivered | failed | off (вебхука нет)
+    attempts         INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at  TEXT,
+    last_error       TEXT,
+    delivered_at     TEXT,
+    created_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_events_merchant ON events(merchant_id, id);
+CREATE INDEX IF NOT EXISTS ix_events_due ON events(delivery, next_attempt_at);
 
 CREATE TABLE IF NOT EXISTS receipts (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -162,13 +199,39 @@ def connect(path: str | Path) -> sqlite3.Connection:
     return conn
 
 
+_NEW_COLUMNS = {
+    "users": (("first_name", "TEXT"), ("username", "TEXT"),
+              ("blocked_bot", "INTEGER NOT NULL DEFAULT 0"), ("last_seen", "TEXT")),
+    "merchants": (("webhook_url", "TEXT"), ("webhook_secret", "TEXT")),
+    "invoices": (("source", "TEXT NOT NULL DEFAULT 'bot'"), ("order_id", "TEXT"),
+                 ("metadata", "TEXT"), ("return_url", "TEXT")),
+}
+
+# Любая смена статуса счёта (ботом, API, по чеку, по времени) сама кладёт
+# событие для сайта. Так ни одно место в коде не забудет сообщить сайту.
+_AFTER_MIGRATION = """
+CREATE INDEX IF NOT EXISTS ix_inv_order ON invoices(merchant_id, order_id) WHERE order_id IS NOT NULL;
+CREATE TRIGGER IF NOT EXISTS tr_invoice_event AFTER UPDATE OF status ON invoices
+WHEN NEW.status <> OLD.status AND NEW.status IN ('paid', 'expired', 'cancelled')
+BEGIN
+    INSERT INTO events(merchant_id, invoice_id, type, delivery, next_attempt_at, created_at)
+    SELECT NEW.merchant_id, NEW.id, 'invoice.' || NEW.status,
+           CASE WHEN COALESCE(m.webhook_url, '') <> '' THEN 'pending' ELSE 'off' END,
+           strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'),
+           strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now')
+    FROM merchants m WHERE m.id = NEW.merchant_id;
+END;
+"""
+
+
 def _migrate(conn: sqlite3.Connection) -> None:
     """Добавить колонки, которых нет в базе от прошлой версии."""
-    have = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
-    for column, ddl in (("first_name", "TEXT"), ("username", "TEXT"),
-                        ("blocked_bot", "INTEGER NOT NULL DEFAULT 0"), ("last_seen", "TEXT")):
-        if column not in have:
-            conn.execute(f"ALTER TABLE users ADD COLUMN {column} {ddl}")
+    for table, columns in _NEW_COLUMNS.items():
+        have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for column, ddl in columns:
+            if column not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+    conn.executescript(_AFTER_MIGRATION)
 
 
 def _row(r: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -252,7 +315,8 @@ def ensure_merchant(conn: sqlite3.Connection, merchant_id: int, now: datetime | 
     return get_merchant(conn, merchant_id)
 
 
-_MERCHANT_FIELDS = {"shop_name", "card_number", "allow_round", "lifetime_min", "blocked"}
+_MERCHANT_FIELDS = {"shop_name", "card_number", "allow_round", "lifetime_min", "blocked",
+                    "webhook_url", "webhook_secret"}
 
 
 def update_merchant(conn: sqlite3.Connection, merchant_id: int, **fields: Any) -> None:
@@ -346,14 +410,17 @@ def taken_amounts(conn: sqlite3.Connection, merchant_id: int, price: int,
 
 
 def create_invoice(conn: sqlite3.Connection, merchant_id: int, price: int, *,
-                   note: str = "", currency: str = "TJS",
+                   note: str = "", currency: str = "TJS", source: str = "bot",
+                   order_id: str | None = None, metadata: Any = None,
+                   return_url: str | None = None, lifetime_min: int | None = None,
                    now: datetime | None = None) -> dict:
     """Создать счёт с первой свободной суммой. Бросает NoFreeAmount."""
     now = now or utcnow()
     merchant = get_merchant(conn, merchant_id)
     if merchant is None:
         raise LookupError(merchant_id)
-    lifetime = timedelta(minutes=int(merchant["lifetime_min"]))
+    lifetime = timedelta(minutes=int(lifetime_min or merchant["lifetime_min"]))
+    meta = json.dumps(metadata, ensure_ascii=False, separators=(",", ":")) if metadata is not None else None
     expires = now + lifetime
     for _ in range(5):
         conn.execute("BEGIN IMMEDIATE")
@@ -363,10 +430,12 @@ def create_invoice(conn: sqlite3.Connection, merchant_id: int, price: int, *,
                                  allow_round=bool(merchant["allow_round"]))
             cur = conn.execute(
                 """INSERT INTO invoices(merchant_id, token, price, amount, currency, note,
-                                        status, created_at, expires_at, free_at)
-                   VALUES(?,?,?,?,?,?,'open',?,?,?)""",
+                                        status, created_at, expires_at, free_at,
+                                        source, order_id, metadata, return_url)
+                   VALUES(?,?,?,?,?,?,'open',?,?,?,?,?,?,?)""",
                 (merchant_id, secrets.token_urlsafe(9), price, amount, currency, note,
-                 iso(now), iso(expires), iso(expires + FREE_AFTER)),
+                 iso(now), iso(expires), iso(expires + FREE_AFTER), source, order_id, meta,
+                 return_url),
             )
             conn.execute("COMMIT")
             return get_invoice(conn, cur.lastrowid)
@@ -444,6 +513,34 @@ def expire_due(conn: sqlite3.Connection, now: datetime) -> list[dict]:
     return out
 
 
+def invoice_by_order(conn: sqlite3.Connection, merchant_id: int, order_id: str) -> dict | None:
+    """Последний счёт с этим номером заказа."""
+    return _row(conn.execute(
+        "SELECT * FROM invoices WHERE merchant_id=? AND order_id=? ORDER BY id DESC LIMIT 1",
+        (merchant_id, order_id)).fetchone())
+
+
+def page_invoices(conn: sqlite3.Connection, merchant_id: int, *, limit: int = 20,
+                  before_id: int | None = None, status: str | None = None,
+                  order_id: str | None = None) -> list[dict]:
+    """Счета для API: новые сверху, листаем по before_id."""
+    where, args = ["merchant_id=?"], [merchant_id]
+    if before_id:
+        where.append("id<?")
+        args.append(before_id)
+    if status == "expired":
+        where.append("status IN ('expired','closed')")
+    elif status:
+        where.append("status=?")
+        args.append(status)
+    if order_id:
+        where.append("order_id=?")
+        args.append(order_id)
+    rows = conn.execute(f"SELECT * FROM invoices WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT ?",
+                        (*args, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
 # ── платежи ─────────────────────────────────────────────────────────────────
 
 def add_payment(conn: sqlite3.Connection, merchant_id: int, *, tg_message_id: int,
@@ -471,6 +568,173 @@ def link_payment(conn: sqlite3.Connection, payment_id: int, invoice_id: int) -> 
 
 def get_payment(conn: sqlite3.Connection, payment_id: int) -> dict | None:
     return _row(conn.execute("SELECT * FROM payments WHERE id=?", (payment_id,)).fetchone())
+
+
+def page_payments(conn: sqlite3.Connection, merchant_id: int, *, limit: int = 20,
+                  before_id: int | None = None) -> list[dict]:
+    where, args = "merchant_id=?", [merchant_id]
+    if before_id:
+        where += " AND id<?"
+        args.append(before_id)
+    rows = conn.execute(f"SELECT * FROM payments WHERE {where} ORDER BY id DESC LIMIT ?",
+                        (*args, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ── ключи API ───────────────────────────────────────────────────────────────
+
+API_KEY_PREFIX = "dcp_"
+
+
+def hash_key(plain: str) -> str:
+    return hashlib.sha256(plain.encode()).hexdigest()
+
+
+def create_api_key(conn: sqlite3.Connection, merchant_id: int,
+                   now: datetime | None = None) -> str:
+    """Новый ключ продавца; старый сразу перестаёт работать. Возвращает сам ключ —
+    в базе остаётся только его хеш."""
+    plain = API_KEY_PREFIX + secrets.token_urlsafe(30)
+    stamp = iso(now or utcnow())
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute("UPDATE api_keys SET revoked_at=? WHERE merchant_id=? AND revoked_at IS NULL",
+                     (stamp, merchant_id))
+        conn.execute("INSERT INTO api_keys(merchant_id, key_hash, hint, created_at) VALUES(?,?,?,?)",
+                     (merchant_id, hash_key(plain), f"{plain[:8]}…{plain[-4:]}", stamp))
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    return plain
+
+
+def revoke_api_keys(conn: sqlite3.Connection, merchant_id: int, now: datetime | None = None) -> int:
+    cur = conn.execute("UPDATE api_keys SET revoked_at=? WHERE merchant_id=? AND revoked_at IS NULL",
+                       (iso(now or utcnow()), merchant_id))
+    return cur.rowcount
+
+
+def active_api_key(conn: sqlite3.Connection, merchant_id: int) -> dict | None:
+    return _row(conn.execute(
+        "SELECT * FROM api_keys WHERE merchant_id=? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1",
+        (merchant_id,)).fetchone())
+
+
+def key_owner(conn: sqlite3.Connection, plain: str, now: datetime | None = None) -> dict | None:
+    """Продавец по ключу API (или None). Заодно отмечает, когда ключом пользовались."""
+    if not plain.startswith(API_KEY_PREFIX) or len(plain) > 100:
+        return None
+    key = _row(conn.execute("SELECT * FROM api_keys WHERE key_hash=? AND revoked_at IS NULL",
+                            (hash_key(plain),)).fetchone())
+    if key is None:
+        return None
+    now = now or utcnow()
+    conn.execute("UPDATE api_keys SET last_used_at=? WHERE id=? AND "
+                 "(last_used_at IS NULL OR last_used_at<?)",
+                 (iso(now), key["id"], iso(now - timedelta(minutes=1))))
+    return get_merchant(conn, key["merchant_id"])
+
+
+def new_webhook_secret() -> str:
+    return "whsec_" + secrets.token_urlsafe(24)
+
+
+def set_webhook(conn: sqlite3.Connection, merchant_id: int, url: str | None) -> dict:
+    """Задать или убрать адрес уведомлений. Ключ подписи создаётся один раз."""
+    merchant = get_merchant(conn, merchant_id)
+    secret = merchant.get("webhook_secret") or new_webhook_secret()
+    update_merchant(conn, merchant_id, webhook_url=url or None, webhook_secret=secret)
+    return get_merchant(conn, merchant_id)
+
+
+# ── события для сайта ───────────────────────────────────────────────────────
+
+# Через сколько повторять, если сайт не ответил 2xx. Потом — failed.
+RETRY_DELAYS = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10),
+                timedelta(minutes=30), timedelta(hours=1), timedelta(hours=3),
+                timedelta(hours=6), timedelta(hours=12))
+
+
+def add_event(conn: sqlite3.Connection, merchant_id: int, type_: str, *,
+              invoice_id: int | None = None, payload: dict | None = None,
+              delivery: str | None = None, now: datetime | None = None) -> int:
+    if delivery is None:
+        merchant = get_merchant(conn, merchant_id)
+        delivery = "pending" if merchant and merchant.get("webhook_url") else "off"
+    stamp = iso(now or utcnow())
+    cur = conn.execute(
+        """INSERT INTO events(merchant_id, invoice_id, type, payload, delivery,
+                              next_attempt_at, created_at) VALUES(?,?,?,?,?,?,?)""",
+        (merchant_id, invoice_id, type_,
+         json.dumps(payload, ensure_ascii=False) if payload is not None else None,
+         delivery, stamp, stamp))
+    return cur.lastrowid
+
+
+def get_event(conn: sqlite3.Connection, event_id: int) -> dict | None:
+    return _row(conn.execute("SELECT * FROM events WHERE id=?", (event_id,)).fetchone())
+
+
+def page_events(conn: sqlite3.Connection, merchant_id: int, *, after_id: int = 0,
+                limit: int = 50) -> list[dict]:
+    rows = conn.execute(
+        "SELECT * FROM events WHERE merchant_id=? AND id>? AND type<>'ping' ORDER BY id LIMIT ?",
+        (merchant_id, after_id, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def set_event_payload(conn: sqlite3.Connection, event_id: int, payload: dict) -> str:
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    conn.execute("UPDATE events SET payload=? WHERE id=? AND payload IS NULL", (body, event_id))
+    return conn.execute("SELECT payload FROM events WHERE id=?", (event_id,)).fetchone()[0]
+
+
+def due_events(conn: sqlite3.Connection, now: datetime, limit: int = 20) -> list[dict]:
+    rows = conn.execute(
+        """SELECT e.*, m.webhook_url, m.webhook_secret FROM events e
+           JOIN merchants m ON m.id=e.merchant_id
+           WHERE e.delivery='pending' AND e.next_attempt_at<=? ORDER BY e.id LIMIT ?""",
+        (iso(now), limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def event_delivered(conn: sqlite3.Connection, event_id: int, now: datetime | None = None) -> None:
+    conn.execute("""UPDATE events SET delivery='delivered', attempts=attempts+1, last_error=NULL,
+                    delivered_at=? WHERE id=?""", (iso(now or utcnow()), event_id))
+
+
+def event_failed(conn: sqlite3.Connection, event_id: int, error: str,
+                 now: datetime | None = None) -> str:
+    """Попытка не удалась. Возвращает новый статус: pending (повторим) или failed."""
+    now = now or utcnow()
+    ev = get_event(conn, event_id)
+    attempts = ev["attempts"] + 1
+    if attempts > len(RETRY_DELAYS):
+        status, nxt = "failed", None
+    else:
+        status, nxt = "pending", iso(now + RETRY_DELAYS[attempts - 1])
+    conn.execute("UPDATE events SET delivery=?, attempts=?, next_attempt_at=?, last_error=? WHERE id=?",
+                 (status, attempts, nxt, error[:300], event_id))
+    return status
+
+
+def retry_event(conn: sqlite3.Connection, event_id: int, now: datetime | None = None) -> None:
+    conn.execute("UPDATE events SET delivery='pending', next_attempt_at=? WHERE id=?",
+                 (iso(now or utcnow()), event_id))
+
+
+def webhook_health(conn: sqlite3.Connection, merchant_id: int) -> dict[str, Any]:
+    """Для экрана API в боте: сколько уведомлений дошло, сколько застряло."""
+    r = conn.execute(
+        """SELECT SUM(delivery='delivered') AS ok, SUM(delivery='pending') AS waiting,
+                  SUM(delivery='failed') AS failed FROM events WHERE merchant_id=? AND type<>'ping'""",
+        (merchant_id,)).fetchone()
+    last = _row(conn.execute(
+        """SELECT last_error, attempts FROM events WHERE merchant_id=? AND last_error IS NOT NULL
+           AND delivery IN ('pending','failed') ORDER BY id DESC LIMIT 1""", (merchant_id,)).fetchone())
+    return {"ok": r["ok"] or 0, "waiting": r["waiting"] or 0, "failed": r["failed"] or 0,
+            "last_error": last["last_error"] if last else None}
 
 
 # ── чеки ────────────────────────────────────────────────────────────────────

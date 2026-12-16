@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>__TITLE__</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#14202b; --muted:#5b6b78; --line:#e3e8ec;
+          --brand:#0b6e4f; --brand-ink:#fff; --warn:#a15c00; --bad:#b42318; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1418; --card:#182028; --ink:#e8eef2; --muted:#9aa9b5; --line:#2a3540;
+            --brand:#2fb383; --brand-ink:#04140d; --warn:#f0a93b; --bad:#ff7b6e; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:20px 16px 40px; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .shop { font-weight:600; font-size:17px; }
+  .lang { color:var(--muted); text-decoration:none; font-size:14px; border:1px solid var(--line);
+          padding:4px 10px; border-radius:999px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; }
+  .label { color:var(--muted); font-size:13px; margin:0 0 4px; }
+  .amount { font-size:40px; font-weight:700; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
+  .amount small { font-size:20px; font-weight:600; color:var(--muted); }
+  .num { font-size:20px; font-weight:600; letter-spacing:.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px;
+         padding:14px 0; border-top:1px solid var(--line); }
+  .row:first-of-type { border-top:0; padding-top:0; }
+  button.copy { flex:none; border:1px solid var(--line); background:transparent; color:var(--ink);
+                border-radius:10px; padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; }
+  button.copy.done { border-color:var(--brand); color:var(--brand); }
+  .note { background:color-mix(in srgb, var(--warn) 12%, transparent); color:var(--ink);
+          border-radius:12px; padding:10px 12px; font-size:14px; margin:14px 0 0; }
+  .note b { color:var(--warn); }
+  ol { padding-left:20px; margin:16px 0 0; color:var(--muted); font-size:15px; }
+  ol li { margin:4px 0; }
+  .status { margin:16px 0 0; display:flex; align-items:center; gap:10px; font-size:15px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--brand);
+         animation:pulse 1.4s infinite; flex:none; }
+  @keyframes pulse { 50% { opacity:.25; } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation:none; } }
+  .big { text-align:center; padding:28px 10px; }
+  .big .icon { font-size:56px; line-height:1; }
+  .big h1 { font-size:24px; margin:12px 0 6px; }
+  .big p { color:var(--muted); margin:0; }
+  a.btn { display:block; text-align:center; text-decoration:none; background:var(--brand);
+          color:var(--brand-ink); font-weight:600; border-radius:12px; padding:14px; margin-top:16px; }
+  a.link { display:block; text-align:center; color:var(--muted); margin-top:14px; font-size:14px; }
+  .timer { font-variant-numeric:tabular-nums; font-weight:600; }
+  footer { text-align:center; color:var(--muted); font-size:12px; margin-top:22px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<noscript><main><p>Включите JavaScript, чтобы видеть статус оплаты.</p></main></noscript>
+<script>
+"use strict";
+var STATE = __STATE__;
+var LANG = "__LANG__";
+var T = {
+  ru: {
+    other: "Тоҷикӣ", amount: "Переведите ровно", card: "На карту «Душанбе Сити»",
+    copy: "Копировать", copied: "Скопировано",
+    exact: "<b>Важно:</b> переведите сумму точно, вместе с дирамами. По ней мы узнаём ваш платёж.",
+    s1: "Откройте приложение банка «Душанбе Сити».", s2: "Переведите сумму на карту выше.",
+    s3: "Эта страница сама покажет «Оплачено» — обычно за минуту.",
+    waiting: "Ждём оплату", left: "осталось",
+    paid: "Оплачено", paidText: "Спасибо! Магазин получил оплату.", back: "Вернуться в магазин",
+    expired: "Время вышло", expiredText: "Если вы уже перевели деньги — отправьте чек в Telegram, продавец проверит.",
+    cancelled: "Счёт отменён", cancelledText: "Продавец отменил этот счёт.",
+    receipt: "Оплатили, но статус не меняется? Отправить чек в Telegram",
+    notFound: "Счёт не найден", notFoundText: "Проверьте ссылку или попросите у магазина новую.",
+    footer: "Оплата на карту «Душанбе Сити»"
+  },
+  tg: {
+    other: "Русский", amount: "Аниқ гузаронед", card: "Ба корти «Душанбе Сити»",
+    copy: "Нусха", copied: "Нусха шуд",
+    exact: "<b>Муҳим:</b> маблағро аниқ, бо дирамҳо гузаронед. Мо пардохти шуморо аз рӯи он мешиносем.",
+    s1: "Барномаи бонки «Душанбе Сити»-ро кушоед.", s2: "Маблағро ба корти боло гузаронед.",
+    s3: "Ин саҳифа худаш «Пардохт шуд» нишон медиҳад — одатан дар як дақиқа.",
+    waiting: "Интизори пардохт", left: "монд",
+    paid: "Пардохт шуд", paidText: "Ташаккур! Мағоза пардохтро гирифт.", back: "Ба мағоза баргардед",
+    expired: "Вақт гузашт", expiredText: "Агар пулро аллакай гузаронда бошед — чекро дар Telegram фиристед, фурӯшанда месанҷад.",
+    cancelled: "Ҳисоб бекор шуд", cancelledText: "Фурӯшанда ин ҳисобро бекор кард.",
+    receipt: "Пардохтед, вале ҳолат иваз намешавад? Чекро дар Telegram фиристед",
+    notFound: "Ҳисоб ёфт нашуд", notFoundText: "Истинодро санҷед ё аз мағоза истиноди нав пурсед.",
+    footer: "Пардохт ба корти «Душанбе Сити»"
+  }
+};
+var t = T[LANG] || T.ru;
+document.documentElement.lang = LANG === "tg" ? "tg" : "ru";
+var app = document.getElementById("app");
+var deadline = STATE ? Date.now() + STATE.seconds_left * 1000 : 0;
+var redirected = false;
+
+function el(tag, attrs, children) {
+  var n = document.createElement(tag);
+  for (var k in attrs || {}) {
+    if (k === "html") n.innerHTML = attrs[k];
+    else if (k === "text") n.textContent = attrs[k];
+    else if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), attrs[k]);
+    else n.setAttribute(k, attrs[k]);
+  }
+  (children || []).forEach(function (c) { if (c) n.appendChild(c); });
+  return n;
+}
+
+function copyButton(value) {
+  var b = el("button", { "class": "copy", type: "button", text: t.copy });
+  b.addEventListener("click", function () {
+    var done = function () { b.textContent = t.copied; b.classList.add("done");
+      setTimeout(function () { b.textContent = t.copy; b.classList.remove("done"); }, 1800); };
+    if (navigator.clipboard) navigator.clipboard.writeText(value).then(done, done);
+    else { var a = el("textarea"); a.value = value; document.body.appendChild(a); a.select();
+      try { document.execCommand("copy"); } catch (e) {} a.remove(); done(); }
+  });
+  return b;
+}
+
+function langLink() {
+  var other = LANG === "tg" ? "ru" : "tg";
+  return el("a", { "class": "lang", href: "?lang=" + other, text: t.other });
+}
+
+function header() {
+  return el("div", { "class": "top" }, [
+    el("div", { "class": "shop", text: STATE ? STATE.shop_name : "" }), langLink()]);
+}
+
+function fmtLeft() {
+  var s = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+  return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+}
+
+function render() {
+  app.innerHTML = "";
+  if (!STATE) {
+    app.appendChild(el("div", { "class": "top" }, [el("div"), langLink()]));
+    app.appendChild(el("div", { "class": "card big" }, [
+      el("div", { "class": "icon", text: "🔎" }), el("h1", { text: t.notFound }),
+      el("p", { text: t.notFoundText })]));
+    return;
+  }
+  app.appendChild(header());
+  var st = STATE.status;
+  if (st === "open") {
+    var amountNode = el("div", { "class": "amount", html: "" });
+    amountNode.textContent = STATE.amount + " ";
+    amountNode.appendChild(el("small", { text: STATE.currency }));
+    app.appendChild(el("div", { "class": "card" }, [
+      el("div", { "class": "row" }, [
+        el("div", {}, [el("p", { "class": "label", text: t.amount }), amountNode]),
+        copyButton(STATE.amount)]),
+      el("div", { "class": "row" }, [
+        el("div", {}, [el("p", { "class": "label", text: t.card }),
+                       el("div", { "class": "num", text: STATE.card_number })]),
+        copyButton(STATE.card_number.replace(/\s/g, ""))]),
+      STATE.description ? el("div", { "class": "row" }, [el("div", { text: STATE.description })]) : null,
+      el("p", { "class": "note", html: t.exact }),
+      el("ol", {}, [el("li", { text: t.s1 }), el("li", { text: t.s2 }), el("li", { text: t.s3 })]),
+      el("div", { "class": "status" }, [el("span", { "class": "dot" }),
+        el("span", { text: t.waiting + " · " + t.left + " " }),
+        el("span", { "class": "timer", id: "timer", text: fmtLeft() })])
+    ]));
+  } else if (st === "paid") {
+    var kids = [el("div", { "class": "icon", text: "✅" }), el("h1", { text: t.paid }),
+                el("p", { text: STATE.amount + " " + STATE.currency + " · " + t.paidText })];
+    if (STATE.return_url) kids.push(el("a", { "class": "btn", href: STATE.return_url, text: t.back }));
+    app.appendChild(el("div", { "class": "card big" }, kids));
+    if (STATE.return_url && !redirected) {
+      redirected = true;
+      setTimeout(function () { location.href = STATE.return_url; }, 3000);
+    }
+  } else {
+    var exp = st === "expired";
+    app.appendChild(el("div", { "class": "card big" }, [
+      el("div", { "class": "icon", text: exp ? "⌛" : "❌" }),
+      el("h1", { text: exp ? t.expired : t.cancelled }),
+      el("p", { text: exp ? t.expiredText : t.cancelledText })]));
+  }
+  if (st === "open" || st === "expired") {
+    app.appendChild(el("a", { "class": "link", href: STATE.telegram_url, target: "_blank",
+                              rel: "noopener", text: t.receipt }));
+  }
+  app.appendChild(el("footer", { text: t.footer }));
+}
+
+function poll() {
+  if (!STATE || STATE.status === "paid" || STATE.status === "cancelled") return;
+  fetch(location.pathname.replace(/\/$/, "") + "/status", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (s) {
+      if (!s || !s.status || s.status === "not_found") return;
+      var changed = s.status !== STATE.status;
+      STATE = s;
+      deadline = Date.now() + s.seconds_left * 1000;
+      if (changed) render();
+    })
+    .catch(function () {})
+    .then(function () { setTimeout(poll, document.hidden ? 10000 : 4000); });
+}
+
+setInterval(function () {
+  var n = document.getElementById("timer");
+  if (n) n.textContent = fmtLeft();
+}, 1000);
+render();
+setTimeout(poll, 3000);
+</script>
+</body>
+</html>

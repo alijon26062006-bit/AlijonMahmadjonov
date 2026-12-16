@@ -29,6 +29,8 @@ from dcpay_server import db, login, service
 from dcpay_server.broadcast import Broadcaster
 from dcpay_server.crypto import SessionBox
 from dcpay_server.listener import Listener
+from dcpay_server.objects import Links
+from dcpay_server.webhooks import Webhooks
 from test_dcpay_server import BANK_ID, FakeTg, credit
 
 TOKEN = "42:TESTTESTTESTTESTTESTTESTTESTTESTTEST"
@@ -84,10 +86,10 @@ class Recorder:
 
 
 class Env:
-    def __init__(self, dispatcher, bot, rec, conn, tg, listener, svc, broadcaster, config):
+    def __init__(self, dispatcher, bot, rec, conn, tg, listener, svc, broadcaster, config, hooks):
         self.dp, self.bot, self.rec, self.conn = dispatcher, bot, rec, conn
         self.tg, self.listener, self.service = tg, listener, svc
-        self.broadcaster, self.config = broadcaster, config
+        self.broadcaster, self.config, self.hooks = broadcaster, config, hooks
         self._n = 0
 
     def _id(self):
@@ -129,12 +131,15 @@ def build_env(tmp_path):
     listener = Listener(conn, box, svc.on_bank_message, notifier.lost, lambda s: tg["client"])
     logins = login.LoginManager(lambda: tg["client"])
     config = SimpleNamespace(bank_bot="dc_next_bot", max_amount=50_000_00, owner_id=ADMIN,
-                             admin_ids=frozenset(), root_admins=frozenset({ADMIN}), data_dir=tmp_path)
+                             admin_ids=frozenset(), root_admins=frozenset({ADMIN}), data_dir=tmp_path,
+                             public_url="https://pay.example.tj", webhook_allow_private=True)
     broadcaster = Broadcaster(bot, conn)
+    hooks = Webhooks(conn, Links("PayTestBot", config.public_url), allow_private=True,
+                     on_trouble=notifier.webhook_trouble)
     dispatcher = bot_module.build_dispatcher(conn=conn, config=config, box=box, listener=listener,
                                              logins=logins, service=svc, broadcaster=broadcaster,
-                                             bot_username="PayTestBot")
-    yield Env(dispatcher, bot, rec, conn, tg, listener, svc, broadcaster, config)
+                                             webhooks=hooks, bot_username="PayTestBot")
+    yield Env(dispatcher, bot, rec, conn, tg, listener, svc, broadcaster, config, hooks)
     conn.close()
 
 

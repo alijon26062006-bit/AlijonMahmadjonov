@@ -6,7 +6,8 @@
 # Сам скачивает бота, ставит всё нужное и спрашивает по очереди:
 #   1) токен бота от @BotFather;
 #   2) api_id и api_hash с my.telegram.org;
-#   3) «откройте бота и нажмите Старт» — так он узнаёт владельца.
+#   3) «откройте бота и нажмите Старт» — так он узнаёт владельца;
+#   4) домен для API сайтов (или Enter — бесплатный адрес), HTTPS ставится сам.
 # Потом запускает бота как службу. Повторный запуск безопасен: обновляет код
 # и спрашивает только то, чего не хватает.
 set -euo pipefail
@@ -20,7 +21,7 @@ ok()   { printf '  %s✓%s %s\n' "$GREEN" "$OFF" "$*"; }
 bad()  { printf '  %s✗%s %s\n' "$RED" "$OFF" "$*" >&2; }
 warn() { printf '  %s!%s %s\n' "$YELLOW" "$OFF" "$*"; }
 hint() { printf '  %s%s%s\n' "$DIM" "$*" "$OFF"; }
-step() { printf '\n%s[%s/6] %s%s\n' "$BOLD" "$1" "$2" "$OFF"; }
+step() { printf '\n%s[%s/7] %s%s\n' "$BOLD" "$1" "$2" "$OFF"; }
 die()  { bad "$*"; exit 1; }
 
 SUDO=""
@@ -184,8 +185,12 @@ main() {
     esac
   fi
 
-  # ── 6. Служба ─────────────────────────────────────────────────────────────
-  step 6 "Запуск"
+  # ── 6. Адрес API для сайтов (HTTPS) ───────────────────────────────────────
+  step 6 "Адрес API для сайтов"
+  setup_web
+
+  # ── 7. Служба ─────────────────────────────────────────────────────────────
+  step 7 "Запуск"
   local run_user
   run_user="$(stat -c %U "$ROOT")"
   mkdir -p "$ROOT/data"
@@ -217,6 +222,8 @@ UNIT
     die "Бот не запустился. Пришлите мне строки выше."
   fi
 
+  check_web
+
   local bot_name
   bot_name="$("$PY" -m dcpay_server.check bot 2>/dev/null | awk '{print $3}')"
   say ""
@@ -225,10 +232,143 @@ UNIT
   say "  Откройте @${bot_name:-ваш_бот} и отправьте ${BOLD}/admin${OFF} — это ваша админ-панель."
   say "  Чтобы самому принимать оплату — в панели нажмите «🏪 Мой магазин»."
   say "  Продавцам дайте ссылку: ${BOLD}https://t.me/${bot_name:-ваш_бот}${OFF}"
+  if [ -n "$(env_get DCPAY_PUBLIC_URL)" ]; then
+    say "  API для сайтов:        ${BOLD}$(env_get DCPAY_PUBLIC_URL)/api/v1${OFF}"
+    say "  Документация:          ${BOLD}$(env_get DCPAY_PUBLIC_URL)/docs${OFF}"
+  fi
   say ""
   hint "Логи:      journalctl -u dcpay -f"
   hint "Обновить:  bash $ROOT/setup_dcpay.sh   (ключи спрашивать не будет)"
   hint "Настройки: $ENV_FILE"
+  hint "Сменить домен: DCPAY_RESET_DOMAIN=1 bash $ROOT/setup_dcpay.sh"
+}
+
+# ── HTTPS для API: Caddy сам получает и продлевает сертификат ─────────────────
+public_ip() {
+  curl -fsS4 --max-time 6 https://api.ipify.org 2>/dev/null \
+    || curl -fsS4 --max-time 6 https://ifconfig.me 2>/dev/null \
+    || hostname -I 2>/dev/null | awk '{print $1}'
+}
+
+port_busy_by_other() {  # порт занят чем-то, кроме caddy?
+  command -v ss >/dev/null 2>&1 || return 1
+  local busy
+  busy="$($SUDO ss -ltnpH "( sport = :$1 )" 2>/dev/null | grep -v '"caddy"' || true)"
+  [ -n "$busy" ]
+}
+
+install_caddy() {
+  command -v caddy >/dev/null 2>&1 && return 0
+  command -v apt-get >/dev/null 2>&1 || return 1
+  hint "Ставлю Caddy (веб-сервер с автоматическим HTTPS)"
+  $SUDO apt-get update -qq || true
+  if apt-cache show caddy >/dev/null 2>&1 && $SUDO apt-get install -y -qq caddy >/dev/null 2>&1; then
+    return 0
+  fi
+  $SUDO apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https curl gnupg >/dev/null
+  curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
+    | $SUDO gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt \
+    | $SUDO tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
+  $SUDO apt-get update -qq && $SUDO apt-get install -y -qq caddy >/dev/null
+}
+
+setup_web() {
+  local domain ip auto port
+  domain="$(env_get DCPAY_DOMAIN)"
+  ip="$(public_ip || true)"
+  if [ -z "$domain" ] || [ -n "${DCPAY_RESET_DOMAIN:-}" ]; then
+    auto=""
+    [ -n "$ip" ] && auto="$(printf '%s' "$ip" | tr . -).sslip.io"
+    hint "По этому адресу сайты магазинов будут создавать счета, а покупатели — видеть страницу оплаты."
+    hint "Есть свой домен? Направьте его A-запись на IP сервера ${ip:-?} и введите, например: pay.mysite.tj"
+    if [ -n "$auto" ]; then
+      hint "Нет домена — просто нажмите Enter: возьму бесплатный адрес $auto"
+    fi
+    while true; do
+      read -r -p "  Домен${auto:+ [Enter = $auto]}: " domain
+      domain="$(printf '%s' "$domain" | tr -d '[:space:]' | sed -E 's#^[a-zA-Z]+://##; s#[/:].*$##' | tr 'A-Z' 'a-z')"
+      [ -z "$domain" ] && domain="$auto"
+      if grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' <<<"$domain"; then
+        break
+      fi
+      bad "Это не похоже на домен. Пример: pay.mysite.tj"
+    done
+    env_set DCPAY_DOMAIN "$domain"
+  fi
+  env_set DCPAY_PUBLIC_URL "https://$domain"
+  ok "Адрес: https://$domain"
+
+  if [ -n "$ip" ] && [ "${domain%.sslip.io}" = "$domain" ] && command -v getent >/dev/null 2>&1; then
+    local resolved
+    resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+    if [ -z "$resolved" ]; then
+      warn "Домен $domain пока не находится в DNS. Добавьте A-запись → $ip (обновляется до часа)."
+    elif [ "$resolved" != "$ip" ]; then
+      warn "Домен $domain указывает на $resolved, а у сервера IP $ip. Исправьте A-запись."
+    fi
+  fi
+
+  port="$(env_get DCPAY_API_PORT)"
+  if [ -z "$port" ]; then
+    port=8080
+    port_busy_by_other 8080 && port=8787
+    env_set DCPAY_API_PORT "$port"
+  fi
+  env_set DCPAY_API_HOST 127.0.0.1
+
+  if port_busy_by_other 443 || port_busy_by_other 80; then
+    warn "Порты 80/443 заняты другим веб-сервером (nginx/apache). Caddy ставить не буду."
+    hint "Добавьте в свой веб-сервер: https://$domain → http://127.0.0.1:$port"
+    return 0
+  fi
+  if ! install_caddy; then
+    warn "Не удалось поставить Caddy. API работает на http://127.0.0.1:$port — нужен веб-сервер с HTTPS."
+    return 0
+  fi
+
+  $SUDO mkdir -p /etc/caddy
+  $SUDO tee /etc/caddy/dcpay.caddy >/dev/null <<CADDY
+# DC Pay — создано setup_dcpay.sh
+$domain {
+	encode gzip
+	reverse_proxy 127.0.0.1:$port
+}
+CADDY
+  if [ ! -f /etc/caddy/Caddyfile ] || grep -q 'usr/share/caddy' /etc/caddy/Caddyfile; then
+    # Стандартная «страница-заглушка» Caddy — заменяем.
+    [ -f /etc/caddy/Caddyfile ] && $SUDO cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak
+    printf 'import /etc/caddy/dcpay.caddy\n' | $SUDO tee /etc/caddy/Caddyfile >/dev/null
+  elif ! grep -q 'dcpay.caddy' /etc/caddy/Caddyfile; then
+    printf '\nimport /etc/caddy/dcpay.caddy\n' | $SUDO tee -a /etc/caddy/Caddyfile >/dev/null
+  fi
+  if ! $SUDO caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+    warn "Настройки Caddy с ошибкой — проверьте /etc/caddy/Caddyfile"
+    return 0
+  fi
+  if command -v ufw >/dev/null 2>&1 && grep -q "Status: active" <<<"$($SUDO ufw status 2>/dev/null)"; then
+    $SUDO ufw allow 80/tcp >/dev/null && $SUDO ufw allow 443/tcp >/dev/null && ok "Открыл порты 80 и 443"
+  fi
+  $SUDO systemctl enable caddy >/dev/null 2>&1 || true
+  $SUDO systemctl reload caddy >/dev/null 2>&1 || $SUDO systemctl restart caddy
+  ok "HTTPS настроен (Caddy)"
+}
+
+check_web() {
+  local url _
+  url="$(env_get DCPAY_PUBLIC_URL)"
+  [ -n "$url" ] || return 0
+  hint "Проверяю $url (первый раз сертификат выдаётся до минуты)…"
+  for _ in $(seq 1 12); do
+    if curl -fsS --max-time 8 "$url/api/v1/health" >/dev/null 2>&1; then
+      ok "API отвечает: $url/api/v1"
+      return 0
+    fi
+    sleep 5
+  done
+  warn "API пока не отвечает по $url."
+  hint "Проверьте: A-запись домена → IP сервера, у хостинга открыты порты 80 и 443."
+  hint "Подробности: journalctl -u caddy -n 30"
 }
 
 # Всё в функциях, поэтому работает и «curl … | bash»: вопросы читаем с терминала.

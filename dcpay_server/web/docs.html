@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DC Pay API — документация</title>
+<style>
+  :root { --bg:#fbfcfd; --ink:#16212b; --muted:#5a6976; --line:#e2e7ec; --soft:#f1f4f7;
+          --brand:#0b6e4f; --code:#0f1720; --code-ink:#e6edf3; --warn:#9a5b00; --warn-bg:#fff6e5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1317; --ink:#e6edf3; --muted:#9aa8b4; --line:#26313b; --soft:#151c22;
+            --brand:#3cc492; --code:#0a0f13; --code-ink:#dce6ee; --warn:#f0b04a; --warn-bg:#2a2112; }
+  }
+  * { box-sizing:border-box; }
+  html { scroll-padding-top:16px; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  .wrap { display:grid; grid-template-columns:250px minmax(0,1fr); max-width:1180px; margin:0 auto; }
+  nav { position:sticky; top:0; height:100vh; overflow:auto; padding:28px 18px; border-right:1px solid var(--line); }
+  nav .logo { font-weight:700; font-size:18px; margin-bottom:4px; }
+  nav .ver { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  nav a { display:block; color:var(--muted); text-decoration:none; padding:4px 8px; border-radius:6px; font-size:14px; }
+  nav a:hover { background:var(--soft); color:var(--ink); }
+  nav .grp { margin:14px 0 4px 8px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  main { padding:28px 40px 80px; min-width:0; }
+  h1 { font-size:32px; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:24px; margin:56px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:18px; margin:28px 0 8px; }
+  p, li { max-width:78ch; }
+  .lead { font-size:18px; color:var(--muted); max-width:70ch; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.9em;
+         background:var(--soft); padding:1px 5px; border-radius:4px; }
+  pre { background:var(--code); color:var(--code-ink); padding:16px 18px; border-radius:10px; overflow:auto;
+        font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; margin:10px 0 18px; }
+  pre code { background:none; padding:0; color:inherit; font-size:inherit; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 18px; font-size:15px; }
+  th, td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { font-size:13px; color:var(--muted); font-weight:600; }
+  td code { white-space:nowrap; }
+  .m { display:inline-block; font:700 12px/1 ui-monospace,monospace; padding:5px 7px; border-radius:5px;
+       color:#fff; margin-right:8px; vertical-align:2px; }
+  .GET { background:#1d6fd8; } .POST { background:#0b8a5a; } .PUT { background:#b26b00; } .DELETE { background:#c0362c; }
+  .ep { font:600 16px ui-monospace,monospace; margin:24px 0 6px; }
+  .note { background:var(--warn-bg); border-left:4px solid var(--warn); padding:12px 16px; border-radius:6px; margin:14px 0; }
+  .note b { color:var(--warn); }
+  .ok { background:var(--soft); border-left:4px solid var(--brand); padding:12px 16px; border-radius:6px; margin:14px 0; }
+  .tabs { margin:10px 0 18px; }
+  .tabs .bar { display:flex; gap:4px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--line); background:var(--soft); color:var(--muted); font:inherit; font-size:13px;
+                 padding:6px 12px; border-radius:8px 8px 0 0; cursor:pointer; }
+  .tabs button.on { background:var(--code); color:var(--code-ink); border-color:var(--code); }
+  .tabs pre { margin-top:0; border-top-left-radius:0; }
+  .tabs pre[hidden] { display:none; }
+  .flow { counter-reset:s; list-style:none; padding:0; }
+  .flow li { counter-increment:s; position:relative; padding:4px 0 10px 42px; }
+  .flow li::before { content:counter(s); position:absolute; left:0; top:2px; width:28px; height:28px; border-radius:50%;
+                     background:var(--brand); color:#fff; font-weight:700; display:grid; place-items:center; font-size:14px; }
+  .muted { color:var(--muted); }
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns:1fr; }
+    nav { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); }
+    main { padding:20px 16px 60px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <div class="logo">💳 DC Pay API</div>
+  <div class="ver">версия 1 · <a href="/openapi.json" style="display:inline;padding:0">openapi.json</a></div>
+  <div class="grp">Начало</div>
+  <a href="#how">Как это работает</a>
+  <a href="#start">Быстрый старт</a>
+  <a href="#auth">Ключ и запросы</a>
+  <a href="#amount">Почему сумма с дирамами</a>
+  <div class="grp">Счета</div>
+  <a href="#create">Создать счёт</a>
+  <a href="#invoice">Объект счёта</a>
+  <a href="#statuses">Статусы</a>
+  <a href="#get">Получить, список, отменить</a>
+  <a href="#show">Как показать покупателю</a>
+  <div class="grp">Об оплате</div>
+  <a href="#webhooks">Уведомления (вебхуки)</a>
+  <a href="#signature">Проверка подписи</a>
+  <a href="#events">Лента событий</a>
+  <a href="#payments">Поступления</a>
+  <div class="grp">Справка</div>
+  <a href="#me">Магазин и проверка связи</a>
+  <a href="#errors">Ошибки</a>
+  <a href="#limits">Ограничения</a>
+  <a href="#examples">Готовый код</a>
+  <a href="#checklist">Перед запуском</a>
+  <a href="#faq">Вопросы</a>
+</nav>
+<main>
+
+<h1>DC Pay API</h1>
+<p class="lead">Приём оплаты на карту «Душанбе Сити» с вашего сайта или бота. Вы создаёте счёт,
+покупатель переводит деньги, мы видим уведомление банка и сразу сообщаем вашему сайту: «оплачено».</p>
+
+<p>Адрес API: <code>__BASE__/api/v1</code><br>
+Бот для продавцов: <a href="https://t.me/__BOT__">@__BOT__</a></p>
+
+<h2 id="how">Как это работает</h2>
+<ol class="flow">
+  <li>Ваш сайт создаёт счёт: <code>POST /api/v1/invoices</code> с ценой, например <code>50</code>.</li>
+  <li>Мы выдаём <b>уникальную сумму</b> (например <code>50.03</code>) и номер карты магазина.</li>
+  <li>Покупатель переводит ровно эту сумму на карту — через вашу страницу, нашу
+      <a href="#show">страницу оплаты</a> или Telegram.</li>
+  <li>Банк присылает продавцу уведомление о зачислении. Наш сервис его видит и находит счёт по сумме.</li>
+  <li>Мы отправляем вашему сайту <a href="#webhooks">уведомление</a> <code>invoice.paid</code>. Вы отдаёте товар.</li>
+</ol>
+<p>Автоматически засчитываются переводы <b>с карты «Душанбе Сити» на карту «Душанбе Сити» без комиссии</b>.
+Если банк удержал комиссию или пришла другая валюта — продавец получает сообщение в Telegram и подтверждает сам.
+Если покупатель заплатил, но ✅ не появилось, он отправляет чек в Telegram, продавец нажимает «Принять» —
+и вы тоже получаете <code>invoice.paid</code> (поле <code>paid_by: "receipt"</code>).</p>
+
+<h2 id="start">Быстрый старт</h2>
+<h3>1. Получите ключ</h3>
+<p>В боте <a href="https://t.me/__BOT__">@__BOT__</a>: <b>⚙️ Настройки → 🔑 API для сайта → 🔑 Создать ключ</b>
+(или команда <code>/api</code>). Ключ выглядит так: <code>dcp_Xk3…</code>. Бот покажет его один раз.</p>
+
+<h3>2. Создайте счёт</h3>
+<div class="tabs">
+<pre data-tab="cURL"><code>curl __BASE__/api/v1/invoices \
+  -H "Authorization: Bearer dcp_ВАШ_КЛЮЧ" \
+  -H "Content-Type: application/json" \
+  -d '{"amount": "50", "order_id": "1001", "description": "Кроссовки, 42 размер"}'</code></pre>
+<pre data-tab="PHP"><code>$ch = curl_init('__BASE__/api/v1/invoices');
+curl_setopt_array($ch, [
+    CURLOPT_POST =&gt; true,
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_HTTPHEADER =&gt; [
+        'Authorization: Bearer ' . getenv('DCPAY_KEY'),
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS =&gt; json_encode([
+        'amount' =&gt; '50',
+        'order_id' =&gt; '1001',
+        'description' =&gt; 'Кроссовки, 42 размер',
+    ]),
+]);
+$invoice = json_decode(curl_exec($ch), true);
+// Покажите покупателю $invoice['amount'] и $invoice['card_number']
+// или просто перенаправьте: header('Location: ' . $invoice['pay_page_url']);</code></pre>
+<pre data-tab="Python"><code>import os, requests
+
+r = requests.post(
+    "__BASE__/api/v1/invoices",
+    headers={"Authorization": f"Bearer {os.environ['DCPAY_KEY']}"},
+    json={"amount": "50", "order_id": "1001", "description": "Кроссовки, 42 размер"},
+    timeout=15,
+)
+r.raise_for_status()
+invoice = r.json()
+print(invoice["amount"], invoice["card_number"], invoice["pay_page_url"])</code></pre>
+<pre data-tab="Node.js"><code>const r = await fetch("__BASE__/api/v1/invoices", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.DCPAY_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ amount: "50", order_id: "1001", description: "Кроссовки, 42 размер" }),
+});
+const invoice = await r.json();
+if (!r.ok) throw new Error(invoice.error.message);
+console.log(invoice.amount, invoice.card_number, invoice.pay_page_url);</code></pre>
+</div>
+<p>Ответ (сокращён):</p>
+<pre><code>{
+  "object": "invoice",
+  "id": 1842,
+  "status": "open",
+  "amount": "50.03",                 ← покупатель должен перевести ИМЕННО ЭТО
+  "price": "50.00",
+  "currency": "TJS",
+  "card_number": "4444 5555 6666 7777",
+  "order_id": "1001",
+  "pay_page_url": "__BASE__/pay/Qm9vT0xxY2Z4",
+  "pay_url": "https://t.me/__BOT__?start=pay_Qm9vT0xxY2Z4",
+  "expires_at": "2026-12-16T10:15:00+00:00",
+  ...
+}</code></pre>
+
+<h3>3. Покажите покупателю сумму и карту</h3>
+<p>Проще всего — перенаправить покупателя на <code>pay_page_url</code>: там сумма, карта, кнопки «копировать»,
+таймер, и страница сама показывает «Оплачено». Другие варианты — в разделе <a href="#show">«Как показать покупателю»</a>.</p>
+
+<h3>4. Узнайте об оплате</h3>
+<p>В боте: <b>🔔 Адрес уведомлений</b> → пришлите адрес вашего обработчика, например
+<code>https://mysite.tj/dcpay/webhook</code>. Когда счёт оплатят, туда придёт POST с событием
+<code>invoice.paid</code>. Обязательно <a href="#signature">проверяйте подпись</a>.</p>
+<p class="muted">Нет возможности принимать вебхуки? Опрашивайте <a href="#events">ленту событий</a> или
+<code>GET /api/v1/invoices/{id}</code> раз в 5–10 секунд.</p>
+
+<h2 id="auth">Ключ и запросы</h2>
+<ul>
+  <li>Все запросы — по HTTPS на <code>__BASE__/api/v1/…</code></li>
+  <li>Ключ — в заголовке <code>Authorization: Bearer dcp_…</code> (можно и <code>X-Api-Key: dcp_…</code>).</li>
+  <li>Тело — JSON (<code>Content-Type: application/json</code>). Для <code>POST /invoices</code> можно и обычную форму
+      <code>application/x-www-form-urlencoded</code>.</li>
+  <li>Ответ — всегда JSON. Время — ISO 8601 в UTC: <code>2026-12-16T10:00:00+00:00</code> (в Душанбе это 15:00).</li>
+  <li>Суммы — строкой с двумя знаками: <code>"50.03"</code>, и для удобства целым числом дирамов: <code>"amount_dirams": 5003</code>.</li>
+</ul>
+<div class="note"><b>Ключ — секрет.</b> Храните его только на сервере (переменная окружения, конфиг вне git).
+Никогда не вставляйте его в JavaScript страницы, мобильное приложение или публичный репозиторий:
+с ключом можно создавать и отменять счета вашего магазина. Если ключ утёк — в боте нажмите
+<b>🔄 Новый ключ</b>, старый перестанет работать сразу.</div>
+
+<h2 id="amount">Почему сумма с дирамами</h2>
+<p>Банк сообщает только сумму зачисления — без номера заказа. Чтобы понять, какой счёт оплачен, у каждого
+неоплаченного счёта магазина своя сумма: первый на 50 сомони получает <code>50.00</code>, следующий —
+<code>50.01</code>, потом <code>50.02</code> и так до <code>50.99</code>. Когда счёт оплачен или отменён,
+его сумма освобождается.</p>
+<div class="note"><b>Важно:</b> показывайте покупателю поле <code>amount</code>, а не свою цену.
+Если покупатель переведёт ровно 50 вместо 50.03, оплата не найдётся автоматически (её подтвердят по чеку).
+Продавец может включить в боте «ровная сумма: нет» — тогда сумма всегда с дирамами (50.01, 50.02…),
+и люди реже переводят «на автомате» ровную сумму.</div>
+<p>Если на одну цену одновременно открыто 100 неоплаченных счетов, следующий создать нельзя
+(ошибка <code>no_free_amount</code>) — пока какой-то не оплатят, не отменят или у него не выйдет время.</p>
+
+<h2 id="create">Создать счёт</h2>
+<div class="ep"><span class="m POST">POST</span>/api/v1/invoices</div>
+<table>
+<tr><th>Поле</th><th>Тип</th><th>Описание</th></tr>
+<tr><td><code>amount</code></td><td>строка или число</td><td><b>Обязательно</b> (или <code>amount_dirams</code>). Цена в сомони: <code>"50"</code>, <code>"49.90"</code>, <code>120.5</code>. Не больше двух знаков после точки.</td></tr>
+<tr><td><code>amount_dirams</code></td><td>целое</td><td>То же в дирамах: <code>5000</code> = 50.00 TJS.</td></tr>
+<tr><td><code>order_id</code></td><td>строка ≤ 64</td><td>Номер заказа на вашем сайте. Повтор с тем же <code>order_id</code> вернёт <b>тот же</b> счёт, пока он ждёт оплату или уже оплачен (код <code>200</code> вместо <code>201</code>). Так безопасно повторять запрос при обрыве связи. Буквы, цифры, пробел и <code>- _ . : / # @</code>.</td></tr>
+<tr><td><code>description</code></td><td>строка ≤ 200</td><td>Что покупают. Видят продавец и покупатель.</td></tr>
+<tr><td><code>metadata</code></td><td>объект</td><td>Любые ваши данные (до 4000 байт JSON). Вернём как есть в счёте и в уведомлениях.</td></tr>
+<tr><td><code>lifetime_minutes</code></td><td>целое 5–1440</td><td>Сколько минут ждать оплату. По умолчанию — как в настройках магазина в боте (10–60 мин).</td></tr>
+<tr><td><code>return_url</code></td><td>строка</td><td>Куда вернуть покупателя со страницы оплаты после оплаты (кнопка и авто-переход через 3 секунды).</td></tr>
+</table>
+<p>Ответ: <code>201 Created</code> и <a href="#invoice">объект счёта</a>.
+Если счёт с этим <code>order_id</code> уже есть и ждёт оплату или оплачен — <code>200 OK</code> и он же.
+Если он есть, но с другой ценой — <code>409 order_id_conflict</code> (отмените старый или возьмите другой номер).
+Если старый счёт отменён или истёк — создастся новый.</p>
+
+<h2 id="invoice">Объект счёта</h2>
+<table>
+<tr><th>Поле</th><th>Описание</th></tr>
+<tr><td><code>id</code></td><td>Номер счёта у нас.</td></tr>
+<tr><td><code>status</code></td><td><code>open</code> · <code>paid</code> · <code>expired</code> · <code>cancelled</code> — см. <a href="#statuses">статусы</a>.</td></tr>
+<tr><td><code>amount</code>, <code>amount_dirams</code></td><td><b>Сколько перевести.</b> Цена + уникальные дирамы.</td></tr>
+<tr><td><code>price</code>, <code>price_dirams</code></td><td>Ваша цена, как вы её передали.</td></tr>
+<tr><td><code>currency</code></td><td>Всегда <code>TJS</code>.</td></tr>
+<tr><td><code>card_number</code></td><td>Карта магазина, куда переводить: <code>"4444 5555 6666 7777"</code>.</td></tr>
+<tr><td><code>shop_name</code></td><td>Название магазина.</td></tr>
+<tr><td><code>description</code>, <code>order_id</code>, <code>metadata</code>, <code>return_url</code></td><td>Как вы передали.</td></tr>
+<tr><td><code>pay_page_url</code></td><td>Наша веб-страница оплаты для покупателя.</td></tr>
+<tr><td><code>pay_url</code></td><td>Ссылка на оплату в Telegram-боте (там же покупатель может отправить чек).</td></tr>
+<tr><td><code>source</code></td><td><code>api</code> — создан через API, <code>bot</code> — продавцом в боте.</td></tr>
+<tr><td><code>created_at</code>, <code>expires_at</code></td><td>Когда создан и до какого времени ждём оплату.</td></tr>
+<tr><td><code>paid_at</code>, <code>paid_by</code></td><td>Когда оплачен и как подтверждён: <code>auto</code> — по уведомлению банка, <code>receipt</code> — продавец принял чек, <code>manual</code> — продавец отметил вручную.</td></tr>
+<tr><td><code>payment</code></td><td>Если оплачен автоматически — <a href="#payments">поступление</a> из уведомления банка: сумма, отправитель (маска), код операции, время.</td></tr>
+</table>
+
+<h2 id="statuses">Статусы</h2>
+<table>
+<tr><th>Статус</th><th>Что значит</th><th>Куда может перейти</th></tr>
+<tr><td><code>open</code></td><td>Ждём оплату.</td><td><code>paid</code>, <code>expired</code>, <code>cancelled</code></td></tr>
+<tr><td><code>paid</code></td><td>Оплачен. <b>Окончательный</b> — отдавайте товар.</td><td>—</td></tr>
+<tr><td><code>expired</code></td><td>Время вышло.</td><td><code>paid</code> — если деньги всё-таки пришли (поздний перевод или чек), <code>cancelled</code></td></tr>
+<tr><td><code>cancelled</code></td><td>Отменён (вами через API или продавцом в боте).</td><td>—</td></tr>
+</table>
+<div class="note"><b>Не считайте <code>expired</code> окончательным отказом.</b> Покупатель мог перевести деньги
+в последнюю минуту, или продавец примет его чек позже. Тогда придёт <code>invoice.paid</code> и для истёкшего счёта.
+Если заказ уже нельзя выполнить — отмените счёт (<code>cancel</code>) и верните деньги вручную.</div>
+
+<h2 id="get">Получить, список, отменить</h2>
+<div class="ep"><span class="m GET">GET</span>/api/v1/invoices/{id}</div>
+<p>Один счёт. Чужой или несуществующий — <code>404 invoice_not_found</code>.</p>
+
+<div class="ep"><span class="m GET">GET</span>/api/v1/invoices</div>
+<p>Счета магазина, новые сверху. Параметры: <code>limit</code> (1–100, по умолчанию 20),
+<code>status</code>, <code>order_id</code>, <code>before</code> — для следующей страницы передайте <code>next_before</code> из ответа.</p>
+<pre><code>GET /api/v1/invoices?status=paid&amp;limit=50
+
+{ "object": "list", "data": [ {…}, {…} ], "has_more": true, "next_before": 1790 }</code></pre>
+
+<div class="ep"><span class="m POST">POST</span>/api/v1/invoices/{id}/cancel</div>
+<p>Отменить неоплаченный счёт — его сумма сразу освобождается. Если покупатель открывал счёт в Telegram, бот ему сообщит.
+Повторная отмена отменённого — не ошибка. Оплаченный отменить нельзя: <code>409 invoice_not_cancellable</code>.</p>
+
+<h2 id="show">Как показать покупателю</h2>
+<h3>Вариант А. Наша страница оплаты (проще всего)</h3>
+<p>Перенаправьте покупателя на <code>pay_page_url</code>. На странице: сумма и карта с кнопками «копировать»,
+инструкция, таймер, переключатель русский/тоҷикӣ. Страница сама обновляется и показывает «✅ Оплачено»,
+затем возвращает покупателя на <code>return_url</code>. Работает на телефоне, без Telegram.</p>
+<h3>Вариант Б. Своя страница</h3>
+<p>Покажите <code>amount</code> и <code>card_number</code> в своём дизайне. Статус проверяйте у себя на сервере:
+по вебхуку или запросом <code>GET /api/v1/invoices/{id}</code>. Не делайте запросов к API из браузера — там нужен ключ.</p>
+<h3>Вариант В. Telegram</h3>
+<p>Дайте ссылку <code>pay_url</code> — откроется наш бот со счётом. Удобно, если вы продаёте в Telegram.
+Там же покупатель может отправить чек, если оплата не нашлась автоматически.</p>
+
+<h2 id="webhooks">Уведомления (вебхуки)</h2>
+<p>Задайте адрес в боте (<b>🔔 Адрес уведомлений</b>) или через API:</p>
+<pre><code>PUT /api/v1/webhook
+{"url": "https://mysite.tj/dcpay/webhook"}
+
+→ {"object": "webhook", "url": "https://mysite.tj/dcpay/webhook",
+   "secret": "whsec_…", "events": ["invoice.paid", "invoice.expired", "invoice.cancelled"]}</code></pre>
+<p><code>secret</code> — ключ подписи. Его же покажет бот (<b>🗝 Ключ подписи</b>). Новый ключ подписи:
+<code>{"url": "…", "rotate_secret": true}</code>. Выключить уведомления: <code>DELETE /api/v1/webhook</code>.
+Проверить связь: <code>POST /api/v1/webhook/test</code> (или кнопка <b>🧪 Проверить уведомления</b> в боте) —
+придёт событие <code>ping</code>, в ответе будет, что ответил ваш сайт.</p>
+
+<h3>События</h3>
+<table>
+<tr><th>Тип</th><th>Когда</th></tr>
+<tr><td><code>invoice.paid</code></td><td>Счёт оплачен: по уведомлению банка, по чеку или продавец отметил вручную.</td></tr>
+<tr><td><code>invoice.expired</code></td><td>Вышло время ожидания.</td></tr>
+<tr><td><code>invoice.cancelled</code></td><td>Счёт отменён.</td></tr>
+<tr><td><code>ping</code></td><td>Проверка связи.</td></tr>
+</table>
+<p>Уведомления приходят по <b>всем</b> счетам магазина — и созданным через API, и созданным продавцом в боте
+(у них <code>order_id</code> пустой, <code>source: "bot"</code>).</p>
+
+<h3>Запрос к вашему сайту</h3>
+<pre><code>POST /dcpay/webhook HTTP/1.1
+Content-Type: application/json
+User-Agent: DCPay-Webhook/1.0
+X-DCPay-Event: invoice.paid
+X-DCPay-Event-Id: 5521
+X-DCPay-Attempt: 1
+X-DCPay-Signature: t=1734343200,v1=5f2b9c…
+
+{
+  "object": "event",
+  "id": 5521,
+  "type": "invoice.paid",
+  "created_at": "2026-12-16T10:03:12+00:00",
+  "data": {
+    "invoice": {
+      "object": "invoice", "id": 1842, "status": "paid",
+      "amount": "50.03", "price": "50.00", "currency": "TJS",
+      "order_id": "1001", "metadata": {"user": 77},
+      "paid_at": "2026-12-16T10:03:12+00:00", "paid_by": "auto",
+      "payment": {"amount": "50.03", "sender": "9921022***8383", "bank_code": "…", …},
+      …
+    }
+  }
+}</code></pre>
+
+<h3>Что должен делать ваш обработчик</h3>
+<ol>
+  <li><b>Проверить подпись</b> (ниже). Без неё кто угодно может прислать «оплачено».</li>
+  <li>Найти заказ по <code>data.invoice.order_id</code> (или по <code>data.invoice.id</code>).</li>
+  <li>Для <code>invoice.paid</code> — сверить сумму с заказом и отметить заказ оплаченным.</li>
+  <li><b>Обрабатывать повтор спокойно:</b> одно событие может прийти дважды (например, ваш сайт ответил с опозданием).
+      Запоминайте <code>id</code> события или проверяйте, что заказ уже оплачен.</li>
+  <li>Быстро ответить <code>200</code> (любой 2xx) — в пределах 10 секунд. Долгую работу делайте после ответа.</li>
+</ol>
+
+<h3>Повторы</h3>
+<p>Если сайт не ответил 2xx за 10 секунд, повторяем через 30 с, 2 мин, 10 мин, 30 мин, 1 ч, 3 ч, 6 ч и 12 ч
+(примерно сутки). Каждая попытка — с тем же телом и тем же <code>X-DCPay-Event-Id</code>.
+После третьей неудачи продавцу приходит сообщение в Telegram. Перенаправления (3xx) не выполняем.
+Отправить событие ещё раз вручную: <code>POST /api/v1/events/{id}/resend</code>.</p>
+<p>Адрес должен быть доступен из интернета. Адреса внутри сети (<code>localhost</code>, <code>127.0.0.1</code>,
+<code>10.x</code>, <code>192.168.x</code> и т. п.) запрещены. Используйте <code>https://</code>.</p>
+
+<h2 id="signature">Проверка подписи</h2>
+<p>Заголовок <code>X-DCPay-Signature: t=&lt;время&gt;,v1=&lt;подпись&gt;</code>, где
+<code>подпись = hex( HMAC-SHA256( ключ_подписи, t + "." + тело_запроса ) )</code>.</p>
+<ol>
+  <li>Возьмите <b>сырое</b> тело запроса, как пришло, — до разбора JSON.</li>
+  <li>Посчитайте HMAC-SHA256 от строки <code>t + "." + тело</code> ключом <code>whsec_…</code>.</li>
+  <li>Сравните с <code>v1</code> функцией постоянного времени.</li>
+  <li>Проверьте, что <code>t</code> не старше 5 минут — защита от повторной отправки перехваченного запроса.</li>
+</ol>
+<div class="tabs">
+<pre data-tab="PHP"><code>&lt;?php
+$secret = getenv('DCPAY_WEBHOOK_SECRET');           // whsec_…
+$body   = file_get_contents('php://input');         // сырое тело
+$header = $_SERVER['HTTP_X_DCPAY_SIGNATURE'] ?? '';
+
+parse_str(str_replace(',', '&amp;', $header), $sig); // ['t' =&gt; …, 'v1' =&gt; …]
+$expected = hash_hmac('sha256', ($sig['t'] ?? '') . '.' . $body, $secret);
+
+if (!isset($sig['t'], $sig['v1'])
+    || !hash_equals($expected, $sig['v1'])
+    || abs(time() - (int)$sig['t']) &gt; 300) {
+    http_response_code(400);
+    exit('bad signature');
+}
+
+$event = json_decode($body, true);
+if ($event['type'] === 'invoice.paid') {
+    $inv = $event['data']['invoice'];
+    // markOrderPaid($inv['order_id'], $inv['amount']);  — повтор не должен ломать
+}
+http_response_code(200);
+echo 'ok';</code></pre>
+<pre data-tab="Python (Flask)"><code>import hashlib, hmac, os, time
+from flask import Flask, request, abort
+
+app = Flask(__name__)
+SECRET = os.environ["DCPAY_WEBHOOK_SECRET"].encode()
+
+def verify(header: str, body: bytes) -> bool:
+    try:
+        parts = dict(p.split("=", 1) for p in header.split(","))
+        ts = int(parts["t"])
+    except (ValueError, KeyError):
+        return False
+    expected = hmac.new(SECRET, f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, parts.get("v1", "")) and abs(time.time() - ts) &lt;= 300
+
+@app.post("/dcpay/webhook")
+def dcpay_webhook():
+    body = request.get_data()                       # сырое тело
+    if not verify(request.headers.get("X-DCPay-Signature", ""), body):
+        abort(400)
+    event = request.get_json()
+    if event["type"] == "invoice.paid":
+        inv = event["data"]["invoice"]
+        # mark_order_paid(inv["order_id"], inv["amount"])
+    return "ok"</code></pre>
+<pre data-tab="Node.js (Express)"><code>import crypto from "node:crypto";
+import express from "express";
+
+const app = express();
+const SECRET = process.env.DCPAY_WEBHOOK_SECRET;
+
+// Важно: express.raw — чтобы получить сырое тело для подписи.
+app.post("/dcpay/webhook", express.raw({ type: "application/json" }), (req, res) =&gt; {
+  const parts = Object.fromEntries(
+    (req.get("X-DCPay-Signature") || "").split(",").map((p) =&gt; p.split("=")));
+  const expected = crypto.createHmac("sha256", SECRET)
+    .update(`${parts.t}.`).update(req.body).digest("hex");
+  const ok = parts.v1 &amp;&amp; expected.length === parts.v1.length &amp;&amp;
+    crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1)) &amp;&amp;
+    Math.abs(Date.now() / 1000 - Number(parts.t)) &lt;= 300;
+  if (!ok) return res.status(400).send("bad signature");
+
+  const event = JSON.parse(req.body);
+  if (event.type === "invoice.paid") {
+    const inv = event.data.invoice;
+    // markOrderPaid(inv.order_id, inv.amount);
+  }
+  res.send("ok");
+});</code></pre>
+</div>
+
+<h2 id="events">Лента событий</h2>
+<div class="ep"><span class="m GET">GET</span>/api/v1/events?after=0&amp;limit=50</div>
+<p>Все события магазина по порядку — даже если вебхук не настроен. Удобно, если ваш сервер не принимает входящие
+запросы, или чтобы догнать пропущенное после простоя. Храните <code>next_after</code> и в следующий раз
+передавайте его в <code>after</code>.</p>
+<pre><code>{ "object": "list",
+  "data": [ { "id": 5521, "type": "invoice.paid", "data": {"invoice": {…}},
+              "delivery": {"status": "delivered", "attempts": 1, "last_error": null, …} } ],
+  "has_more": false, "next_after": 5521 }</code></pre>
+<p><code>delivery.status</code>: <code>delivered</code> — сайт принял, <code>pending</code> — ещё пытаемся,
+<code>failed</code> — не доставили, <code>off</code> — вебхук не был настроен.</p>
+<div class="ep"><span class="m POST">POST</span>/api/v1/events/{id}/resend</div>
+<p>Поставить событие в очередь на отправку ещё раз (уйдёт в течение нескольких секунд).</p>
+
+<h2 id="payments">Поступления</h2>
+<div class="ep"><span class="m GET">GET</span>/api/v1/payments?limit=20&amp;before=…</div>
+<p>Все зачисления на карту магазина, которые мы увидели в уведомлениях банка, — в том числе те,
+что не подошли ни к одному счёту. Поля: <code>amount</code>, <code>currency</code>, <code>sender</code> (маска отправителя),
+<code>bank_code</code> (код операции банка), <code>happened_at</code>, <code>invoice_id</code> и <code>status</code>:
+<code>matched</code> — засчитано в счёт, <code>unmatched</code> — счёта с такой суммой не было,
+<code>manual</code> — не засчитываем сами (комиссия, другая валюта; поле <code>reason</code>).</p>
+
+<h2 id="me">Магазин и проверка связи</h2>
+<div class="ep"><span class="m GET">GET</span>/api/v1/me</div>
+<p>Ваш магазин: название, карта, время ожидания, <code>bank_connected</code> — подключены ли уведомления банка
+(если <code>false</code>, оплаты будут подтверждаться только по чекам), адрес вебхука.</p>
+<div class="ep"><span class="m GET">GET</span>/api/v1/health</div>
+<p>Без ключа. <code>{"ok": true}</code>, если сервис работает.</p>
+<div class="ep"><span class="m GET">GET</span>/api/v1/webhook</div>
+<p>Адрес, ключ подписи и сводка доставки: сколько дошло, в очереди, не дошло.</p>
+
+<h2 id="errors">Ошибки</h2>
+<p>При ошибке — HTTP-код и тело:</p>
+<pre><code>{ "error": { "code": "invalid_amount", "message": "Сумма должна быть больше нуля.", "param": "amount" } }</code></pre>
+<p>Проверяйте <code>code</code> — он не меняется. <code>message</code> — по-русски, для людей.</p>
+<table>
+<tr><th>HTTP</th><th>code</th><th>Что делать</th></tr>
+<tr><td>400</td><td><code>amount_required</code>, <code>invalid_amount</code>, <code>amount_too_large</code></td><td>Исправить сумму.</td></tr>
+<tr><td>400</td><td><code>invalid_order_id</code>, <code>invalid_description</code>, <code>invalid_metadata</code>, <code>invalid_lifetime</code>, <code>invalid_return_url</code>, <code>invalid_json</code>, <code>invalid_limit</code>, <code>invalid_status</code>, <code>invalid_url</code></td><td>Исправить поле из <code>param</code>.</td></tr>
+<tr><td>401</td><td><code>unauthorized</code>, <code>invalid_api_key</code></td><td>Нет ключа или он отключён — создайте новый в боте.</td></tr>
+<tr><td>403</td><td><code>shop_blocked</code></td><td>Магазин заблокирован администрацией.</td></tr>
+<tr><td>404</td><td><code>invoice_not_found</code>, <code>event_not_found</code>, <code>not_found</code></td><td>Проверьте id и адрес.</td></tr>
+<tr><td>409</td><td><code>no_free_amount</code></td><td>Все 100 сумм для этой цены заняты. Повторите позже или отмените старые счета.</td></tr>
+<tr><td>409</td><td><code>order_id_conflict</code></td><td>Счёт для этого заказа уже есть с другой ценой.</td></tr>
+<tr><td>409</td><td><code>invoice_not_cancellable</code></td><td>Счёт уже оплачен.</td></tr>
+<tr><td>409</td><td><code>shop_not_ready</code></td><td>Продавец не закончил настройку в боте (нет карты).</td></tr>
+<tr><td>409</td><td><code>webhook_not_set</code></td><td>Сначала задайте адрес уведомлений.</td></tr>
+<tr><td>429</td><td><code>rate_limited</code></td><td>Слишком часто. Подождите <code>Retry-After</code> секунд.</td></tr>
+<tr><td>5xx</td><td>—</td><td>Временная ошибка. Повторите запрос; для <code>POST /invoices</code> передавайте <code>order_id</code>, чтобы не создать два счёта.</td></tr>
+</table>
+
+<h2 id="limits">Ограничения</h2>
+<ul>
+  <li>До 20 запросов в секунду на магазин (кратковременно до 60).</li>
+  <li>Тело запроса — до 32 КБ, <code>metadata</code> — до 4000 байт.</li>
+  <li>Сумма счёта — от 0.01 до установленного администратором максимума.</li>
+  <li>Валюта — только TJS. Автоматически засчитываются переводы «Душанбе Сити» → «Душанбе Сити» без комиссии.</li>
+  <li>Уведомление банка обычно приходит за несколько секунд. Если банк задержал уведомление, оплата засчитается,
+      когда оно придёт (и ещё 5 минут после окончания счёта).</li>
+</ul>
+
+<h2 id="examples">Готовый код</h2>
+<h3>PHP: страница «Оплатить» для заказа</h3>
+<pre><code>&lt;?php
+// pay.php?order=1001
+function dcpay(string $method, string $path, ?array $body = null): array {
+    $ch = curl_init('__BASE__/api/v1' . $path);
+    curl_setopt_array($ch, [
+        CURLOPT_CUSTOMREQUEST  =&gt; $method,
+        CURLOPT_RETURNTRANSFER =&gt; true,
+        CURLOPT_TIMEOUT        =&gt; 15,
+        CURLOPT_HTTPHEADER     =&gt; ['Authorization: Bearer ' . getenv('DCPAY_KEY'),
+                                   'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS     =&gt; $body ? json_encode($body) : null,
+    ]);
+    $data = json_decode(curl_exec($ch), true);
+    if (curl_getinfo($ch, CURLINFO_HTTP_CODE) &gt;= 400) {
+        throw new RuntimeException($data['error']['message'] ?? 'DC Pay error');
+    }
+    return $data;
+}
+
+$order = loadOrder($_GET['order']);                 // ваша функция
+$invoice = dcpay('POST', '/invoices', [
+    'amount'     =&gt; number_format($order['total'], 2, '.', ''),
+    'order_id'   =&gt; (string)$order['id'],          // повтор вернёт тот же счёт
+    'return_url' =&gt; 'https://mysite.tj/orders/' . $order['id'],
+]);
+header('Location: ' . $invoice['pay_page_url']);</code></pre>
+
+<h3>Python: создать счёт и дождаться оплаты без вебхука</h3>
+<pre><code>import os, time, requests
+
+API = "__BASE__/api/v1"
+S = requests.Session()
+S.headers["Authorization"] = f"Bearer {os.environ['DCPAY_KEY']}"
+
+inv = S.post(f"{API}/invoices", json={"amount": "75.50", "order_id": "A-77"}, timeout=15).json()
+print(f"Переведите {inv['amount']} TJS на карту {inv['card_number']}")
+
+while True:
+    inv = S.get(f"{API}/invoices/{inv['id']}", timeout=15).json()
+    if inv["status"] == "paid":
+        print("Оплачено:", inv["paid_by"]); break
+    if inv["status"] == "cancelled":
+        print("Отменён"); break
+    time.sleep(5)</code></pre>
+
+<h3>Telegram-бот на aiogram: счёт прямо в чате</h3>
+<pre><code>@router.message(Command("buy"))
+async def buy(message: Message):
+    async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {DCPAY_KEY}"}) as s:
+        async with s.post("__BASE__/api/v1/invoices", json={
+            "amount": "30", "order_id": f"tg-{message.from_user.id}-{message.message_id}",
+            "metadata": {"chat_id": message.chat.id},
+        }) as r:
+            inv = await r.json()
+    await message.answer(
+        f"Переведите {inv['amount']} TJS на карту {inv['card_number']}",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="💳 Оплатить", url=inv["pay_page_url"])]]))
+# В вебхуке invoice.paid возьмите metadata.chat_id и напишите покупателю «Оплачено».</code></pre>
+
+<h2 id="checklist">Перед запуском</h2>
+<ul>
+  <li>☐ В боте продавца подключены уведомления банка (<code>GET /me</code> → <code>"bank_connected": true</code>).</li>
+  <li>☐ Ключ API хранится только на сервере.</li>
+  <li>☐ Покупателю показывается <code>amount</code> (с дирамами), а не цена.</li>
+  <li>☐ Вебхук отвечает 200 на <b>🧪 Проверить уведомления</b>.</li>
+  <li>☐ Подпись проверяется; запрос с неверной подписью получает 400.</li>
+  <li>☐ Повтор того же события не выдаёт товар второй раз.</li>
+  <li>☐ <code>order_id</code> передаётся, чтобы при повторе запроса не создавались лишние счета.</li>
+  <li>☐ Сделайте тестовый счёт на 1 сомони и оплатите его по-настоящему.</li>
+</ul>
+
+<h2 id="faq">Вопросы</h2>
+<h3>Покупатель перевёл ровно 50, а счёт на 50.03. Что будет?</h3>
+<p>Автоматически не засчитается (продавцу придёт «пришли деньги, счёта с такой суммой нет»). Если в этот момент
+есть открытый счёт ровно на 50.00 — оплата уйдёт ему. Покупатель может отправить чек, продавец подтвердит —
+и придёт <code>invoice.paid</code> с <code>paid_by: "receipt"</code>.</p>
+<h3>Перевод из другого банка или с комиссией?</h3>
+<p>Сами не засчитываем — продавцу приходит сообщение, он подтверждает по чеку.</p>
+<h3>Можно ли тестировать без настоящих денег?</h3>
+<p>Тестового режима нет: создайте счёт и отметьте его оплаченным в боте вручную (<b>📋 Мои счета → счёт →
+✅ Отметить оплаченным</b>) — придёт настоящий <code>invoice.paid</code> с <code>paid_by: "manual"</code>.
+Отменённый в боте счёт пришлёт <code>invoice.cancelled</code>.</p>
+<h3>Два магазина на одной карте?</h3>
+<p>Не делайте так: суммы уникальны внутри магазина. Одна карта — один магазин в боте.</p>
+<h3>Как узнать, что пришли деньги без счёта?</h3>
+<p><code>GET /api/v1/payments</code> — там все зачисления, у «лишних» <code>status: "unmatched"</code>.</p>
+<h3>Нужна помощь?</h3>
+<p>Напишите в бот <a href="https://t.me/__BOT__">@__BOT__</a> → «❓ Помощь» — там контакт поддержки.</p>
+
+</main>
+</div>
+<script>
+document.querySelectorAll(".tabs").forEach(function (box) {
+  var pres = box.querySelectorAll("pre[data-tab]");
+  var bar = document.createElement("div");
+  bar.className = "bar";
+  pres.forEach(function (pre, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = pre.dataset.tab;
+    b.addEventListener("click", function () {
+      pres.forEach(function (p, j) { p.hidden = j !== i; });
+      bar.querySelectorAll("button").forEach(function (x, j) { x.classList.toggle("on", j === i); });
+    });
+    bar.appendChild(b);
+    pre.hidden = i !== 0;
+    if (i === 0) b.classList.add("on");
+  });
+  box.insertBefore(bar, box.firstChild);
+});
+</script>
+</body>
+</html>
