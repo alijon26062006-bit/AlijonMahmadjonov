@@ -89,8 +89,13 @@ say "8/9 HTTPS (Caddy, сертификат Let's Encrypt выпускается
 busy="$(ss -tlnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v '"caddy"' || true)"
 if [ -n "$busy" ]; then
   progs="$(echo "$busy" | grep -o '(("[^"]*"' | tr -d '("' | sort -u | tr '\n' ' ')"
-  die "Порт 80 или 443 занят программой: ${progs:-неизвестно}. Если это apache2 или nginx от хостинга и других сайтов на сервере нет:
-   systemctl disable --now apache2 nginx 2>/dev/null; затем запустите install.sh ещё раз."
+  case "$progs" in
+    *docker*) die "Порт 80 или 443 занят Docker-контейнером. Посмотрите, что это: docker ps
+   Если контейнер не нужен — остановите его (docker stop ИМЯ; docker update --restart=no ИМЯ) и запустите install.sh ещё раз.
+   Если на нём работает другой сайт — не останавливайте, напишите разработчику." ;;
+    *) die "Порт 80 или 443 занят программой: ${progs:-неизвестно}. Если это apache2 или nginx от хостинга и других сайтов на сервере нет:
+   systemctl disable --now apache2 nginx 2>/dev/null; затем запустите install.sh ещё раз." ;;
+  esac
 fi
 {
   echo "{"
