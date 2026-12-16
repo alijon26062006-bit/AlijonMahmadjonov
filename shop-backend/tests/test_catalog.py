@@ -11,7 +11,7 @@ OFFERS = {
 }
 
 
-def test_topup_list_paginates_and_hides_images(client, mock):
+def test_topup_list_paginates_and_serves_covers_from_our_address(client, mock):
     pages = {
         None: {"ok": True, "kind": "topup", "items": [{"category_id": "pubg-auto", "name": "PUBG Mobile (Auto)", "imageurl": "u"}],
                "meta": {"total": 2, "limit": 500, "next_cursor": "c2", "has_more": True}},
@@ -21,8 +21,10 @@ def test_topup_list_paginates_and_hides_images(client, mock):
     route = mock.get("/topups").mock(side_effect=lambda req: httpx.Response(200, json=pages[req.url.params.get("cursor")]))
     r = client.get("/api/catalog/topups")
     assert r.status_code == 200
-    assert r.json()["items"] == [{"id": "pubg-auto", "name": "PUBG Mobile (Auto)", "note": ""},
-                                 {"id": "ff-cis", "name": "Free Fire (CIS)", "note": "CIS"}]
+    assert r.json()["items"] == [{"id": "pubg-auto", "name": "PUBG Mobile (Auto)", "note": "",
+                                  "image": "/api/catalog/img/topup/pubg-auto"},
+                                 {"id": "ff-cis", "name": "Free Fire (CIS)", "note": "CIS", "image": None}]
+    assert route.calls.last.request.url.params["include_ui"] == "1"
     assert route.calls.last.request.headers["X-API-Key"] == API_KEY
     client.get("/api/catalog/topups")  # cached
     assert route.call_count == 2

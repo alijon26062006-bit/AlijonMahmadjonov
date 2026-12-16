@@ -13,7 +13,7 @@ fi
 mv "$file.part" "$file"; chmod 600 "$file"
 # uploaded pictures (bank icons, receipts) — next to the database copy
 if [ -d /var/lib/shop/uploads ]; then
-  tar -C /var/lib/shop -czf "${file%.dump}-uploads.tar.gz" uploads && chmod 600 "${file%.dump}-uploads.tar.gz"
+  tar -C /var/lib/shop --exclude=uploads/covers -czf "${file%.dump}-uploads.tar.gz" uploads && chmod 600 "${file%.dump}-uploads.tar.gz"
 fi
 cp "$ENV_FILE" "$BACKUPS/shop.env.backup"; chmod 600 "$BACKUPS/shop.env.backup"
 find "$BACKUPS" \( -name 'shop-*.dump' -o -name 'shop-*-uploads.tar.gz' \) -mtime +"$KEEP_BACKUP_DAYS" -delete

@@ -69,6 +69,30 @@ class SupplierClient:
                                 code=data.get("code"))
         return data
 
+    # ---- covers (product images from the supplier) ----
+    def fetch_media(self, url: str, max_bytes: int = 3_000_000) -> tuple[bytes, str]:
+        """Download a cover image. Only from the supplier's own host (the URL comes from its catalog)."""
+        base = httpx.URL(str(self._client.base_url))
+        u = base.join(url) if not url.startswith(("http://", "https://")) else httpx.URL(url)
+        # covers live under /api/v2/media/… and the API host serves the same path: always fetch from it,
+        # so the key and the request never go to any other host
+        if u.scheme not in ("https", "http") or not u.path.startswith("/api/v2/media/") or ".." in u.path:
+            raise SupplierError("Картинка не с сервера поставщика", code="bad_media")
+        u = base.copy_with(path=u.path, query=None)
+        try:
+            with self._client.stream("GET", u, headers={"Accept": "image/*"}) as r:
+                ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
+                if r.status_code != 200 or not ctype.startswith("image/") or ctype == "image/svg+xml":
+                    raise SupplierError("Картинка недоступна", status=r.status_code, code="bad_media")
+                buf = bytearray()
+                for chunk in r.iter_bytes():
+                    buf += chunk
+                    if len(buf) > max_bytes:
+                        raise SupplierError("Картинка слишком большая", code="bad_media")
+        except httpx.HTTPError as e:
+            raise SupplierError("Поставщик недоступен", code="unreachable") from e
+        return bytes(buf), ctype
+
     # ---- account ----
     def me(self) -> dict:
         return self._req("GET", "/me")
@@ -80,7 +104,7 @@ class SupplierClient:
     def topup_categories(self) -> list[dict]:
         items, cursor = [], None
         for _ in range(50):  # safety cap on pages
-            params = {"limit": "500"}
+            params = {"limit": "500", "include_ui": "1"}  # include_ui → cover imageurl
             if cursor:
                 params["cursor"] = cursor
             data = self._req("GET", "/topups", params=params)
@@ -120,7 +144,7 @@ class SupplierClient:
 
     # ---- gift cards ----
     def giftcard_categories(self) -> list[dict]:
-        return self._paged("/giftcards")
+        return self._paged("/giftcards", {"include_ui": "1"})
 
     def giftcard_offers(self, category_id: str) -> dict:
         return self._req("GET", "/giftcards/cards", params={"category_id": category_id})
@@ -131,7 +155,7 @@ class SupplierClient:
 
     # ---- game keys ----
     def gamekey_categories(self) -> list[dict]:
-        return self._paged("/gamekeys")
+        return self._paged("/gamekeys", {"include_ui": "1"})
 
     def gamekey_offers(self, game_id: str) -> dict:
         return self._req("GET", "/gamekeys/keys", params={"game_id": game_id})
@@ -167,7 +191,7 @@ class SupplierClient:
 
     # ---- manual services ----
     def manual_services(self) -> list[dict]:
-        return self._req("GET", "/manual-services").get("items", [])
+        return self._req("GET", "/manual-services", params={"include_ui": "1"}).get("items", [])
 
     def manual_offers(self, service_id: str) -> dict:
         return self._req("GET", f"/manual-services/{_seg(service_id)}/offers")

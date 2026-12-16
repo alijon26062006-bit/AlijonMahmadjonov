@@ -132,7 +132,22 @@ def _ui(include_ui: str | None) -> bool:
 
 LIMIT = Query(200, ge=1, le=500, description="Сколько записей вернуть (по умолчанию 200, максимум 500)")
 CURSOR = Query(None, max_length=64, description="Следующая страница: значение `meta.next_cursor`")
-INCLUDE_UI = Query(None, description="`1` — добавить поле `imageurl` (у нас всегда `null`: картинки правообладателей не отдаём)")
+INCLUDE_UI = Query(None, description="`1` — добавить поле `imageurl` (ссылка на обложку на нашем сервере или `null`)")
+
+
+def _abs(path: str | None) -> str | None:
+    return get_settings().public_base_url.rstrip("/") + path if path else None
+
+
+def _imgs(include_ui: str | None, load_list, item_id: str, **extra) -> dict:
+    """`imageurl` of one catalogue entry (looked up in the cached list) when include_ui is on."""
+    if not _ui(include_ui):
+        return {}
+    try:
+        img = next((i.get("image") for i in load_list()["items"] if i["id"] == item_id), None)
+    except Exception:  # the list is only needed for the picture: never fail the request over it
+        img = None
+    return {**extra, "imageurl": _abs(img)}
 IDEM = Header(None, alias="Idempotency-Key", max_length=255,
               description="Необязательно. Уникальная строка на одну покупку (например UUID). Повтор с тем же ключом вернёт тот же заказ, а не создаст второй.")
 
@@ -559,7 +574,7 @@ def create_v2_app() -> FastAPI:
     def topups(limit: int = LIMIT, cursor: str | None = CURSOR, include_ui: str | None = INCLUDE_UI,
                c: ApiClient = Depends(client)):
         items = [{"category_id": i["id"], "name": i["name"], **({"note": i["note"]} if i["note"] else {}),
-                  **({"imageurl": None} if _ui(include_ui) else {})} for i in C.topup_list_data()["items"]]
+                  **({"imageurl": _abs(i.get("image"))} if _ui(include_ui) else {})} for i in C.topup_list_data()["items"]]
         chunk, meta = _page(items, limit, cursor)
         return ok(kind="topup", items=chunk, meta=meta)
 
@@ -569,7 +584,7 @@ def create_v2_app() -> FastAPI:
         """`fields` — что спросить у покупателя (Player ID, Zone ID…). Для `type: select` берите значения из `options`."""
         t = C.topup_detail_data(category_id, mk(c, db))
         return ok(kind="topup", category_id=t["id"], name=t["name"], **({"note": t["note"]} if t["note"] else {}),
-                  **({"imageurl": None} if _ui(include_ui) else {}),
+                  **_imgs(include_ui, C.topup_list_data, category_id),
                   offers=[{"offer_id": o["id"], "name": o["name"], "price_usd": o["price"]} for o in t["offers"]],
                   fields=t["fields"], can_validate_id=t["can_check_id"])
 
@@ -654,7 +669,7 @@ def create_v2_app() -> FastAPI:
     def giftcards(limit: int = LIMIT, cursor: str | None = CURSOR, include_ui: str | None = INCLUDE_UI,
                   c: ApiClient = Depends(client)):
         items = [{"category_id": i["id"], "name": i["name"], **({"note": i["note"]} if i["note"] else {}),
-                  **({"imageurl": None} if _ui(include_ui) else {})} for i in C.giftcard_list_data()["items"]]
+                  **({"imageurl": _abs(i.get("image"))} if _ui(include_ui) else {})} for i in C.giftcard_list_data()["items"]]
         chunk, meta = _page(items, limit, cursor)
         return ok(kind="gift_card", items=chunk, meta=meta)
 
@@ -667,7 +682,7 @@ def create_v2_app() -> FastAPI:
             raise V2Error(400, "bad_request", "Укажите category_id")
         g = C.giftcard_detail_data(cid, mk(c, db))
         return ok(kind="gift_card", category_id=g["id"], name=g["name"], **({"note": g["note"]} if g["note"] else {}),
-                  **({"imageurl": None} if _ui(include_ui) else {}), offers=_stock(g["offers"], "card_id"))
+                  **_imgs(include_ui, C.giftcard_list_data, cid), offers=_stock(g["offers"], "card_id"))
 
     @app.post("/giftcards/order", tags=["Gift cards"], summary="Купить коды карт")
     def giftcard_order(data: GiftCardOrderIn, response: Response, idempotency_key: str | None = IDEM,
@@ -684,7 +699,7 @@ def create_v2_app() -> FastAPI:
                  c: ApiClient = Depends(client)):
         items = [{"name": i["name"], "game_id": i["id"], "region": i["region"], "platform": i["platform"],
                   "region_restriction": i["region_restriction"],
-                  **({"appid": None, "imageurl": None} if _ui(include_ui) else {})} for i in C.gamekey_list_data()["items"]]
+                  **({"appid": None, "imageurl": _abs(i.get("image"))} if _ui(include_ui) else {})} for i in C.gamekey_list_data()["items"]]
         chunk, meta = _page(items, limit, cursor)
         return ok(kind="game_key", items=chunk, meta=meta)
 
@@ -693,7 +708,7 @@ def create_v2_app() -> FastAPI:
                      c: ApiClient = Depends(client), db: Session = Depends(get_db)):
         g = C.gamekey_detail_data(game_id, mk(c, db))
         return ok(kind="game_key", game_id=g["id"], GameName=g["name"], region=g["region"], platform=g["platform"],
-                  region_restriction=g["region_restriction"], **({"appid": None, "imageurl": None} if _ui(include_ui) else {}),
+                  region_restriction=g["region_restriction"], **_imgs(include_ui, C.gamekey_list_data, game_id, appid=None),
                   keys=_stock(g["offers"], "key_id"))
 
     @app.get("/gamekeys/region-restriction", tags=["Game keys"], summary="В каких странах работает ключ")
@@ -772,17 +787,19 @@ def create_v2_app() -> FastAPI:
 
     @app.get("/manual-services", tags=["Manual services"], summary="Ручные услуги")
     def manual(include_ui: str | None = INCLUDE_UI, c: ApiClient = Depends(client)):
-        return ok(items=[{**i, **({"imageurl": None} if _ui(include_ui) else {})} for i in C.manual_list_data()["items"]])
+        return ok(items=[{**{k: v for k, v in i.items() if k != "image"},
+                          **({"imageurl": _abs(i.get("image"))} if _ui(include_ui) else {})} for i in C.manual_list_data()["items"]])
 
     @app.get("/manual-services/{manualServiceId}/offers", tags=["Manual services"], summary="Варианты услуги и цены")
     def manual_offers(manualServiceId: str, include_ui: str | None = INCLUDE_UI,
                       c: ApiClient = Depends(client), db: Session = Depends(get_db)):
         m = C.manual_detail_data(manualServiceId[:128], mk(c, db))
-        kind = next((i["kind"] for i in C.manual_list_data()["items"] if i["id"] == m["id"]), "")
+        mlist = C.manual_list_data()["items"]
+        kind = next((i["kind"] for i in mlist if i["id"] == m["id"]), "")
         items = [{"id": o["id"], "name": o["name"], "price_usd": o["price"], "delivery_minutes": o["minutes"],
                   **({"note_product": o["note"]} if o["note"] else {})} for o in m["offers"]]
         return ok(manual_service_id=m["id"], category={"id": m["id"], "name": m["name"], "kind": kind, "chat": m["chat"]},
-                  items=items, **({"imageurl": None} if _ui(include_ui) else {}), info=m["info"],
+                  items=items, **_imgs(include_ui, lambda: {"items": mlist}, m["id"]), info=m["info"],
                   **({"fields": [{"code": f["key"], "name": f["label"]} for f in m["fields"]]} if m["fields"] else {}))
 
     @app.post("/manual-services/order", tags=["Manual services"], summary="Заказать ручную услугу")

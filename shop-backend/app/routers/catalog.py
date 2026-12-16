@@ -1,6 +1,11 @@
+import hashlib
+import os
 from decimal import ROUND_CEILING, Decimal
+from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -27,6 +32,66 @@ def _ttl() -> int:
     return get_settings().catalog_cache_seconds
 
 
+# ---- covers: the supplier's product images, served from our own address and cached on disk ----
+
+def _img(kind: str, item_id, imageurl) -> str | None:
+    return f"/api/catalog/img/{kind}/{quote(str(item_id), safe='')}" if imageurl else None
+
+
+# kind → (cache key, loader, id field). The image URL is taken from the cached supplier list,
+# so a visitor can only ask for covers of real catalogue items (no arbitrary URLs).
+_IMG_SOURCES = {
+    "topup": ("topups", lambda: get_supplier().topup_categories(), "category_id"),
+    "giftcard": ("giftcards", lambda: get_supplier().giftcard_categories(), "category_id"),
+    "gamekey": ("gamekeys", lambda: get_supplier().gamekey_categories(), "game_id"),
+    "manual": ("manual", lambda: get_supplier().manual_services(), "id"),
+}
+_IMG_DAYS = 7
+_IMG_SIZE = 480  # px, longest side: light enough for phones
+
+
+def _shrink(data: bytes) -> bytes:
+    """Re-encode the supplier's cover as a small WebP (also proves it really is an image)."""
+    from io import BytesIO
+
+    from PIL import Image
+    with Image.open(BytesIO(data)) as im:
+        im.load()
+        im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
+        im.thumbnail((_IMG_SIZE, _IMG_SIZE))
+        out = BytesIO()
+        im.save(out, "WEBP", quality=80, method=4)
+        return out.getvalue()
+
+
+@router.get("/img/{kind}/{item_id}", include_in_schema=False)
+def cover(kind: str, item_id: str):
+    src = _IMG_SOURCES.get(kind)
+    if src is None or len(item_id) > 128:
+        raise HTTPException(404, "Нет картинки")
+    key, loader, field = src
+    items = _load(key, _ttl(), loader)
+    url = next((i.get("imageurl") for i in items if str(i.get(field)) == item_id), None)
+    if not url:
+        raise HTTPException(404, "Нет картинки")
+    stem = hashlib.sha256(f"{kind}|{item_id}|{url}".encode()).hexdigest()[:32]
+    p = Path(get_settings().upload_dir) / "covers" / f"{stem}.webp"
+    headers = {"Cache-Control": f"public, max-age={_IMG_DAYS * 86400}"}
+    if not p.is_file():
+        try:
+            data, _ = get_supplier().fetch_media(url)
+            small = _shrink(data)
+        except SupplierError:
+            raise HTTPException(404, "Нет картинки")
+        except Exception:  # not a picture Pillow can read
+            raise HTTPException(404, "Нет картинки")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
+        tmp.write_bytes(small)
+        os.replace(tmp, p)
+    return FileResponse(p, media_type="image/webp", headers=headers)
+
+
 # ---- shared by the website and the developer API (prices always for a given markup) ----
 
 def topup_list_data() -> dict:
@@ -34,12 +99,13 @@ def topup_list_data() -> dict:
         items = cache.get("topups", _ttl(), lambda: get_supplier().topup_categories())
     except SupplierError as e:
         raise supplier_http_error(e)
-    return {"items": [{"id": i["category_id"], "name": i["name"], "note": i.get("note") or ""} for i in items]}
+    return {"items": [{"id": i["category_id"], "name": i["name"], "note": i.get("note") or "",
+                       "image": _img("topup", i["category_id"], i.get("imageurl"))} for i in items]}
 
 
 @router.get("/topups")
 def topup_list():
-    """Games/services for top-up. No supplier images (rights holders' artwork)."""
+    """Games/services for top-up, with covers served from /api/catalog/img/…"""
     return topup_list_data()
 
 
@@ -148,7 +214,8 @@ def _stock_offers(offers: list[dict], id_key: str, markup: Decimal) -> list[dict
 
 def giftcard_list_data() -> dict:
     items = _load("giftcards", _ttl(), lambda: get_supplier().giftcard_categories())
-    return {"items": [{"id": i["category_id"], "name": i["name"], "note": i.get("note") or ""} for i in items]}
+    return {"items": [{"id": i["category_id"], "name": i["name"], "note": i.get("note") or "",
+                       "image": _img("giftcard", i["category_id"], i.get("imageurl"))} for i in items]}
 
 
 def giftcard_detail_data(category_id: str, markup: Decimal) -> dict:
@@ -160,7 +227,8 @@ def giftcard_detail_data(category_id: str, markup: Decimal) -> dict:
 def gamekey_list_data() -> dict:
     items = _load("gamekeys", _ttl(), lambda: get_supplier().gamekey_categories())
     return {"items": [{"id": i["game_id"], "name": i["name"], "region": i.get("region") or "",
-                       "platform": i.get("platform") or "", "region_restriction": bool(i.get("region_restriction"))}
+                       "platform": i.get("platform") or "", "region_restriction": bool(i.get("region_restriction")),
+                       "image": _img("gamekey", i["game_id"], i.get("imageurl"))}
                       for i in items]}
 
 
@@ -213,7 +281,8 @@ def steam_gift_detail_data(appid: int, markup: Decimal) -> dict:
 def manual_list_data() -> dict:
     items = _load("manual", _ttl(), lambda: get_supplier().manual_services())
     return {"items": [{"id": str(i["id"]), "name": i.get("name", ""), "kind": i.get("kind") or "",
-                       "chat": bool(i.get("chat")), "info": i.get("info") or ""} for i in items]}
+                       "chat": bool(i.get("chat")), "info": i.get("info") or "",
+                       "image": _img("manual", i["id"], i.get("imageurl"))} for i in items]}
 
 
 def manual_detail_data(service_id: str, markup: Decimal) -> dict:

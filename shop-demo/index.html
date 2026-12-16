@@ -832,6 +832,19 @@ body.in-app > .header,body.in-app > #footer{display:none}
 .c-card.off .c-art svg{filter:grayscale(.35)}
 .c-card .k-star{top:8px;right:8px}
 @media (min-width:640px){.c-grid.two{grid-template-columns:repeat(3,1fr)}.c-grid.one{grid-template-columns:1fr 1fr}}
+/* product covers from our server (drawn cover stays underneath until the picture loads) */
+.cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease}
+.cv.ok{opacity:1}
+.c-card.off .cv{filter:grayscale(.35)}
+.pr-cov{position:relative}
+/* soft motion */
+@keyframes pgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes cardIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+.app-main:not([hidden]),.auth:not([hidden]){animation:pgIn .32s cubic-bezier(.2,.7,.2,1) backwards}
+.c-card,.k-card{animation:cardIn .4s cubic-bezier(.2,.7,.2,1) backwards;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.c-card:active,.k-card:active{transform:scale(.98)}
+@media (hover:hover){.c-card:hover,.k-card:hover{transform:translateY(-3px);box-shadow:0 16px 30px -18px rgba(15,23,42,.35)}}
+.a-order{animation:cardIn .3s ease backwards}
 
 
 /* ================= Part 12: top-ups catalogue, balance, statistics ================= */
@@ -2513,6 +2526,8 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
     var c=o.delivery?L.codes(o.delivery):[];
     return 'Заказ <b>'+L.esc(o.id)+'</b> '+st+(c.length?'<br>Коды: '+c.map(function(x){return '<code>'+L.esc(x)+'</code>'}).join(' '):'')+' <a href="#orders" data-order="'+L.esc(o.id)+'">Подробнее</a>';
   };
+  L.busy=function(el){var t=setTimeout(function(){el.classList.add('lv-busy')},350);return function(last){clearTimeout(t);if(last)el.classList.remove('lv-busy')}};
+  L.html=function(el,h){if(el.__h!==h){el.innerHTML=h;el.__h=h}};
   L.summary=function(){return L.api('GET','/api/account/summary').then(function(u){L.user=u;L.fill(u);return u},function(){})};
   var PH=[];
   L.onPage=function(names,fn){PH.push([[].concat(names),fn])};
@@ -2880,21 +2895,21 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
     function fromApi(o){return {id:o.id,ty:TYS[o.type]||'topup',st:STS[o.status]||'proc',desc:o.title+(o.status==='refunded'&&o.message?' — '+o.message:''),price:L.usd(o.price,4),time:L.time(o.created_at)}}
     L.orderCard=function(o,sm){return card(fromApi(o),sm).replace('<article class="a-order','<article tabindex="0" role="button" class="a-order')};
     function liveRender(scroll){
-      var my=++seq;listEl.classList.add('lv-busy');
+      var my=++seq,busy=L.busy(listEl);
       L.api('GET','/api/orders'+L.qs({page:f.page,limit:PER,q:f.q,status:STQ[f.st],type:TYQ[f.ty]})).then(function(d){
         if(my!==seq)return;var total=Math.max(1,Math.ceil(d.total/PER));
         if(f.page>total){f.page=total;return liveRender(scroll)}
         var any=f.q||f.st!=='all'||f.ty!=='all';
-        listEl.innerHTML=d.items.length?d.items.map(function(o){return L.orderCard(o,true)}).join(''):'<p class="o-empty">'+(any?'Ничего не найдено. Измените поиск или фильтры.':'Заказов пока нет. Выберите товар в каталоге — заказ появится здесь.')+'</p>';
+        L.html(listEl,d.items.length?d.items.map(function(o){return L.orderCard(o,true)}).join(''):'<p class="o-empty">'+(any?'Ничего не найдено. Измените поиск или фильтры.':'Заказов пока нет. Выберите товар в каталоге — заказ появится здесь.')+'</p>');
         pager.innerHTML=pagerHTML(f.page,total);
         if(scroll)document.querySelector('#appOrdersPage .o-wrap').scrollIntoView({block:'start',behavior:'smooth'});
-      }).catch(function(e){if(my===seq)listEl.innerHTML='<p class="o-empty">'+L.esc(e.message)+'</p>'}).then(function(){if(my===seq)listEl.classList.remove('lv-busy')});
+      }).catch(function(e){if(my===seq)L.html(listEl,'<p class="o-empty">'+L.esc(e.message)+'</p>')}).then(function(){busy(my===seq)});
     }
     if(LIVE){
       L.onPage('orders',function(){render(false)});
       L.onPage('app',function(){
         var box=document.getElementById('appOrders');
-        L.api('GET','/api/orders?limit=6').then(function(d){box.innerHTML=d.items.length?d.items.map(function(o){return L.orderCard(o,false)}).join(''):'<p class="o-empty">Заказов пока нет.</p>'},function(e){box.innerHTML='<p class="o-empty">'+L.esc(e.message)+'</p>'});
+        L.api('GET','/api/orders?limit=6').then(function(d){L.html(box,d.items.length?d.items.map(function(o){return L.orderCard(o,false)}).join(''):'<p class="o-empty">Заказов пока нет.</p>')},function(e){L.html(box,'<p class="o-empty">'+L.esc(e.message)+'</p>')});
       });
     }else render(false);
 
@@ -2949,15 +2964,15 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
       return {id:'tx'+e.id,ki:e.kind,st:'done',amt:+e.amount*(e.kind==='debit'?-1:1),desc:L.esc(d),time:L.time(e.created_at)};
     }
     function liveRender(scroll){
-      var my=++seq;list.classList.add('lv-busy');
+      var my=++seq,busy=L.busy(list);
       L.api('GET','/api/balance'+L.qs({page:f.page,limit:PER,q:f.q,kind:f.ki==='all'?'':f.ki})).then(function(d){
         if(my!==seq)return;var total=Math.max(1,Math.ceil(d.total/PER));
         if(f.page>total){f.page=total;return liveRender(scroll)}
         L.fill({balance:d.balance});
-        list.innerHTML=d.items.length?d.items.map(function(e){return card(fromApi(e))}).join(''):'<p class="o-empty">'+(f.q||f.ki!=='all'?'Ничего не найдено. Измените поиск или фильтры.':'Движений по балансу пока нет.')+'</p>';
+        L.html(list,d.items.length?d.items.map(function(e){return card(fromApi(e))}).join(''):'<p class="o-empty">'+(f.q||f.ki!=='all'?'Ничего не найдено. Измените поиск или фильтры.':'Движений по балансу пока нет.')+'</p>');
         pager.innerHTML=UI.pagerHTML(f.page,total);
         if(scroll)document.querySelector('#appTxPage .o-wrap').scrollIntoView({block:'start',behavior:'smooth'});
-      }).catch(function(e){if(my===seq)list.innerHTML='<p class="o-empty">'+L.esc(e.message)+'</p>'}).then(function(){if(my===seq)list.classList.remove('lv-busy')});
+      }).catch(function(e){if(my===seq)L.html(list,'<p class="o-empty">'+L.esc(e.message)+'</p>')}).then(function(){busy(my===seq)});
     }
     function openPays(){
       var box=document.getElementById('txPays');
@@ -3273,12 +3288,12 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
     }
     var FAV={};try{FAV=JSON.parse(localStorage.getItem('gem-key-fav')||'{}')}catch(e){}
     function saveFav(){try{localStorage.setItem('gem-key-fav',JSON.stringify(FAV))}catch(e){}}
-    var f={q:'',pl:'all',rg:'all',fav:false},shown=0,STEP=8,rows=[];
+    var f={q:'',pl:'all',rg:'all',fav:false},shown=0,STEP=24,rows=[];
     function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
     function card(x){
       var id=esc(x[0]);
-      return '<article class="k-card" tabindex="0" data-id="'+esc(String(x[3]||''))+'" data-name="'+id+'" aria-label="'+id+', '+esc(x[1])+', '+esc(x[2])+'">'
-        +'<div class="k-art">'+art(x[0])+'</div>'
+      return '<article class="k-card" tabindex="0" data-id="'+esc(String(x[3]||''))+'" data-img="'+esc(x[4]||'')+'" data-name="'+id+'" aria-label="'+id+', '+esc(x[1])+', '+esc(x[2])+'">'
+        +'<div class="k-art">'+art(x[0])+(window.GemCov?window.GemCov(x[4]):'')+'</div>'
         +'<button type="button" class="k-star" aria-pressed="'+(!!FAV[x[0]])+'" aria-label="'+(FAV[x[0]]?'Убрать из избранного':'В избранное')+'"><svg class="ico"><use href="#i-star"/></svg></button>'
         +'<h3 class="k-name" title="'+id+'">'+esc(x[0])+'</h3>'
         +'<div class="k-chips"><span class="k-chip k-pf"><i><svg class="ico"><use href="#i-pad"/></svg></i><span>'+esc(x[1])+'</span></span><span class="k-chip k-rg"><i><svg class="ico"><use href="#i-globe"/></svg></i><span>'+esc(x[2])+'</span></span></div></article>';
@@ -3299,8 +3314,8 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
     if('IntersectionObserver' in window){
       new IntersectionObserver(function(es){
         if(!es[0].isIntersecting||loading||shown>=rows.length||$('appKeysPage').hidden)return;
-        loading=true;setTimeout(function(){add();loading=false},450);
-      },{rootMargin:'200px'}).observe(more);
+        add();
+      },{rootMargin:'900px'}).observe(more);
     }else{more.addEventListener('click',add)}
     grid.addEventListener('click',function(e){
       var st=e.target.closest('.k-star');
@@ -3326,7 +3341,7 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
       L.onPage('keys',function(){
         if(Date.now()-kAt<600000)return;
         L.api('GET','/api/catalog/gamekeys').then(function(d){
-          kAt=Date.now();G=d.items.map(function(x){return [x.name,x.platform||'—',x.region||'—',x.id]});
+          kAt=Date.now();G=d.items.map(function(x){return [x.name,x.platform||'—',x.region||'—',x.id,x.image]});
           function uniq(i){var o={};G.forEach(function(x){o[x[i]]=1});return Object.keys(o).sort()}
           PLs=uniq(1);RGs=uniq(2);f.pl=f.rg='all';sels();filter();
         },function(e){grid.innerHTML='<p class="k-empty">'+L.esc(e.message)+'</p>'});
@@ -3339,26 +3354,51 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
     var $=function(id){return document.getElementById(id)};
     var PAL=[['#0ea5e9','#2563eb'],['#16a34a','#166534'],['#111827','#14532d'],['#7c3aed','#4c1d95'],['#f97316','#c2410c'],['#db2777','#9d174d'],['#0f766e','#115e59'],['#ca8a04','#854d0e'],['#475569','#1e293b'],['#dc2626','#7f1d1d']];
     function hash(s){var h=7;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)}
+    // own covers (no game artwork or logos): colour from the name, a glyph by product type, light and sparkles
+    var GLYPH={
+      gem:function(c){return '<path d="M-40-12-22-34h44l18 22L0 40Z" fill="#fff"/><path d="M-22-34h44l-12 22h-20Z" fill="#fff" opacity=".7"/><path d="M-40-12h80M-22-34l12 22L0 40l10-52 12-22" fill="none" stroke="'+c+'" stroke-opacity=".35" stroke-width="2.5" stroke-linejoin="round"/>'},
+      star:function(c){var p=[];for(var i=0;i<10;i++){var a=Math.PI/5*i-Math.PI/2,r=i%2?20:46;p.push((Math.cos(a)*r).toFixed(1)+' '+(Math.sin(a)*r+3).toFixed(1))}return '<path d="M'+p.join('L')+'Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><circle cx="0" cy="5" r="9" fill="'+c+'" opacity=".25"/>'},
+      card:function(c){return '<g transform="rotate(-10)"><rect x="-46" y="-30" width="92" height="60" rx="10" fill="#fff"/><rect x="-46" y="-19" width="92" height="9" fill="'+c+'" opacity=".22"/><rect x="-34" y="-1" width="18" height="14" rx="3" fill="'+c+'" opacity=".55"/><rect x="-8" y="4" width="40" height="5" rx="2.5" fill="'+c+'" opacity=".3"/><rect x="-8" y="14" width="24" height="5" rx="2.5" fill="'+c+'" opacity=".3"/></g>'},
+      key:function(c){return '<g transform="rotate(-25)"><circle cx="-24" cy="0" r="21" fill="#fff"/><circle cx="-24" cy="0" r="8" fill="'+c+'" opacity=".45"/><rect x="-6" y="-6" width="54" height="12" rx="4" fill="#fff"/><rect x="26" y="3" width="8" height="15" rx="2" fill="#fff"/><rect x="38" y="3" width="7" height="11" rx="2" fill="#fff"/></g>'},
+      pad:function(c){return '<path d="M-34-20h68c14 0 18 14 16 30l-4 16c-2 10-14 12-20 4l-8-10h-36l-8 10c-6 8-18 6-20-4l-4-16c-2-16 2-30 16-30Z" fill="#fff"/><rect x="-35" y="-3" width="18" height="6" rx="2" fill="'+c+'" opacity=".55"/><rect x="-29" y="-9" width="6" height="18" rx="2" fill="'+c+'" opacity=".55"/><circle cx="22" cy="-5" r="4.5" fill="'+c+'" opacity=".55"/><circle cx="31" cy="3" r="4.5" fill="'+c+'" opacity=".55"/>'}
+    };
+    function kindOf(name){
+      var n=name.toLowerCase();
+      if(/telegram|stars|звёзд|звезд/.test(n))return 'star';
+      if(/\bkeys?\b|ключ/.test(n))return 'key';
+      if(/gift ?card|card|карт|itunes|app store|google play|wallet|balance|psn|playstation|xbox|nintendo|eshop|razer|battle\.net|netflix|spotify|apple/.test(n))return 'card';
+      if(/\buc\b|diamond|алмаз|gem|crystal|кристалл|robux|\bvp\b|points|coins|монет|gold|tokens|shells|primogem|genesis|oneiric|stellar|jade|топ-?ап|top-?up|pubg|free fire|legends|genshin|honkai|zenless|wuthering|brawl|clash|valorant|roblox|delta force|arena breakout/.test(n))return 'gem';
+      return 'pad';
+    }
     function art(name,w,h){
-      var x=hash(name),p=PAL[x%PAL.length],r=function(n){x=(x*1103515245+12345)&0x7fffffff;return x%n};
-      var base=name.split(/[·(]/)[0].replace(/[^A-Za-z0-9+ ]/g,' ').split(' ').filter(Boolean);
-      var ini=base.slice(0,2).map(function(w){return /^[0-9+]+$/.test(w)?w:w[0]}).join('').toUpperCase();
-      var s='<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="cg'+x+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+p[0]+'"/><stop offset="1" stop-color="'+p[1]+'"/></linearGradient><pattern id="cd'+x+'" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#fff" opacity=".12"/></pattern></defs>';
-      s+='<rect width="'+w+'" height="'+h+'" fill="url(#cg'+x+')"/><rect width="'+w+'" height="'+h+'" fill="url(#cd'+x+')"/>';
-      var cx=w/2,cy=h/2,R=Math.min(w,h)*.3;
-      s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="#fff" opacity=".16"/><circle cx="'+(cx+R*.9)+'" cy="'+(cy-R*.7)+'" r="'+(R*.45)+'" fill="#fff" opacity=".1"/>';
-      s+='<text x="'+cx+'" y="'+(cy+R*.32)+'" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="'+(R*.9)+'" fill="#fff" letter-spacing="1">'+ini+'</text></svg>';
+      var x=hash(name),p=PAL[x%PAL.length],r=function(n){x=(x*1103515245+12345)&0x7fffffff;return x%n},id=hash(name)+'_'+w;
+      var cx=w*.5,cy=h*.4,S=Math.min(w,h)*.0058,k=kindOf(name);
+      var s='<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>'
+        +'<linearGradient id="cg'+id+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+p[0]+'"/><stop offset="1" stop-color="'+p[1]+'"/></linearGradient>'
+        +'<radialGradient id="cl'+id+'" cx=".5" cy=".45" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>';
+      s+='<rect width="'+w+'" height="'+h+'" fill="url(#cg'+id+')"/>';
+      s+='<path d="M'+(w*.15)+' 0h'+(w*.22)+'L'+(w*.62)+' '+h+'h-'+(w*.22)+'Z" fill="#fff" opacity=".07"/>';
+      s+='<circle cx="'+(w*.9)+'" cy="'+(h*.08)+'" r="'+(Math.min(w,h)*.42)+'" fill="#fff" opacity=".08"/><circle cx="'+(w*.05)+'" cy="'+(h*.95)+'" r="'+(Math.min(w,h)*.3)+'" fill="#000" opacity=".08"/>';
+      s+='<ellipse cx="'+cx+'" cy="'+cy+'" rx="'+(Math.min(w,h)*.42)+'" ry="'+(Math.min(w,h)*.42)+'" fill="url(#cl'+id+')"/>';
+      for(var i=0;i<4;i++){var sx=r(w),sy=r(Math.round(h*.7)),sr=2+r(4);s+='<path d="M'+sx+' '+(sy-sr*2)+'Q'+sx+' '+sy+' '+(sx+sr*2)+' '+sy+'Q'+sx+' '+sy+' '+sx+' '+(sy+sr*2)+'Q'+sx+' '+sy+' '+(sx-sr*2)+' '+sy+'Q'+sx+' '+sy+' '+sx+' '+(sy-sr*2)+'Z" fill="#fff" opacity="'+(.35+r(4)/10)+'"/>'}
+      s+='<g transform="translate('+(cx+2*S)+' '+(cy+5*S)+') scale('+S+')" opacity=".18">'+GLYPH[k]('#000').replace(/#fff/g,'#000')+'</g>';
+      s+='<g transform="translate('+cx+' '+cy+') scale('+S+')">'+GLYPH[k](p[1])+'</g></svg>';
       return s;
     }
     function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
     window.GemArt=art;
+    // supplier cover served by our server; the drawn cover stays underneath as a fallback
+    function cov(src){return src&&/^\/api\/catalog\/img\//.test(src)?'<img class="cv" src="'+esc(src)+'" alt="" loading="lazy" decoding="async">':''}
+    window.GemCov=cov;
+    document.addEventListener('load',function(e){var t=e.target;if(t.classList&&t.classList.contains('cv'))t.classList.add('ok')},true);
+    document.addEventListener('error',function(e){var t=e.target;if(t.classList&&t.classList.contains('cv'))t.remove()},true);
     function catalog(o){
       var FAV={};try{FAV=JSON.parse(localStorage.getItem(o.key)||'{}')}catch(e){}
       var f={q:'',fav:false},rows=[],shown=0,loading=false,grid=$(o.grid),more=$(o.more);
       function card(x){
         var n=x[0],off=!!x[1],man=!!o.manual;
-        return '<article class="c-card'+(off?' off':'')+'" tabindex="0" data-id="'+esc(String(x[2]||''))+'" data-name="'+esc(n)+'" aria-label="'+esc(n)+(off?', временно недоступно':'')+'">'
-          +'<div class="c-art">'+art(n,o.w,o.h)+(off?'<span class="c-off">Временно недоступно</span>':'')+'</div>'
+        return '<article class="c-card'+(off?' off':'')+'" tabindex="0" data-id="'+esc(String(x[2]||''))+'" data-img="'+esc(x[3]||'')+'" data-name="'+esc(n)+'" aria-label="'+esc(n)+(off?', временно недоступно':'')+'">'
+          +'<div class="c-art">'+art(n,o.w,o.h)+cov(x[3])+(off?'<span class="c-off">Временно недоступно</span>':'')+'</div>'
           +'<div class="c-badges" aria-hidden="true"><span><svg class="ico"><use href="#i-doc"/></svg></span>'+(man?'<span class="man" title="Выполняется вручную"><svg class="ico"><use href="#i-boxs"/></svg></span>':'')+'</div>'
           +'<button type="button" class="k-star" aria-pressed="'+(!!FAV[n])+'" aria-label="'+(FAV[n]?'Убрать из избранного':'В избранное')+'"><svg class="ico"><use href="#i-star"/></svg></button>'
           +'<h3 class="c-name" title="'+esc(n)+'">'+esc(n)+'</h3></article>';
@@ -3370,11 +3410,11 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
         if(!rows.length){grid.innerHTML='<p class="k-empty">'+(f.fav?'В избранном пока пусто. Нажмите ★ на карточке, чтобы добавить.':'Ничего не найдено. Измените поиск.')+'</p>';more.hidden=true;return}
         add();
       }
-      function add(){grid.insertAdjacentHTML('beforeend',rows.slice(shown,shown+o.step).map(card).join(''));shown=Math.min(rows.length,shown+o.step);more.hidden=shown>=rows.length}
-      if('IntersectionObserver' in window){new IntersectionObserver(function(es){if(!es[0].isIntersecting||loading||shown>=rows.length||$(o.page).hidden)return;loading=true;setTimeout(function(){add();loading=false},450)},{rootMargin:'200px'}).observe(more)}
+      function add(){var n=Math.max(o.step,24);grid.insertAdjacentHTML('beforeend',rows.slice(shown,shown+n).map(card).join(''));shown=Math.min(rows.length,shown+n);more.hidden=shown>=rows.length}
+      if('IntersectionObserver' in window){new IntersectionObserver(function(es){if(!es[0].isIntersecting||loading||shown>=rows.length||$(o.page).hidden)return;add()},{rootMargin:'900px'}).observe(more)}
       else more.addEventListener('click',add);
       function toast(t){var el=$('toast');if(!el)return;el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},2600)}
-      function open(c){if(c.classList.contains('off'))return toast('Эта позиция временно недоступна');if(o.onOpen&&window.GemProduct)return window.GemProduct(c.getAttribute('data-name'),'#'+o.back,c.getAttribute('data-id'),o.kind||'topup');toast(o.soon)}
+      function open(c){if(c.classList.contains('off'))return toast('Эта позиция временно недоступна');if(o.onOpen&&window.GemProduct)return window.GemProduct(c.getAttribute('data-name'),'#'+o.back,c.getAttribute('data-id'),o.kind||'topup',c.getAttribute('data-img'));toast(o.soon)}
       grid.addEventListener('click',function(e){
         var st=e.target.closest('.k-star');
         if(st){var n=st.closest('.c-card').getAttribute('data-name').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&lt;/g,'<');
@@ -3401,7 +3441,7 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
       var at=0;ctl.set([]);$(grid).innerHTML='<p class="k-empty">Загружаем каталог…</p>';
       L.onPage(page,function(){
         if(Date.now()-at<600000)return;
-        L.api('GET',url).then(function(d){at=Date.now();ctl.set(d.items.map(function(x){return [x.name,0,x.id]}))})
+        L.api('GET',url).then(function(d){at=Date.now();ctl.set(d.items.map(function(x){return [x.name,0,x.id,x.image]}))})
           .catch(function(e){$(grid).innerHTML='<p class="k-empty">'+L.esc(e.message)+'</p>'});
       });
     }
@@ -3931,10 +3971,10 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
       key:{url:'/api/catalog/gamekeys/',fav:'gem-key-fav',h:'Ключи игр',p:'Ключ придёт сразу после оплаты.',back:'Назад к ключам',qty:1},
       manual:{url:'/api/catalog/manual/',fav:'gem-man-fav',h:'Ручные услуги',p:'Услугу выполняет специалист, срок указан в описании.',back:'Назад к услугам'}
     };
-    var LC=null,LNAME='',LK='topup',lseq=0,step=0,lbusy=false;
+    var LC=null,LNAME='',LIMG='',LK='topup',lseq=0,step=0,lbusy=false;
     function FK(){return KIND[LK].fav}
-    function liveOpen(name,back,id,kind){
-      var my=++lseq;LC=null;LNAME=name;LK=KIND[kind]?kind:'topup';cur={name:name,k:'gen',sel:0,id:id};
+    function liveOpen(name,back,id,kind,img){
+      var my=++lseq;LC=null;LNAME=name;LIMG=img||'';LK=KIND[kind]?kind:'topup';cur={name:name,k:'gen',sel:0,id:id};
       var K=KIND[LK];$('prHero').querySelector('h1').textContent=K.h;$('prHero').querySelector('.a-sub').textContent=K.p;
       $('prBack').setAttribute('href',back||'#topups');$('prBack').lastChild.textContent=K.back;
       $('prMsg').hidden=true;$('prId-e').hidden=true;var q=$('prQty');if(q)q.value='1';
@@ -3960,7 +4000,7 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
     function qty(){var q=$('prQty');return q&&KIND[LK].qty?Math.max(1,parseInt(q.value,10)||1):1}
     function total(it){return (Math.round(+it.price*100)*qty()/100).toFixed(2)}
     function liveRender(){
-      fav();$('prName').textContent=LNAME;$('prCov').innerHTML=window.GemArt?window.GemArt(LNAME,200,200).replace(/(id="|url\(#)c([gd])/g,'$1pr$2'):'';
+      fav();$('prName').textContent=LNAME;var ch=(window.GemArt?window.GemArt(LNAME,200,200).replace(/(id="|url\(#)c([gd])/g,'$1pr$2'):'')+(window.GemCov?window.GemCov(LIMG):'');if($('prCov').__h!==ch){$('prCov').innerHTML=ch;$('prCov').__h=ch}
       var on=!!FAV[LNAME];$('prFav').setAttribute('aria-pressed',String(on));$('prFav').querySelector('span').textContent=on?'В избранном':'В избранное';
       $('prId').closest('.pr-r').hidden=true;$('prZoneRow').hidden=true;
       var box=$('prFields');if(!box){box=document.createElement('div');box.id='prFields';$('prId-e').parentNode.insertBefore(box,$('prId-e'));
@@ -4020,8 +4060,8 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
         if(x.status===409&&cur.id){var keep=it.id,my=lseq;L.api('GET',KIND[LK].url+encodeURIComponent(cur.id)).then(function(d){if(my!==lseq)return;LC=norm(d);cur.sel=Math.max(0,LC.offers.map(function(o){return o.id}).indexOf(keep));liveRender();m.hidden=false},function(){})}
       }).then(function(){lbusy=false;$('prGo').disabled=false});
     }
-    window.GemProduct=function(name,back,id,kind){
-      if(LIVE)return liveOpen(name,back,id,kind);
+    window.GemProduct=function(name,back,id,kind,img){
+      if(LIVE)return liveOpen(name,back,id,kind,img);
       var k=kind(name);cur={name:name,k:k,sel:0};$('prId').value='';$('prZone').value='';err('');$('prMsg').hidden=true;
       $('prBack').setAttribute('href',back||'#topups');render();if(location.hash!=='#product')location.hash='product';else window.scrollTo(0,0);
     };

@@ -227,7 +227,7 @@ pre .c{color:var(--code-mute)}
           <li>Все цены и суммы — в долларах США (USD), передаются строкой: <code>"4.86"</code>. Так не теряются копейки при округлении.</li>
           <li>Время — в формате ISO 8601, часовой пояс UTC: <code>2026-12-11T10:15:02Z</code>.</li>
           <li>Цены в API уже с вашей наценкой — это ровно те суммы, которые спишутся с баланса.</li>
-          <li>Картинок брендов API не отдаёт. Поле <code>imageurl</code> (при <code>include_ui=1</code>) всегда <code>null</code> — используйте свои изображения.</li>
+          <li>Обложки товаров: с <code>include_ui=1</code> в ответе есть поле <code>imageurl</code> — ссылка на картинку на нашем сервере (WebP, до 480 px) или <code>null</code>, если обложки нет.</li>
         </ul>
       </section>
 
@@ -456,7 +456,7 @@ var GROUPS=[
 ];
 var LIM=['limit','integer',0,'Сколько записей вернуть: 1–500, по умолчанию 200.'],
     CUR=['cursor','string',0,'Курсор следующей части из <code>meta.next_cursor</code>.'],
-    UI=['include_ui','string',0,'<code>1</code> — добавить поле <code>imageurl</code> (всегда <code>null</code>).'],
+    UI=['include_ui','string',0,'<code>1</code> — добавить поле <code>imageurl</code> (ссылка на обложку или <code>null</code>).'],
     PG=['page','integer',0,'Номер страницы, с 1.'],
     EXP=['expected_price','string',0,'Цена, которую вы ожидаете. Не совпала — <code>409 price_changed</code>.'];
 var M=[

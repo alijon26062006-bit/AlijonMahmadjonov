@@ -22,7 +22,8 @@ def test_giftcard_catalogue_and_order(client, mock):
                                                                 "imageurl": "https://x/y.png"}], "meta": {"has_more": False}})
     mock.get("/giftcards/cards").respond(json=GC)
     lst = client.get("/api/catalog/giftcards").json()
-    assert lst == {"items": [{"id": "gp-us", "name": "Google Play (US)", "note": ""}]}  # no supplier artwork
+    assert lst == {"items": [{"id": "gp-us", "name": "Google Play (US)", "note": "",
+                              "image": "/api/catalog/img/giftcard/gp-us"}]}  # cover via our address
     det = client.get("/api/catalog/giftcards/gp-us").json()
     assert det["offers"] == [{"id": "10", "name": "$10", "price": "10.45", "stock": 5, "min": 1, "max": 5}]
     route = mock.post("/giftcards/order").respond(json={"ok": True, "order": {"id": "s-1", "status": "completed",

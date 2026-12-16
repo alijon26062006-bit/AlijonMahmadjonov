@@ -59,9 +59,11 @@ def test_topups_catalog_and_order_with_idempotency(client, mock):
     p3 = v2(client, key, "GET", f"/topups?limit=2&cursor={p1['meta']['next_cursor']}").json()
     p3 = v2(client, key, "GET", f"/topups?limit=2&cursor={p3['meta']['next_cursor']}").json()
     assert [i["category_id"] for i in p3["items"]] == ["c4"] and p3["meta"]["next_cursor"] is None
-    assert "imageurl" not in p1["items"][0]  # supplier artwork never passed on
+    assert "imageurl" not in p1["items"][0] and "image" not in p1["items"][0]  # only on request
     ui = v2(client, key, "GET", "/topups?include_ui=1").json()["items"][0]
-    assert ui["imageurl"] is None
+    assert ui["imageurl"] == "http://localhost:8000/api/catalog/img/topup/c0"  # our address, never the supplier's
+    det = v2(client, key, "GET", "/topups/offers?category_id=c1&include_ui=1").json()
+    assert det["imageurl"] == "http://localhost:8000/api/catalog/img/topup/c1"
     assert v2(client, key, "GET", "/topups?cursor=garbage").json()["code"] == "invalid_cursor"
     off = v2(client, key, "GET", "/topups/offers?category_id=pubg").json()
     assert off["offers"][0] == {"offer_id": "60uc", "name": "60 UC", "price_usd": "1.00"}
