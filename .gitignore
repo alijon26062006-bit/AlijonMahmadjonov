@@ -15,3 +15,8 @@ data/
 .env.reviziya
 .env.reviziya.tmp
 .venv-reviziya/
+
+# Бот оплаты: ключи и окружение сервера
+.env.dcpay
+.env.dcpay.tmp
+.venv-dcpay/

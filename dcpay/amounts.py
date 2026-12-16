@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection
 
 MAX_TAIL = 99  # не больше +0.99 к цене
@@ -40,3 +41,24 @@ def pick_amount(price: int, taken: Collection[int], *, allow_round: bool = True)
 def format_amount(amount: int) -> str:
     """50001 → «500.01»."""
     return f"{amount // 100}.{amount % 100:02d}"
+
+
+_PRICE_RE = re.compile(
+    r"^\s*(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?=\s|$)\s*(.*)$", re.S)
+
+
+def parse_price(text: str) -> tuple[int, str] | None:
+    """Разобрать то, что продавец написал боту: «50», «120.50 сумка», «1 000,5».
+
+    Возвращает (цена в дирамах, описание) или None, если суммы нет.
+    """
+    m = _PRICE_RE.match(text or "")
+    if not m:
+        return None
+    whole = re.sub(r"\D", "", m.group(1))
+    frac = (m.group(2) or "0").ljust(2, "0")
+    price = int(whole) * 100 + int(frac)
+    if price <= 0:
+        return None
+    note = " ".join(m.group(3).split()).strip(" -—:")
+    return price, note[:100]
