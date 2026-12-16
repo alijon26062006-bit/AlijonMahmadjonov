@@ -8,6 +8,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 
 from dcpay_server import db
+from dcpay_server.texts import plain
 from test_dcpay_bot import ADMIN, SELLER, build_env, onboard
 
 
@@ -54,8 +55,8 @@ async def test_create_key_shown_once_with_copy_button(env):
     await env.say(SELLER, "/api")
     await env.press(SELLER, "api:new!")
     msg = next(m for m in env.rec.of(SendMessage, SELLER) if "Ваш ключ API" in m.text)
-    key = msg.text.split("\n\n")[1]
-    assert key.startswith("dcp_")
+    key = plain(msg.text).split("\n\n")[1]
+    assert key.startswith("dcp_") and f"<code>{key}</code>" in msg.text      # копируется нажатием
     assert msg.reply_markup.inline_keyboard[0][0].copy_text.text == key
     assert db.key_owner(env.conn, key)["id"] == SELLER
     assert key[:8] in env.rec.last(SELLER) and key not in env.rec.last(SELLER)

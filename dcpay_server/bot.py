@@ -20,6 +20,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from aiogram import BaseMiddleware, Bot, Dispatcher, F, Router
+from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -45,7 +46,7 @@ from .config import Config
 from .crypto import SessionBox
 from .listener import Listener, is_dead_session_error
 from .webhooks import Webhooks, url_problem
-from .texts import both, t
+from .texts import Safe, both, esc, label, plain, t, tag
 
 log = logging.getLogger("dcpay.bot")
 router = Router(name="dcpay")
@@ -274,7 +275,7 @@ async def on_lang(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connection
         await cb.answer()
         return
     db.set_lang(conn, cb.from_user.id, lang)
-    await cb.answer(t(lang, "lang_saved"))
+    await cb.answer(label(lang, "lang_saved"))
     await safe_edit(cb.message, t(lang, "lang_saved"))
     await continue_setup(cb.message, state, conn, cb.from_user, lang)
 
@@ -318,8 +319,9 @@ async def setup_card(message: Message, state: FSMContext, conn: sqlite3.Connecti
     user = message.from_user
     await roles.notify_admins(
         bot, conn, config,
-        f"🆕 Новый продавец: «{merchant['shop_name']}»\n"
-        f"👤 {user.full_name}" + (f" (@{user.username})" if user.username else "") + f" · {user.id}",
+        f"🆕 <b>Новый продавец:</b> «{esc(merchant['shop_name'])}»\n"
+        f"👤 {esc(user.full_name)}" + (f" (@{user.username})" if user.username else "")
+        + f" · <code>{user.id}</code>",
         InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
             text="Открыть в админке", callback_data=f"adm:m:{user.id}")]]))
 
@@ -504,7 +506,7 @@ async def _bank_connected(bot: Bot | None, conn: sqlite3.Connection, config: Con
     if bot is None or merchant is None:
         return
     await roles.notify_admins(bot, conn, config,
-                              f"🏦 «{merchant.get('shop_name') or uid}» подключил уведомления банка.")
+                              f"🏦 «{esc(merchant.get('shop_name') or uid)}» подключил уведомления банка.")
 
 
 @router.callback_query(F.data == "bank:check")
@@ -512,7 +514,7 @@ async def bank_check(cb: CallbackQuery, conn: sqlite3.Connection, config: Config
                      box: SessionBox, listener: Listener) -> None:
     lang = lang_of(conn, cb.from_user)
     uid = cb.from_user.id
-    await cb.answer(t(lang, "checking"))
+    await cb.answer(label(lang, "checking"))
     acc = db.get_account(conn, uid)
     if acc is None or acc["status"] == "lost":
         await safe_edit(cb.message, t(lang, "connection_lost"), kb.connect_bank(lang))
@@ -660,9 +662,9 @@ async def invoice_mark_paid(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bo
     lang = lang_of(conn, cb.from_user)
     inv = _own_invoice(conn, cb.from_user.id, cb.data.split(":", 1)[1])
     if inv is None or not db.mark_paid(conn, inv["id"], by="manual"):
-        await cb.answer(t(lang, "already_done"), show_alert=True)
+        await cb.answer(label(lang, "already_done"), show_alert=True)
         return
-    await cb.answer(t(lang, "marked_paid", id=inv["id"]))
+    await cb.answer(label(lang, "marked_paid", id=inv["id"]))
     inv = db.get_invoice(conn, inv["id"])
     await _render_invoice(cb, conn, lang, inv, bot_username)
     await tell_buyer(bot, conn, inv, "buyer_paid")
@@ -674,9 +676,9 @@ async def invoice_cancel(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bot,
     lang = lang_of(conn, cb.from_user)
     inv = _own_invoice(conn, cb.from_user.id, cb.data.split(":", 1)[1])
     if inv is None or not db.cancel_invoice(conn, inv["id"]):
-        await cb.answer(t(lang, "already_done"), show_alert=True)
+        await cb.answer(label(lang, "already_done"), show_alert=True)
         return
-    await cb.answer(t(lang, "invoice_cancelled_ok", id=inv["id"]))
+    await cb.answer(label(lang, "invoice_cancelled_ok", id=inv["id"]))
     inv = db.get_invoice(conn, inv["id"])
     await _render_invoice(cb, conn, lang, inv, bot_username)
     await tell_buyer(bot, conn, inv, "invoice_cancelled_buyer")
@@ -703,7 +705,7 @@ def ledger_line(lang: str, row: dict) -> str:
     else:
         sign = "+" if row["amount"] > 0 else ""
         what = t(lang, "led_gift", amount=sign + billing.money(row["amount"]))
-    return f"{when} · {what}"
+    return when + " · " + what
 
 
 def balance_view(conn: sqlite3.Connection, lang: str, uid: int) -> tuple[str, Any]:
@@ -718,9 +720,10 @@ def balance_view(conn: sqlite3.Connection, lang: str, uid: int) -> tuple[str, An
     else:
         status = t(lang, "bal_enough", n=st.payments_left)
     rows = db.ledger_page(conn, uid, limit=8)
-    history = (t(lang, "bal_history") + "\n" + "\n".join(ledger_line(lang, r) for r in rows)) if rows else ""
-    text = t(lang, "balance_screen", balance=billing.money(st.balance), status=status,
-             days=db.trial_days(conn), fee=format_amount(st.fee), history=history)
+    history = (t(lang, "bal_history") + "\n"
+               + tag("blockquote expandable", Safe("\n").join(ledger_line(lang, r) for r in rows))) if rows else ""
+    text = t(lang, "balance_screen", balance=billing.money(st.balance), status=status, history=history,
+             rules=t(lang, "balance_rules", days=db.trial_days(conn), fee=format_amount(st.fee)))
     can_topup = billing.topup_available(conn)
     if not can_topup:
         text += "\n\n" + t(lang, "topup_unavailable") + support_line(conn, lang)
@@ -903,7 +906,7 @@ async def receipt_decide(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bot) 
         return
     accepted = verdict == "ok"
     if not db.decide_receipt(conn, receipt["id"], "accepted" if accepted else "rejected"):
-        await cb.answer(t(lang, "already_done"), show_alert=True)
+        await cb.answer(label(lang, "already_done"), show_alert=True)
         return
     merchant = db.get_merchant(conn, inv["merchant_id"])
     shop = merchant.get("shop_name") or "—"
@@ -915,9 +918,10 @@ async def receipt_decide(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bot) 
     else:
         note = t(lang, "receipt_rejected_merchant")
         buyer_text = t(blang, "receipt_rejected_buyer", shop=shop)
-    await cb.answer(note)
+    await cb.answer(plain(note))
     with contextlib.suppress(TelegramBadRequest):
-        await cb.message.edit_caption(caption=(cb.message.caption or "") + "\n\n" + note,
+        old = Safe(cb.message.html_text) if cb.message.caption else ""     # с прежним оформлением
+        await cb.message.edit_caption(caption=old + "\n\n" + note,
                                       reply_markup=None)
     with contextlib.suppress(TelegramAPIError):
         await bot.send_message(receipt["buyer_id"], buyer_text)
@@ -978,7 +982,7 @@ async def settings_time(cb: CallbackQuery, conn: sqlite3.Connection) -> None:
     value = cb.data.split(":", 1)[1]
     if value.isdigit() and int(value) in (10, 15, 30, 60) and merchant_ok(conn, cb.from_user.id):
         db.update_merchant(conn, cb.from_user.id, lifetime_min=int(value))
-    await cb.answer(t(lang, "saved"))
+    await cb.answer(label(lang, "saved"))
     await _refresh_settings(cb, conn, lang)
 
 
@@ -987,7 +991,7 @@ async def settings_round(cb: CallbackQuery, conn: sqlite3.Connection) -> None:
     lang = lang_of(conn, cb.from_user)
     if merchant_ok(conn, cb.from_user.id):
         db.update_merchant(conn, cb.from_user.id, allow_round=1 if cb.data.endswith(":1") else 0)
-    await cb.answer(t(lang, "saved"))
+    await cb.answer(label(lang, "saved"))
     await _refresh_settings(cb, conn, lang)
 
 
@@ -1097,7 +1101,7 @@ async def api_buttons(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
         await cb.message.answer(t(lang, "api_key_created", api_key=key), reply_markup=kb.copy_value(lang, key))
     elif action == "off!":
         db.revoke_api_keys(conn, uid)
-        await cb.answer(t(lang, "api_key_off_done"), show_alert=True)
+        await cb.answer(label(lang, "api_key_off_done"), show_alert=True)
     elif action == "hook":
         await cb.answer()
         await state.set_state(ApiHook.url)
@@ -1112,9 +1116,9 @@ async def api_buttons(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
         return
     elif action == "test":
         if not merchant.get("webhook_url"):
-            await cb.answer(t(lang, "api_need_hook"), show_alert=True)
+            await cb.answer(label(lang, "api_need_hook"), show_alert=True)
             return
-        await cb.answer(t(lang, "api_testing"))
+        await cb.answer(label(lang, "api_testing"))
         if webhooks is None:
             await cb.message.answer(t(lang, "api_test_fail", info="—"))
         else:
@@ -1259,6 +1263,24 @@ class BotNotifier:
         markup = kb.topup_now(lang) if billing.topup_available(self.conn) else None
         await self._send(merchant_id, t(lang, "low_balance_msg", balance=billing.money(st.balance),
                                         n=st.payments_left or 0), markup)
+
+
+class PlainFallback(BaseRequestMiddleware):
+    """Страховка: если Telegram не принял оформление сообщения, отправить его простым
+    текстом. Сообщение об оплате важнее жирного шрифта."""
+
+    async def __call__(self, make_request: Any, bot: Bot, method: Any) -> Any:
+        try:
+            return await make_request(bot, method)
+        except TelegramBadRequest as exc:
+            if "can't parse entities" not in str(exc).lower():
+                raise
+            fixed = {f: plain(v) for f in ("text", "caption")
+                     if isinstance(v := getattr(method, f, None), str)}
+            if not fixed:
+                raise
+            log.warning("Telegram не принял оформление, отправляю простым текстом: %s", exc)
+            return await make_request(bot, method.model_copy(update={**fixed, "parse_mode": None}))
 
 
 class UserTracker(BaseMiddleware):

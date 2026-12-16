@@ -8,11 +8,12 @@ import contextlib
 import logging
 
 from aiogram import Bot
+from aiogram.client.default import DefaultBotProperties
 from aiogram.types import BotCommand, BotCommandScopeChat
 
 from . import api, billing, db, roles
 from .admin import ADMIN_COMMANDS
-from .bot import BotNotifier, build_dispatcher
+from .bot import BotNotifier, PlainFallback, build_dispatcher
 from .broadcast import Broadcaster
 from .config import load_config
 from .crypto import SessionBox
@@ -20,7 +21,7 @@ from .listener import Listener, make_client
 from .login import LoginManager
 from .objects import Links
 from .service import Service
-from .texts import t
+from .texts import label
 from .webhooks import Webhooks
 
 TICK_SECONDS = 20
@@ -35,8 +36,8 @@ async def configure(bot: Bot, admin_ids: list[int]) -> None:
             BotCommand(command="balance", description="Баланс / Баланс"),
             BotCommand(command="help", description="Помощь / Кумак"),
         ])
-        await bot.set_my_description(t("ru", "bot_description"))
-        await bot.set_my_short_description(t("ru", "bot_description")[:120])
+        await bot.set_my_description(label("ru", "bot_description"))
+        await bot.set_my_short_description(label("ru", "bot_description")[:120])
     for admin_id in admin_ids:
         with contextlib.suppress(Exception):
             await bot.set_my_commands(ADMIN_COMMANDS, scope=BotCommandScopeChat(chat_id=admin_id))
@@ -62,7 +63,9 @@ async def run() -> None:
     conn = db.connect(config.db_path)
     box = SessionBox(config.secret_key)
 
-    bot = Bot(config.bot_token)
+    # Все сообщения — с оформлением Telegram (HTML): жирный, моноширинный, цитаты.
+    bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode="HTML"))
+    bot.session.middleware(PlainFallback())
     notifier = BotNotifier(bot, conn)
     service = Service(conn, notifier)
     listener = Listener(

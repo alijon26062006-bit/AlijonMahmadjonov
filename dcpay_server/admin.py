@@ -35,7 +35,7 @@ from . import billing, db, roles
 from .broadcast import Broadcaster, ButtonsError, parse_buttons
 from .keyboards import ADMIN_BUTTON
 from .login import mask_phone
-from .texts import both
+from .texts import both, esc
 
 PAGE = 8
 
@@ -100,7 +100,7 @@ def home_text(conn: sqlite3.Connection, listener: Any) -> str:
     day = db.stats(conn, db.utcnow() - timedelta(days=1))
     reg = "открыта" if db.registration_open(conn) else "⛔ закрыта"
     return (
-        "🛠 Админ-панель\n\n"
+        "<b>🛠 Админ-панель</b>\n\n"
         f"👥 Пользователей: {users['users']} (остановили бота: {users['blocked_bot']})\n"
         f"🏪 Продавцов: {day['merchants']} · 🏦 банк подключён: {day['connected']}"
         f" (на связи: {getattr(listener, 'connected', 0)})\n"
@@ -112,7 +112,7 @@ def home_text(conn: sqlite3.Connection, listener: Any) -> str:
 def stats_text(conn: sqlite3.Connection, listener: Any) -> str:
     now = db.utcnow()
     users = db.count_users(conn)
-    lines = ["📊 Статистика", ""]
+    lines = ["<b>📊 Статистика</b>", ""]
     for title, days in (("Сутки", 1), ("7 дней", 7), ("30 дней", 30)):
         s = db.stats(conn, now - timedelta(days=days))
         auto = f"{round(100 * s['auto'] / s['paid'])}%" if s["paid"] else "—"
@@ -151,13 +151,13 @@ def api_line(conn: sqlite3.Connection, merchant_id: int) -> str:
     hook = ""
     if m.get("webhook_url"):
         h = db.webhook_health(conn, merchant_id)
-        hook = f"\n   🔔 {m['webhook_url']} (дошло {h['ok']}, не дошло {h['failed']})"
-    return f"ключ {key['hint']}{used}{hook}"
+        hook = f"\n   🔔 {esc(m['webhook_url'])} (дошло {h['ok']}, не дошло {h['failed']})"
+    return f"ключ <code>{esc(key['hint'])}</code>{used}{hook}"
 
 
 def billing_line(conn: sqlite3.Connection, merchant_id: int) -> str:
     st = billing.state(conn, merchant_id)
-    head = f"Баланс: {billing.money(st.balance)} TJS"
+    head = f"Баланс: <b>{billing.money(st.balance)} TJS</b>"
     if st.exempt:
         return head + " · без комиссии"
     if st.in_trial:
@@ -180,10 +180,10 @@ def merchant_text(conn: sqlite3.Connection, merchant_id: int) -> str | None:
         "lost": "🔴 связь потеряна",
     }.get(m.get("bank_status"), "⚪ не подключён")
     return (
-        f"🏪 {m['shop_name']}" + (" — ⛔ ЗАБЛОКИРОВАН" if m["blocked"] else "") + "\n\n"
-        f"👤 {who(m)}\n"
-        f"🆔 {m['id']}\n"
-        f"💳 {card[:4]} •••• •••• {card[-4:]}\n"
+        f"<b>🏪 {esc(m['shop_name'])}</b>" + (" — ⛔ <b>ЗАБЛОКИРОВАН</b>" if m["blocked"] else "") + "\n\n"
+        f"👤 {esc(who(m))}\n"
+        f"🆔 <code>{m['id']}</code>\n"
+        f"💳 <code>{card[:4]} •••• •••• {card[-4:]}</code>\n"
         f"🏦 Банк: {bank}\n"
         f"⏱ Ждёт оплату: {m['lifetime_min']} мин · ровная сумма: {'да' if m['allow_round'] else 'нет'}\n"
         f"🧾 Счетов: {s['invoices']} · оплачено: {s['paid']} на {format_amount(s['paid_sum'])} TJS\n"
@@ -210,45 +210,45 @@ def merchant_markup(conn: sqlite3.Connection, merchant_id: int) -> InlineKeyboar
 
 def invoices_text(rows: list[dict], title: str) -> str:
     if not rows:
-        return f"{title}\n\nПока пусто."
-    lines = [title, ""]
+        return f"<b>{title}</b>\n\nПока пусто."
+    lines = [f"<b>{title}</b>", ""]
     for r in rows:
         when = r["created_at"][5:16].replace("T", " ")
         lines.append(f"{STATUS_ICON.get(r['status'], '•')} №{r['id']} · {format_amount(r['amount'])} TJS"
-                     f" · {r.get('shop_name') or '—'} · {when}")
-    lines += ["", "⏳ ждёт · ✅ оплачен · ⌛ время вышло · ❌ отменён"]
+                     f" · {esc(r.get('shop_name') or '—')} · {when}")
+    lines += ["", "<i>⏳ ждёт · ✅ оплачен · ⌛ время вышло · ❌ отменён</i>"]
     return "\n".join(lines)
 
 
 def payments_text(rows: list[dict]) -> str:
     if not rows:
-        return "💵 Последние зачисления\n\nПока пусто."
-    lines = ["💵 Последние зачисления", ""]
+        return "<b>💵 Последние зачисления</b>\n\nПока пусто."
+    lines = ["<b>💵 Последние зачисления</b>", ""]
     for r in rows:
         when = r["happened_at"][5:16].replace("T", " ")
         amount = format_amount(r["amount"]) if r["amount"] is not None else "?"
         tail = f" → счёт №{r['invoice_id']}" if r.get("invoice_id") else (
-            f" ({r['reason']})" if r.get("reason") else "")
-        lines.append(f"{PAY_ICON.get(r['status'], '•')} {amount} {r.get('currency') or ''}"
-                     f" · {r.get('shop_name') or '—'} · {when}{tail}")
-    lines += ["", "✅ засчитан сам · ❓ счёта не было · ✋ вручную (комиссия/валюта)"]
+            f" ({esc(r['reason'])})" if r.get("reason") else "")
+        lines.append(f"{PAY_ICON.get(r['status'], '•')} {amount} {esc(r.get('currency') or '')}"
+                     f" · {esc(r.get('shop_name') or '—')} · {when}{tail}")
+    lines += ["", "<i>✅ засчитан сам · ❓ счёта не было · ✋ вручную (комиссия/валюта)</i>"]
     return "\n".join(lines)
 
 
 def service_text(conn: sqlite3.Connection, listener: Any, config: Any = None) -> str:
-    support = db.get_setting(conn, "support") or "не указан"
-    public = getattr(config, "public_url", "") if config else ""
+    support = esc(db.get_setting(conn, "support") or "не указан")
+    public = esc(getattr(config, "public_url", "") if config else "")
     one = lambda sql: conn.execute(sql).fetchone()[0]  # noqa: E731
     keys = one("SELECT COUNT(DISTINCT merchant_id) FROM api_keys WHERE revoked_at IS NULL")
     hooks = one("SELECT COUNT(*) FROM merchants WHERE COALESCE(webhook_url,'')<>''")
     stuck = one("SELECT COUNT(*) FROM events WHERE delivery='failed' AND type<>'ping'")
     reg = "✅ открыта" if db.registration_open(conn) else "⛔ закрыта"
     return (
-        "⚙️ Сервис\n\n"
+        "<b>⚙️ Сервис</b>\n\n"
         f"📝 Регистрация новых продавцов: {reg}\n"
-        "   (покупатели платят всегда, даже когда закрыта)\n\n"
+        "   <i>(покупатели платят всегда, даже когда закрыта)</i>\n\n"
         f"💬 Контакт поддержки: {support}\n"
-        "   (виден в «Помощи» и при закрытой регистрации)\n\n"
+        "   <i>(виден в «Помощи» и при закрытой регистрации)</i>\n\n"
         f"🔌 Аккаунтов на связи: {getattr(listener, 'connected', 0)}\n\n"
         f"🔑 API: {public + '/api/v1' if public else '⚠️ адрес не задан (DCPAY_PUBLIC_URL)'}\n"
         f"   документация: {public + '/docs' if public else '—'}\n"
@@ -280,7 +280,7 @@ def billing_text(conn: sqlite3.Connection) -> str:
         acc = db.get_account(conn, shop_id)
         bank = ("банк подключён — пополнения засчитываются сами" if acc and acc["status"] == "active"
                 else "⚠️ банк не подключён — пополнения придётся подтверждать по чеку")
-        where = f"«{shop['shop_name']}» · {bank}"
+        where = f"«{esc(shop['shop_name'])}» · {bank}"
     now = db.iso(db.utcnow())
     unpaid = conn.execute(
         """SELECT COUNT(*) FROM merchants m WHERE shop_name IS NOT NULL AND card_number IS NOT NULL
@@ -290,10 +290,10 @@ def billing_text(conn: sqlite3.Connection) -> str:
     trial = conn.execute("SELECT COUNT(*) FROM merchants WHERE trial_until>?", (now,)).fetchone()[0]
     b = db.billing_stats(conn, db.utcnow() - timedelta(days=30))
     return (
-        "💰 Оплата сервиса\n\n"
+        "<b>💰 Оплата сервиса</b>\n\n"
         f"Статус: {'✅ включена' if on else '⏸ выключена — все работают бесплатно'}\n"
-        f"Комиссия: {format_amount(fee)} TJS за каждый оплаченный счёт\n"
-        f"Бесплатно: {db.trial_days(conn)} дн. после регистрации (для новых продавцов)\n\n"
+        f"Комиссия: <b>{format_amount(fee)} TJS</b> за каждый оплаченный счёт\n"
+        f"Бесплатно: <b>{db.trial_days(conn)} дн.</b> после регистрации (для новых продавцов)\n\n"
         f"🏪 Пополнения баланса идут в магазин: {where}\n\n"
         f"🎁 Сейчас в бесплатном периоде: {trial}\n"
         f"⛔ Без денег на балансе (счета не создают): {unpaid if on and fee else 0}\n"
@@ -366,8 +366,9 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
         query = data.get("mquery")
         page = int(arg) if arg.isdigit() else 0
         rows, total = db.list_merchants(conn, offset=page * PAGE, limit=PAGE, query=query)
-        head = f"👥 Продавцы: {total}" + (f" · поиск «{query}»" if query else "")
-        head += "\n\n🟢 банк подключён · 🟡 нет чата банка · 🔴 связь потеряна · ⚪ не подключён · ⛔ заблокирован"
+        head = f"<b>👥 Продавцы: {total}</b>" + (f" · поиск «{esc(query)}»" if query else "")
+        head += ("\n\n<i>🟢 банк подключён · 🟡 нет чата банка · 🔴 связь потеряна · "
+                 "⚪ не подключён · ⛔ заблокирован</i>")
         buttons = [[_b(("⛔ " if r["blocked"] else BANK_ICON.get(r.get("bank_status"), "⚪") + " ")
                        + f"{r['shop_name']} · {who(r)}"[:60], f"adm:m:{r['id']}")] for r in rows]
         nav = []
@@ -435,7 +436,7 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
         await state.update_data(gift_target=int(arg))
         await cb.message.answer(
             f"💰 Сколько начислить продавцу {arg}? Сумма в сомони и, если нужно, причина:\n\n"
-            "20 — подарок\n-5 ошибочное пополнение\n\n"
+            "<code>20 — подарок</code>\n<code>-5 ошибочное пополнение</code>\n\n"
             "Минус — списать. Продавцу придёт сообщение.", reply_markup=_kb([CANCEL_INLINE]))
 
     elif action == "mt" and arg.isdigit():
@@ -472,7 +473,7 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
             return
         counts = db.count_users(conn)
         rows = [[_b(f"{name} — {counts[key]}", f"adm:bca:{key}")] for key, name in AUDIENCE_NAMES.items()]
-        await edit(cb, "📣 Рассылка\n\nКому отправить?", InlineKeyboardMarkup(inline_keyboard=rows + [[BACK]]))
+        await edit(cb, "<b>📣 Рассылка</b>\n\nКому отправить?", InlineKeyboardMarkup(inline_keyboard=rows + [[BACK]]))
 
     elif action == "bca" and arg in AUDIENCE_NAMES:
         await cb.answer()
@@ -491,10 +492,10 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
             await state.set_state(Adm.bc_buttons)
             await cb.message.answer(
                 "🔘 Пришлите кнопки. Каждая с новой строки:\n\n"
-                "Наш сайт - https://example.com\n"
-                "Канал - t.me/my_channel\n\n"
+                "<pre>Наш сайт - https://example.com\n"
+                "Канал - t.me/my_channel</pre>\n"
                 "Несколько кнопок в один ряд — через |\n"
-                "Да - https://a.com | Нет - https://b.com",
+                "<pre>Да - https://a.com | Нет - https://b.com</pre>",
                 reply_markup=_kb([_b("Без кнопок", "adm:bcb:none"), CANCEL_INLINE]))
         else:
             await state.update_data(buttons=None)
@@ -638,20 +639,20 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
 
 
 async def show_admins(cb: CallbackQuery, conn: sqlite3.Connection, config: Any) -> None:
-    lines = ["👮 Админы", ""]
+    lines = ["<b>👮 Админы</b>", ""]
     rows = []
     for aid in sorted(roles.root_admins(config)):
         u = db.get_user(conn, aid) or {}
         role = "владелец" if aid == getattr(config, "owner_id", None) else "из настроек сервера"
-        lines.append(f"🔑 {who(u)} · {aid} · {role}")
+        lines.append(f"🔑 {esc(who(u))} · <code>{aid}</code> · {role}")
     for aid in db.list_admins(conn):
         if aid in roles.root_admins(config):
             continue
         u = db.get_user(conn, aid) or {}
-        lines.append(f"👮 {who(u)} · {aid}")
+        lines.append(f"👮 {esc(who(u))} · <code>{aid}</code>")
         rows.append([_b(f"➖ Убрать {u.get('first_name') or aid}", f"adm:adrm:{aid}")])
-    lines += ["", "Админ видит панель и может делать рассылки.",
-              "Добавлять админов и скачивать копию базы может только владелец."]
+    lines += ["", "<i>Админ видит панель и может делать рассылки.",
+              "Добавлять админов и скачивать копию базы может только владелец.</i>"]
     rows.append([_b("➕ Добавить админа", "adm:adadd")])
     rows.append([BACK])
     await edit(cb, "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows))
@@ -684,7 +685,7 @@ async def bc_buttons(message: Message, state: FSMContext, conn: sqlite3.Connecti
     try:
         parse_buttons(message.text or "")
     except ButtonsError as exc:
-        await message.answer(f"⚠️ {exc}\n\nИсправьте и пришлите ещё раз.")
+        await message.answer(f"⚠️ {esc(exc)}\n\nИсправьте и пришлите ещё раз.")
         return
     await state.update_data(buttons=message.text)
     await state.set_state(None)
@@ -720,7 +721,7 @@ async def dm_content(message: Message, state: FSMContext, conn: sqlite3.Connecti
         await bot.copy_message(chat_id=target, from_chat_id=message.chat.id, message_id=message.message_id)
         await message.answer(f"✅ Доставлено {target}")
     except TelegramAPIError as exc:
-        await message.answer(f"⚠️ Не доставлено {target}: {exc.message if hasattr(exc, 'message') else exc}\n"
+        await message.answer(f"⚠️ Не доставлено {target}: {esc(exc.message if hasattr(exc, 'message') else exc)}\n"
                              "Обычно это значит, что человек не нажимал «Старт» или остановил бота.")
     await message.answer(home_text(conn, listener), reply_markup=home_markup())
 
@@ -807,7 +808,7 @@ async def search(message: Message, state: FSMContext, conn: sqlite3.Connection) 
     rows, total = db.list_merchants(conn, limit=PAGE, query=query)
     buttons = [[_b(BANK_ICON.get(r.get("bank_status"), "⚪") + f" {r['shop_name']} · {who(r)}"[:60],
                    f"adm:m:{r['id']}")] for r in rows]
-    await message.answer(f"🔍 «{query}»: найдено {total}" + ("" if rows else "\n\nНикого не нашёл."),
+    await message.answer(f"🔍 «{esc(query)}»: найдено {total}" + ("" if rows else "\n\nНикого не нашёл."),
                          reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons + [
                              [_b("✖️ Сбросить поиск", "adm:mclr")], [BACK]]))
 

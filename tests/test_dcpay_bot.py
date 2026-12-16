@@ -30,6 +30,7 @@ from dcpay_server.broadcast import Broadcaster
 from dcpay_server.crypto import SessionBox
 from dcpay_server.listener import Listener
 from dcpay_server.objects import Links
+from dcpay_server.texts import plain
 from dcpay_server.webhooks import Webhooks
 from test_dcpay_server import BANK_ID, FakeTg, credit
 
@@ -58,7 +59,8 @@ class Recorder:
     async def close(self):
         pass
 
-    def texts_to(self, chat_id):
+    def html_to(self, chat_id):
+        """Сообщения как их получает Telegram — с тегами оформления."""
         out = []
         for m in self.sent:
             if getattr(m, "chat_id", None) != chat_id:
@@ -70,6 +72,10 @@ class Recorder:
             elif isinstance(m, CopyMessage):
                 out.append(f"<копия {m.from_chat_id}:{m.message_id}>")
         return out
+
+    def texts_to(self, chat_id):
+        """Сообщения как их видит человек — без тегов."""
+        return [plain(x) if x else x for x in self.html_to(chat_id)]
 
     def of(self, kind, chat_id=None):
         return [m for m in self.sent if isinstance(m, kind)
@@ -122,7 +128,7 @@ def build_env(tmp_path):
     conn = db.connect(tmp_path / "pay.db")
     box = SessionBox(SessionBox.new_key())
     rec = Recorder()
-    bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode=None))
+    bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
     bot.session = rec
 
     tg = {"client": FakeTg()}

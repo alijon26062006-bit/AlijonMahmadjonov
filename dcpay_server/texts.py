@@ -5,9 +5,17 @@
 и покупателю. Слово «API» есть только на экране для программиста.
 
 Каждый ключ: (русский, таджикский). Подстановки — {имя} в обоих текстах.
+
+Оформление (жирный, моноширинный, цитаты) задаётся отдельно, в таблице STYLE:
+сами тексты остаются простыми, а оба языка оформлены одинаково. ``t()`` отдаёт
+готовый HTML для сообщений, ``label()`` — простой текст для кнопок и всплывашек.
 """
 
 from __future__ import annotations
+
+import html
+import re
+from typing import Any
 
 LANGS = ("ru", "tg")
 BANK_BOT = "@dc_next_bot"
@@ -561,14 +569,16 @@ TEXTS: dict[str, tuple[str, str]] = {
     # ── баланс и оплата сервиса ─────────────────────────────────────────
     "btn_balance": ("💰 Баланс", "💰 Баланси ман"),
     "balance_screen": (
-        "💰 Баланс: {balance} сомони\n\n{status}\n\n"
+        "💰 Баланс: {balance} сомони\n\n{status}\n\n{rules}{history}",
+        "💰 Баланс: {balance} сомонӣ\n\n{status}\n\n{rules}{history}",
+    ),
+    "balance_rules": (
         "Как считается: первые {days} дн. после регистрации — бесплатно. Потом за каждый "
         "оплаченный счёт — {fee} сомони с баланса. Если баланс кончится, новые счета не "
-        "создаются, пока не пополните.{history}",
-        "💰 Баланс: {balance} сомонӣ\n\n{status}\n\n"
+        "создаются, пока не пополните.",
         "Чӣ тавр ҳисоб мешавад: {days} рӯзи аввал баъди бақайдгирӣ — ройгон. Баъд барои ҳар "
         "ҳисоби пардохтшуда — {fee} сомонӣ аз баланс. Агар баланс тамом шавад, то пур кардан "
-        "ҳисоби нав сохта намешавад.{history}",
+        "ҳисоби нав сохта намешавад.",
     ),
     "balance_screen_short": ("💰 Баланс: {balance} сомони", "💰 Баланс: {balance} сомонӣ"),
     "bal_trial": ("🎁 Бесплатно до {until}", "🎁 Ройгон то {until}"),
@@ -663,11 +673,175 @@ TEXTS: dict[str, tuple[str, str]] = {
 }
 
 
-def t(lang: str | None, key: str, **kw) -> str:
-    """Текст по ключу на языке ``lang`` (ru по умолчанию)."""
+# ── оформление ──────────────────────────────────────────────────────────────
+# Что умеет Telegram: <b>жирный</b>, <i>курсив</i>, <code>моноширинный</code>
+# (копируется нажатием), <pre>блок</pre>, <blockquote>цитата</blockquote>.
+#
+# Правила для каждого ключа, по порядку:
+#   "head"              — первая строка жирным (заголовок)
+#   ("para", n, тег)    — абзац номер n (с нуля, абзацы разделены пустой строкой)
+#   ("line", n, тег)    — строка номер n
+#   ("all", тег)        — весь текст
+#   ("sub", что, на что) — заменить кусок, обычно подстановку: {amount} → <code>{amount}</code>
+Q = "blockquote"
+B, I, C = "b", "i", "code"
+
+STYLE: dict[str, tuple] = {
+    # знакомство и настройка
+    "welcome": ("head", ("para", 2, Q), ("para", 3, B)),
+    "ask_shop_name": ("head", ("para", 2, I)),
+    "ask_card": ("head", ("sub", "4444 5555 6666 7777", "<code>4444 5555 6666 7777</code>")),
+    "bad_card": (("sub", "4444 5555 6666 7777", "<code>4444 5555 6666 7777</code>"),),
+    "bank_intro": ("head", ("para", 2, Q), ("sub", "+992 XX XXX XXXX", "<code>+992 XX XXX XXXX</code>")),
+    "bad_phone": (("sub", "+992 XX XXX XXXX", "<code>+992 XX XXX XXXX</code>"),),
+    "enter_code": (("line", 3, B), ("sub", "{mask}", "<code>{mask}</code>")),
+    "code_wrong": (("line", 0, B), ("sub", "{mask}", "<code>{mask}</code>")),
+    "ask_password": (("para", 1, I),),
+    "no_bank_chat": ("head", ("para", 1, Q)),
+    "connected": ("head",),
+    "connection_lost": ("head",),
+    # счета продавца
+    "ask_amount": ("head", ("line", 3, C), ("line", 4, C)),
+    "amount_too_big": (("sub", "{max} TJS", "<b>{max} TJS</b>"),),
+    "invoice_created": ("head", ("sub", "{amount} TJS", "<b>{amount} TJS</b>"),
+                        ("sub", "{minutes}", "<b>{minutes}</b>"), ("para", 3, I)),
+    "tail_note": (("all", I),),
+    "invoices_title": (("all", B),),
+    "invoice_card": ("head", ("sub", "{amount} TJS", "<b>{amount} TJS</b>")),
+    "paid_merchant": ("head", ("sub", "{amount} TJS", "<b>{amount} TJS</b>")),
+    "unmatched_merchant": (("sub", "{amount} TJS", "<b>{amount} TJS</b>"), ("para", 1, I)),
+    "manual_merchant": (("sub", "{amount} {currency}", "<b>{amount} {currency}</b>"), ("para", 1, I)),
+    "receipt_merchant": ("head", ("sub", "{amount} TJS", "<b>{amount} TJS</b>"), ("para", 2, I)),
+    # покупатель
+    "pay_screen": (("para", 2, Q), ("sub", "«{shop}»", "<b>«{shop}»</b>"),
+                   ("sub", "{amount} TJS", "<code>{amount}</code> TJS"),
+                   ("sub", ": {amount}\n", ": <b>{amount}</b>\n"),
+                   ("sub", "{card}", "<code>{card}</code>"), ("sub", "{left}", "<b>{left}</b>")),
+    "buyer_paid": ("head", ("sub", "{amount} TJS", "<b>{amount} TJS</b>")),
+    "buyer_expired": ("head",),
+    "ask_receipt": (("para", 1, I),),
+    # настройки
+    "settings": ("head", ("sub", "{shop}", "<b>{shop}</b>"), ("sub", "{card}", "<code>{card}</code>"),
+                 ("sub", "{minutes}", "<b>{minutes}</b>")),
+    "round_explain": ("head", ("para", 2, Q)),
+    "bank_menu_on": ("head", ("sub", "{phone}", "<code>{phone}</code>"), ("para", 1, I)),
+    # API
+    "api_screen": ("head", ("para", 1, Q)),
+    "api_key_on": (("sub", "{hint}", "<code>{hint}</code>"),),
+    "api_health_error": (("sub", "{error}", "<code>{error}</code>"),),
+    "api_key_created": ("head", ("sub", "{api_key}", "<code>{api_key}</code>"), ("para", 3, Q)),
+    "api_ask_hook": (("sub", "https://mysite.tj/dcpay/webhook", "<code>https://mysite.tj/dcpay/webhook</code>"),),
+    "api_test_fail": (("sub", "{info}", "<pre>{info}</pre>"),),
+    "api_secret": ("head", ("sub", "{secret}", "<code>{secret}</code>"), ("para", 2, I)),
+    "api_hook_trouble": ("head", ("sub", "{error}", "<code>{error}</code>"), ("para", 2, I)),
+    # баланс
+    "balance_screen": (("sub", "{balance}", "<b>{balance}</b>"),),
+    "balance_screen_short": (("sub", "{balance}", "<b>{balance}</b>"),),
+    "balance_rules": (("all", Q),),
+    "bal_trial": (("sub", "{until}", "<b>{until}</b>"),),
+    "bal_enough": (("sub", "{n}", "<b>{n}</b>"),),
+    "bal_empty": (("all", B),),
+    "bal_history": (("all", B),),
+    "ask_topup_amount": (("sub", ": 30", ": <code>30</code>"),),
+    "topup_intro": ("head",),
+    "billing_topup_msg": (("sub", "+{amount}", "<b>+{amount}</b>"), ("sub", "{balance}", "<b>{balance}</b>")),
+    "billing_gift_msg": (("sub", ": {amount} ", ": <b>{amount}</b> "), ("sub", "{balance}", "<b>{balance}</b>")),
+    "trial_over_msg": ("head", ("sub", "{fee}", "<b>{fee}</b>"), ("sub", "{balance}", "<b>{balance}</b>")),
+    "low_balance_msg": (("sub", "{balance}", "<b>{balance}</b>"), ("sub", "{n}", "<b>{n}</b>")),
+    "need_topup": (("sub", "{balance}", "<b>{balance}</b>"), ("sub", "{fee}", "<b>{fee}</b>"), ("para", 1, I)),
+    "help_price": (("all", I),),
+    # помощь
+    "help": ("head", ("para", 4, Q), ("para", 6, Q)),
+}
+
+
+class Safe(str):
+    """Готовая HTML-разметка. Всё, что к ней прибавляют, экранируется само —
+    название магазина с «<» или «&» не сломает сообщение."""
+
+    __slots__ = ()
+
+    def __add__(self, other: Any) -> "Safe":
+        if isinstance(other, str):
+            return Safe(str.__add__(self, esc(other)))
+        return NotImplemented
+
+    def __radd__(self, other: Any) -> "Safe":
+        if isinstance(other, str):
+            return Safe(str.__add__(esc(other), self))
+        return NotImplemented
+
+    def join(self, parts: Any) -> "Safe":
+        return Safe(str.join(self, (esc(p) for p in parts)))
+
+
+def esc(value: Any) -> str:
+    """Текст от человека (название, заметка, имя) → безопасный для HTML."""
+    return value if isinstance(value, Safe) else html.escape(str(value), quote=False)
+
+
+def tag(name: str, content: Any) -> Safe:
+    """Обернуть в тег: tag("b", имя) → <b>имя</b> (содержимое экранируется)."""
+    return Safe(f"<{name}>{esc(content)}</{name.split()[0]}>")
+
+
+def _wrap(name: str, text: str) -> str:
+    # Переводы строк по краям оставляем снаружи тега.
+    body = text.strip("\n")
+    start = len(text) - len(text.lstrip("\n"))
+    end = len(text) - len(text.rstrip("\n"))
+    return "\n" * start + f"<{name}>{body}</{name.split()[0]}>" + "\n" * end
+
+
+def _style(key: str, raw: str) -> str:
+    text = html.escape(raw, quote=False)
+    for rule in STYLE.get(key, ()):
+        kind = rule if isinstance(rule, str) else rule[0]
+        if kind == "head":
+            first, sep, rest = text.partition("\n")
+            text = f"<b>{first}</b>{sep}{rest}"
+        elif kind in ("para", "line"):
+            sep = "\n\n" if kind == "para" else "\n"
+            parts = text.split(sep)
+            parts[rule[1]] = _wrap(rule[2], parts[rule[1]])
+            text = sep.join(parts)
+        elif kind == "all":
+            text = _wrap(rule[1], text)
+        elif kind == "sub":
+            if rule[1] not in text:
+                raise KeyError(f"оформление {key}: нет куска {rule[1]!r}")
+            text = text.replace(rule[1], rule[2])
+        else:
+            raise ValueError(f"оформление {key}: неизвестное правило {rule!r}")
+    # Цитата — отдельный блок: пустая строка рядом с ней лишняя.
+    return text.replace("\n\n<blockquote>", "\n<blockquote>").replace("</blockquote>\n\n", "</blockquote>\n")
+
+
+STYLED: dict[str, tuple[str, str]] = {key: (_style(key, ru), _style(key, tg))
+                                      for key, (ru, tg) in TEXTS.items()}
+
+
+def t(lang: str | None, key: str, **kw: Any) -> Safe:
+    """Текст сообщения по ключу на языке ``lang`` (ru по умолчанию) — с оформлением.
+    Подстановки экранируются, поэтому в них можно передавать что угодно."""
+    pair = STYLED[key]
+    text = pair[1] if lang == "tg" else pair[0]
+    return Safe(text.format(**{k: esc(v) for k, v in kw.items()}) if kw else text)
+
+
+def label(lang: str | None, key: str, **kw: Any) -> str:
+    """Простой текст без оформления: подписи кнопок, всплывающие ответы, описание бота."""
     pair = TEXTS[key]
     text = pair[1] if lang == "tg" else pair[0]
     return text.format(**kw) if kw else text
+
+
+_TAG_RE = re.compile(r"</?(?:b|i|u|s|code|pre|blockquote|tg-spoiler|a)(?:\s[^>]*)?>")
+
+
+def plain(html_text: str) -> str:
+    """Убрать оформление: то, что человек увидит глазами."""
+    return html.unescape(_TAG_RE.sub("", html_text))
 
 
 def both(key: str) -> set[str]:
