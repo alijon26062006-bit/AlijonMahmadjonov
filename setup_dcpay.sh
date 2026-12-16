@@ -304,14 +304,30 @@ web_server() {  # кто слушает 80/443: nginx | caddy | apache2 | … | 
   printf '%s' "$who"
 }
 
+nginx_owner_of() {  # какой ЧУЖОЙ файл nginx уже обслуживает этот домен
+  $SUDO nginx -T 2>/dev/null | awk -v d="$1" '
+    /^# configuration file /{ f=$4; sub(/:$/, "", f) }
+    /^[ \t]*server_name[ \t]/{
+      for (i = 2; i <= NF; i++) { n = $i; sub(/;$/, "", n)
+        if (n == d && f !~ /\/dcpay(\.conf)?$/) { print f; exit } } }' || true
+}
+
 setup_nginx() {  # на сервере уже есть nginx: добавляем свой сайт и сертификат (certbot)
-  local domain="$1" port="$2" conf link=""
+  local domain="$1" port="$2" conf link="" other
   if [ -d /etc/nginx/sites-available ] && [ -d /etc/nginx/sites-enabled ]; then
     conf=/etc/nginx/sites-available/dcpay; link=/etc/nginx/sites-enabled/dcpay
   else
     conf=/etc/nginx/conf.d/dcpay.conf
   fi
   ok "На сервере уже работает nginx — добавляю в него сайт $domain"
+  other="$(nginx_owner_of "$domain")"
+  if [ -n "$other" ]; then
+    warn "Адрес $domain уже занят другим сайтом в nginx: $other"
+    hint "Возьмите отдельный адрес: DCPAY_DOMAIN=pay.$domain bash $ROOT/setup_dcpay.sh"
+    return 0
+  fi
+  # Убрать копию от ручной настройки, чтобы не было двух одинаковых сайтов.
+  [ "$conf" != /etc/nginx/conf.d/dcpay.conf ] && $SUDO rm -f /etc/nginx/conf.d/dcpay.conf
   if ! { [ -f "$conf" ] && grep -q "server_name $domain;" "$conf" && grep -q "127.0.0.1:$port;" "$conf"; }; then
     $SUDO tee "$conf" >/dev/null <<NGINX
 # DC Pay — создано setup_dcpay.sh
@@ -382,18 +398,20 @@ is_domain() {
   grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' <<<"$1"
 }
 
-# Бесплатный адрес из IP сервера: 185.22.10.5 → 185-22-10-5.sslip.io (или nip.io).
+# Бесплатный адрес из IP сервера: 185.22.10.5 → pay.185-22-10-5.sslip.io (или nip.io).
 # Такие имена сами указывают на этот IP, покупать и настраивать ничего не надо.
+# Приставка «pay.» — чтобы не столкнуться с другим сайтом на этом же сервере,
+# который мог уже взять голый адрес 185-22-10-5.sslip.io.
 free_domain() {
   local ip="$1" dashed name got
   dashed="$(printf '%s' "$ip" | tr . -)"
-  for name in "$dashed.sslip.io" "$dashed.nip.io"; do
+  for name in "pay.$dashed.sslip.io" "pay.$dashed.nip.io"; do
     got="$(getent ahostsv4 "$name" 2>/dev/null | awk 'NR==1{print $1}' || true)"
     if [ "$got" = "$ip" ]; then
       printf '%s' "$name"; return 0
     fi
   done
-  printf '%s' "$dashed.sslip.io"
+  printf '%s' "pay.$dashed.sslip.io"
 }
 
 setup_web() {
