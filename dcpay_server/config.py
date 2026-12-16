@@ -19,9 +19,15 @@ class Config:
     api_hash: str
     secret_key: str        # ключ шифрования сессий (Fernet)
     data_dir: Path
+    owner_id: int | None = None   # владелец: задаётся при установке нажатием «Старт»
     admin_ids: frozenset[int] = frozenset()
     bank_bot: str = "dc_next_bot"
     max_amount: int = 50_000_00   # дирамы: 50 000 TJS
+
+    @property
+    def root_admins(self) -> frozenset[int]:
+        """Владелец и админы из .env — их нельзя убрать из панели."""
+        return self.admin_ids | ({self.owner_id} if self.owner_id else set())
 
     @property
     def db_path(self) -> Path:
@@ -53,6 +59,7 @@ def load_config() -> Config:
         api_hash=os.environ["TG_API_HASH"].strip(),
         secret_key=os.environ["DCPAY_SECRET_KEY"].strip(),
         data_dir=Path(os.getenv("DCPAY_DATA_DIR", ROOT / "data")),
+        owner_id=int(os.environ["DCPAY_OWNER_ID"]) if os.getenv("DCPAY_OWNER_ID", "").strip().isdigit() else None,
         admin_ids=_ids(os.getenv("DCPAY_ADMIN_IDS", "")),
         bank_bot=os.getenv("DCPAY_BANK_BOT", "dc_next_bot").lstrip("@").strip(),
         max_amount=int(float(os.getenv("DCPAY_MAX_AMOUNT", "50000")) * 100),

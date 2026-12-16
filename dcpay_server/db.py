@@ -30,9 +30,39 @@ FREE_AFTER = timedelta(minutes=5)
 LIVE = ("open", "expired")
 
 SCHEMA = """
+-- Все, кто писал боту: продавцы и покупатели. Нужны для рассылки.
 CREATE TABLE IF NOT EXISTS users (
-    id          INTEGER PRIMARY KEY,           -- Telegram id
-    lang        TEXT NOT NULL DEFAULT 'ru',    -- ru | tg
+    id           INTEGER PRIMARY KEY,          -- Telegram id
+    lang         TEXT,                         -- ru | tg; пусто — язык ещё не выбран
+    first_name   TEXT,
+    username     TEXT,
+    blocked_bot  INTEGER NOT NULL DEFAULT 0,   -- 1 — пользователь остановил бота
+    last_seen    TEXT,
+    created_at   TEXT NOT NULL
+);
+
+-- Админы, добавленные владельцем из панели (владелец — в .env.dcpay).
+CREATE TABLE IF NOT EXISTS admins (
+    id          INTEGER PRIMARY KEY,
+    added_by    INTEGER,
+    created_at  TEXT NOT NULL
+);
+
+-- Настройки сервиса из админ-панели.
+CREATE TABLE IF NOT EXISTS settings (
+    key    TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS broadcasts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_id    INTEGER NOT NULL,
+    audience    TEXT NOT NULL,
+    total       INTEGER NOT NULL,
+    delivered   INTEGER NOT NULL DEFAULT 0,
+    blocked     INTEGER NOT NULL DEFAULT 0,
+    failed      INTEGER NOT NULL DEFAULT 0,
+    status      TEXT NOT NULL,                 -- running | done | stopped
     created_at  TEXT NOT NULL
 );
 
@@ -124,8 +154,21 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=5000")
+    # LIKE в SQLite не знает, что «О» и «о» — одна буква. Ищем через Python.
+    conn.create_function("ufold", 1, lambda v: v.casefold() if isinstance(v, str) else v,
+                         deterministic=True)
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Добавить колонки, которых нет в базе от прошлой версии."""
+    have = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
+    for column, ddl in (("first_name", "TEXT"), ("username", "TEXT"),
+                        ("blocked_bot", "INTEGER NOT NULL DEFAULT 0"), ("last_seen", "TEXT")):
+        if column not in have:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {column} {ddl}")
 
 
 def _row(r: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -145,6 +188,56 @@ def set_lang(conn: sqlite3.Connection, user_id: int, lang: str, now: datetime | 
         "ON CONFLICT(id) DO UPDATE SET lang=excluded.lang",
         (user_id, lang, iso(now or utcnow())),
     )
+
+
+def touch_user(conn: sqlite3.Connection, user_id: int, first_name: str | None,
+               username: str | None, now: datetime | None = None) -> None:
+    """Запомнить, что человек пишет боту (для рассылки и админки)."""
+    stamp = iso(now or utcnow())
+    conn.execute(
+        """INSERT INTO users(id, first_name, username, last_seen, created_at) VALUES(?,?,?,?,?)
+           ON CONFLICT(id) DO UPDATE SET first_name=excluded.first_name,
+             username=excluded.username, last_seen=excluded.last_seen, blocked_bot=0""",
+        (user_id, first_name, username, stamp, stamp),
+    )
+
+
+def get_user(conn: sqlite3.Connection, user_id: int) -> dict | None:
+    return _row(conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone())
+
+
+def mark_bot_blocked(conn: sqlite3.Connection, user_id: int) -> None:
+    conn.execute("UPDATE users SET blocked_bot=1 WHERE id=?", (user_id,))
+
+
+# ── админы и настройки ──────────────────────────────────────────────────────
+
+def list_admins(conn: sqlite3.Connection) -> list[int]:
+    return [r["id"] for r in conn.execute("SELECT id FROM admins ORDER BY created_at")]
+
+
+def add_admin(conn: sqlite3.Connection, user_id: int, added_by: int,
+              now: datetime | None = None) -> None:
+    conn.execute("INSERT OR IGNORE INTO admins(id, added_by, created_at) VALUES(?,?,?)",
+                 (user_id, added_by, iso(now or utcnow())))
+
+
+def remove_admin(conn: sqlite3.Connection, user_id: int) -> None:
+    conn.execute("DELETE FROM admins WHERE id=?", (user_id,))
+
+
+def get_setting(conn: sqlite3.Connection, key: str, default: str = "") -> str:
+    r = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return r["value"] if r else default
+
+
+def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute("INSERT INTO settings(key, value) VALUES(?,?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+
+def registration_open(conn: sqlite3.Connection) -> bool:
+    return get_setting(conn, "registration", "open") == "open"
 
 
 # ── продавцы ────────────────────────────────────────────────────────────────
@@ -415,3 +508,109 @@ def stats(conn: sqlite3.Connection, since: datetime) -> dict[str, int]:
         "paid_sum": one("SELECT COALESCE(SUM(amount),0) FROM invoices WHERE paid_at>=?", s),
         "auto": one("SELECT COUNT(*) FROM invoices WHERE paid_at>=? AND paid_by='auto'", s),
     }
+
+
+# ── админ-панель ────────────────────────────────────────────────────────────
+
+AUDIENCES = ("all", "merchants", "connected", "buyers")
+
+_AUDIENCE_SQL = {
+    "all": "SELECT id FROM users WHERE blocked_bot=0",
+    "merchants": """SELECT m.id FROM merchants m LEFT JOIN users u ON u.id=m.id
+                    WHERE m.shop_name IS NOT NULL AND m.blocked=0 AND COALESCE(u.blocked_bot,0)=0""",
+    "connected": """SELECT m.id FROM merchants m JOIN accounts a ON a.merchant_id=m.id
+                    LEFT JOIN users u ON u.id=m.id
+                    WHERE a.status='active' AND m.blocked=0 AND COALESCE(u.blocked_bot,0)=0""",
+    "buyers": """SELECT u.id FROM users u WHERE u.blocked_bot=0 AND u.id NOT IN
+                 (SELECT id FROM merchants WHERE shop_name IS NOT NULL)""",
+}
+
+
+def audience_ids(conn: sqlite3.Connection, audience: str) -> list[int]:
+    return [r[0] for r in conn.execute(_AUDIENCE_SQL[audience] + " ORDER BY 1")]
+
+
+def count_users(conn: sqlite3.Connection) -> dict[str, int]:
+    one = lambda sql: conn.execute(sql).fetchone()[0]  # noqa: E731
+    return {
+        "users": one("SELECT COUNT(*) FROM users"),
+        "blocked_bot": one("SELECT COUNT(*) FROM users WHERE blocked_bot=1"),
+        **{a: len(audience_ids(conn, a)) for a in AUDIENCES},
+    }
+
+
+def list_merchants(conn: sqlite3.Connection, *, offset: int = 0, limit: int = 10,
+                   query: str | None = None) -> tuple[list[dict], int]:
+    """Продавцы для админки: (страница, всего). Поиск по id, названию, имени, @нику."""
+    where = "m.shop_name IS NOT NULL"
+    args: list[Any] = []
+    if query:
+        q = query.strip().lstrip("@")
+        if q.isdigit():
+            where += " AND m.id=?"
+            args.append(int(q))
+        else:
+            where += (" AND (ufold(m.shop_name) LIKE ? OR ufold(u.first_name) LIKE ?"
+                      " OR ufold(u.username) LIKE ?)")
+            args += [f"%{q.casefold()}%"] * 3
+    base = f"""FROM merchants m LEFT JOIN users u ON u.id=m.id
+               LEFT JOIN accounts a ON a.merchant_id=m.id WHERE {where}"""
+    total = conn.execute(f"SELECT COUNT(*) {base}", args).fetchone()[0]
+    rows = conn.execute(
+        f"""SELECT m.*, u.first_name, u.username, u.blocked_bot, a.status AS bank_status,
+                   a.phone AS bank_phone {base} ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?""",
+        (*args, limit, offset),
+    ).fetchall()
+    return [dict(r) for r in rows], total
+
+
+def merchant_summary(conn: sqlite3.Connection, merchant_id: int) -> dict[str, int]:
+    r = conn.execute(
+        """SELECT COUNT(*) AS invoices,
+                  SUM(status='paid') AS paid,
+                  COALESCE(SUM(CASE WHEN status='paid' THEN amount END), 0) AS paid_sum
+           FROM invoices WHERE merchant_id=?""", (merchant_id,)).fetchone()
+    return {"invoices": r["invoices"] or 0, "paid": r["paid"] or 0, "paid_sum": r["paid_sum"] or 0}
+
+
+def recent_invoices(conn: sqlite3.Connection, limit: int = 15,
+                    merchant_id: int | None = None) -> list[dict]:
+    where, args = ("WHERE i.merchant_id=?", [merchant_id]) if merchant_id else ("", [])
+    rows = conn.execute(
+        f"""SELECT i.*, m.shop_name FROM invoices i JOIN merchants m ON m.id=i.merchant_id
+            {where} ORDER BY i.id DESC LIMIT ?""", (*args, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def recent_payments(conn: sqlite3.Connection, limit: int = 15) -> list[dict]:
+    rows = conn.execute(
+        """SELECT p.*, m.shop_name FROM payments p JOIN merchants m ON m.id=p.merchant_id
+           ORDER BY p.id DESC LIMIT ?""", (limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def start_broadcast(conn: sqlite3.Connection, admin_id: int, audience: str, total: int,
+                    now: datetime | None = None) -> int:
+    cur = conn.execute(
+        """INSERT INTO broadcasts(admin_id, audience, total, status, created_at)
+           VALUES(?,?,?,'running',?)""", (admin_id, audience, total, iso(now or utcnow())))
+    return cur.lastrowid
+
+
+def finish_broadcast(conn: sqlite3.Connection, broadcast_id: int, *, delivered: int,
+                     blocked: int, failed: int, status: str) -> None:
+    conn.execute(
+        "UPDATE broadcasts SET delivered=?, blocked=?, failed=?, status=? WHERE id=?",
+        (delivered, blocked, failed, status, broadcast_id))
+
+
+def backup(conn: sqlite3.Connection, dest: str | Path) -> Path:
+    """Целая копия базы в один файл (без остановки бота)."""
+    dest = Path(dest)
+    dest.unlink(missing_ok=True)
+    target = sqlite3.connect(str(dest))
+    try:
+        conn.backup(target)
+    finally:
+        target.close()
+    return dest

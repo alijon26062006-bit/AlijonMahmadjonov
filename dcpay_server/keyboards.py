@@ -28,13 +28,19 @@ def lang_choice(prefix: str = "lang") -> InlineKeyboardMarkup:
     ]])
 
 
-def main_menu(lang: str) -> ReplyKeyboardMarkup:
+ADMIN_BUTTON = "🛠 Админ-панель"
+
+
+def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
+    rows = [
+        [KeyboardButton(text=t(lang, "btn_new_invoice"))],
+        [KeyboardButton(text=t(lang, "btn_invoices")), KeyboardButton(text=t(lang, "btn_settings"))],
+        [KeyboardButton(text=t(lang, "btn_help"))],
+    ]
+    if admin:
+        rows.append([KeyboardButton(text=ADMIN_BUTTON)])
     return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text=t(lang, "btn_new_invoice"))],
-            [KeyboardButton(text=t(lang, "btn_invoices")), KeyboardButton(text=t(lang, "btn_settings"))],
-            [KeyboardButton(text=t(lang, "btn_help"))],
-        ],
+        keyboard=rows,
         resize_keyboard=True,
         is_persistent=True,
     )

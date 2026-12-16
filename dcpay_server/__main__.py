@@ -8,10 +8,12 @@ import contextlib
 import logging
 
 from aiogram import Bot
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, BotCommandScopeChat
 
-from . import db
+from . import db, roles
+from .admin import ADMIN_COMMANDS
 from .bot import BotNotifier, build_dispatcher
+from .broadcast import Broadcaster
 from .config import load_config
 from .crypto import SessionBox
 from .listener import Listener, make_client
@@ -22,8 +24,9 @@ from .texts import t
 TICK_SECONDS = 20
 
 
-async def configure(bot: Bot) -> None:
-    """Меню команд и описание бота, которое видно до нажатия «Старт»."""
+async def configure(bot: Bot, admin_ids: list[int]) -> None:
+    """Меню команд и описание бота, которое видно до нажатия «Старт».
+    У админов в меню команд есть ещё /admin."""
     with contextlib.suppress(Exception):
         await bot.set_my_commands([
             BotCommand(command="start", description="Начать / Оғоз"),
@@ -31,6 +34,9 @@ async def configure(bot: Bot) -> None:
         ])
         await bot.set_my_description(t("ru", "bot_description"))
         await bot.set_my_short_description(t("ru", "bot_description")[:120])
+    for admin_id in admin_ids:
+        with contextlib.suppress(Exception):
+            await bot.set_my_commands(ADMIN_COMMANDS, scope=BotCommandScopeChat(chat_id=admin_id))
 
 
 async def tick_forever(service: Service) -> None:
@@ -61,10 +67,15 @@ async def run() -> None:
     )
     logins = LoginManager(lambda: make_client("", config.api_id, config.api_hash))
 
+    broadcaster = Broadcaster(bot, conn)
+
     me = await bot.get_me()
-    await configure(bot)
+    await configure(bot, roles.all_admins(conn, config))
     dispatcher = build_dispatcher(conn=conn, config=config, box=box, listener=listener,
-                                  logins=logins, service=service, bot_username=me.username)
+                                  logins=logins, service=service, broadcaster=broadcaster,
+                                  bot_username=me.username)
+    if not config.owner_id:
+        log.warning("Владелец не задан (DCPAY_OWNER_ID). Запусти bash setup_dcpay.sh, чтобы назначить.")
     log.info("Бот @%s запущен. База: %s", me.username, config.db_path)
 
     background = [

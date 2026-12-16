@@ -15,15 +15,24 @@ import logging
 import math
 import re
 import sqlite3
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from aiogram import Bot, Dispatcher, F, Router
+from aiogram import BaseMiddleware, Bot, Dispatcher, F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove, User
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    ReplyKeyboardRemove,
+    TelegramObject,
+    User,
+)
 
 from dcpay.amounts import NoFreeAmount, format_amount, parse_price
 from dcpay.parser import DUSHANBE_TZ
@@ -31,6 +40,7 @@ from dcpay.parser import DUSHANBE_TZ
 from . import db
 from . import keyboards as kb
 from . import login as login_mod
+from . import roles
 from .config import Config
 from .crypto import SessionBox
 from .listener import Listener, is_dead_session_error
@@ -38,6 +48,9 @@ from .texts import both, t
 
 log = logging.getLogger("dcpay.bot")
 router = Router(name="dcpay")
+
+# Проверка «админ ли это» — задаётся в build_dispatcher (нужны база и настройки).
+_admin_check: Callable[[int], bool] = lambda user_id: False
 
 
 class Setup(StatesGroup):
@@ -155,16 +168,30 @@ def settings_view(conn: sqlite3.Connection, lang: str, merchant: dict) -> str:
              round=t(lang, "round_on" if merchant["allow_round"] else "round_off"))
 
 
+def support_line(conn: sqlite3.Connection, lang: str) -> str:
+    contact = db.get_setting(conn, "support")
+    return "\n\n" + t(lang, "support_line", contact=contact) if contact else ""
+
+
 async def show_menu(message: Message, lang: str, text: str | None = None) -> None:
-    await message.answer(text or t(lang, "menu_hint"), reply_markup=kb.main_menu(lang))
+    await message.answer(text or t(lang, "menu_hint"),
+                         reply_markup=kb.main_menu(lang, admin=_admin_check(message.chat.id)))
 
 
 async def continue_setup(message: Message, state: FSMContext, conn: sqlite3.Connection,
                          user: User, lang: str) -> None:
     """Довести продавца до готовности: название → карта → банк → меню."""
+    existing = db.get_merchant(conn, user.id)
+    if (not db.is_ready(existing) and not db.registration_open(conn)
+            and not _admin_check(user.id)):
+        await state.clear()
+        await message.answer(t(lang, "registration_closed") + support_line(conn, lang),
+                             reply_markup=ReplyKeyboardRemove())
+        return
     merchant = db.ensure_merchant(conn, user.id)
     if merchant["blocked"]:
-        await message.answer(t(lang, "blocked"), reply_markup=ReplyKeyboardRemove())
+        await message.answer(t(lang, "blocked") + support_line(conn, lang),
+                             reply_markup=ReplyKeyboardRemove())
         return
     if not merchant["shop_name"]:
         await message.answer(t(lang, "welcome"), reply_markup=ReplyKeyboardRemove())
@@ -240,8 +267,9 @@ async def on_lang(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connection
 @router.message(F.text.in_(both("btn_help")))
 async def on_help(message: Message, conn: sqlite3.Connection) -> None:
     lang = lang_of(conn, message.from_user)
-    markup = kb.main_menu(lang) if merchant_ok(conn, message.from_user.id) else None
-    await message.answer(t(lang, "help"), reply_markup=markup)
+    markup = (kb.main_menu(lang, admin=_admin_check(message.from_user.id))
+              if merchant_ok(conn, message.from_user.id) else None)
+    await message.answer(t(lang, "help") + support_line(conn, lang), reply_markup=markup)
 
 
 # ── настройка: название и карта ─────────────────────────────────────────────
@@ -259,7 +287,8 @@ async def setup_name(message: Message, state: FSMContext, conn: sqlite3.Connecti
 
 
 @router.message(Setup.card, F.text)
-async def setup_card(message: Message, state: FSMContext, conn: sqlite3.Connection) -> None:
+async def setup_card(message: Message, state: FSMContext, conn: sqlite3.Connection,
+                     bot: Bot, config: Config) -> None:
     lang = lang_of(conn, message.from_user)
     card = clean_card(message.text)
     if card is None:
@@ -268,6 +297,14 @@ async def setup_card(message: Message, state: FSMContext, conn: sqlite3.Connecti
     db.update_merchant(conn, message.from_user.id, card_number=card)
     await message.answer(t(lang, "saved"))
     await ask_phone(message, state, lang)
+    merchant = db.get_merchant(conn, message.from_user.id)
+    user = message.from_user
+    await roles.notify_admins(
+        bot, conn, config,
+        f"🆕 Новый продавец: «{merchant['shop_name']}»\n"
+        f"👤 {user.full_name}" + (f" (@{user.username})" if user.username else "") + f" · {user.id}",
+        InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+            text="Открыть в админке", callback_data=f"adm:m:{user.id}")]]))
 
 
 # ── подключение банка: номер → код кнопками → пароль ───────────────────────
@@ -437,11 +474,20 @@ async def finish_login(message: Message, state: FSMContext, conn: sqlite3.Connec
                         bank_chat_id=bank_id, last_message_id=last_id)
         await listener.attach(uid)
         await show_menu(message, lang, t(lang, "connected"))
+        await _bank_connected(message.bot, conn, config, uid)
     else:
         db.save_account(conn, uid, phone=result.phone or "", session_enc=sealed,
                         bank_chat_id=0, last_message_id=0, status="no_chat")
         await show_menu(message, lang, t(lang, "saved"))
         await message.answer(t(lang, "no_bank_chat"), reply_markup=kb.no_bank_chat(lang, config.bank_bot))
+
+
+async def _bank_connected(bot: Bot | None, conn: sqlite3.Connection, config: Config, uid: int) -> None:
+    merchant = db.get_merchant(conn, uid)
+    if bot is None or merchant is None:
+        return
+    await roles.notify_admins(bot, conn, config,
+                              f"🏦 «{merchant.get('shop_name') or uid}» подключил уведомления банка.")
 
 
 @router.callback_query(F.data == "bank:check")
@@ -481,6 +527,7 @@ async def bank_check(cb: CallbackQuery, conn: sqlite3.Connection, config: Config
     if found:
         db.set_account_bank(conn, uid, *found)
         await listener.attach(uid)
+        await _bank_connected(cb.bot, conn, config, uid)
         await safe_edit(cb.message, t(lang, "connected"))
     else:
         await safe_edit(cb.message, t(lang, "not_found_yet") + t(lang, "no_bank_chat"),
@@ -850,47 +897,6 @@ async def bank_buttons(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Conne
         await _refresh_settings(cb, conn, lang)
 
 
-# ── админ ───────────────────────────────────────────────────────────────────
-
-@router.message(Command("admin"))
-async def admin(message: Message, conn: sqlite3.Connection, config: Config,
-                listener: Listener) -> None:
-    if message.from_user.id not in config.admin_ids:
-        return
-    now = db.utcnow()
-    day = db.stats(conn, now - timedelta(days=1))
-    month = db.stats(conn, now - timedelta(days=30))
-    await message.answer(
-        "📊 Сервис\n\n"
-        f"Продавцов: {day['merchants']}\n"
-        f"Банк подключён: {day['connected']} (сейчас на связи: {listener.connected})\n"
-        f"Связь потеряна: {day['lost']}\n\n"
-        f"За сутки: счетов {day['invoices']}, оплачено {day['paid']} "
-        f"на {format_amount(day['paid_sum'])} TJS (сами нашли: {day['auto']})\n"
-        f"За 30 дней: счетов {month['invoices']}, оплачено {month['paid']} "
-        f"на {format_amount(month['paid_sum'])} TJS (сами нашли: {month['auto']})\n\n"
-        "Закрыть доступ: /block <id>\nОткрыть: /unblock <id>"
-    )
-
-
-@router.message(Command("block", "unblock"))
-async def admin_block(message: Message, command: CommandObject, conn: sqlite3.Connection,
-                      config: Config, listener: Listener) -> None:
-    if message.from_user.id not in config.admin_ids:
-        return
-    arg = (command.args or "").strip()
-    if not arg.isdigit() or db.get_merchant(conn, int(arg)) is None:
-        await message.answer("Нужен id продавца: /block 123456789")
-        return
-    blocking = command.command == "block"
-    db.update_merchant(conn, int(arg), blocked=1 if blocking else 0)
-    if blocking:
-        await listener.detach(int(arg))
-    else:
-        await listener.attach(int(arg))
-    await message.answer(("⛔ Закрыт" if blocking else "✅ Открыт") + f" доступ продавцу {arg}")
-
-
 # ── всё остальное ───────────────────────────────────────────────────────────
 
 @router.message()
@@ -961,8 +967,37 @@ class BotNotifier:
         await self._send(merchant_id, t(lang, "connection_lost"), kb.connect_bank(lang))
 
 
+class UserTracker(BaseMiddleware):
+    """Запоминает каждого, кто пишет боту: имя, @ник, когда был. Для рассылки."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self.conn = conn
+
+    async def __call__(self, handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+                       event: TelegramObject, data: dict[str, Any]) -> Any:
+        user = getattr(event, "from_user", None)
+        if user is not None and not user.is_bot:
+            try:
+                db.touch_user(self.conn, user.id, user.full_name, user.username)
+            except sqlite3.Error:
+                log.exception("Не удалось запомнить пользователя %s", user.id)
+        return await handler(event, data)
+
+
 def build_dispatcher(**deps: Any) -> Dispatcher:
+    """Собрать бота. deps: conn, config, box, listener, logins, service,
+    broadcaster, bot_username."""
+    global _admin_check
+    from .admin import make_router
+
+    conn, config = deps["conn"], deps["config"]
+    _admin_check = lambda user_id: roles.is_admin(conn, config, user_id)  # noqa: E731
+
     dispatcher = Dispatcher()
+    tracker = UserTracker(conn)
+    dispatcher.message.outer_middleware(tracker)
+    dispatcher.callback_query.outer_middleware(tracker)
+    dispatcher.include_router(make_router())   # админка раньше: её состояния важнее
     dispatcher.include_router(router)
     for key, value in deps.items():
         dispatcher[key] = value

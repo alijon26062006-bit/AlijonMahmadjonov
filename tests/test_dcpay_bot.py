@@ -13,7 +13,9 @@ from types import SimpleNamespace
 import pytest
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
+from aiogram.exceptions import TelegramForbiddenError
 from aiogram.methods import (
+    CopyMessage,
     DeleteMessage,
     EditMessageCaption,
     EditMessageText,
@@ -24,21 +26,27 @@ from aiogram.methods import (
 from aiogram.types import CallbackQuery, Chat, Contact, Message, PhotoSize, Update, User
 
 from dcpay_server import db, login, service
+from dcpay_server.broadcast import Broadcaster
 from dcpay_server.crypto import SessionBox
 from dcpay_server.listener import Listener
 from test_dcpay_server import BANK_ID, FakeTg, credit
 
 TOKEN = "42:TESTTESTTESTTESTTESTTESTTESTTESTTEST"
+ADMIN = 7000      # владелец бота
 SELLER = 7001
 BUYER = 7002
+GONE = 7005       # остановил бота — Telegram отвечает «Forbidden»
 UTC = timezone.utc
 
 
 class Recorder:
     def __init__(self):
         self.sent = []
+        self.forbidden = {GONE}
 
     async def __call__(self, bot, method, timeout=None):
+        if getattr(method, "chat_id", None) in self.forbidden:
+            raise TelegramForbiddenError(method=method, message="Forbidden: bot was blocked by the user")
         self.sent.append(method)
         chat_id = getattr(method, "chat_id", None) or SELLER
         return Message(message_id=len(self.sent) + 1000, date=datetime.now(),
@@ -57,7 +65,13 @@ class Recorder:
                 out.append(m.text)
             elif isinstance(m, (SendPhoto, SendDocument, EditMessageCaption)):
                 out.append(m.caption)
+            elif isinstance(m, CopyMessage):
+                out.append(f"<копия {m.from_chat_id}:{m.message_id}>")
         return out
+
+    def of(self, kind, chat_id=None):
+        return [m for m in self.sent if isinstance(m, kind)
+                and (chat_id is None or getattr(m, "chat_id", None) == chat_id)]
 
     def last(self, chat_id):
         return self.texts_to(chat_id)[-1]
@@ -70,9 +84,10 @@ class Recorder:
 
 
 class Env:
-    def __init__(self, dispatcher, bot, rec, conn, tg, listener, svc):
+    def __init__(self, dispatcher, bot, rec, conn, tg, listener, svc, broadcaster, config):
         self.dp, self.bot, self.rec, self.conn = dispatcher, bot, rec, conn
         self.tg, self.listener, self.service = tg, listener, svc
+        self.broadcaster, self.config = broadcaster, config
         self._n = 0
 
     def _id(self):
@@ -81,7 +96,8 @@ class Env:
 
     async def say(self, user_id, text=None, **extra):
         n = self._id()
-        msg = Message(message_id=n, date=datetime.now(), chat=Chat(id=user_id, type="private"),
+        extra.setdefault("message_id", n)
+        msg = Message(date=datetime.now(), chat=Chat(id=user_id, type="private"),
                       from_user=User(id=user_id, is_bot=False, first_name="Тест",
                                      language_code=extra.pop("language_code", "ru")),
                       text=text, **extra)
@@ -96,8 +112,8 @@ class Env:
         await self.dp.feed_update(self.bot, Update(update_id=n, callback_query=cbq))
 
 
-@pytest.fixture
-def env(tmp_path):
+def build_env(tmp_path):
+    """Собирает бота с фейковым Telegram. Генератор: после yield закрывает базу."""
     from dcpay_server import bot as bot_module
 
     bot_module = importlib.reload(bot_module)      # роутер aiogram — один на Dispatcher
@@ -112,11 +128,19 @@ def env(tmp_path):
     svc = service.Service(conn, notifier)
     listener = Listener(conn, box, svc.on_bank_message, notifier.lost, lambda s: tg["client"])
     logins = login.LoginManager(lambda: tg["client"])
-    config = SimpleNamespace(bank_bot="dc_next_bot", max_amount=50_000_00, admin_ids=frozenset({SELLER}))
+    config = SimpleNamespace(bank_bot="dc_next_bot", max_amount=50_000_00, owner_id=ADMIN,
+                             admin_ids=frozenset(), root_admins=frozenset({ADMIN}), data_dir=tmp_path)
+    broadcaster = Broadcaster(bot, conn)
     dispatcher = bot_module.build_dispatcher(conn=conn, config=config, box=box, listener=listener,
-                                             logins=logins, service=svc, bot_username="PayTestBot")
-    yield Env(dispatcher, bot, rec, conn, tg, listener, svc)
+                                             logins=logins, service=svc, broadcaster=broadcaster,
+                                             bot_username="PayTestBot")
+    yield Env(dispatcher, bot, rec, conn, tg, listener, svc, broadcaster, config)
     conn.close()
+
+
+@pytest.fixture
+def env(tmp_path):
+    yield from build_env(tmp_path)
 
 
 async def onboard(env, lang="ru", password=None):
@@ -415,10 +439,11 @@ async def test_cancel_returns_to_menu(env):
     assert "Выберите действие" in env.rec.last(SELLER)
 
 
-async def test_admin_stats_only_for_admin(env):
+async def test_admin_panel_only_for_admin(env):
     await onboard(env)
-    await env.say(SELLER, "/admin")
-    assert "Продавцов: 1" in env.rec.last(SELLER)
-    before = len(env.rec.sent)
-    await env.say(BUYER, "/admin")
-    assert all(getattr(m, "chat_id", None) != BUYER for m in env.rec.sent[before:])
+    await env.say(ADMIN, "/admin")
+    assert "Продавцов: 1" in env.rec.last(ADMIN)
+    await env.say(SELLER, "/admin")                  # продавец — не админ
+    assert "Админ-панель" not in env.rec.last(SELLER)
+    menu = env.rec.last_markup(SELLER)
+    assert all(b.text != "🛠 Админ-панель" for row in menu.keyboard for b in row)

@@ -1,4 +1,4 @@
-"""Проверка ключей для установщика: python -m dcpay_server.check
+"""Проверка ключей для установщика: python -m dcpay_server.check [bot|api|all]
 
 Код выхода: 0 — всё работает, 1 — не подошёл токен бота,
 2 — не подошли api_id/api_hash, 3 — не подошло ни то, ни другое,
@@ -55,12 +55,16 @@ async def check_api(api_id: str, api_hash: str) -> bool | None:
         await client.disconnect()
 
 
-async def main() -> int:
+async def main(what: str = "all") -> int:
+    """what: bot — только токен, api — только api_id/api_hash, all — оба."""
     load_dotenv(ENV_FILE)
-    bot_ok, name = await check_bot(os.getenv("DCPAY_BOT_TOKEN", "").strip())
-    api_ok = await check_api(os.getenv("TG_API_ID", "").strip(), os.getenv("TG_API_HASH", "").strip())
-    if bot_ok:
-        print(f"BOT ok {name}")
+    bot_ok, api_ok = True, True
+    if what in ("bot", "all"):
+        bot_ok, name = await check_bot(os.getenv("DCPAY_BOT_TOKEN", "").strip())
+        if bot_ok:
+            print(f"BOT ok {name}")
+    if what in ("api", "all"):
+        api_ok = await check_api(os.getenv("TG_API_ID", "").strip(), os.getenv("TG_API_HASH", "").strip())
     if bot_ok is None or api_ok is None:
         print("Нет связи с Telegram", file=sys.stderr)
         return 4
@@ -68,4 +72,4 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main()))
+    raise SystemExit(asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "all")))
