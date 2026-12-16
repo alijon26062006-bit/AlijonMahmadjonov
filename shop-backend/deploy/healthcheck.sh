@@ -2,7 +2,7 @@
 # Runs every 2 minutes (shop-health.timer): restarts the site if it stopped answering, tells the admin.
 source "$(dirname "$0")/lib.sh"
 state=/run/shop-health.fails
-if curl -fsS -m 5 "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
+if curl -fsS -m 5 "http://$(app_host):$PORT/api/health" >/dev/null 2>&1; then
   if [ -f "$state" ]; then rm -f "$state"; tg "✅ Сайт снова работает ($(hostname))"; fi
   exit 0
 fi

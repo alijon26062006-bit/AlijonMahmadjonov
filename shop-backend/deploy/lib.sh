@@ -14,6 +14,8 @@ ENV_FILE=/etc/shop/shop.env
 BACKUPS=/var/backups/shop
 DB_NAME=shop
 PORT=8000
+# set by install.sh --behind-docker: the app listens on the Docker bridge, not on 127.0.0.1
+LISTEN_FILE=/etc/shop/listen.env
 KEEP_RELEASES=5
 KEEP_BACKUP_DAYS=14
 
@@ -42,10 +44,17 @@ tg() {  # best-effort admin message in Telegram, if configured
     --data-urlencode "chat_id=${chat}" --data-urlencode "text=$1" >/dev/null 2>&1 || true
 }
 
+app_host() {  # the address the app listens on
+  local h
+  h="$(grep -E '^SHOP_HOST=' "$LISTEN_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+  echo "${h:-127.0.0.1}"
+}
+
 wait_healthy() {  # wait until the app answers /api/health (max ~40 s)
-  local _
+  local _ host
+  host="$(app_host)"
   for _ in $(seq 1 40); do
-    if curl -fsS -m 3 "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then return 0; fi
+    if curl -fsS -m 3 "http://$host:$PORT/api/health" >/dev/null 2>&1; then return 0; fi
     sleep 1
   done
   return 1
