@@ -42,7 +42,17 @@ bootstrap() {
     ROOT="$here"
     step 1 "Код бота"
     if [ -d "$ROOT/.git" ] && git -C "$ROOT" rev-parse --abbrev-ref HEAD >/dev/null 2>&1; then
-      git -C "$ROOT" pull -q --ff-only 2>/dev/null && ok "Обновлён до последней версии" || ok "Уже на месте: $ROOT"
+      local before
+      before="$(git -C "$ROOT" rev-parse HEAD)"
+      if git -C "$ROOT" pull -q --ff-only 2>/dev/null; then
+        ok "Обновлён до последней версии"
+        # Скачался новый установщик — дальше работает уже он, а не старый.
+        if [ "$(git -C "$ROOT" rev-parse HEAD)" != "$before" ]; then
+          exec bash "$ROOT/setup_dcpay.sh" --after-bootstrap
+        fi
+      else
+        ok "Уже на месте: $ROOT"
+      fi
     else
       ok "Уже на месте: $ROOT"
     fi
