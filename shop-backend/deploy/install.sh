@@ -85,6 +85,13 @@ systemctl enable --now shop.service shop-backup.timer shop-health.timer
 if wait_healthy; then ok "Приложение работает"; else die "Приложение не запустилось: journalctl -u shop -n 100"; fi
 
 say "8/9 HTTPS (Caddy, сертификат Let's Encrypt выпускается сам)"
+# Ports 80/443 must be free for Caddy: hosting images often come with apache2 or nginx already running.
+busy="$(ss -tlnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v '"caddy"' || true)"
+if [ -n "$busy" ]; then
+  progs="$(echo "$busy" | grep -o '(("[^"]*"' | tr -d '("' | sort -u | tr '\n' ' ')"
+  die "Порт 80 или 443 занят программой: ${progs:-неизвестно}. Если это apache2 или nginx от хостинга и других сайтов на сервере нет:
+   systemctl disable --now apache2 nginx 2>/dev/null; затем запустите install.sh ещё раз."
+fi
 {
   echo "{"
   echo "    email $ADMIN_EMAIL"
@@ -101,7 +108,11 @@ say "8/9 HTTPS (Caddy, сертификат Let's Encrypt выпускается
 mkdir -p /var/log/caddy; chown caddy:caddy /var/log/caddy
 caddy fmt --overwrite /etc/caddy/Caddyfile >/dev/null 2>&1 || true
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
-systemctl enable caddy; systemctl reload-or-restart caddy
+systemctl enable caddy >/dev/null 2>&1
+if ! systemctl restart caddy; then
+  journalctl -u caddy -n 15 --no-pager -o cat 2>/dev/null | tail -15
+  die "Caddy не запустился. Пришлите строки выше (или: journalctl -u caddy -n 30 --no-pager)"
+fi
 ok "https://$DOMAIN"
 
 say "9/9 Файрвол: открыты только SSH, 80 и 443"
