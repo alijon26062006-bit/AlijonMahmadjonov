@@ -252,6 +252,95 @@ public_ip() {
     || hostname -I 2>/dev/null | awk '{print $1}'
 }
 
+port_free() {  # можно ли занять 127.0.0.1:порт
+  python3 - "$1" <<'PY'
+import socket, sys
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+try:
+    s.bind(("127.0.0.1", int(sys.argv[1])))
+except OSError:
+    sys.exit(1)
+PY
+}
+
+pick_port() {  # сохранённый порт, если свободен, иначе первый свободный
+  local p
+  for p in $1 8080 8787 18080 28080 38080; do
+    if port_free "$p"; then printf '%s' "$p"; return 0; fi
+  done
+  return 1
+}
+
+port_listening() {  # кто-то принимает соединения на этом порту?
+  python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(1); sys.exit(s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0)' "$1"
+}
+
+web_server() {  # кто слушает 80/443: nginx | caddy | apache2 | … | пусто
+  local who=""
+  if command -v ss >/dev/null 2>&1; then
+    who="$($SUDO ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null \
+           | grep -o 'users:(("[^"]*"' | head -1 | cut -d'"' -f2 || true)"
+  fi
+  if [ -z "$who" ]; then
+    local svc
+    for svc in nginx apache2 httpd caddy; do
+      if $SUDO systemctl is-active --quiet "$svc" 2>/dev/null; then who="$svc"; break; fi
+    done
+  fi
+  if [ -z "$who" ] && { port_listening 80 || port_listening 443; }; then
+    who="другая программа"
+  fi
+  printf '%s' "$who"
+}
+
+setup_nginx() {  # на сервере уже есть nginx: добавляем свой сайт и сертификат (certbot)
+  local domain="$1" port="$2" conf link=""
+  if [ -d /etc/nginx/sites-available ] && [ -d /etc/nginx/sites-enabled ]; then
+    conf=/etc/nginx/sites-available/dcpay; link=/etc/nginx/sites-enabled/dcpay
+  else
+    conf=/etc/nginx/conf.d/dcpay.conf
+  fi
+  ok "На сервере уже работает nginx — добавляю в него сайт $domain"
+  if ! { [ -f "$conf" ] && grep -q "server_name $domain;" "$conf" && grep -q "127.0.0.1:$port;" "$conf"; }; then
+    $SUDO tee "$conf" >/dev/null <<NGINX
+# DC Pay — создано setup_dcpay.sh
+server {
+    listen 80;
+    server_name $domain;
+    client_max_body_size 64k;
+    location / {
+        proxy_pass http://127.0.0.1:$port;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+NGINX
+  fi
+  [ -n "$link" ] && $SUDO ln -sf "$conf" "$link"
+  if ! $SUDO nginx -t >/dev/null 2>&1; then
+    $SUDO rm -f "$link" "$conf"
+    warn "nginx не принял настройки — убрал их. Проверьте: nginx -t"
+    return 0
+  fi
+  $SUDO systemctl reload nginx
+  if ! command -v certbot >/dev/null 2>&1; then
+    hint "Ставлю certbot (бесплатный сертификат HTTPS)"
+    $SUDO apt-get update -qq || true
+    $SUDO apt-get install -y -qq certbot python3-certbot-nginx >/dev/null 2>&1 \
+      || { warn "Не удалось поставить certbot. Сайт пока работает только по http."; return 0; }
+  fi
+  if $SUDO certbot --nginx -d "$domain" --non-interactive --agree-tos \
+       --register-unsafely-without-email --redirect --keep-until-expiring >/dev/null 2>&1; then
+    ok "HTTPS настроен (nginx + certbot, продлевается сам)"
+  else
+    warn "certbot не смог выдать сертификат для $domain."
+    hint "Проверьте, что у хостинга открыты порты 80 и 443. Подробности: sudo certbot --nginx -d $domain"
+  fi
+}
+
 port_busy_by_other() {  # порт занят чем-то, кроме caddy?
   command -v ss >/dev/null 2>&1 || return 1
   local busy
@@ -340,19 +429,21 @@ setup_web() {
       fi ;;
   esac
 
-  port="$(env_get DCPAY_API_PORT)"
-  if [ -z "$port" ]; then
-    port=8080
-    port_busy_by_other 8080 && port=8787
-    env_set DCPAY_API_PORT "$port"
-  fi
+  # Наш бот на этом шаге остановлен, значит занятый порт держит другая программа.
+  port="$(pick_port "$(env_get DCPAY_API_PORT)")" || die "Не нашёл свободный порт для API."
+  env_set DCPAY_API_PORT "$port"
   env_set DCPAY_API_HOST 127.0.0.1
+  ok "API внутри сервера: http://127.0.0.1:$port"
 
-  if port_busy_by_other 443 || port_busy_by_other 80; then
-    warn "Порты 80/443 заняты другим веб-сервером (nginx/apache). Caddy ставить не буду."
-    hint "Добавьте в свой веб-сервер: https://$domain → http://127.0.0.1:$port"
-    return 0
-  fi
+  local web
+  web="$(web_server)"
+  case "$web" in
+    nginx) setup_nginx "$domain" "$port"; return 0 ;;
+    caddy|"") ;;
+    *) warn "Порты 80/443 занимает $web. Настроить его сам не могу."
+       hint "Добавьте в $web: https://$domain → http://127.0.0.1:$port"
+       return 0 ;;
+  esac
   if ! install_caddy; then
     warn "Не удалось поставить Caddy. API работает на http://127.0.0.1:$port — нужен веб-сервер с HTTPS."
     return 0
@@ -389,17 +480,26 @@ check_web() {
   local url _
   url="$(env_get DCPAY_PUBLIC_URL)"
   [ -n "$url" ] || return 0
+  local port body
+  port="$(env_get DCPAY_API_PORT)"
+  # Сначала внутри сервера: отвечает ли именно наш бот (а не чужая программа).
+  body="$(curl -fsS --max-time 5 "http://127.0.0.1:$port/api/v1/health" 2>/dev/null || true)"
+  if ! grep -q '"version"' <<<"$body"; then
+    warn "На порту $port отвечает не наш бот. Смотрите: journalctl -u dcpay -n 30"
+    return 0
+  fi
   hint "Проверяю $url (первый раз сертификат выдаётся до минуты)…"
   for _ in $(seq 1 12); do
-    if curl -fsS --max-time 8 "$url/api/v1/health" >/dev/null 2>&1; then
+    body="$(curl -fsS --max-time 8 "$url/api/v1/health" 2>/dev/null || true)"
+    if grep -q '"version"' <<<"$body"; then
       ok "API отвечает: $url/api/v1"
       return 0
     fi
     sleep 5
   done
-  warn "API пока не отвечает по $url."
-  hint "Проверьте: A-запись домена → IP сервера, у хостинга открыты порты 80 и 443."
-  hint "Подробности: journalctl -u caddy -n 30"
+  warn "По адресу $url пока отвечает не наш бот (или никто)."
+  hint "Проверьте, что у хостинга открыты порты 80 и 443."
+  hint "Подробности: journalctl -u caddy -n 30   или   sudo nginx -T | grep -n $(env_get DCPAY_DOMAIN)"
 }
 
 # Всё в функциях, поэтому работает и «curl … | bash»: вопросы читаем с терминала.

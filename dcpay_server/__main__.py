@@ -83,9 +83,16 @@ async def run() -> None:
                                 max_amount=config.max_amount,
                                 allow_private_webhooks=config.webhook_allow_private),
                        on_cancel=notifier.cancelled)
-    runner = await api.serve(app, config.api_host, config.api_port)
-    log.info("API: http://%s:%s (снаружи: %s)", config.api_host, config.api_port,
-             config.public_url or "адрес не задан — DCPAY_PUBLIC_URL")
+    try:
+        runner = await api.serve(app, config.api_host, config.api_port)
+        log.info("API: http://%s:%s (снаружи: %s)", config.api_host, config.api_port,
+                 config.public_url or "адрес не задан — DCPAY_PUBLIC_URL")
+    except OSError as exc:
+        # Бот и приём оплат работают и без API — не падаем из-за занятого порта.
+        runner = None
+        log.error("API не запустился на %s:%s (%s). Порт занят другой программой? "
+                  "Запусти установку ещё раз — она подберёт свободный.",
+                  config.api_host, config.api_port, exc)
     if not config.owner_id:
         log.warning("Владелец не задан (DCPAY_OWNER_ID). Запусти bash setup_dcpay.sh, чтобы назначить.")
     log.info("Бот @%s запущен. База: %s", me.username, config.db_path)
@@ -106,8 +113,9 @@ async def run() -> None:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
         await listener.stop()
-        with contextlib.suppress(Exception):
-            await runner.cleanup()
+        if runner is not None:
+            with contextlib.suppress(Exception):
+                await runner.cleanup()
         with contextlib.suppress(Exception):
             await webhooks.close()
         with contextlib.suppress(Exception):
