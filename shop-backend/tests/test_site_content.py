@@ -33,3 +33,12 @@ def test_landing_has_no_plans_and_no_dead_links():
     ids = set(re.findall(r'id="([^"]+)"', t))
     for h in re.findall(r'<a [^>]*href="#([^"]+)"', main + footer):
         assert h in routes or h in ids, h
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_pages_are_mobile_friendly(name):
+    """Without the viewport tag phones draw the page 980 px wide (the desktop layout, tiny text)."""
+    head = (SRC / name).read_text(encoding="utf-8")[:600].lower()
+    assert head.startswith("<!doctype html>")
+    assert '<meta charset="utf-8">' in head
+    assert 'name="viewport" content="width=device-width' in head
