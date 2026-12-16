@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -198,6 +199,25 @@ CREATE TABLE IF NOT EXISTS receipts (
     file_id     TEXT NOT NULL,
     status      TEXT NOT NULL DEFAULT 'pending',  -- pending | accepted | rejected
     created_at  TEXT NOT NULL
+);
+
+-- Журнал для диагностики: что сервис сделал с каждым сообщением из чата банка.
+-- Номера карт и кодов хранятся только последними 4 цифрами.
+CREATE TABLE IF NOT EXISTS bank_log (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    merchant_id    INTEGER NOT NULL,
+    tg_message_id  INTEGER NOT NULL,
+    sent_at        TEXT,
+    outcome        TEXT NOT NULL,   -- matched | unmatched | manual | duplicate | ignored | not_from_bank | error
+    title          TEXT,            -- первая строка сообщения
+    credited       INTEGER,
+    fee            INTEGER,
+    currency       TEXT,
+    code           TEXT,
+    reason         TEXT,
+    invoice_id     INTEGER,
+    created_at     TEXT NOT NULL,
+    UNIQUE (merchant_id, tg_message_id)
 );
 """
 
@@ -1019,6 +1039,70 @@ def recent_payments(conn: sqlite3.Connection, limit: int = 15) -> list[dict]:
     rows = conn.execute(
         """SELECT p.*, m.shop_name FROM payments p JOIN merchants m ON m.id=p.merchant_id
            ORDER BY p.id DESC LIMIT ?""", (limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ── журнал сообщений банка (диагностика) ────────────────────────────────────
+
+BANK_LOG_KEEP = 300   # сообщений на продавца
+
+
+def mask_digits(text: str | None, keep: int = 4) -> str | None:
+    """Длинные числа (карта, код, телефон) — только последние цифры: «…8620»."""
+    if text is None:
+        return None
+    return re.sub(r"\d[\d*]{6,}\d", lambda m: "…" + m.group(0)[-keep:], text)
+
+
+def log_bank_message(conn: sqlite3.Connection, merchant_id: int, tg_message_id: int, *,
+                     outcome: str, sent_at: datetime | None = None, title: str | None = None,
+                     credited: int | None = None, fee: int | None = None,
+                     currency: str | None = None, code: str | None = None,
+                     reason: str | None = None, invoice_id: int | None = None,
+                     now: datetime | None = None) -> None:
+    conn.execute(
+        """INSERT INTO bank_log(merchant_id, tg_message_id, sent_at, outcome, title, credited, fee,
+                                currency, code, reason, invoice_id, created_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(merchant_id, tg_message_id) DO UPDATE SET
+             outcome=excluded.outcome, title=excluded.title, credited=excluded.credited,
+             fee=excluded.fee, currency=excluded.currency, code=excluded.code,
+             reason=excluded.reason, invoice_id=excluded.invoice_id, created_at=excluded.created_at""",
+        (merchant_id, tg_message_id, iso(sent_at) if sent_at else None, outcome,
+         mask_digits((title or "")[:60]) or None, credited, fee, currency, mask_digits(code),
+         mask_digits((reason or "")[:200]) or None, invoice_id, iso(now or utcnow())),
+    )
+    conn.execute(
+        """DELETE FROM bank_log WHERE merchant_id=? AND id NOT IN
+             (SELECT id FROM bank_log WHERE merchant_id=? ORDER BY id DESC LIMIT ?)""",
+        (merchant_id, merchant_id, BANK_LOG_KEEP))
+
+
+def recent_bank_log(conn: sqlite3.Connection, merchant_id: int, limit: int = 10) -> list[dict]:
+    rows = conn.execute("SELECT * FROM bank_log WHERE merchant_id=? ORDER BY tg_message_id DESC LIMIT ?",
+                        (merchant_id, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def payment_by_code(conn: sqlite3.Connection, merchant_id: int, code: str) -> dict | None:
+    return _row(conn.execute("SELECT * FROM payments WHERE merchant_id=? AND bank_code=?",
+                             (merchant_id, code)).fetchone())
+
+
+def payment_by_message(conn: sqlite3.Connection, merchant_id: int, tg_message_id: int) -> dict | None:
+    return _row(conn.execute("SELECT * FROM payments WHERE merchant_id=? AND tg_message_id=?",
+                             (merchant_id, tg_message_id)).fetchone())
+
+
+def merchant_payments(conn: sqlite3.Connection, merchant_id: int, limit: int = 10) -> list[dict]:
+    rows = conn.execute("SELECT * FROM payments WHERE merchant_id=? ORDER BY id DESC LIMIT ?",
+                        (merchant_id, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def merchant_invoices_since(conn: sqlite3.Connection, merchant_id: int, since: datetime) -> list[dict]:
+    rows = conn.execute("SELECT * FROM invoices WHERE merchant_id=? AND created_at>=? ORDER BY id DESC",
+                        (merchant_id, iso(since))).fetchall()
     return [dict(r) for r in rows]
 
 

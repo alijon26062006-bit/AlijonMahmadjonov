@@ -75,6 +75,20 @@ class Listener:
     def connected(self) -> int:
         return len(self._clients)
 
+    def is_attached(self, merchant_id: int) -> bool:
+        return merchant_id in self._clients
+
+    async def recent_messages(self, merchant_id: int, limit: int = 5) -> list[Any] | None:
+        """Последние сообщения из чата банка — для диагностики. None — аккаунт не на связи.
+
+        Читаем тем же подключением, что и слушатель: второе подключение с той же
+        сессией Telegram может счесть угоном и завершить её."""
+        client = self._clients.get(merchant_id)
+        peer = self._peers.get(merchant_id)
+        if client is None or peer is None:
+            return None
+        return list(await client.get_messages(peer, limit=limit))
+
     async def start(self) -> None:
         accounts = db.active_accounts(self.conn)
         log.info("Подключаю аккаунты продавцов: %s", len(accounts))
@@ -202,11 +216,24 @@ class Listener:
                 try:
                     outcome = await self.on_message(merchant_id, msg.id, msg.message or "", msg.date)
                     log.info("Продавец %s, сообщение %s: %s", merchant_id, msg.id, outcome)
-                except Exception:
+                except Exception as exc:
                     # Не двигаем отметку: подстраховка повторит, а база не даст учесть дважды.
                     log.exception("Продавец %s: ошибка при разборе сообщения %s", merchant_id, msg.id)
+                    self._log(merchant_id, msg, "error", f"{type(exc).__name__}: {exc}")
                     return
+            else:
+                why = ("своё исходящее" if getattr(msg, "out", False) else
+                       "пересланное" if getattr(msg, "fwd_from", None) is not None else
+                       f"отправитель {getattr(msg, 'sender_id', None)}, а не бот банка")
+                log.info("Продавец %s, сообщение %s: пропущено (%s)", merchant_id, msg.id, why)
+                self._log(merchant_id, msg, "not_from_bank", why)
             db.advance_last_message(self.conn, merchant_id, msg.id)
+
+    def _log(self, merchant_id: int, msg: Any, outcome: str, reason: str) -> None:
+        with contextlib.suppress(Exception):
+            first = ((getattr(msg, "message", None) or "").strip().splitlines() or [""])[0]
+            db.log_bank_message(self.conn, merchant_id, msg.id, outcome=outcome,
+                                sent_at=getattr(msg, "date", None), title=first, reason=reason)
 
     async def _lost(self, merchant_id: int) -> None:
         db.set_account_status(self.conn, merchant_id, "lost")

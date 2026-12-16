@@ -31,7 +31,7 @@ from aiogram.types import (
 
 from dcpay.amounts import format_amount, parse_price
 
-from . import billing, db, roles
+from . import billing, db, doctor, roles
 from .broadcast import Broadcaster, ButtonsError, parse_buttons
 from .keyboards import ADMIN_BUTTON
 from .login import mask_phone
@@ -90,6 +90,7 @@ def home_markup() -> InlineKeyboardMarkup:
         [_b("🧾 Счета", "adm:inv"), _b("💵 Платежи", "adm:pay")],
         [_b("👮 Админы", "adm:ad"), _b("⚙️ Сервис", "adm:sv")],
         [_b("💾 Копия базы", "adm:bk"), _b("🏪 Мой магазин", "adm:shop")],
+        [_b("🩺 Проверка оплат", "adm:dx")],
     )
 
 
@@ -202,7 +203,7 @@ def merchant_markup(conn: sqlite3.Connection, merchant_id: int) -> InlineKeyboar
     return _kb(
         [_b("✉️ Написать", f"adm:dm:{merchant_id}"), _b("🧾 Его счета", f"adm:mi:{merchant_id}")],
         [_b("💰 Начислить", f"adm:mg:{merchant_id}"), _b("🎁 +3 дня бесплатно", f"adm:mt:{merchant_id}")],
-        [block],
+        [block, _b("🩺 Проверить оплаты", f"adm:dx:{merchant_id}")],
         [_b("🔌 Отключить банк", f"adm:md:{merchant_id}")] if acc else [],
         [_b("◀️ К списку", "adm:ml:0"), BACK],
     )
@@ -354,6 +355,10 @@ async def on_callback(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
         await state.clear()
         await cb.answer("Отменено")
         await edit(cb, home_text(conn, listener), home_markup())
+
+    elif action == "dx":
+        await cb.answer("Проверяю…")
+        await send_doctor(cb.message, conn, config, listener, int(arg) if arg.isdigit() else None)
 
     elif action == "st":
         await cb.answer()
@@ -813,8 +818,31 @@ async def search(message: Message, state: FSMContext, conn: sqlite3.Connection) 
                              [_b("✖️ Сбросить поиск", "adm:mclr")], [BACK]]))
 
 
+async def send_doctor(target: Message, conn: sqlite3.Connection, config: Any, listener: Any,
+                      merchant_id: int | None = None) -> None:
+    """Отчёт «почему не принимаются оплаты». Для одного магазина — ещё и живой чат банка."""
+    now = db.utcnow()
+    ids = [merchant_id] if merchant_id else doctor.shops_to_check(conn, now)
+    bank_bot = getattr(config, "bank_bot", "dc_next_bot")
+    live = {}
+    if listener is not None and (merchant_id or len(ids) <= 3):
+        for mid in ids:
+            live[mid] = await doctor.live_check(listener, conn, mid, bank_bot)
+    text = doctor.full_report(conn, now, ids, listener, bank_bot, live)
+    for part in doctor.chunks(text):
+        await target.answer(part, parse_mode=None)
+
+
+async def doctor_cmd(message: Message, command: CommandObject, conn: sqlite3.Connection,
+                     config: Any, listener: Any) -> None:
+    arg = (command.args or "").strip()
+    await message.answer("🩺 Проверяю…")
+    await send_doctor(message, conn, config, listener, int(arg) if arg.isdigit() else None)
+
+
 ADMIN_COMMANDS = [
     BotCommand(command="admin", description="🛠 Админ-панель"),
+    BotCommand(command="doctor", description="🩺 Почему не прошла оплата"),
     BotCommand(command="start", description="Начать / Оғоз"),
     BotCommand(command="balance", description="Баланс / Баланс"),
     BotCommand(command="help", description="Помощь / Кумак"),
@@ -828,6 +856,7 @@ def make_router() -> Router:
 
     r.message.register(cancel, StateFilter(Adm), F.text.in_(both("btn_cancel") | {"/cancel"}))
     r.message.register(open_panel, Command("admin"))
+    r.message.register(doctor_cmd, Command("doctor"))
     r.message.register(open_panel, F.text == ADMIN_BUTTON)
     r.message.register(start_for_admin, CommandStart())
     r.message.register(bc_content, Adm.bc_content)
