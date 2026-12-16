@@ -20,8 +20,9 @@ from . import notify as notify_mod
 from .audit import audit
 from .config import get_settings
 from .ledger import InsufficientFunds
-from .models import Payment, User
+from .models import Order, Payment, Ticket, TicketMessage, User
 from .notify import esc
+from .refs import kind_of, same_number, squash
 
 log = logging.getLogger("tgbot")
 API = "https://api.telegram.org"
@@ -346,6 +347,89 @@ def set_blocked(db: Session, me: User, uid: int, blocked: bool) -> str:
     return f"🚫 {esc(u.username)} заблокирован и вышел со всех устройств." if blocked else f"✅ {esc(u.username)} разблокирован."
 
 
+# ---------------------------------------------------------------- find by number
+
+PAY_ST = {"pending": "ждём перевод", "review": "чек на проверке", "completed": "зачислено", "rejected": "отклонено",
+          "expired": "время вышло"}
+TK_ST = {"open": "ждёт ответа", "answered": "отвечено", "closed": "закрыто"}
+METHODS = {"bank": "банковский перевод", "trc20": "USDT TRC20", "bybit_uid": "Bybit UID"}
+
+
+def _by_number(db: Session, model, q: str):
+    """Exactly this number first; for an old long number, also one typed only in part."""
+    rows = db.scalars(select(model).where(same_number(model.public_id, q)).limit(5)).all()
+    s = squash(q)
+    if not rows and len(s) >= 6:
+        col = func.upper(func.replace(model.public_id, "-", ""))
+        rows = db.scalars(select(model).where(col.like(f"%{s}%")).order_by(model.id.desc()).limit(5)).all()
+    return rows
+
+
+def _client_btn(db: Session, uid: int) -> tuple[str, str]:
+    u = db.get(User, uid)
+    return (f"👤 {u.username if u else uid}", f"u:{uid}")
+
+
+def order_text(db: Session, o: Order) -> tuple[str, dict]:
+    lines = [f"📦 <b>Заказ {esc(o.public_id)}</b>" + (" · тестовый" if o.is_test else ""),
+             f"Товар: {esc(o.title[:200])}",
+             f"Статус: <b>{STATUS.get(o.status, esc(o.status))}</b>" + (" · ⚠️ нужна проверка" if o.needs_review else ""),
+             f"Цена: {money(o.price)} · себестоимость {money(o.cost)} · прибыль {money(o.price - o.cost)}",
+             f"Создан: {when(o.created_at)}"]
+    if o.supplier_order_id:
+        lines.append(f"Номер у поставщика: <code>{esc(o.supplier_order_id)}</code>")
+    if o.error:
+        lines.append(f"Ошибка: {esc(str(o.error)[:300])}")
+    return "\n".join(lines), kb([_client_btn(db, o.user_id)])
+
+
+def payment_text(db: Session, p: Payment) -> tuple[str, dict]:
+    lines = [f"💰 <b>Пополнение {esc(p.public_id)}</b>",
+             f"Способ: {esc(METHODS.get(p.method, p.method))}",
+             f"Сумма: {money(p.amount)}" + (f" · зачислено {money(p.credited)}" if p.credited is not None else ""),
+             f"Статус: <b>{PAY_ST.get(p.status, esc(p.status))}</b>",
+             f"Создано: {when(p.created_at)}"]
+    if p.review_note:
+        lines.append(f"Причина отказа: {esc(p.review_note)}")
+    if p.tx_id:
+        lines.append(f"Транзакция: <code>{esc(p.tx_id)}</code>")
+    return "\n".join(lines), kb([_client_btn(db, p.user_id)])
+
+
+def ticket_text(db: Session, t: Ticket) -> tuple[str, dict]:
+    msgs = db.scalars(select(TicketMessage).where(TicketMessage.ticket_id == t.id)
+                      .order_by(TicketMessage.id.desc()).limit(3)).all()
+    lines = [f"🆘 <b>Обращение {esc(t.public_id)}</b>", f"Тема: {esc(t.topic)}",
+             f"Статус: <b>{TK_ST.get(t.status, esc(t.status))}</b>", f"Создано: {when(t.created_at)}"]
+    if t.order_ref:
+        lines.append(f"По номеру: {esc(t.order_ref)}")
+    for m in reversed(msgs):
+        lines.append(f"\n<b>{'Поддержка' if m.author == 'support' else 'Клиент'}</b> · {when(m.created_at)}\n{esc(m.body[:400])}")
+    lines.append("\nОтветить — в админке → Поддержка.")
+    return "\n".join(lines), kb([_client_btn(db, t.user_id)])
+
+
+def find_number(db: Session, chat: int, q: str) -> bool:
+    """The owner typed one of our numbers (D-01 / P-01 / S-01, also old GM-/PAY-). False if there is no such."""
+    kind = kind_of(q)
+    if kind is None:
+        return False
+    model, show = {"order": (Order, order_text), "topup": (Payment, payment_text), "ticket": (Ticket, ticket_text)}[kind]
+    rows = _by_number(db, model, q)
+    if not rows:
+        from .routers.admin import users
+        if users(page=1, limit=1, q=q, status=None, sort="new", db=db)["items"]:
+            return False  # it is a login like «d1»: the client search answers
+        say(chat, f"Номер {esc(q)} не найден. Проверьте букву и цифры (например D-01, P-01, S-01).")
+    for r in rows[:5]:
+        if kind == "topup" and r.status == "review":
+            send_receipt(db, chat, r)  # with Approve / Reject buttons
+        else:
+            t, m = show(db, r)
+            say(chat, t, m)
+    return True
+
+
 # ---------------------------------------------------------------- dispatcher
 
 AMOUNT_RE = re.compile(r"^\s*(\d{1,7}(?:[.,]\d{1,4})?)\s*\$?\s*(.*)$", re.S)
@@ -392,7 +476,7 @@ def _on_text(db: Session, me: User, chat: int, text: str) -> None:
     if text in ("/start", "/menu", "Меню"):
         STATE.pop(chat, None)
         say(chat, "Привет! Это панель магазина.\n🧾 Чеки — принять или отклонить оплату\n📊 Аналитика — продажи и прибыль\n"
-                  "👥 Пользователи — найти клиента, баланс, блокировка\n\nЧтобы найти клиента, просто напишите его почту, логин или ID.",
+                  "👥 Пользователи — найти клиента, баланс, блокировка\n\nПросто напишите:\n• номер заказа (D-01), пополнения (P-01) или обращения (S-01) — покажу его;\n• почту, логин или ID клиента — найду клиента.",
             MENU)
         return
     if text in ("/cancel", "Отмена", "отмена"):
@@ -439,7 +523,9 @@ def _on_text(db: Session, me: User, chat: int, text: str) -> None:
         t, m = user_card(db, st[1])
         say(chat, t, m)
         return
-    # anything else: search a client
+    # one of our numbers → that order / top-up / ticket; anything else → search a client
+    if find_number(db, chat, text[:64]):
+        return
     t, m = users_text(db, text[:64])
     say(chat, t, m)
 

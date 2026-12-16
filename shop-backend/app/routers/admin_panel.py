@@ -117,7 +117,7 @@ def user_activity(user_id: int, before: str | None = Query(None, max_length=40),
                       "amount": f"{p.amount:.2f}"})
     for t in db.scalars(select(Ticket).where(Ticket.user_id == user_id, Ticket.created_at < b)
                         .order_by(Ticket.created_at.desc()).limit(limit)):
-        items.append({"at": t.created_at, "type": "ticket", "kind": t.status, "ref": str(t.id), "title": t.topic})
+        items.append({"at": t.created_at, "type": "ticket", "kind": t.status, "ref": t.public_id, "title": t.topic})
     for k in db.scalars(select(ApiKey).where(ApiKey.user_id == user_id, ApiKey.last_used_at.is_not(None),
                                              ApiKey.last_used_at < b)
                         .order_by(ApiKey.last_used_at.desc()).limit(5)):

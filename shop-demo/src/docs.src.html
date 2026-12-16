@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Документация API — DonatHub</title>
 <meta name="description" content="Документация партнёрского API: каталог, заказы, баланс, вебхуки. Примеры на cURL, PHP, Python и JavaScript.">
+<link rel="canonical" href="https://donathub.com/docs">
+<meta name="theme-color" content="#7e5bff">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DonatHub">
+<meta property="og:title" content="Документация API — DonatHub">
+<meta property="og:description" content="Партнёрский API: каталог, заказы, баланс, вебхуки.">
+<meta property="og:url" content="https://donathub.com/docs">
+<meta property="og:image" content="https://donathub.com/img/og.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
@@ -403,8 +413,8 @@ $('yr').textContent=new Date().getFullYear();
 
 /* ---------- example objects ---------- */
 var T0='2026-12-11T10:15:02Z',T1='2026-12-11T10:15:09Z';
-function order(o){return Object.assign({id:'GM-7F3A91C2D4',client_ref:'3f2b8c1e-9d4a-4f6b-a7e2-5c8d1b9e0a47',type:'topup',title:'PUBG Mobile (Global) • 325 UC',status:'processing',price:'4.86',currency:'USD',test:false,request:{category_id:'pubg',offer_id:'325',fields:{player_id:'5123456789'}},delivery:null,message:null,created_at:T0,updated_at:T0,price_usd:'4.86'},o||{})}
-var PAY={id:'PAY-3C9E1A7B5D',network:'trc20',amount:'50.00',uniqueAmount:'50.0137',address:'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',memo:null,binanceId:null,displayName:'USDT · TRC20',status:'pending',verifyAttempts:0,paymentUrl:ORIGIN+'/#pay/PAY-3C9E1A7B5D',credited:null,expiresAt:'2026-12-11T10:45:02Z',completedAt:null,cancelledAt:null,createdAt:T0};
+function order(o){return Object.assign({id:'D-1042',client_ref:'3f2b8c1e-9d4a-4f6b-a7e2-5c8d1b9e0a47',type:'topup',title:'PUBG Mobile (Global) • 325 UC',status:'processing',price:'4.86',currency:'USD',test:false,request:{category_id:'pubg',offer_id:'325',fields:{player_id:'5123456789'}},delivery:null,message:null,created_at:T0,updated_at:T0,price_usd:'4.86'},o||{})}
+var PAY={id:'P-0317',network:'trc20',amount:'50.00',uniqueAmount:'50.0137',address:'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',memo:null,binanceId:null,displayName:'USDT · TRC20',status:'pending',verifyAttempts:0,paymentUrl:ORIGIN+'/#pay/P-0317',credited:null,expiresAt:'2026-12-11T10:45:02Z',completedAt:null,cancelledAt:null,createdAt:T0};
 var WH={url:'https://shop.example.com/hooks/orders',secret:'whsec_q8Zt3vYk2mN7pL4xR9sW1cF6hJ0bD5aG',enabled:true,consecutive_failures:0,last_success_at:T1,last_failure_at:null,last_failure_reason:null,events:['order.completed','order.refunded']};
 
 /* ---------- error table ---------- */
@@ -466,10 +476,10 @@ var M=[
  {g:'account',m:'GET',p:'/balance',t:'Баланс',d:'Текущий баланс в USD, четыре знака после точки.',r:{ok:true,balance:'250.0000',currency:'USD'}},
  {g:'account',m:'GET',p:'/transactions',t:'История баланса',d:'Все движения денег: пополнения, оплаты заказов, возвраты. Новые — первыми.',
   q:[PG,['limit','integer',0,'Записей на странице: 1–100, по умолчанию 50.']],qx:{page:1,limit:20},
-  r:{ok:true,items:[{id:'1093',type:'debit',status:'completed',amount:'4.8600',balanceBefore:'254.8600',balanceAfter:'250.0000',note:'PUBG Mobile (Global) • 325 UC',reason:'order',order_id:'GM-7F3A91C2D4',createdAt:T0}],total:58,page:1,limit:20}},
+  r:{ok:true,items:[{id:'1093',type:'debit',status:'completed',amount:'4.8600',balanceBefore:'254.8600',balanceAfter:'250.0000',note:'PUBG Mobile (Global) • 325 UC',reason:'order',order_id:'D-1042',createdAt:T0}],total:58,page:1,limit:20}},
  {g:'account',m:'GET',p:'/transactions/{transactionId}',t:'Одна операция',d:'Операция по её <code>id</code> из истории.',
   pp:[['transactionId','string',1,'ID операции.']],px:{transactionId:'1093'},
-  r:{ok:true,transaction:{id:'1093',type:'debit',status:'completed',amount:'4.8600',balanceBefore:'254.8600',balanceAfter:'250.0000',note:'PUBG Mobile (Global) • 325 UC',reason:'order',order_id:'GM-7F3A91C2D4',createdAt:T0}}},
+  r:{ok:true,transaction:{id:'1093',type:'debit',status:'completed',amount:'4.8600',balanceBefore:'254.8600',balanceAfter:'250.0000',note:'PUBG Mobile (Global) • 325 UC',reason:'order',order_id:'D-1042',createdAt:T0}}},
  {g:'account',m:'GET',p:'/account/webhook',t:'Настройки вебхука',d:'Адрес, секрет подписи и состояние доставки. Если вебхук не задан — <code>"webhook": null</code>.',r:{ok:true,webhook:WH}},
  {g:'account',m:'PUT',p:'/account/webhook',t:'Задать адрес вебхука',d:'Сохраняет адрес. При первом сохранении создаётся секрет <code>whsec_…</code>. <code>enabled: false</code> выключает вебхук и удаляет адрес.',
   b:[['url','string',1,'Адрес вашего сервера, только <code>https://</code>.'],['enabled','boolean',0,'По умолчанию <code>true</code>.']],ex:{url:'https://shop.example.com/hooks/orders',enabled:true},r:{ok:true,webhook:WH}},
@@ -485,7 +495,7 @@ var M=[
  {g:'orders',m:'GET',p:'/orders/by-key/{idempotencyKey}',t:'Найти заказ по Idempotency-Key',d:'Если ответ на покупку потерялся — найдите заказ по ключу, с которым его отправляли.',
   pp:[['idempotencyKey','string',1,'Значение заголовка <code>Idempotency-Key</code>.']],px:{idempotencyKey:'3f2b8c1e-9d4a-4f6b-a7e2-5c8d1b9e0a47'},r:{ok:true,order:order()}},
  {g:'orders',m:'GET',p:'/orders/{orderId}',t:'Один заказ',d:'Свежий статус заказа. Пока заказ в работе, мы заодно уточняем его состояние.',
-  pp:[['orderId','string',1,'ID заказа, например <code>GM-7F3A91C2D4</code>.']],px:{orderId:'GM-7F3A91C2D4'},r:{ok:true,order:order({status:'completed',updated_at:T1})}},
+  pp:[['orderId','string',1,'ID заказа, например <code>D-1042</code>.']],px:{orderId:'D-1042'},r:{ok:true,order:order({status:'completed',updated_at:T1})}},
  /* payment */
  {g:'payment',m:'GET',p:'/payments/methods',t:'Способы пополнения',d:'Доступные способы, минимальная и максимальная сумма и сколько минут действует счёт.',
   r:{ok:true,items:[{code:'usdt',label:'USDT · TRC20',network:'TRON (TRC20)',minAmountUsd:1,maxAmountUsd:30000,expiresInMinutes:30,memoRequired:false},{code:'bybit_uid',label:'Bybit · перевод по UID',network:'Bybit UID',minAmountUsd:1,maxAmountUsd:30000,expiresInMinutes:30,memoRequired:false}]}},
@@ -495,7 +505,7 @@ var M=[
  {g:'payment',m:'POST',p:'/payments/direct',t:'Создать счёт (адрес и сумма)',st:201,d:'То же, что <code>/payments/create</code>, но поле называется <code>network</code>.',
   b:[['network','string',1,'<code>usdt</code>, <code>trc20</code> или <code>bybit_uid</code>.'],['amount','number',1,'Сумма в USD.']],ex:{network:'trc20',amount:50},r:{ok:true,payment:PAY}},
  {g:'payment',m:'GET',p:'/payments/{paymentId}',t:'Статус счёта',d:'<code>pending</code> — ждём перевод, <code>completed</code> — зачислено (сумма в <code>credited</code>), <code>expired</code> — время вышло.',
-  pp:[['paymentId','string',1,'ID счёта, например <code>PAY-3C9E1A7B5D</code>.']],px:{paymentId:'PAY-3C9E1A7B5D'},
+  pp:[['paymentId','string',1,'ID счёта, например <code>P-0317</code>.']],px:{paymentId:'P-0317'},
   r:{ok:true,payment:Object.assign({},PAY,{status:'completed',credited:'50.0137',completedAt:'2026-12-11T10:21:40Z'})}},
  /* topup */
  {g:'topup',m:'GET',p:'/topups',t:'Игры и сервисы',d:'Список игр, которые можно пополнить.',q:[LIM,CUR,UI],qx:{limit:200},
@@ -566,12 +576,12 @@ var M=[
   r:{ok:true,manual_service_id:'m1',category:{id:'m1',name:'Подписка на 1 месяц',kind:'replenishment',chat:true},items:[{id:'p1',name:'Стандарт',price_usd:'9.90',delivery_minutes:60}],info:'',fields:[{code:'email',name:'Почта аккаунта'}]}},
  {g:'manual',m:'POST',p:'/manual-services/order',t:'Заказать ручную услугу',idem:1,d:'Создаёт заказ и списывает цену. Дальше общение с исполнителем — через чат заказа.',
   b:[['manual_service_id','string',1,'ID услуги.'],['product_id','string',1,'ID варианта.'],['fields','object',0,'Заполненные поля услуги.'],EXP],ex:{manual_service_id:'m1',product_id:'p1',fields:{email:'buyer@example.com'}},
-  r:{ok:true,order_id:'GM-2B7C40E9A1',status:'created',category_id:'m1',category_name:'Подписка на 1 месяц',product_id:'p1',product_name:'Стандарт',price_usd:'9.90',deadline_at:null,chat_required:true,chat_status:'not_opened',order:order({id:'GM-2B7C40E9A1',type:'manual',title:'Подписка на 1 месяц • Стандарт',price:'9.90',price_usd:'9.90',request:{manual_service_id:'m1',product_id:'p1',fields:{email:'buyer@example.com'}}})}},
+  r:{ok:true,order_id:'D-1043',status:'created',category_id:'m1',category_name:'Подписка на 1 месяц',product_id:'p1',product_name:'Стандарт',price_usd:'9.90',deadline_at:null,chat_required:true,chat_status:'not_opened',order:order({id:'D-1043',type:'manual',title:'Подписка на 1 месяц • Стандарт',price:'9.90',price_usd:'9.90',request:{manual_service_id:'m1',product_id:'p1',fields:{email:'buyer@example.com'}}})}},
  {g:'manual',m:'GET',p:'/manual-services/orders/{orderId}/chat',t:'Чат с исполнителем',d:'Сообщения по заказу. <code>partner</code> — ваши, <code>support</code> — исполнителя.',
-  pp:[['orderId','string',1,'ID заказа.']],px:{orderId:'GM-2B7C40E9A1'},
+  pp:[['orderId','string',1,'ID заказа.']],px:{orderId:'D-1043'},
   r:{ok:true,chat_frozen:false,chat_opened:true,chat_read_only:false,messages:[{sender:'support',body:'Здравствуйте! Нужен код из письма для входа.',image_url:null,image_urls:[],created_at:'2026-12-11T10:20:00Z'}]}},
  {g:'manual',m:'POST',p:'/manual-services/orders/{orderId}/chat',t:'Написать исполнителю',d:'Текст от 1 до 2000 символов. Можно отправить JSON <code>{"body": "…"}</code> или форму с полем <code>body</code>.',
-  pp:[['orderId','string',1,'ID заказа.']],px:{orderId:'GM-2B7C40E9A1'},b:[['body','string',1,'Текст сообщения.']],ex:{body:'Код: 482913'},
+  pp:[['orderId','string',1,'ID заказа.']],px:{orderId:'D-1043'},b:[['body','string',1,'Текст сообщения.']],ex:{body:'Код: 482913'},
   r:{ok:true,message:{sender:'partner',body:'Код: 482913',image_url:null,image_urls:[],created_at:'2026-12-11T10:22:31Z'}}}
 ];
 window.__DOC_METHODS=M.map(function(x){return x.m+' '+x.p});

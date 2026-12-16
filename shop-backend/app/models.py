@@ -14,6 +14,15 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class Counter(Base):
+    """Running number per kind: D (orders), P (top-ups), S (support), T (sandbox orders)."""
+
+    __tablename__ = "counters"
+
+    name: Mapped[str] = mapped_column(String(8), primary_key=True)
+    value: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -211,6 +220,7 @@ class Ticket(Base):
     __table_args__ = (Index("ix_tickets_user", "user_id", "updated_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(32), unique=True)  # S-01, S-02 … shown to people
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     topic: Mapped[str] = mapped_column(String(120))
     order_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)

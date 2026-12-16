@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..refs import matches
 from ..db import get_db
 from ..deps import current_user
 from ..models import LedgerEntry, Order, User
@@ -180,7 +181,8 @@ def my_orders(page: int = Query(1, ge=1), limit: int = Query(10, ge=1, le=100),
         cond.append(Order.product_type == type)
     if q:
         like = f"%{q.strip()}%"
-        cond.append(or_(Order.public_id.ilike(like), Order.title.ilike(like)))
+        cond.append(or_(*[c for c in (Order.public_id.ilike(like), Order.title.ilike(like),
+                                      matches(Order.public_id, q)) if c is not None]))
     total = db.scalar(select(func.count()).select_from(Order).where(*cond))
     rows = db.scalars(select(Order).where(*cond).order_by(Order.created_at.desc(), Order.id.desc())
                       .offset((page - 1) * limit).limit(limit)).all()
@@ -262,7 +264,8 @@ def my_balance(page: int = Query(1, ge=1), limit: int = Query(10, ge=1, le=100),
         cond.append(LedgerEntry.reason == reason)
     if q and q.strip():
         like = f"%{q.strip()}%"
-        cond.append(or_(LedgerEntry.ref.ilike(like), LedgerEntry.note.ilike(like)))
+        cond.append(or_(*[c for c in (LedgerEntry.ref.ilike(like), LedgerEntry.note.ilike(like),
+                                      matches(LedgerEntry.ref, q)) if c is not None]))
     total = db.scalar(select(func.count()).select_from(LedgerEntry).where(*cond))
     rows = db.scalars(select(LedgerEntry).where(*cond)
                       .order_by(LedgerEntry.id.desc()).offset((page - 1) * limit).limit(limit)).all()

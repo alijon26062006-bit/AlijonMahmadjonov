@@ -13,5 +13,16 @@ for k,f in ICONS.items():
 sprite='<!-- Icons: Lucide (ISC License) -->\n<svg width="0" height="0" style="position:absolute" aria-hidden="true">\n'+'\n'.join(sym)+'\n</svg>'
 src=open(os.path.join(S,sys.argv[2]) if len(sys.argv)>2 else f'{S}/index.src.html').read()
 out=src.replace('{{SPRITE}}',sprite)
+# FAQ for search engines (FAQPage), always the same questions and answers as on the page
+def _faq_ld(html):
+    import json, html as H
+    qa=[]
+    for q,a in re.findall(r'<button class="faq-q"[^>]*><span>(.*?)</span>.*?<div class="faq-a"[^>]*>(.*?)</div></div>',html,re.S):
+        a=re.sub(r'<span data-sup-tg[^>]*>.*?</span>','',a,flags=re.S)  # shown only when the shop's Telegram is set
+        t=lambda x:H.unescape(re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',x))).strip()
+        qa.append({"@type":"Question","name":t(q),"acceptedAnswer":{"@type":"Answer","text":t(a)}})
+    if not qa: return ''
+    return '<script type="application/ld+json">'+json.dumps({"@context":"https://schema.org","@type":"FAQPage","mainEntity":qa},ensure_ascii=False)+'</script>'
+out=out.replace('{{FAQ_LD}}',_faq_ld(out))
 open(sys.argv[1],'w').write(out)
 print('built',len(out))

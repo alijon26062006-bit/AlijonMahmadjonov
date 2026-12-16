@@ -10,8 +10,9 @@ from ..config import get_settings
 from ..db import get_db
 from ..audit import audit
 from ..deps import current_user, staff_user
-from ..models import Ticket, TicketMessage, User
+from ..models import Order, Payment, Ticket, TicketMessage, User
 from ..notify import esc, notify
+from ..refs import TICKET, find_ref, matches, next_ref
 
 router = APIRouter(prefix="/api/support", tags=["support"])
 admin_router = APIRouter(prefix="/api/admin/tickets", tags=["admin"])
@@ -22,7 +23,7 @@ def _iso(dt):
 
 
 def ticket_out(t: Ticket, messages: list[TicketMessage] | None = None, user: User | None = None) -> dict:
-    out = {"id": t.id, "topic": t.topic, "order_ref": t.order_ref, "status": t.status,
+    out = {"id": t.id, "number": t.public_id, "topic": t.topic, "order_ref": t.order_ref, "status": t.status,
            "created_at": _iso(t.created_at), "updated_at": _iso(t.updated_at)}
     if messages is not None:
         out["messages"] = [{"id": m.id, "author": m.author, "body": m.body, "created_at": _iso(m.created_at)}
@@ -70,10 +71,21 @@ def _own(db: Session, user: User, ticket_id: int) -> Ticket:
     return t
 
 
+def _own_ref(db: Session, user: User, ref: str | None) -> str | None:
+    """«d1» → «D-01» when it is one of this client's orders or top-ups; else as typed."""
+    if not ref:
+        return None
+    for model in (Order, Payment):
+        hit = find_ref(db, model, ref, user_id=user.id)
+        if hit:
+            return hit
+    return ref.strip()[:64]
+
+
 def _alert(user: User, t: Ticket, text: str, first: bool) -> None:
     head = "🆘 Новое обращение" if first else "💬 Ответ клиента"
-    notify(f"{head} #{t.id} от <b>{esc(user.username)}</b>\nТема: {esc(t.topic)}"
-           + (f"\nЗаказ: {esc(t.order_ref)}" if t.order_ref else "") + f"\n\n{esc(text[:500])}")
+    notify(f"{head} {esc(t.public_id)} от <b>{esc(user.username)}</b>\nТема: {esc(t.topic)}"
+           + (f"\nНомер: {esc(t.order_ref)}" if t.order_ref else "") + f"\n\n{esc(text[:500])}")
 
 
 @router.get("/tickets")
@@ -90,8 +102,8 @@ def new_ticket(data: TicketIn, user: User = Depends(current_user), db: Session =
     if open_n >= get_settings().max_open_tickets_per_user:
         raise HTTPException(429, "У вас много открытых обращений. Дождитесь ответа или закройте старые.")
     now = datetime.now(timezone.utc)
-    t = Ticket(user_id=user.id, topic=data.topic, order_ref=data.order_ref, status="open",
-               created_at=now, updated_at=now)
+    t = Ticket(public_id=next_ref(db, TICKET), user_id=user.id, topic=data.topic,
+               order_ref=_own_ref(db, user, data.order_ref), status="open", created_at=now, updated_at=now)
     db.add(t)
     db.flush()
     db.add(TicketMessage(ticket_id=t.id, author="user", body=data.message, created_at=now))
@@ -144,8 +156,9 @@ def admin_tickets(status: str | None = Query(None, pattern="^(open|answered|clos
     stmt = select(Ticket, User).join(User, User.id == Ticket.user_id)
     if q and q.strip():
         like = f"%{q.strip()}%"
-        cond.append(or_(Ticket.topic.ilike(like), Ticket.order_ref.ilike(like), User.username.ilike(like),
-                        User.email.ilike(like)))
+        cond.append(or_(*[c for c in (Ticket.topic.ilike(like), Ticket.order_ref.ilike(like), User.username.ilike(like),
+                                      User.email.ilike(like), matches(Ticket.public_id, q),
+                                      matches(Ticket.order_ref, q)) if c is not None]))
     total = db.scalar(select(func.count()).select_from(Ticket).join(User, User.id == Ticket.user_id).where(*cond))
     rows = db.execute(stmt.where(*cond).order_by(Ticket.updated_at.desc(), Ticket.id.desc())
                       .offset((page - 1) * limit).limit(limit)).all()

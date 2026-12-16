@@ -333,7 +333,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
     <section data-page="orders" hidden>
       <div class="card">
         <div class="filters">
-          <input class="inp q" id="oQ" type="search" placeholder="Номер заказа, товар, номер у поставщика" aria-label="Поиск заказа">
+          <input class="inp q" id="oQ" type="search" placeholder="Номер заказа (D-01), товар, номер у поставщика" aria-label="Поиск заказа">
           <select class="inp" id="oStatus" aria-label="Статус"><option value="">Все статусы</option><option value="processing">В работе</option><option value="completed">Выполнен</option><option value="refunded">Возврат</option><option value="new">Новый</option><option value="failed">Ошибка</option></select>
           <select class="inp" id="oType" aria-label="Тип"><option value="">Все товары</option></select>
           <select class="inp" id="oSrc" aria-label="Откуда"><option value="">Сайт и API</option><option value="web">Сайт</option><option value="api">API</option></select>
@@ -351,6 +351,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
           <button role="tab" data-t="all" aria-selected="false">Все пополнения</button>
           <button role="tab" data-t="transfers" aria-selected="false" data-admin>Переводы без счёта</button>
         </div>
+        <input class="inp q" id="pQ" type="search" placeholder="Номер пополнения (P-01) или хэш транзакции" aria-label="Поиск пополнения" hidden style="margin:12px 0">
         <div id="pBody"></div>
       </div>
     </section>
@@ -359,7 +360,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
     <section data-page="tickets" hidden>
       <div class="card">
         <div class="filters">
-          <input class="inp q" id="tQ" type="search" placeholder="Тема, номер заказа, клиент" aria-label="Поиск обращений">
+          <input class="inp q" id="tQ" type="search" placeholder="Номер обращения (S-01), номер заказа, тема, клиент" aria-label="Поиск обращений">
           <div class="chips" id="tSt" role="group" aria-label="Статус"><button class="chip" data-s="open" aria-pressed="true">Ждут ответа</button><button class="chip" data-s="answered">Отвечены</button><button class="chip" data-s="closed">Закрыты</button><button class="chip" data-s="">Все</button></div>
         </div>
         <div id="tList"></div>
@@ -733,7 +734,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
       return li(i,c,'<b>'+esc(t)+'</b>',sub,a.at,(cr?'+':'−')+usd(a.amount))}
     else if(a.type==='payment'){t='Счёт на пополнение · '+(METH[a.method]||a.method);sub=a.ref;i='wallet';c=a.kind==='completed'?'ok':a.kind==='rejected'?'bad':'';
       return li(i,c,'<b>'+esc(t)+'</b> '+badge(PST,a.kind),sub,a.at,usd(a.amount))}
-    else if(a.type==='ticket'){t='Обращение: '+a.title;sub='№'+a.ref;i='lifebuoy'}
+    else if(a.type==='ticket'){t='Обращение: '+a.title;sub=a.ref;i='lifebuoy'}
     else if(a.type==='staff'){var dd=a.details||{};t=(a.actor||'Сотрудник')+' '+(STAFF[a.kind]||a.kind);i='shieldc';c='warn';
       sub=[dd.amount!==undefined?usd(dd.amount):'',dd.note||dd.reason||'',a.ref||'',dd.old&&dd.new?dd.old+' → '+dd.new:'',dd.api_enabled!==undefined?'API: '+(dd.api_enabled===null?'как у всех':dd.api_enabled?'вкл':'выкл'):'',dd.markup_percent!==undefined?'наценка: '+(dd.markup_percent===null?'общая':dd.markup_percent+'%'):''].filter(Boolean).join(' · ')}
     return li(i,c,'<b>'+esc(t)+'</b>',sub,a.at,'');
@@ -836,7 +837,9 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
   PAGES.payments=function(args){pTab=args[0]==='transfers'&&isAdmin()?'transfers':args[0]==='all'?'all':'review';ptab(pTab)};
   $('pTabs').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(b){pPage=1;ptab(b.getAttribute('data-t'))}});
   function ptab(t){pTab=t;[].forEach.call($('pTabs').children,function(b){b.setAttribute('aria-selected',String(b.getAttribute('data-t')===t))});
-    if(t==='review')reviewList();else if(t==='all')paysInto($('pBody'),{},pPage,function(p){pPage=p;ptab('all')});else transfers()}
+    $('pQ').hidden=t!=='all';
+    if(t==='review')reviewList();else if(t==='all')paysInto($('pBody'),{q:$('pQ').value.trim()},pPage,function(p){pPage=p;ptab('all')});else transfers()}
+  $('pQ').addEventListener('input',debounce(function(){pPage=1;ptab('all')},300));
   function paysInto(box,f,page,go){
     loading(box);f.page=page;f.limit=25;
     api('GET','/api/admin/payments'+qs(f)).then(function(d){
@@ -884,9 +887,9 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
   }
   $('pBody').addEventListener('click',function(e){
     var a=e.target.closest('[data-as]');if(a){var id=a.getAttribute('data-as');
-      modal({title:'Привязать перевод к клиенту',body:'<label class="f">ID клиента или номер счёта (PAY-…)<input class="inp" id="mWho"></label><label class="f">Комментарий<input class="inp" id="mNote" maxlength="190" placeholder="Клиент прислал TxID в поддержку"></label>'+errP(),
+      modal({title:'Привязать перевод к клиенту',body:'<label class="f">ID клиента или номер пополнения (P-01)<input class="inp" id="mWho"></label><label class="f">Комментарий<input class="inp" id="mNote" maxlength="190" placeholder="Клиент прислал TxID в поддержку"></label>'+errP(),
         actions:[{label:'Отмена',close:1},{label:'Зачислить',cls:'ok',run:function(){var w=$('mWho').value.trim(),n=needNote('mNote');if(n.then)return n;
-          var body={note:n};if(/^\d+$/.test(w))body.user_id=+w;else if(/^PAY-/i.test(w))body.payment_id=w.toUpperCase();else return Promise.reject(new Error('Укажите ID клиента (число) или номер счёта PAY-…'));
+          var body={note:n};if(/^\d+$/.test(w))body.user_id=+w;else if(/^\s*([PПР]\s*-?\s*\d+|PAY-\w+)\s*$/i.test(w))body.payment_id=w.trim();else return Promise.reject(new Error('Укажите ID клиента (число) или номер счёта PAY-…'));
           return api('POST','/api/admin/transfers/'+id+'/assign',body).then(function(){toast('Зачислено');transfers();counters()})}}]});return}
     var g=e.target.closest('[data-ig]');if(g){var gid=g.getAttribute('data-ig');
       modal({title:'Скрыть перевод?',body:'<p>Деньги никому не зачислятся. Например, это ваш собственный перевод или возврат.</p><label class="f">Причина<input class="inp" id="mNote" maxlength="190"></label>'+errP(),
@@ -903,17 +906,17 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
     var box=$('tList');loading(box);
     api('GET','/api/admin/tickets'+qs({status:tSt,q:$('tQ').value.trim(),page:tPage})).then(function(d){
       if(!d.items.length){box.innerHTML='<p class="empty">Обращений нет</p>';return}
-      box.innerHTML='<div class="tbl-w"><table class="tbl"><thead><tr><th>№</th><th>Тема</th><th>Клиент</th><th>Статус</th><th>Обновлено</th></tr></thead><tbody>'
-        +d.items.map(function(t){return '<tr class="click" tabindex="0" data-tk="'+t.id+'"><td>'+t.id+'</td><td>'+esc(t.topic)+(t.order_ref?' <span class="mono small muted">'+esc(t.order_ref)+'</span>':'')+'</td><td>'+esc(t.user?t.user.username:'')+'</td><td>'+badge(TST,t.status)+'</td><td>'+dt(t.updated_at)+'</td></tr>'}).join('')+'</tbody></table></div>';
+      box.innerHTML='<div class="tbl-w"><table class="tbl"><thead><tr><th>Номер</th><th>Тема</th><th>Клиент</th><th>Статус</th><th>Обновлено</th></tr></thead><tbody>'
+        +d.items.map(function(t){return '<tr class="click" tabindex="0" data-tk="'+t.id+'"><td class="mono">'+esc(t.number)+'</td><td>'+esc(t.topic)+(t.order_ref?' <span class="mono small muted">'+esc(t.order_ref)+'</span>':'')+'</td><td>'+esc(t.user?t.user.username:'')+'</td><td>'+badge(TST,t.status)+'</td><td>'+dt(t.updated_at)+'</td></tr>'}).join('')+'</tbody></table></div>';
       pager(box,d,function(p){tPage=p;loadTickets()});
     },function(e){fail(box,e)});
   }
   $('tList').addEventListener('click',function(e){var r=e.target.closest('[data-tk]');if(r)ticket(+r.getAttribute('data-tk'))});
   $('tList').addEventListener('keydown',function(e){var r=e.target.closest('[data-tk]');if(r&&e.key==='Enter')ticket(+r.getAttribute('data-tk'))});
   function ticket(id){
-    modal({title:'Обращение №'+id,wide:1,body:'<p class="muted">Загружаем…</p>'});
+    modal({title:'Обращение',wide:1,body:'<p class="muted">Загружаем…</p>'});
     api('GET','/api/admin/tickets/'+id).then(function(t){
-      $('mT').textContent='№'+t.id+' · '+t.topic;
+      $('mT').textContent=t.number+' · '+t.topic;
       $('mB').innerHTML='<div class="row small"><a href="#client/'+t.user.id+'" data-mclose>'+esc(t.user.username)+'</a><span class="muted">'+esc(t.user.email)+'</span>'+(t.order_ref?'<span class="mono">'+esc(t.order_ref)+'</span>':'')+badge(TST,t.status)+'</div>'
         +'<div class="thread" id="mTh">'+t.messages.map(function(m){return '<div class="msg'+(m.author==='support'?' me':'')+'">'+esc(m.body)+'<small>'+(m.author==='support'?'Поддержка':esc(t.user.username))+' · '+dt(m.created_at)+'</small></div>'}).join('')+'</div>'
         +(t.status!=='closed'?'<label class="f">Ответ<textarea class="inp" id="mRep" maxlength="4000" placeholder="Напишите ответ клиенту"></textarea></label>':'<p class="muted">Обращение закрыто.</p>')+errP();

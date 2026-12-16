@@ -1,12 +1,13 @@
 import asyncio
 import logging
+from datetime import datetime, timezone
 from decimal import Decimal
 from contextlib import asynccontextmanager
 
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
@@ -150,6 +151,49 @@ def create_app() -> FastAPI:
         if page is None or not page.is_file():
             raise HTTPException(404, "Документация не установлена")
         return FileResponse(page, headers={"Cache-Control": "no-cache"})
+
+    # ---- for search engines and phones: robots, sitemap, app manifest, favicon ----
+    base = s.public_base_url.rstrip("/")
+
+    @app.api_route("/robots.txt", methods=["GET", "HEAD"], include_in_schema=False)
+    def robots():
+        """Search engines may index the shop and the docs, but not the admin panel or the API."""
+        return PlainTextResponse(
+            "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\n"
+            f"Sitemap: {base}/sitemap.xml\n",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    @app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
+    def sitemap():
+        """List of public pages, with the date the page file last changed."""
+        urls = []
+        for path, name, prio in (("/", "index.html", "1.0"), ("/docs", "docs.html", "0.5")):
+            page = front / name if front else None
+            if page is None or not page.is_file():
+                continue
+            mod = datetime.fromtimestamp(page.stat().st_mtime, timezone.utc).date().isoformat()
+            urls.append(f"  <url><loc>{base}{path}</loc><lastmod>{mod}</lastmod><priority>{prio}</priority></url>")
+        xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n")
+        return Response(xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
+
+    @app.api_route("/site.webmanifest", methods=["GET", "HEAD"], include_in_schema=False)
+    def manifest():
+        """Lets phones add the site to the home screen with our icon and colours."""
+        return JSONResponse({
+            "name": s.brand_name, "short_name": s.brand_name, "lang": "ru", "start_url": "/",
+            "display": "standalone", "background_color": "#fafbfc", "theme_color": "#7e5bff",
+            "icons": [{"src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                      {"src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
+        }, media_type="application/manifest+json", headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
+    def favicon():
+        page = front / "img" / "favicon.ico" if front else None
+        if page is None or not page.is_file():
+            raise HTTPException(404)
+        return FileResponse(page, media_type="image/x-icon", headers={"Cache-Control": "public, max-age=604800"})
 
     if front and (front / "index.html").is_file():
         app.mount("/", StaticFiles(directory=front, html=True), name="web")

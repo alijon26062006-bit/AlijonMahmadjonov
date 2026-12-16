@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .refs import TOPUP, next_ref
 from .chains import BybitUidWatcher, ChainError, TronGridWatcher
 from .config import get_settings
 from .ledger import credit, lock_user
@@ -97,8 +98,8 @@ def available_methods() -> list[dict]:
 
 # ---------------- invoices ----------------
 
-def new_public_id() -> str:
-    return "PAY-" + secrets.token_hex(5).upper()
+def new_public_id(db: Session) -> str:
+    return next_ref(db, TOPUP)  # P-01, P-02 …
 
 
 def is_overdue(p: Payment) -> bool:
@@ -130,7 +131,7 @@ def create_payment(db: Session, user_id: int, method: str, amount: Decimal) -> P
     free = [t for t in range(TAIL_MIN, TAIL_MAX + 1) if base + Q4 * t not in used]
     secrets.SystemRandom().shuffle(free)
     for tail in free[:10]:
-        p = Payment(public_id=new_public_id(), user_id=user_id, method=method, amount=base,
+        p = Payment(public_id=new_public_id(db), user_id=user_id, method=method, amount=base,
                     expected_amount=base + Q4 * tail, status="pending", status_open=1, pay_to=pay_to(method),
                     expires_at=now + timedelta(minutes=s.payment_ttl_minutes), created_at=now)
         db.add(p)
@@ -292,7 +293,7 @@ def assign_transfer(db: Session, transfer_id: int, note: str, user_id: int | Non
         if user_id is None or db.get(User, user_id) is None:
             db.rollback()
             raise PaymentError("Клиент не найден", 404)
-        p = Payment(public_id=new_public_id(), user_id=user_id, method=tr.method, amount=tr.amount,
+        p = Payment(public_id=new_public_id(db), user_id=user_id, method=tr.method, amount=tr.amount,
                     expected_amount=tr.amount, status="pending", status_open=None, pay_to=pay_to(tr.method),
                     expires_at=utcnow(), created_at=utcnow())
         db.add(p)
@@ -353,7 +354,7 @@ def create_bank_payment(db: Session, user_id: int, bank_id: int, amount: Decimal
         Payment.user_id == user_id, Payment.status.in_(("pending", "review")), Payment.expires_at > now))
     if open_n >= s.max_open_payments_per_user:
         raise PaymentError("У вас уже есть неоплаченные счета. Оплатите или дождитесь, пока они истекут.", 429)
-    p = Payment(public_id=new_public_id(), user_id=user_id, method="bank", amount=q4(amount),
+    p = Payment(public_id=new_public_id(db), user_id=user_id, method="bank", amount=q4(amount),
                 expected_amount=q4(amount), status="pending", status_open=None, bank_account_id=b.id,
                 pay_to=b.number[:128], expires_at=now + timedelta(hours=s.bank_payment_ttl_hours), created_at=now)
     db.add(p)

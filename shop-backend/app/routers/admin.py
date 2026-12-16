@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..refs import find_ref, matches
 from ..audit import audit
 from ..db import get_db
 from ..deps import admin_user, staff_user
@@ -167,7 +168,8 @@ def admin_orders(page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100
         cond.append(Order.user_id == user_id)
     if q:
         like = f"%{q.strip()}%"
-        cond.append(or_(Order.public_id.ilike(like), Order.title.ilike(like), Order.supplier_order_id.ilike(like)))
+        cond.append(or_(*[c for c in (Order.public_id.ilike(like), Order.title.ilike(like),
+                                      Order.supplier_order_id.ilike(like), matches(Order.public_id, q)) if c is not None]))
     if status:
         cond.append(Order.status == status)
     if type:
@@ -482,7 +484,8 @@ def admin_payments(page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=1
         cond.append(Payment.user_id == user_id)
     if q:
         like = f"%{q.strip()}%"
-        cond.append(or_(Payment.public_id.ilike(like), Payment.tx_id.ilike(like)))
+        cond.append(or_(*[c for c in (Payment.public_id.ilike(like), Payment.tx_id.ilike(like),
+                                      matches(Payment.public_id, q)) if c is not None]))
     total = db.scalar(select(func.count()).select_from(Payment).where(*cond))
     rows = db.scalars(select(Payment).where(*cond).order_by(Payment.id.desc())
                       .offset((page - 1) * limit).limit(limit)).all()
@@ -523,7 +526,8 @@ def transfer_assign(transfer_id: int, data: AssignIn, request: Request, me: User
     if not data.user_id and not data.payment_id:
         raise HTTPException(422, "Укажите клиента или номер счёта")
     target_uid = data.user_id
-    if data.payment_id:
+    if data.payment_id:  # «p7», «п-07» → P-07
+        data.payment_id = find_ref(db, Payment, data.payment_id) or data.payment_id.strip()
         target_uid = db.scalar(select(Payment.user_id).where(Payment.public_id == data.payment_id))
     audit(db, request, me, "transfer_assign", target_user_id=target_uid if target_uid and db.get(User, target_uid) else None,
           target=tr.tx_id, amount=tr.amount, payment=data.payment_id, note=data.note)

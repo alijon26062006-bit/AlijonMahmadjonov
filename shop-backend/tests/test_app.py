@@ -46,3 +46,25 @@ def test_pages_are_compressed_and_revalidated_pictures_are_not(engine, tmp_path,
         img = c.get("/img/a.webp", headers={"Accept-Encoding": "gzip"})
         assert "content-encoding" not in img.headers and img.headers["cache-control"].startswith("public")
         assert c.get("/", headers={"Accept-Encoding": "identity"}).headers.get("content-encoding") is None
+
+
+def test_search_engine_files(engine, tmp_path, monkeypatch):
+    (tmp_path / "index.html").write_text("<!doctype html><title>shop</title>", encoding="utf-8")
+    (tmp_path / "docs.html").write_text("<!doctype html><title>docs</title>", encoding="utf-8")
+    (tmp_path / "img").mkdir()
+    (tmp_path / "img" / "favicon.ico").write_bytes(b"\0\0\1\0")
+    monkeypatch.setattr(get_settings(), "frontend_dir", str(tmp_path))
+    monkeypatch.setattr(get_settings(), "public_base_url", "https://shop.example/")
+    with TestClient(create_app()) as c:
+        r = c.get("/robots.txt")
+        assert r.status_code == 200 and "Disallow: /admin" in r.text and "Disallow: /api/" in r.text
+        assert "Sitemap: https://shop.example/sitemap.xml" in r.text
+        m = c.get("/sitemap.xml")
+        assert m.headers["content-type"].startswith("application/xml")
+        assert "<loc>https://shop.example/</loc>" in m.text and "<loc>https://shop.example/docs</loc>" in m.text
+        assert "/admin" not in m.text
+        w = c.get("/site.webmanifest").json()
+        assert w["name"] == get_settings().brand_name and w["theme_color"] == "#7e5bff"
+        assert {i["src"] for i in w["icons"]} == {"/img/icon-192.png", "/img/icon-512.png"}
+        f = c.get("/favicon.ico")
+        assert f.status_code == 200 and f.content == b"\0\0\1\0"

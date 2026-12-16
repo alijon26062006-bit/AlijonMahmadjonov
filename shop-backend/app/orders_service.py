@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .refs import ORDER, TEST_ORDER, next_ref
 from .ledger import InsufficientFunds, credit, debit, lock_user
 from .models import LedgerEntry, Order
 from .money import CENT, d, q4, sell_price
@@ -61,8 +62,8 @@ WEB = OrderCtx()
 TEST_FAIL_WORD = "test_fail"  # in sandbox, an order containing this value ends as «refunded»
 
 
-def new_public_id() -> str:
-    return "GM-" + secrets.token_hex(5).upper()
+def new_public_id(db: Session, test: bool = False) -> str:
+    return next_ref(db, TEST_ORDER if test else ORDER)  # D-01, D-02 … (sandbox: T-01 …)
 
 
 def extract_supplier_order(resp: dict) -> dict:
@@ -138,8 +139,8 @@ def _create_and_debit(db: Session, user_id: int, product_type: str, title: str, 
                       cost: Decimal, price: Decimal, ctx: OrderCtx = WEB) -> Order:
     if not ctx.is_test:
         _check_limits(db, user_id, price)
-    user = lock_user(db, user_id)
-    order = Order(public_id=new_public_id(), user_id=user_id, product_type=product_type, title=title,
+    user = lock_user(db, user_id)  # first the buyer, then the counter: always in this order
+    order = Order(public_id=new_public_id(db, ctx.is_test), user_id=user_id, product_type=product_type, title=title,
                   request=request, cost=q4(cost), price=q4(price), status="new", source=ctx.source,
                   is_test=ctx.is_test, client_ref=ctx.client_ref, client_body_hash=ctx.body_hash)
     db.add(order)
