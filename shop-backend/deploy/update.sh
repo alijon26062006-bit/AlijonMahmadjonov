@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Safe update: backup → new code → dependencies → migrations → switch → check → automatic rollback.
+# Safe update: backup → new code → dependencies → migrations → switch → check → automatic rollback,
+# then a check of the supplier connection (asks for the supplier key if it is missing or wrong).
 #   cd <папка репозитория> && git pull && sudo bash shop-backend/deploy/update.sh
 source "$(dirname "$0")/lib.sh"
 need_root "$@"
@@ -32,6 +33,8 @@ if wait_healthy; then
   prune_releases
   ok "Готово: сайт обновлён ($(basename "$rel"))"
   tg "✅ Сайт обновлён: $(basename "$rel")"
+  # supplier: check the key and the connection; asks for the key if it is missing or rejected
+  bash "$DEPLOY_DIR/supplier.sh" || warn "Сайт обновлён, но поставщик пока не подключён — причина написана выше."
 else
   warn "Новая версия не отвечает — возвращаю предыдущую"
   if [ -n "$prev" ] && [ -d "$prev" ]; then

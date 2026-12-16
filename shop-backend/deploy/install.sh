@@ -179,6 +179,9 @@ fi
 
 if bash "$DEPLOY_DIR/backup.sh" after-install >/dev/null; then ok "Первая копия базы сделана"; fi
 
+# supplier key: asked here (hidden input), so it never has to be typed into a file by hand
+bash "$DEPLOY_DIR/supplier.sh" || warn "Поставщика можно подключить позже: sudo bash $DEPLOY_DIR/supplier.sh"
+
 cat <<MSG
 
 ==================== ГОТОВО ====================
@@ -188,8 +191,9 @@ cat <<MSG
 
 Дальше:
  1) Зарегистрируйтесь на сайте с почтой $ADMIN_EMAIL — она сразу получит права администратора.
- 2) Впишите ключи в $ENV_FILE:  sudo nano $ENV_FILE
-    (ключ поставщика, адрес кошелька TRC20, Bybit, Telegram-бот), затем: sudo systemctl restart shop
+ 2) Впишите остальные настройки в $ENV_FILE:  sudo nano $ENV_FILE
+    (адрес кошелька TRC20, Bybit, поддержка в Telegram, Telegram-бот), затем: sudo systemctl restart shop
+    Ключ поставщика проверить или заменить:  sudo bash shop-backend/deploy/supplier.sh
  3) Обновление сайта:  git pull && sudo bash shop-backend/deploy/update.sh
  Копии базы: $BACKUPS (каждый день, хранятся $KEEP_BACKUP_DAYS дней). Журнал: journalctl -u shop -f
 ================================================
