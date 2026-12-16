@@ -116,7 +116,8 @@ cat <<MSG
 
 ==================== ГОТОВО ====================
 Сайт:            https://$DOMAIN   (если DNS домена уже указывает на этот сервер)
-API и документация: https://$DOMAIN/api/v1/docs
+Документация API:  https://$DOMAIN/docs   (Swagger: https://$DOMAIN/api/v2/docs)
+Админ-панель:      https://$DOMAIN/admin
 
 Дальше:
  1) Зарегистрируйтесь на сайте с почтой $ADMIN_EMAIL — она сразу получит права администратора.
