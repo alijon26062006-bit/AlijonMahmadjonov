@@ -270,12 +270,12 @@ async def test_balance_screen_in_trial(env):
     assert "bal:top:1000" in datas and "bal:other" in datas
 
 
-async def test_new_invoice_blocked_after_trial_and_topup_unblocks(env):
+async def test_empty_balance_after_trial_and_topup_unblocks(env):
     await onboard(env)
     end_trial(env.conn, SELLER)
-    await env.say(SELLER, "🧾 Новый счёт")
-    assert "Не могу создать счёт" in env.rec.last(SELLER)
-    assert [b.callback_data for b in buttons(env.rec.last_markup(SELLER))] == ["bal:show"]
+    await env.say(SELLER, "/balance")
+    assert "Баланса не хватает" in env.rec.last(SELLER)
+    assert billing.state(env.conn, SELLER).blocked
 
     await env.press(SELLER, "bal:top:2000")
     texts = env.rec.texts_to(SELLER)
@@ -289,8 +289,9 @@ async def test_new_invoice_blocked_after_trial_and_topup_unblocks(env):
     texts = env.rec.texts_to(SELLER)
     assert "Баланс пополнен: +20.0" in texts[-2]
     assert "Бесплатный период закончился" in texts[-1] and "Осталось оплат: примерно 200" in texts[-1]
-    await env.say(SELLER, "🧾 Новый счёт")
-    assert "Не могу создать счёт" not in env.rec.last(SELLER)
+    assert not billing.state(env.conn, SELLER).blocked
+    await env.say(SELLER, "/balance")
+    assert "Баланса не хватает" not in env.rec.last(SELLER)
 
 
 async def test_topup_custom_amount(env):

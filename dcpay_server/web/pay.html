@@ -48,6 +48,13 @@
   a.btn { display:block; text-align:center; text-decoration:none; background:var(--brand);
           color:var(--brand-ink); font-weight:600; border-radius:12px; padding:14px; margin-top:16px; }
   a.link { display:block; text-align:center; color:var(--muted); margin-top:14px; font-size:14px; }
+  .rcpt { margin-top:14px; text-align:center; font-size:14px; color:var(--muted); }
+  .rcpt label { display:inline-block; cursor:pointer; color:var(--ink); border:1px dashed var(--line);
+                border-radius:12px; padding:12px 14px; width:100%; }
+  .rcpt label:hover { border-color:var(--brand); }
+  .rcpt input { position:absolute; width:1px; height:1px; opacity:0; }
+  .rcpt .msg { margin-top:10px; }
+  .rcpt .msg.ok { color:var(--brand); } .rcpt .msg.bad { color:var(--bad); }
   .timer { font-variant-numeric:tabular-nums; font-weight:600; }
   footer { text-align:center; color:var(--muted); font-size:12px; margin-top:22px; }
 </style>
@@ -68,9 +75,12 @@ var T = {
     s3: "Эта страница сама покажет «Оплачено» — обычно за минуту.",
     waiting: "Ждём оплату", left: "осталось",
     paid: "Оплачено", paidText: "Спасибо! Магазин получил оплату.", back: "Вернуться в магазин",
-    expired: "Время вышло", expiredText: "Если вы уже перевели деньги — отправьте чек в Telegram, продавец проверит.",
+    expired: "Время вышло", expiredText: "Если вы уже перевели деньги — отправьте чек ниже, продавец проверит.",
     cancelled: "Счёт отменён", cancelledText: "Продавец отменил этот счёт.",
-    receipt: "Оплатили, но статус не меняется? Отправить чек в Telegram",
+    receipt: "📎 Оплатили, но статус не меняется? Отправьте чек (фото или PDF)",
+    sending: "Отправляем чек…", sent: "Чек отправлен. Продавец проверит и подтвердит оплату.",
+    rejected: "Продавец не нашёл вашу оплату по чеку. Если вы уверены, что заплатили, — свяжитесь с магазином.",
+    failed: "Не получилось отправить чек",
     notFound: "Счёт не найден", notFoundText: "Проверьте ссылку или попросите у магазина новую.",
     footer: "Оплата на карту «Душанбе Сити»"
   },
@@ -82,9 +92,12 @@ var T = {
     s3: "Ин саҳифа худаш «Пардохт шуд» нишон медиҳад — одатан дар як дақиқа.",
     waiting: "Интизори пардохт", left: "монд",
     paid: "Пардохт шуд", paidText: "Ташаккур! Мағоза пардохтро гирифт.", back: "Ба мағоза баргардед",
-    expired: "Вақт гузашт", expiredText: "Агар пулро аллакай гузаронда бошед — чекро дар Telegram фиристед, фурӯшанда месанҷад.",
+    expired: "Вақт гузашт", expiredText: "Агар пулро аллакай гузаронда бошед — чекро дар поён фиристед, фурӯшанда месанҷад.",
     cancelled: "Ҳисоб бекор шуд", cancelledText: "Фурӯшанда ин ҳисобро бекор кард.",
-    receipt: "Пардохтед, вале ҳолат иваз намешавад? Чекро дар Telegram фиристед",
+    receipt: "📎 Пардохтед, вале ҳолат иваз намешавад? Чекро фиристед (акс ё PDF)",
+    sending: "Чек фиристода мешавад…", sent: "Чек фиристода шуд. Фурӯшанда месанҷад ва пардохтро тасдиқ мекунад.",
+    rejected: "Фурӯшанда пардохти шуморо аз рӯи чек наёфт. Агар боварӣ доред, ки пардохтед — бо мағоза тамос гиред.",
+    failed: "Чек фиристода нашуд",
     notFound: "Ҳисоб ёфт нашуд", notFoundText: "Истинодро санҷед ё аз мағоза истиноди нав пурсед.",
     footer: "Пардохт ба корти «Душанбе Сити»"
   }
@@ -180,11 +193,38 @@ function render() {
       el("h1", { text: exp ? t.expired : t.cancelled }),
       el("p", { text: exp ? t.expiredText : t.cancelledText })]));
   }
-  if (st === "open" || st === "expired") {
-    app.appendChild(el("a", { "class": "link", href: STATE.telegram_url, target: "_blank",
-                              rel: "noopener", text: t.receipt }));
-  }
+  if (st === "open" || st === "expired") app.appendChild(receiptBox());
   app.appendChild(el("footer", { text: t.footer }));
+}
+
+var receiptNote = null;   // { cls, text } — что написать под кнопкой чека
+
+function receiptBox() {
+  var input = el("input", { type: "file", id: "rcpt", accept: "image/*,application/pdf" });
+  var box = el("div", { "class": "rcpt" });
+  var rs = STATE.receipt_status;
+  if (!receiptNote && rs === "pending") receiptNote = { cls: "ok", text: t.sent };
+  if (!receiptNote && rs === "rejected") receiptNote = { cls: "bad", text: t.rejected };
+  if (rs !== "pending") box.appendChild(el("label", { "for": "rcpt", text: t.receipt }));
+  box.appendChild(input);
+  if (receiptNote) box.appendChild(el("div", { "class": "msg " + receiptNote.cls, text: receiptNote.text }));
+  input.addEventListener("change", function () {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    receiptNote = { cls: "", text: t.sending };
+    render();
+    var form = new FormData();
+    form.append("file", file);
+    fetch(location.pathname.replace(/\/$/, "") + "/receipt", { method: "POST", body: form })
+      .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+      .then(function (res) {
+        if (res.ok) { STATE.receipt_status = "pending"; receiptNote = { cls: "ok", text: t.sent }; }
+        else receiptNote = { cls: "bad", text: t.failed + ": " + ((res.body.error || {}).message || "") };
+      })
+      .catch(function () { receiptNote = { cls: "bad", text: t.failed }; })
+      .then(render);
+  });
+  return box;
 }
 
 function poll() {
@@ -193,7 +233,8 @@ function poll() {
     .then(function (r) { return r.json(); })
     .then(function (s) {
       if (!s || !s.status || s.status === "not_found") return;
-      var changed = s.status !== STATE.status;
+      var changed = s.status !== STATE.status || s.receipt_status !== STATE.receipt_status;
+      if (s.receipt_status !== STATE.receipt_status) receiptNote = null;
       STATE = s;
       deadline = Date.now() + s.seconds_left * 1000;
       if (changed) render();

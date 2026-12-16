@@ -17,13 +17,11 @@ from . import db
 
 @dataclass(frozen=True)
 class Links:
-    """Откуда строить ссылки для покупателя."""
+    """Откуда строить ссылки. Оплата — только на сайте или в боте продавца
+    (или на нашей веб-странице оплаты); в нашем Telegram-боте покупатель не платит."""
 
     bot_username: str
     public_url: str = ""      # https://pay.example.tj — без него нет веб-страницы оплаты
-
-    def bot_link(self, token: str) -> str:
-        return f"https://t.me/{self.bot_username}?start=pay_{token}"
 
     def page_link(self, token: str) -> str | None:
         return f"{self.public_url}/pay/{token}" if self.public_url else None
@@ -62,6 +60,14 @@ def payment_object(p: dict) -> dict[str, Any]:
     }
 
 
+def receipt_object(r: dict | None) -> dict[str, Any] | None:
+    if r is None:
+        return None
+    return {"object": "receipt", "id": r["id"], "invoice_id": r["invoice_id"],
+            "status": r["status"],              # pending | accepted | rejected
+            "created_at": r["created_at"]}
+
+
 def invoice_object(conn: sqlite3.Connection, inv: dict, links: Links,
                    merchant: dict | None = None) -> dict[str, Any]:
     merchant = merchant or db.get_merchant(conn, inv["merchant_id"]) or {}
@@ -81,7 +87,7 @@ def invoice_object(conn: sqlite3.Connection, inv: dict, links: Links,
         "metadata": json.loads(meta) if meta else None,
         "card_number": card_spaced(merchant.get("card_number")),
         "shop_name": merchant.get("shop_name"),
-        "pay_url": links.bot_link(inv["token"]),
+        "pay_url": links.page_link(inv["token"]),
         "pay_page_url": links.page_link(inv["token"]),
         "return_url": inv.get("return_url"),
         "source": inv.get("source") or "bot",
@@ -90,6 +96,7 @@ def invoice_object(conn: sqlite3.Connection, inv: dict, links: Links,
         "paid_at": inv.get("paid_at"),
         "paid_by": inv.get("paid_by"),      # auto | receipt | manual
         "payment": payment_object(payment) if payment else None,
+        "receipt": receipt_object(db.last_receipt(conn, inv["id"])),
     }
 
 

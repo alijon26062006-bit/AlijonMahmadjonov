@@ -899,6 +899,24 @@ def add_receipt(conn: sqlite3.Connection, invoice_id: int, buyer_id: int, file_i
     return cur.lastrowid
 
 
+def set_receipt_file(conn: sqlite3.Connection, receipt_id: int, file_id: str) -> None:
+    conn.execute("UPDATE receipts SET file_id=? WHERE id=?", (file_id, receipt_id))
+
+
+def delete_receipt(conn: sqlite3.Connection, receipt_id: int) -> None:
+    conn.execute("DELETE FROM receipts WHERE id=?", (receipt_id,))
+
+
+def last_receipt(conn: sqlite3.Connection, invoice_id: int) -> dict | None:
+    return _row(conn.execute("SELECT * FROM receipts WHERE invoice_id=? ORDER BY id DESC LIMIT 1",
+                             (invoice_id,)).fetchone())
+
+
+def pending_receipts(conn: sqlite3.Connection, invoice_id: int) -> int:
+    return conn.execute("SELECT COUNT(*) FROM receipts WHERE invoice_id=? AND status='pending'",
+                        (invoice_id,)).fetchone()[0]
+
+
 def get_receipt(conn: sqlite3.Connection, receipt_id: int) -> dict | None:
     return _row(conn.execute("SELECT * FROM receipts WHERE id=?", (receipt_id,)).fetchone())
 

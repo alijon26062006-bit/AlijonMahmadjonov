@@ -141,8 +141,8 @@ async def test_create_invoice_gives_unique_amounts(api):
     assert inv["amount"] == "50.00" and inv["price"] == "50.00" and inv["status"] == "open"
     assert inv["order_id"] == "A-1" and inv["metadata"] == {"cart": [1, 2]}
     assert inv["description"] == "Кроссовки" and inv["source"] == "api"
-    assert inv["pay_url"].startswith("https://t.me/PayTestBot?start=pay_")
-    assert inv["pay_page_url"].startswith("https://pay.example.tj/pay/")
+    assert inv["pay_url"].startswith("https://pay.example.tj/pay/")         # не в Telegram-боте
+    assert inv["pay_page_url"] == inv["pay_url"] and inv["receipt"] is None
     assert inv["card_number"] == "4444 5555 6666 7777"
 
     inv2 = await (await create(api, amount=50)).json()

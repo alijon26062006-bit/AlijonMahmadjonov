@@ -6,7 +6,6 @@ Telegram подделан: всё, что бот «отправляет», ск�
 """
 
 import importlib
-import re
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -31,6 +30,7 @@ from dcpay_server.crypto import SessionBox
 from dcpay_server.listener import Listener
 from dcpay_server.objects import Links
 from dcpay_server.texts import plain
+from dcpay.amounts import parse_price
 from dcpay_server.webhooks import Webhooks
 from test_dcpay_server import BANK_ID, FakeTg, credit
 
@@ -52,9 +52,13 @@ class Recorder:
             raise TelegramForbiddenError(method=method, message="Forbidden: bot was blocked by the user")
         self.sent.append(method)
         chat_id = getattr(method, "chat_id", None) or SELLER
+        extra = {}
+        if isinstance(method, SendPhoto):
+            extra["photo"] = [PhotoSize(file_id=f"tg-photo-{len(self.sent)}", file_unique_id="p",
+                                        width=10, height=10)]
         return Message(message_id=len(self.sent) + 1000, date=datetime.now(),
                        chat=Chat(id=chat_id, type="private"),
-                       text=getattr(method, "text", None)).as_(bot)
+                       text=getattr(method, "text", None), **extra).as_(bot)
 
     async def close(self):
         pass
@@ -169,11 +173,19 @@ async def onboard(env, lang="ru", password=None):
 
 
 async def make_invoice(env, text="50"):
-    await env.say(SELLER, "🧾 Новый счёт")
-    await env.say(SELLER, text)
-    reply = next(t for t in reversed(env.rec.texts_to(SELLER)) if "Счёт №" in (t or ""))
-    token = re.search(r"start=pay_([\w-]+)", reply).group(1)
-    return reply, token
+    """Счёт, как его создаёт сайт продавца через API (в боте счета не создаются)."""
+    price, note = parse_price(text)
+    inv = db.create_invoice(env.conn, SELLER, price, note=note, source="api")
+    return inv, inv["token"]
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
+
+
+async def web_receipt(env, inv):
+    """Покупатель прислал чек на странице оплаты (или сайт продавца — через API)."""
+    return await env.service.notifier.web_receipt(db.get_invoice(env.conn, inv["id"]), PNG,
+                                                  "receipt.png", False)
 
 
 # ── продавец ─────────────────────────────────────────────────────────────────
@@ -201,7 +213,7 @@ async def test_seller_setup_in_tajik(env):
     assert any("Қадами 1 аз 3" in t for t in texts)
     assert "Огоҳиномаҳои бонк пайваст шуданд" in env.rec.last(SELLER)
     menu = env.rec.last_markup(SELLER)
-    assert menu.keyboard[0][0].text == "🧾 Ҳисоби нав"
+    assert menu.keyboard[0][0].text == "🔌 Пайвасти сайт / бот"
 
 
 async def test_cloud_password_is_deleted_from_chat(env):
@@ -268,39 +280,27 @@ async def test_bad_card_and_name_are_explained(env):
     assert "16 цифр" in env.rec.last(SELLER)
 
 
-async def test_invoice_gets_link_and_kopecks(env):
+async def test_bot_does_not_create_invoices(env):
     await onboard(env)
-    reply1, _ = await make_invoice(env, "50 туфли")
-    assert "50.00 TJS" in reply1 and "туфли" in reply1
-    assert "t.me/PayTestBot?start=pay_" in reply1
-    reply2, _ = await make_invoice(env, "50")
-    assert "50.01 TJS" in reply2
-    assert "Цена 50.00 + 1 дирам" in reply2
+    menu = [b.text for row in env.rec.last_markup(SELLER).keyboard for b in row]
+    assert "🔌 Подключить сайт / бот" in menu and "🧾 Новый счёт" not in menu
+    assert "Подключить сайт / бот" in env.rec.last(SELLER)          # после подключения банка
+
+    await env.say(SELLER, "🧾 Новый счёт")                           # кнопка из старого меню
+    texts = env.rec.texts_to(SELLER)
+    assert "больше не создаются" in texts[-2] and "Подключить сайт / бот" in texts[-1]
+    await env.say(SELLER, "50")
+    assert env.conn.execute("SELECT COUNT(*) FROM invoices").fetchone()[0] == 0
+
+    await env.say(SELLER, "🔌 Подключить сайт / бот")
+    assert "Создать ключ" in str(env.rec.last_markup(SELLER))
 
 
-async def test_bad_amount_is_explained(env):
+# ── оплата: на сайте продавца, бот только сообщает ──────────────────────────
+
+async def test_bank_notification_pays_api_invoice_and_tells_seller(env):
     await onboard(env)
-    await env.say(SELLER, "🧾 Новый счёт")
-    await env.say(SELLER, "много")
-    assert "Не понял сумму" in env.rec.last(SELLER)
-    await env.say(SELLER, "999999")
-    assert "слишком большая" in env.rec.last(SELLER)
-
-
-# ── покупатель и автоматическая оплата ───────────────────────────────────────
-
-async def test_full_payment_flow_buyer_sees_card_and_gets_confirmation(env):
-    await onboard(env)
-    _, token = await make_invoice(env, "50")
-    await env.say(BUYER, f"/start pay_{token}")
-    screen = env.rec.last(BUYER)
-    assert "РОВНО 50.00 TJS" in screen
-    assert "4444 5555 6666 7777" in screen
-    buttons = [b for row in env.rec.last_markup(BUYER).inline_keyboard for b in row]
-    assert any(b.copy_text and b.copy_text.text == "50.00" for b in buttons)
-    assert any(b.copy_text and b.copy_text.text == "4444555566667777" for b in buttons)
-
-    # Банк прислал уведомление в Telegram продавца.
+    inv, token = await make_invoice(env, "50")
     client = env.tg["client"]
     client.history.append(101)
     msg = SimpleNamespace(id=101, out=False, fwd_from=None, sender_id=BANK_ID,
@@ -309,19 +309,26 @@ async def test_full_payment_flow_buyer_sees_card_and_gets_confirmation(env):
 
     assert "💰 Оплачено!" in env.rec.last(SELLER)
     assert "9921022***8383" in env.rec.last(SELLER)
-    assert "✅ Оплата получена!" in env.rec.last(BUYER)
+    assert env.rec.texts_to(BUYER) == []                             # покупатель не в боте
     inv = db.get_invoice_by_token(env.conn, token)
     assert inv["status"] == "paid" and inv["paid_by"] == "auto"
 
 
-async def test_buyer_in_tajik(env):
+async def test_old_bot_link_sends_buyer_to_payment_page(env):
     await onboard(env)
-    _, token = await make_invoice(env, "20")
-    await env.say(BUYER, f"/start pay_{token}", language_code="tg")
-    assert "АНИҚ 20.00 TJS" in env.rec.last(BUYER)
-    inv = db.get_invoice_by_token(env.conn, token)
-    await env.press(BUYER, f"pay:lang:{inv['id']}:ru")
-    assert "РОВНО 20.00 TJS" in env.rec.last(BUYER)
+    inv, token = await make_invoice(env, "20")
+    await env.say(BUYER, f"/start pay_{token}")
+    assert "оплачивается на странице магазина" in env.rec.last(BUYER)
+    button = env.rec.last_markup(BUYER).inline_keyboard[0][0]
+    assert button.url == f"https://pay.example.tj/pay/{token}"
+    assert db.get_invoice(env.conn, inv["id"])["buyer_id"] is None
+
+    tajik = BUYER + 50
+    await env.say(tajik, f"/start pay_{token}", language_code="tg")
+    assert "саҳифаи мағоза" in env.rec.last(tajik)
+    await env.press(tajik, f"pay:rcpt:{inv['id']}")                 # старые кнопки не работают
+    await env.press(tajik, f"pay:ref:{inv['id']}")
+    assert len(env.rec.texts_to(tajik)) == 1
 
 
 async def test_unknown_link_is_explained(env):
@@ -329,61 +336,69 @@ async def test_unknown_link_is_explained(env):
     assert "Счёт не найден" in env.rec.last(BUYER)
 
 
-async def test_receipt_flow_when_payment_not_found(env):
+async def test_web_receipt_goes_to_seller_and_is_accepted(env):
     await onboard(env)
-    _, token = await make_invoice(env, "70")
-    await env.say(BUYER, f"/start pay_{token}")
-    inv = db.get_invoice_by_token(env.conn, token)
-
-    await env.press(BUYER, f"pay:rcpt:{inv['id']}")
-    assert "фото или скриншот чека" in env.rec.last(BUYER)
-    await env.say(BUYER, "вот")
-    assert "Нужна картинка" in env.rec.last(BUYER)
-    await env.say(BUYER, photo=[PhotoSize(file_id="rcpt", file_unique_id="u", width=10, height=10)])
-    assert "Чек отправлен продавцу" in env.rec.last(BUYER)
+    inv, _ = await make_invoice(env, "70 сумка")
+    rid = await web_receipt(env, inv)
     photo = [m for m in env.rec.sent if isinstance(m, SendPhoto)][-1]
-    assert photo.chat_id == SELLER and "Покупатель прислал чек" in photo.caption
+    assert photo.chat_id == SELLER and "Покупатель прислал чек" in plain(photo.caption)
+    assert "Чек прислали с сайта" in plain(photo.caption) and "70.00 TJS" in plain(photo.caption)
+    assert db.get_receipt(env.conn, rid)["file_id"].startswith("photo:tg-photo-")
+    assert [b.callback_data for row in photo.reply_markup.inline_keyboard for b in row] == \
+        [f"rc:ok:{rid}", f"rc:no:{rid}"]
 
-    rid = db.get_receipt(env.conn, 1)["id"]
     await env.press(SELLER, f"rc:ok:{rid}")
     assert db.get_invoice(env.conn, inv["id"])["status"] == "paid"
-    assert "подтвердил оплату" in env.rec.last(BUYER)
-    # повторное нажатие ничего не ломает
-    await env.press(SELLER, f"rc:ok:{rid}")
     assert db.get_invoice(env.conn, inv["id"])["paid_by"] == "receipt"
+    assert db.get_receipt(env.conn, rid)["status"] == "accepted"
+    await env.press(SELLER, f"rc:ok:{rid}")                          # повторное нажатие ничего не ломает
+    assert env.rec.texts_to(0) == []                                  # «покупателю 0» ничего не шлём
 
 
-async def test_receipt_rejected(env):
+async def test_web_receipt_rejected(env):
     await onboard(env)
-    _, token = await make_invoice(env, "70")
-    inv = db.get_invoice_by_token(env.conn, token)
-    await env.say(BUYER, f"/start pay_{token}")
-    await env.press(BUYER, f"pay:rcpt:{inv['id']}")
-    await env.say(BUYER, photo=[PhotoSize(file_id="rcpt", file_unique_id="u", width=10, height=10)])
-    await env.press(SELLER, "rc:no:1")
+    inv, _ = await make_invoice(env, "70")
+    rid = await web_receipt(env, inv)
+    await env.press(SELLER, f"rc:no:{rid}")
     assert db.get_invoice(env.conn, inv["id"])["status"] == "open"
-    assert "не нашёл вашу оплату" in env.rec.last(BUYER)
+    assert db.get_receipt(env.conn, rid)["status"] == "rejected"
+    assert "Отклонено" in env.rec.last(SELLER)
+
+
+async def test_web_receipt_pdf_is_sent_as_document(env):
+    await onboard(env)
+    inv, _ = await make_invoice(env, "70")
+    rid = await env.service.notifier.web_receipt(inv, b"%PDF-1.4 ...", "receipt.pdf", True)
+    doc = [m for m in env.rec.sent if isinstance(m, SendDocument)][-1]
+    assert doc.chat_id == SELLER and rid
+
+
+async def test_web_receipt_not_delivered_is_forgotten(env):
+    await onboard(env)
+    inv, _ = await make_invoice(env, "70")
+    env.rec.forbidden.add(SELLER)
+    assert await web_receipt(env, inv) is None
+    assert db.last_receipt(env.conn, inv["id"]) is None
 
 
 async def test_stranger_cannot_accept_someone_elses_receipt(env):
     await onboard(env)
-    _, token = await make_invoice(env, "70")
-    inv = db.get_invoice_by_token(env.conn, token)
-    await env.say(BUYER, f"/start pay_{token}")
-    await env.press(BUYER, f"pay:rcpt:{inv['id']}")
-    await env.say(BUYER, photo=[PhotoSize(file_id="rcpt", file_unique_id="u", width=10, height=10)])
-    await env.press(BUYER, "rc:ok:1")                # покупатель пытается сам принять
+    inv, _ = await make_invoice(env, "70")
+    rid = await web_receipt(env, inv)
+    await env.press(BUYER, f"rc:ok:{rid}")
     assert db.get_invoice(env.conn, inv["id"])["status"] == "open"
 
 
 async def test_seller_marks_paid_and_cancels_from_list(env):
     await onboard(env)
-    _, t1 = await make_invoice(env, "10")
-    _, t2 = await make_invoice(env, "20")
+    i1, _ = await make_invoice(env, "10")
+    i2, _ = await make_invoice(env, "20")
     await env.say(SELLER, "📋 Мои счета")
     assert "Последние счета" in env.rec.last(SELLER)
-    i1 = db.get_invoice_by_token(env.conn, t1)
-    i2 = db.get_invoice_by_token(env.conn, t2)
+    await env.press(SELLER, f"inv:{i1['id']}")
+    assert "через API" in env.rec.last(SELLER)
+    page = [b.url for row in env.rec.last_markup(SELLER).inline_keyboard for b in row if b.url]
+    assert page == [f"https://pay.example.tj/pay/{i1['token']}"]
     await env.press(SELLER, f"invpaid:{i1['id']}")
     await env.press(SELLER, f"invcancel:{i2['id']}")
     assert db.get_invoice(env.conn, i1["id"])["paid_by"] == "manual"
@@ -400,16 +415,13 @@ async def test_unmatched_money_is_reported_to_seller(env):
     assert "Пришло 33.00 TJS" in env.rec.last(SELLER)
 
 
-async def test_expired_invoice_offers_receipt_to_buyer(env):
+async def test_expired_api_invoice_sends_nothing_to_telegram(env):
     await onboard(env)
-    _, token = await make_invoice(env, "15")
-    await env.say(BUYER, f"/start pay_{token}")
+    await make_invoice(env, "15")
+    before = len(env.rec.sent)
     env.service.clock = lambda: datetime.now(UTC) + timedelta(hours=1)
     await env.service.tick()
-    assert "Время на оплату" in env.rec.last(BUYER)
-    buttons = [b for row in env.rec.last_markup(BUYER).inline_keyboard for b in row]
-    assert any(b.callback_data and b.callback_data.startswith("pay:rcpt:") for b in buttons)
-    assert not any(b.copy_text for b in buttons)     # переводить уже не на что
+    assert len(env.rec.sent) == before
 
 
 # ── настройки ────────────────────────────────────────────────────────────────
@@ -422,8 +434,10 @@ async def test_settings_change_time_round_and_language(env):
     await env.press(SELLER, "round:0")
     m = db.get_merchant(env.conn, SELLER)
     assert m["lifetime_min"] == 30 and m["allow_round"] == 0
-    reply, _ = await make_invoice(env, "50")
-    assert "50.01 TJS" in reply and "30 мин" in reply
+    inv, _ = await make_invoice(env, "50")
+    assert inv["amount"] == 5001
+    created, expires = (datetime.fromisoformat(inv[k]) for k in ("created_at", "expires_at"))
+    assert expires - created == timedelta(minutes=30)
 
     await env.press(SELLER, "lang:tg")
     await env.say(SELLER, "⚙️ Танзимот")
@@ -443,11 +457,12 @@ async def test_disconnect_logs_out_of_sellers_telegram(env):
 
 async def test_cancel_returns_to_menu(env):
     await onboard(env)
-    await env.say(SELLER, "🧾 Новый счёт")
+    await env.press(SELLER, "set:name")
     await env.say(SELLER, "↩️ Отмена")
     assert env.rec.last(SELLER) == "Отменено."
-    await env.say(SELLER, "50")                      # уже не ждём сумму
+    await env.say(SELLER, "Новое имя")               # уже не ждём название
     assert "Выберите действие" in env.rec.last(SELLER)
+    assert db.get_merchant(env.conn, SELLER)["shop_name"] == "Обувь Алиджон"
 
 
 async def test_admin_panel_only_for_admin(env):

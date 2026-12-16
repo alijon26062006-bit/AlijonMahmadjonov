@@ -255,7 +255,7 @@ async def test_owner_adds_and_removes_admin(env):
     assert BUYER not in db.list_admins(env.conn)
 
 
-async def test_registration_can_be_closed_buyers_still_pay(env):
+async def test_registration_can_be_closed_sellers_still_work(env):
     await onboard(env)
     _, token = await make_invoice(env, "30")
     await env.press(ADMIN, "adm:svreg")
@@ -270,8 +270,9 @@ async def test_registration_can_be_closed_buyers_still_pay(env):
     assert "@help_dcpay" in env.rec.last(newbie)
     assert db.get_merchant(env.conn, newbie) is None
 
-    await env.say(BUYER, f"/start pay_{token}")
-    assert "РОВНО 30.00 TJS" in env.rec.last(BUYER)
+    await env.say(BUYER, f"/start pay_{token}")              # платят на странице магазина
+    assert "оплачивается на странице магазина" in env.rec.last(BUYER)
+    await make_invoice(env, "40")                            # и сайт продавца создаёт новые счета
     await env.say(SELLER, "❓ Помощь")
     assert "💬 Поддержка: @help_dcpay" in env.rec.last(SELLER)
 

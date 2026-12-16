@@ -87,6 +87,20 @@ def spec(base: str) -> dict[str, Any]:
                 "responses": {"200": _json(_ref("Invoice"), "Отменён"),
                               "404": {"$ref": "#/components/responses/NotFound"},
                               "409": {"$ref": "#/components/responses/Conflict"}, **ERR}}},
+            "/api/v1/invoices/{invoice_id}/receipt": {"post": {
+                "summary": "Передать чек покупателя продавцу на проверку",
+                "description": "Фото (JPG, PNG, WEBP) или PDF до 5 МБ: multipart/form-data с полем file "
+                               "или сам файл в теле. Продавец принимает или отклоняет чек в боте.",
+                "parameters": [{"name": "invoice_id", "in": "path", "required": True,
+                                "schema": {"type": "integer"}}],
+                "requestBody": {"required": True, "content": {
+                    "multipart/form-data": {"schema": {"type": "object", "properties": {
+                        "file": {"type": "string", "format": "binary"}}, "required": ["file"]}},
+                    "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+                    "application/pdf": {"schema": {"type": "string", "format": "binary"}}}},
+                "responses": {"201": _json(_ref("Receipt"), "Чек отправлен продавцу"),
+                              "404": {"$ref": "#/components/responses/NotFound"},
+                              "409": {"$ref": "#/components/responses/Conflict"}, **ERR}}},
             "/api/v1/payments": {"get": {
                 "summary": "Поступления на карту (из уведомлений банка)",
                 "parameters": [{"name": "limit", "in": "query", "schema": {"type": "integer"}},
@@ -174,13 +188,15 @@ def spec(base: str) -> dict[str, Any]:
                     "metadata": {"type": ["object", "null"]},
                     "card_number": {"type": "string", "examples": ["4444 5555 6666 7777"]},
                     "shop_name": {"type": "string"},
-                    "pay_url": {"type": "string", "format": "uri"},
+                    "pay_url": {"type": ["string", "null"], "format": "uri",
+                                "description": "Страница оплаты (то же, что pay_page_url)"},
                     "pay_page_url": {"type": ["string", "null"], "format": "uri"},
                     "return_url": {"type": ["string", "null"]},
                     "source": {"enum": ["api", "bot"]},
                     "created_at": when, "expires_at": when, "paid_at": {**when, "type": ["string", "null"]},
                     "paid_by": {"enum": ["auto", "receipt", "manual", None]},
                     "payment": {"anyOf": [_ref("Payment"), {"type": "null"}]},
+                    "receipt": {"anyOf": [_ref("Receipt"), {"type": "null"}]},
                 }},
                 "Payment": {"type": "object", "properties": {
                     "object": {"const": "payment"}, "id": {"type": "integer"},
@@ -202,6 +218,12 @@ def spec(base: str) -> dict[str, Any]:
                     "round_amount_first": {"type": "boolean"}, "bank_connected": {"type": "boolean"},
                     "webhook_url": {"type": ["string", "null"]}, "bot_url": {"type": "string"},
                     "billing": _ref("Billing"),
+                }},
+                "Receipt": {"type": "object", "properties": {
+                    "object": {"const": "receipt"}, "id": {"type": "integer"},
+                    "invoice_id": {"type": "integer"},
+                    "status": {"enum": ["pending", "accepted", "rejected"]},
+                    "created_at": {"type": "string", "format": "date-time"},
                 }},
                 "Billing": {"type": "object", "properties": {
                     "balance": {"type": "string"}, "balance_dirams": {"type": "integer"},

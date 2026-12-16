@@ -1,11 +1,11 @@
-"""Telegram-бот: экраны продавца и покупателя на русском и таджикском.
+"""Telegram-бот для продавцов, на русском и таджикском.
 
-Продавец: язык → название → карта → подключение уведомлений банка → меню
-(новый счёт, мои счета, настройки, помощь).
+Оплату внутри бота покупатели НЕ делают. Счета создаёт сайт или бот продавца
+через API, покупатель платит там (или на нашей веб-странице оплаты). Этот бот —
+пульт продавца: язык → название → карта → уведомления банка → ключ API.
+Дальше: счета и ручное подтверждение, чеки от покупателей, баланс, настройки.
 
-Покупатель: открывает ссылку счёта, видит сумму и карту, переводит деньги.
-Оплату бот находит сам; если не нашёл — покупатель присылает чек, продавец
-подтверждает кнопкой.
+Единственная оплата в боте — пополнение баланса самого сервиса.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
+    BufferedInputFile,
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -64,10 +65,6 @@ class Bank(StatesGroup):
     phone = State()
     code = State()
     password = State()
-
-
-class Inv(StatesGroup):
-    amount = State()
 
 
 class Edit(StatesGroup):
@@ -252,12 +249,12 @@ async def on_cancel(message: Message, state: FSMContext, conn: sqlite3.Connectio
 
 @router.message(CommandStart())
 async def on_start(message: Message, command: CommandObject, state: FSMContext,
-                   conn: sqlite3.Connection, logins: login_mod.LoginManager) -> None:
+                   conn: sqlite3.Connection, config: Config, logins: login_mod.LoginManager) -> None:
     user = message.from_user
     args = (command.args or "").strip()
     if args.startswith("pay_"):
         await state.clear()
-        await open_invoice(message, conn, user, args[4:])
+        await open_invoice(message, conn, config, user, args[4:])
         return
 
     await logins.cancel(user.id)
@@ -556,56 +553,17 @@ async def bank_check(cb: CallbackQuery, conn: sqlite3.Connection, config: Config
 # ── счета продавца ──────────────────────────────────────────────────────────
 
 @router.message(F.text.in_(both("btn_new_invoice")))
-async def new_invoice(message: Message, state: FSMContext, conn: sqlite3.Connection) -> None:
+async def old_new_invoice(message: Message, state: FSMContext, conn: sqlite3.Connection,
+                          config: Config) -> None:
+    """Кнопка из старого меню: счета в боте больше не создаются — только через API."""
     lang = lang_of(conn, message.from_user)
     if merchant_ok(conn, message.from_user.id) is None:
         await continue_setup(message, state, conn, message.from_user, lang)
         return
-    if await stop_if_unpaid(message, state, conn, message.from_user.id, lang):
-        return
-    await state.set_state(Inv.amount)
-    await message.answer(t(lang, "ask_amount"), reply_markup=kb.cancel_only(lang))
-
-
-@router.message(Inv.amount, F.text)
-async def invoice_amount(message: Message, state: FSMContext, conn: sqlite3.Connection,
-                         config: Config, bot_username: str) -> None:
-    lang = lang_of(conn, message.from_user)
-    merchant = merchant_ok(conn, message.from_user.id)
-    if merchant is None:
-        await state.clear()
-        await continue_setup(message, state, conn, message.from_user, lang)
-        return
-    parsed = parse_price(message.text)
-    if parsed is None:
-        await message.answer(t(lang, "bad_amount"))
-        return
-    price, note = parsed
-    if price > config.max_amount:
-        await message.answer(t(lang, "amount_too_big", max=format_amount(config.max_amount)))
-        return
-    if await stop_if_unpaid(message, state, conn, merchant["id"], lang):
-        return
-    try:
-        inv = db.create_invoice(conn, merchant["id"], price, note=note)
-    except NoFreeAmount:
-        await message.answer(t(lang, "no_free_amount", price=format_amount(price)))
-        return
     await state.clear()
-
-    link = kb.invoice_link(bot_username, inv["token"])
-    tail = inv["amount"] - inv["price"]
-    tail_text = t(lang, "tail_note", price=format_amount(inv["price"]), tail=tail) if tail else ""
-    text = t(lang, "invoice_created", id=inv["id"], amount=format_amount(inv["amount"]),
-             note=note_part(inv), tail=tail_text, minutes=merchant["lifetime_min"], link=link)
-    await message.answer(text, reply_markup=kb.invoice_created(lang, link, inv["amount"],
-                                                                merchant["shop_name"]),
-                         disable_web_page_preview=True)
-    acc = db.get_account(conn, merchant["id"])
-    if acc is None or acc["status"] != "active":
-        await show_menu(message, lang, t(lang, "bank_off_warning"))
-    else:
-        await show_menu(message, lang)
+    await show_menu(message, lang, t(lang, "api_only"))
+    text, markup = api_view(conn, config, lang, message.from_user.id)
+    await message.answer(text, reply_markup=markup, disable_web_page_preview=True)
 
 
 @router.message(F.text.in_(both("btn_invoices")))
@@ -629,18 +587,24 @@ def _own_invoice(conn: sqlite3.Connection, uid: int, invoice_id: str) -> dict | 
     return inv if inv and inv["merchant_id"] == uid else None
 
 
+def page_url(config: Config, token: str) -> str | None:
+    url = getattr(config, "public_url", "")
+    return f"{url}/pay/{token}" if url else None
+
+
 async def _render_invoice(cb: CallbackQuery, conn: sqlite3.Connection, lang: str, inv: dict,
-                          bot_username: str) -> None:
-    merchant = db.get_merchant(conn, inv["merchant_id"])
-    link = kb.invoice_link(bot_username, inv["token"])
+                          config: Config) -> None:
+    order = t(lang, "invoice_order", order=inv["order_id"]) if inv.get("order_id") else ""
     text = t(lang, "invoice_card", id=inv["id"], amount=format_amount(inv["amount"]),
              note=note_part(inv), status=t(lang, f"st_{inv['status']}"),
-             created=local_time(inv["created_at"]), link=link)
-    await safe_edit(cb.message, text, kb.invoice_card(lang, inv, link, merchant["shop_name"] or ""))
+             created=local_time(inv["created_at"]), order=order,
+             source=t(lang, "src_topup" if inv.get("source") == "topup" else
+                      "src_bot" if inv.get("source") == "bot" else "src_api"))
+    await safe_edit(cb.message, text, kb.invoice_card(lang, inv, page_url(config, inv["token"])))
 
 
 @router.callback_query(F.data.startswith("inv:"))
-async def invoice_open(cb: CallbackQuery, conn: sqlite3.Connection, bot_username: str) -> None:
+async def invoice_open(cb: CallbackQuery, conn: sqlite3.Connection, config: Config) -> None:
     lang = lang_of(conn, cb.from_user)
     await cb.answer()
     arg = cb.data.split(":", 1)[1]
@@ -653,12 +617,12 @@ async def invoice_open(cb: CallbackQuery, conn: sqlite3.Connection, bot_username
         return
     inv = _own_invoice(conn, cb.from_user.id, arg)
     if inv:
-        await _render_invoice(cb, conn, lang, inv, bot_username)
+        await _render_invoice(cb, conn, lang, inv, config)
 
 
 @router.callback_query(F.data.startswith("invpaid:"))
 async def invoice_mark_paid(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bot,
-                            bot_username: str) -> None:
+                            config: Config) -> None:
     lang = lang_of(conn, cb.from_user)
     inv = _own_invoice(conn, cb.from_user.id, cb.data.split(":", 1)[1])
     if inv is None or not db.mark_paid(conn, inv["id"], by="manual"):
@@ -666,13 +630,13 @@ async def invoice_mark_paid(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bo
         return
     await cb.answer(label(lang, "marked_paid", id=inv["id"]))
     inv = db.get_invoice(conn, inv["id"])
-    await _render_invoice(cb, conn, lang, inv, bot_username)
+    await _render_invoice(cb, conn, lang, inv, config)
     await tell_buyer(bot, conn, inv, "buyer_paid")
 
 
 @router.callback_query(F.data.startswith("invcancel:"))
 async def invoice_cancel(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bot,
-                         bot_username: str) -> None:
+                         config: Config) -> None:
     lang = lang_of(conn, cb.from_user)
     inv = _own_invoice(conn, cb.from_user.id, cb.data.split(":", 1)[1])
     if inv is None or not db.cancel_invoice(conn, inv["id"]):
@@ -680,7 +644,7 @@ async def invoice_cancel(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bot,
         return
     await cb.answer(label(lang, "invoice_cancelled_ok", id=inv["id"]))
     inv = db.get_invoice(conn, inv["id"])
-    await _render_invoice(cb, conn, lang, inv, bot_username)
+    await _render_invoice(cb, conn, lang, inv, config)
     await tell_buyer(bot, conn, inv, "invoice_cancelled_buyer")
 
 
@@ -728,19 +692,6 @@ def balance_view(conn: sqlite3.Connection, lang: str, uid: int) -> tuple[str, An
     if not can_topup:
         text += "\n\n" + t(lang, "topup_unavailable") + support_line(conn, lang)
     return text, kb.balance_screen(lang, billing.TOPUP_CHOICES, can_topup)
-
-
-async def stop_if_unpaid(message: Message, state: FSMContext, conn: sqlite3.Connection,
-                         uid: int, lang: str) -> bool:
-    """Баланса не хватает на комиссию — счёт не создаём, предлагаем пополнить."""
-    st = billing.state(conn, uid)
-    if not st.blocked:
-        return False
-    await state.clear()
-    await message.answer(t(lang, "need_topup", balance=billing.money(st.balance),
-                           fee=format_amount(st.fee)),
-                         reply_markup=kb.topup_now(lang) if billing.topup_available(conn) else None)
-    return True
 
 
 @router.message(Command("balance"))
@@ -814,13 +765,21 @@ async def topup_amount(message: Message, state: FSMContext, conn: sqlite3.Connec
 
 # ── покупатель ──────────────────────────────────────────────────────────────
 
-async def open_invoice(message: Message, conn: sqlite3.Connection, user: User, token: str) -> None:
+async def open_invoice(message: Message, conn: sqlite3.Connection, config: Config, user: User,
+                       token: str) -> None:
+    """Ссылка t.me/бот?start=pay_… Платить в боте можно только пополнение баланса
+    сервиса; по счетам магазинов покупателя отправляем на страницу оплаты."""
     lang = lang_of(conn, user)
     if db.get_lang(conn, user.id) is None:
         db.set_lang(conn, user.id, lang)
     inv = db.get_invoice_by_token(conn, token) if re.fullmatch(r"[\w-]{4,40}", token) else None
     if inv is None:
         await message.answer(t(lang, "invoice_not_found"))
+        return
+    if inv.get("source") != "topup":
+        url = page_url(config, inv["token"])
+        await message.answer(t(lang, "pay_elsewhere"),
+                             reply_markup=kb.open_page(lang, url) if url else None)
         return
     if inv["merchant_id"] != user.id and inv["status"] in ("open", "expired", "closed"):
         db.set_buyer(conn, inv["id"], user.id)
@@ -834,7 +793,7 @@ async def pay_buttons(cb: CallbackQuery, state: FSMContext, conn: sqlite3.Connec
     parts = cb.data.split(":")
     action = parts[1] if len(parts) > 1 else ""
     inv = db.get_invoice(conn, int(parts[2])) if len(parts) > 2 and parts[2].isdigit() else None
-    if inv is None:
+    if inv is None or inv.get("source") != "topup" or inv.get("buyer_id") != cb.from_user.id:
         await cb.answer()
         return
     if action == "lang" and len(parts) > 3 and parts[3] in ("ru", "tg"):
@@ -864,7 +823,7 @@ async def buyer_receipt(message: Message, state: FSMContext, conn: sqlite3.Conne
     data = await state.get_data()
     inv = db.get_invoice(conn, int(data.get("invoice_id", 0)))
     await state.clear()
-    if inv is None:
+    if inv is None or inv.get("source") != "topup":
         await message.answer(t(lang, "invoice_not_found"), reply_markup=ReplyKeyboardRemove())
         return
     if message.photo:
@@ -923,8 +882,9 @@ async def receipt_decide(cb: CallbackQuery, conn: sqlite3.Connection, bot: Bot) 
         old = Safe(cb.message.html_text) if cb.message.caption else ""     # с прежним оформлением
         await cb.message.edit_caption(caption=old + "\n\n" + note,
                                       reply_markup=None)
-    with contextlib.suppress(TelegramAPIError):
-        await bot.send_message(receipt["buyer_id"], buyer_text)
+    if receipt["buyer_id"]:          # 0 — чек пришёл с сайта: там покупатель увидит ответ сам
+        with contextlib.suppress(TelegramAPIError):
+            await bot.send_message(receipt["buyer_id"], buyer_text)
 
 
 # ── настройки ───────────────────────────────────────────────────────────────
@@ -1066,6 +1026,7 @@ def api_view(conn: sqlite3.Connection, config: Config, lang: str, uid: int) -> t
 
 
 @router.message(Command("api"))
+@router.message(F.text.in_(both("btn_connect_site")))
 async def api_command(message: Message, state: FSMContext, conn: sqlite3.Connection,
                       config: Config) -> None:
     lang = lang_of(conn, message.from_user)
@@ -1235,6 +1196,33 @@ class BotNotifier:
         """Счёт отменили через API — сказать покупателю, если он его открывал."""
         await tell_buyer(self.bot, self.conn, invoice, "invoice_cancelled_buyer")
 
+
+    async def web_receipt(self, invoice: dict, data: bytes, filename: str, is_pdf: bool) -> int | None:
+        """Чек со страницы оплаты или от сайта продавца: отправить продавцу с кнопками."""
+        m = invoice["merchant_id"]
+        lang = self._lang(m)
+        rid = db.add_receipt(self.conn, invoice["id"], 0, "upload")
+        caption = t(lang, "receipt_merchant", id=invoice["id"], amount=format_amount(invoice["amount"]),
+                    note=note_part(invoice), status=t(lang, f"st_{invoice['status']}")) \
+            + "\n" + t(lang, "receipt_from_site")
+        markup = kb.receipt_decision(lang, rid)
+        file = BufferedInputFile(data, filename=filename)
+        msg = None
+        try:
+            if not is_pdf:
+                with contextlib.suppress(TelegramBadRequest):     # слишком большое/странное фото
+                    msg = await self.bot.send_photo(m, file, caption=caption, reply_markup=markup)
+            if msg is None:
+                msg = await self.bot.send_document(m, BufferedInputFile(data, filename=filename),
+                                                   caption=caption, reply_markup=markup)
+        except TelegramAPIError as exc:
+            log.warning("Чек по счёту %s не дошёл продавцу %s: %s", invoice["id"], m, exc)
+            db.delete_receipt(self.conn, rid)
+            return None
+        ref = ("photo:" + msg.photo[-1].file_id) if msg.photo else \
+            ("doc:" + msg.document.file_id) if msg.document else "sent"
+        db.set_receipt_file(self.conn, rid, ref)
+        return rid
 
     async def billing_credit(self, merchant_id: int, row: dict, balance: int) -> None:
         lang = self._lang(merchant_id)

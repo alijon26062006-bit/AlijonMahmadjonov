@@ -44,7 +44,7 @@ async def test_api_screen_from_settings(env):
     assert any(b.callback_data == "api:show" for b in buttons(env.rec.last_markup(SELLER)))
     await env.press(SELLER, "api:show")
     text = env.rec.last(SELLER)
-    assert "API для сайта" in text and "ещё нет" in text
+    assert "Подключить сайт / бот" in text and "ещё нет" in text
     assert "https://pay.example.tj/docs" in text
     docs = [b for b in buttons(env.rec.last_markup(SELLER)) if b.url]
     assert docs and docs[0].url == "https://pay.example.tj/docs"
@@ -109,7 +109,7 @@ async def test_trouble_message_goes_to_seller(env):
 async def test_api_screen_in_tajik(env):
     await onboard(env, lang="tg")
     await env.say(SELLER, "/api")
-    assert "API барои сайт" in env.rec.last(SELLER)
+    assert "Пайвасти сайт / бот" in env.rec.last(SELLER)
 
 
 async def test_admin_sees_api_line(env):

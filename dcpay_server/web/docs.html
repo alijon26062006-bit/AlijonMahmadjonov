@@ -79,6 +79,7 @@
   <a href="#statuses">Статусы</a>
   <a href="#get">Получить, список, отменить</a>
   <a href="#show">Как показать покупателю</a>
+  <a href="#receipts">Чек от покупателя</a>
   <div class="grp">Об оплате</div>
   <a href="#webhooks">Уведомления (вебхуки)</a>
   <a href="#signature">Проверка подписи</a>
@@ -95,8 +96,11 @@
 <main>
 
 <h1>DC Pay API</h1>
-<p class="lead">Приём оплаты на карту «Душанбе Сити» с вашего сайта или бота. Вы создаёте счёт,
+<p class="lead">Приём оплаты на карту «Душанбе Сити» на вашем сайте или в вашем Telegram-боте. Вы создаёте счёт,
 покупатель переводит деньги, мы видим уведомление банка и сразу сообщаем вашему сайту: «оплачено».</p>
+<div class="note"><b>Покупатель платит у вас</b> — на вашем сайте, в вашем боте или на нашей
+<a href="#show">странице оплаты</a>. В нашем Telegram-боте покупатели не платят: он только для продавца
+(подключить банк, получить ключ, видеть оплаты, принимать чеки).</div>
 
 <p>Адрес API: <code>__BASE__/api/v1</code><br>
 Бот для продавцов: <a href="https://t.me/__BOT__">@__BOT__</a></p>
@@ -105,15 +109,16 @@
 <ol class="flow">
   <li>Ваш сайт создаёт счёт: <code>POST /api/v1/invoices</code> с ценой, например <code>50</code>.</li>
   <li>Мы выдаём <b>уникальную сумму</b> (например <code>50.03</code>) и номер карты магазина.</li>
-  <li>Покупатель переводит ровно эту сумму на карту — через вашу страницу, нашу
-      <a href="#show">страницу оплаты</a> или Telegram.</li>
+  <li>Покупатель переводит ровно эту сумму на карту — вы показываете её на своей странице или в своём боте,
+      или отправляете покупателя на нашу <a href="#show">страницу оплаты</a>.</li>
   <li>Банк присылает продавцу уведомление о зачислении. Наш сервис его видит и находит счёт по сумме.</li>
   <li>Мы отправляем вашему сайту <a href="#webhooks">уведомление</a> <code>invoice.paid</code>. Вы отдаёте товар.</li>
 </ol>
 <p>Автоматически засчитываются переводы <b>с карты «Душанбе Сити» на карту «Душанбе Сити» без комиссии</b>.
 Если банк удержал комиссию или пришла другая валюта — продавец получает сообщение в Telegram и подтверждает сам.
-Если покупатель заплатил, но ✅ не появилось, он отправляет чек в Telegram, продавец нажимает «Принять» —
-и вы тоже получаете <code>invoice.paid</code> (поле <code>paid_by: "receipt"</code>).</p>
+Если покупатель заплатил, но ✅ не появилось, он отправляет <a href="#receipts">чек</a> на странице оплаты
+(или ваш сайт передаёт его через API), продавец нажимает «Принять» — и вы получаете <code>invoice.paid</code>
+(поле <code>paid_by: "receipt"</code>).</p>
 
 <h2 id="start">Быстрый старт</h2>
 <h3>1. Получите ключ</h3>
@@ -177,7 +182,7 @@ console.log(invoice.amount, invoice.card_number, invoice.pay_page_url);</code></
   "card_number": "4444 5555 6666 7777",
   "order_id": "1001",
   "pay_page_url": "__BASE__/pay/Qm9vT0xxY2Z4",
-  "pay_url": "https://t.me/__BOT__?start=pay_Qm9vT0xxY2Z4",
+  "pay_url": "__BASE__/pay/Qm9vT0xxY2Z4",
   "expires_at": "2026-12-16T10:15:00+00:00",
   ...
 }</code></pre>
@@ -248,8 +253,9 @@ console.log(invoice.amount, invoice.card_number, invoice.pay_page_url);</code></
 <tr><td><code>shop_name</code></td><td>Название магазина.</td></tr>
 <tr><td><code>description</code>, <code>order_id</code>, <code>metadata</code>, <code>return_url</code></td><td>Как вы передали.</td></tr>
 <tr><td><code>pay_page_url</code></td><td>Наша веб-страница оплаты для покупателя.</td></tr>
-<tr><td><code>pay_url</code></td><td>Ссылка на оплату в Telegram-боте (там же покупатель может отправить чек).</td></tr>
-<tr><td><code>source</code></td><td><code>api</code> — создан через API, <code>bot</code> — продавцом в боте.</td></tr>
+<tr><td><code>pay_url</code></td><td>То же, что <code>pay_page_url</code>: наша страница оплаты (там же покупатель может отправить чек).</td></tr>
+<tr><td><code>receipt</code></td><td>Последний <a href="#receipts">чек</a> по счёту: <code>{"id", "status": "pending" | "accepted" | "rejected", "created_at"}</code> или <code>null</code>.</td></tr>
+<tr><td><code>source</code></td><td><code>api</code> — создан через API. У старых счетов бывает <code>bot</code>.</td></tr>
 <tr><td><code>created_at</code>, <code>expires_at</code></td><td>Когда создан и до какого времени ждём оплату.</td></tr>
 <tr><td><code>paid_at</code>, <code>paid_by</code></td><td>Когда оплачен и как подтверждён: <code>auto</code> — по уведомлению банка, <code>receipt</code> — продавец принял чек, <code>manual</code> — продавец отметил вручную.</td></tr>
 <tr><td><code>payment</code></td><td>Если оплачен автоматически — <a href="#payments">поступление</a> из уведомления банка: сумма, отправитель (маска), код операции, время.</td></tr>
@@ -279,7 +285,7 @@ console.log(invoice.amount, invoice.card_number, invoice.pay_page_url);</code></
 { "object": "list", "data": [ {…}, {…} ], "has_more": true, "next_before": 1790 }</code></pre>
 
 <div class="ep"><span class="m POST">POST</span>/api/v1/invoices/{id}/cancel</div>
-<p>Отменить неоплаченный счёт — его сумма сразу освобождается. Если покупатель открывал счёт в Telegram, бот ему сообщит.
+<p>Отменить неоплаченный счёт — его сумма сразу освобождается. Страница оплаты сразу покажет «Счёт отменён».
 Повторная отмена отменённого — не ошибка. Оплаченный отменить нельзя: <code>409 invoice_not_cancellable</code>.</p>
 
 <h2 id="show">Как показать покупателю</h2>
@@ -290,9 +296,31 @@ console.log(invoice.amount, invoice.card_number, invoice.pay_page_url);</code></
 <h3>Вариант Б. Своя страница</h3>
 <p>Покажите <code>amount</code> и <code>card_number</code> в своём дизайне. Статус проверяйте у себя на сервере:
 по вебхуку или запросом <code>GET /api/v1/invoices/{id}</code>. Не делайте запросов к API из браузера — там нужен ключ.</p>
-<h3>Вариант В. Telegram</h3>
-<p>Дайте ссылку <code>pay_url</code> — откроется наш бот со счётом. Удобно, если вы продаёте в Telegram.
-Там же покупатель может отправить чек, если оплата не нашлась автоматически.</p>
+<h3>Вариант В. Ваш Telegram-бот</h3>
+<p>Покажите сумму и карту прямо в своём боте (лучше моноширинным шрифтом — их можно скопировать нажатием)
+и добавьте кнопку со ссылкой на <code>pay_page_url</code>. Пример — в разделе <a href="#examples">«Готовый код»</a>.
+Если покупатель пришлёт чек вашему боту, передайте его нам: <a href="#receipts"><code>POST /invoices/{id}/receipt</code></a>.</p>
+
+<h2 id="receipts">Чек от покупателя</h2>
+<p>Если перевод не нашёлся сам (покупатель перевёл не ту сумму, из другого банка, с комиссией), покупатель
+присылает чек — фото, скриншот или PDF. Мы отправляем его продавцу в бот с кнопками «Принять / Отклонить».
+Принял — счёт становится <code>paid</code> с <code>paid_by: "receipt"</code>, и приходит <code>invoice.paid</code>.</p>
+<ul>
+  <li><b>На нашей странице оплаты</b> это уже есть: кнопка «Отправить чек». После отправки страница показывает
+      «Чек отправлен», а если продавец отклонил — «не нашёл вашу оплату».</li>
+  <li><b>Своя страница или свой бот</b> — передайте файл нам:</li>
+</ul>
+<div class="ep"><span class="m POST">POST</span>/api/v1/invoices/{id}/receipt</div>
+<p>Тело — <code>multipart/form-data</code> с полем <code>file</code>, или сам файл с заголовком
+<code>Content-Type: image/jpeg</code> (<code>image/png</code>, <code>image/webp</code>, <code>application/pdf</code>).
+До 5 МБ. Тип проверяется по содержимому файла. Ответ <code>201</code>:</p>
+<pre><code>{ "object": "receipt", "id": 77, "invoice_id": 1842, "status": "pending", "created_at": "…" }</code></pre>
+<p>Статус чека — в поле <code>receipt</code> счёта (<code>GET /api/v1/invoices/{id}</code>). Пока по счёту ждут проверки
+3 чека, новые не принимаются (<code>429 too_many_receipts</code>). Для оплаченного или отменённого счёта —
+<code>409</code>.</p>
+<pre><code>curl -X POST __BASE__/api/v1/invoices/1842/receipt \
+  -H "Authorization: Bearer $DCPAY_KEY" \
+  -F "file=@check.jpg"</code></pre>
 
 <h2 id="webhooks">Уведомления (вебхуки)</h2>
 <p>Задайте адрес в боте (<b>🔔 Адрес уведомлений</b>) или через API:</p>
@@ -314,8 +342,8 @@ console.log(invoice.amount, invoice.card_number, invoice.pay_page_url);</code></
 <tr><td><code>invoice.cancelled</code></td><td>Счёт отменён.</td></tr>
 <tr><td><code>ping</code></td><td>Проверка связи.</td></tr>
 </table>
-<p>Уведомления приходят по <b>всем</b> счетам магазина — и созданным через API, и созданным продавцом в боте
-(у них <code>order_id</code> пустой, <code>source: "bot"</code>).</p>
+<p>Уведомления приходят по <b>всем</b> счетам магазина. Счёт может стать <code>paid</code> не только по
+уведомлению банка, но и когда продавец принял чек или отметил оплату вручную в боте.</p>
 
 <h3>Запрос к вашему сайту</h3>
 <pre><code>POST /dcpay/webhook HTTP/1.1
@@ -494,6 +522,11 @@ app.post("/dcpay/webhook", express.raw({ type: "application/json" }), (req, res)
 <tr><td>400</td><td><code>amount_required</code>, <code>invalid_amount</code>, <code>amount_too_large</code></td><td>Исправить сумму.</td></tr>
 <tr><td>400</td><td><code>invalid_order_id</code>, <code>invalid_description</code>, <code>invalid_metadata</code>, <code>invalid_lifetime</code>, <code>invalid_return_url</code>, <code>invalid_json</code>, <code>invalid_limit</code>, <code>invalid_status</code>, <code>invalid_url</code></td><td>Исправить поле из <code>param</code>.</td></tr>
 <tr><td>401</td><td><code>unauthorized</code>, <code>invalid_api_key</code></td><td>Нет ключа или он отключён — создайте новый в боте.</td></tr>
+<tr><td>400</td><td><code>file_required</code>, <code>invalid_file</code></td><td>Чек: пришлите фото (JPG, PNG, WEBP) или PDF в поле <code>file</code>.</td></tr>
+<tr><td>413</td><td><code>file_too_large</code>, <code>body_too_large</code></td><td>Чек — до 5 МБ, JSON-запрос — до 32 КБ.</td></tr>
+<tr><td>409</td><td><code>invoice_already_paid</code>, <code>invoice_cancelled</code></td><td>Чек к оплаченному или отменённому счёту не нужен.</td></tr>
+<tr><td>429</td><td><code>too_many_receipts</code></td><td>По счёту уже ждут проверки 3 чека — дождитесь ответа продавца.</td></tr>
+<tr><td>503</td><td><code>receipt_not_delivered</code></td><td>Чек не дошёл до продавца (например, он остановил бота). Повторите позже.</td></tr>
 <tr><td>402</td><td><code>balance_low</code></td><td>На балансе сервиса не хватает на комиссию. Пополните в боте: «💰 Баланс».</td></tr>
 <tr><td>403</td><td><code>shop_blocked</code></td><td>Магазин заблокирован администрацией.</td></tr>
 <tr><td>404</td><td><code>invoice_not_found</code>, <code>event_not_found</code>, <code>not_found</code></td><td>Проверьте id и адрес.</td></tr>
@@ -563,19 +596,39 @@ while True:
         print("Отменён"); break
     time.sleep(5)</code></pre>
 
-<h3>Telegram-бот на aiogram: счёт прямо в чате</h3>
-<pre><code>@router.message(Command("buy"))
-async def buy(message: Message):
-    async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {DCPAY_KEY}"}) as s:
-        async with s.post("__BASE__/api/v1/invoices", json={
+<h3>Ваш Telegram-бот на aiogram: оплата в вашем боте</h3>
+<pre><code>API = "__BASE__/api/v1"
+HEADERS = {"Authorization": f"Bearer {DCPAY_KEY}"}
+
+@router.message(Command("buy"))
+async def buy(message: Message, state: FSMContext):
+    async with aiohttp.ClientSession(headers=HEADERS) as s:
+        async with s.post(f"{API}/invoices", json={
             "amount": "30", "order_id": f"tg-{message.from_user.id}-{message.message_id}",
             "metadata": {"chat_id": message.chat.id},
         }) as r:
             inv = await r.json()
     await message.answer(
-        f"Переведите {inv['amount']} TJS на карту {inv['card_number']}",
+        f"Переведите ровно &lt;code&gt;{inv['amount']}&lt;/code&gt; TJS\n"
+        f"на карту &lt;code&gt;{inv['card_number']}&lt;/code&gt;\n\n"
+        "Если оплата не подтвердится сама — пришлите сюда фото чека.",
+        parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text="💳 Оплатить", url=inv["pay_page_url"])]]))
+            InlineKeyboardButton(text="💳 Страница оплаты", url=inv["pay_page_url"])]]))
+    await state.update_data(invoice_id=inv["id"])
+
+@router.message(F.photo)                       # покупатель прислал чек вашему боту
+async def receipt(message: Message, bot: Bot, state: FSMContext):
+    invoice_id = (await state.get_data()).get("invoice_id")
+    if not invoice_id:
+        return
+    file = await bot.download(message.photo[-1])
+    form = aiohttp.FormData()
+    form.add_field("file", file.read(), filename="check.jpg", content_type="image/jpeg")
+    async with aiohttp.ClientSession(headers=HEADERS) as s:
+        await s.post(f"{API}/invoices/{invoice_id}/receipt", data=form)
+    await message.answer("Чек отправлен продавцу, ждите подтверждения.")
+
 # В вебхуке invoice.paid возьмите metadata.chat_id и напишите покупателю «Оплачено».</code></pre>
 
 <h2 id="checklist">Перед запуском</h2>
@@ -593,7 +646,7 @@ async def buy(message: Message):
 <h2 id="faq">Вопросы</h2>
 <h3>Покупатель перевёл ровно 50, а счёт на 50.03. Что будет?</h3>
 <p>Автоматически не засчитается (продавцу придёт «пришли деньги, счёта с такой суммой нет»). Если в этот момент
-есть открытый счёт ровно на 50.00 — оплата уйдёт ему. Покупатель может отправить чек, продавец подтвердит —
+есть открытый счёт ровно на 50.00 — оплата уйдёт ему. Покупатель может отправить <a href="#receipts">чек</a>, продавец подтвердит —
 и придёт <code>invoice.paid</code> с <code>paid_by: "receipt"</code>.</p>
 <h3>Перевод из другого банка или с комиссией?</h3>
 <p>Сами не засчитываем — продавцу приходит сообщение, он подтверждает по чеку.</p>

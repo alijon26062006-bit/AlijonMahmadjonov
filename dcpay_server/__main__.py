@@ -90,7 +90,7 @@ async def run() -> None:
     app = api.make_app(api.Deps(conn=conn, links=links, webhooks=webhooks,
                                 max_amount=config.max_amount,
                                 allow_private_webhooks=config.webhook_allow_private),
-                       on_cancel=notifier.cancelled)
+                       on_cancel=notifier.cancelled, on_receipt=notifier.web_receipt)
     try:
         runner = await api.serve(app, config.api_host, config.api_port)
         log.info("API: http://%s:%s (снаружи: %s)", config.api_host, config.api_port,

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from urllib.parse import quote
-
 from aiogram.types import (
     CopyTextButton,
     InlineKeyboardButton,
@@ -20,8 +18,8 @@ from .texts import BANK_BOT, label
 # Цвет кнопки (Telegram: primary — синяя, success — зелёная, danger — красная).
 # Старые приложения Telegram цвет просто не показывают.
 BUTTON_STYLE = {
-    "btn_new_invoice": "primary", "btn_send_phone": "primary", "btn_cancel": "danger",
-    "btn_check_again": "primary", "btn_share": "primary",
+    "btn_connect_site": "primary", "btn_send_phone": "primary", "btn_cancel": "danger",
+    "btn_check_again": "primary",
     "btn_mark_paid": "success", "btn_cancel_invoice": "danger",
     "btn_accept": "success", "btn_reject": "danger",
     "btn_copy_amount": "primary", "btn_copy_card": "primary",
@@ -58,7 +56,7 @@ ADMIN_BUTTON = "🛠 Админ-панель"
 
 def main_menu(lang: str, admin: bool = False) -> ReplyKeyboardMarkup:
     rows = [
-        [_rb(lang, "btn_new_invoice")],
+        [_rb(lang, "btn_connect_site")],
         [_rb(lang, "btn_invoices"), _rb(lang, "btn_settings")],
         [_rb(lang, "btn_balance"), _rb(lang, "btn_help")],
     ]
@@ -107,18 +105,9 @@ def no_bank_chat(lang: str, bank_bot: str) -> InlineKeyboardMarkup:
     ])
 
 
-def invoice_link(bot_username: str, token: str) -> str:
-    return f"https://t.me/{bot_username}?start=pay_{token}"
-
-
-def share_button(lang: str, link: str, amount: int, shop: str) -> InlineKeyboardButton:
-    text = label(lang, "share_text", amount=format_amount(amount), shop=shop)
-    url = f"https://t.me/share/url?url={quote(link, safe='')}&text={quote(text, safe='')}"
-    return InlineKeyboardButton(text=label(lang, "btn_share"), style=BUTTON_STYLE.get("btn_share"), url=url)
-
-
-def invoice_created(lang: str, link: str, amount: int, shop: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[share_button(lang, link, amount, shop)]])
+def open_page(lang: str, url: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=label(lang, "btn_open_page"), url=url, style="primary")]])
 
 
 STATUS_ICON = {"open": "⏳", "expired": "⌛", "closed": "⌛", "paid": "✅", "cancelled": "❌"}
@@ -131,13 +120,13 @@ def invoices_list(invoices: list[dict]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def invoice_card(lang: str, invoice: dict, link: str, shop: str) -> InlineKeyboardMarkup:
+def invoice_card(lang: str, invoice: dict, page_url: str | None = None) -> InlineKeyboardMarkup:
     rows = []
     if invoice["status"] in ("open", "expired", "closed"):
         rows.append([_tb(lang, "btn_mark_paid", f"invpaid:{invoice['id']}")])
         rows.append([_tb(lang, "btn_cancel_invoice", f"invcancel:{invoice['id']}")])
-    if invoice["status"] == "open":
-        rows.append([share_button(lang, link, invoice["amount"], shop)])
+    if invoice["status"] == "open" and page_url:
+        rows.append([InlineKeyboardButton(text=label(lang, "btn_open_page"), url=page_url)])
     rows.append([_tb(lang, "btn_back", "inv:list")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

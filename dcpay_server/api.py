@@ -27,7 +27,8 @@ from aiohttp import web
 from dcpay.amounts import NoFreeAmount, format_amount
 
 from . import billing, db
-from .objects import Links, event_object, invoice_object, merchant_object, payment_object
+from .objects import (Links, event_object, invoice_object, merchant_object, payment_object,
+                      receipt_object)
 from .webhooks import Webhooks, url_problem
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -36,6 +37,8 @@ API_VERSION = "1.0"
 RATE_PER_SECOND = 20
 RATE_BURST = 60
 MAX_BODY = 32 * 1024
+MAX_RECEIPT = 5 * 1024 * 1024    # чек: фото или PDF до 5 МБ
+MAX_PENDING_RECEIPTS = 3         # непроверенных чеков на один счёт
 MAX_METADATA = 4000          # байт JSON
 LIFETIME_RANGE = (5, 1440)   # минут
 STATUSES = ("open", "paid", "expired", "cancelled")
@@ -56,6 +59,9 @@ class Deps:
 DEPS = web.AppKey("deps", Deps)
 # Сказать покупателю в Telegram, что счёт отменили (задаёт бот).
 ON_CANCEL = web.AppKey("on_cancel", Callable)
+# Отправить чек продавцу в бот с кнопками «принять / отклонить» (задаёт бот).
+# async (invoice, data, filename, is_pdf) -> id чека или None, если не дошёл.
+ON_RECEIPT = web.AppKey("on_receipt", Callable)
 
 
 class ApiError(Exception):
@@ -138,6 +144,8 @@ def shop(request: web.Request) -> dict:
 async def body_of(request: web.Request) -> dict[str, Any]:
     if not request.body_exists:
         return {}
+    if (request.content_length or 0) > MAX_BODY:
+        raise ApiError(413, "body_too_large", "Слишком большой запрос.")
     ctype = request.content_type
     if ctype in ("application/x-www-form-urlencoded", "multipart/form-data"):
         return dict(await request.post())
@@ -365,6 +373,82 @@ async def cancel_invoice(request: web.Request) -> web.Response:
     return ok(invoice_object(deps.conn, inv, deps.links, merchant))
 
 
+# ── чеки ────────────────────────────────────────────────────────────────────
+
+def sniff(data: bytes) -> tuple[str, bool] | None:
+    """Что за файл: (расширение, это PDF). Смотрим на содержимое, а не на имя."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg", False
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png", False
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp", False
+    if data[:5] == b"%PDF-":
+        return "pdf", True
+    return None
+
+
+async def read_receipt(request: web.Request) -> tuple[bytes, str, bool]:
+    """Файл чека: из формы (поле file) или прямо телом запроса (image/jpeg, application/pdf…)."""
+    if (request.content_length or 0) > MAX_RECEIPT + 64 * 1024:
+        raise ApiError(413, "file_too_large", "Чек — не больше 5 МБ.")
+    data = b""
+    if request.content_type == "multipart/form-data":
+        reader = await request.multipart()
+        async for part in reader:
+            if getattr(part, "filename", None) or part.name == "file":
+                data = await part.read(decode=False)
+                break
+    elif request.body_exists:
+        data = await request.read()
+    if not data:
+        raise ApiError(400, "file_required", "Пришлите фото или PDF чека: поле file в multipart/form-data.",
+                       param="file")
+    if len(data) > MAX_RECEIPT:
+        raise ApiError(413, "file_too_large", "Чек — не больше 5 МБ.")
+    kind = sniff(data)
+    if kind is None:
+        raise ApiError(400, "invalid_file", "Чек — фото (JPG, PNG, WEBP) или PDF.", param="file")
+    return data, f"receipt.{kind[0]}", kind[1]
+
+
+async def accept_receipt(app: web.Application, inv: dict, data: bytes, filename: str,
+                         is_pdf: bool) -> dict:
+    deps = app[DEPS]
+    if inv["status"] == "paid":
+        raise ApiError(409, "invoice_already_paid", "Счёт уже оплачен — чек не нужен.")
+    if inv["status"] == "cancelled":
+        raise ApiError(409, "invoice_cancelled", "Счёт отменён.")
+    if db.pending_receipts(deps.conn, inv["id"]) >= MAX_PENDING_RECEIPTS:
+        raise ApiError(429, "too_many_receipts",
+                       "По этому счёту уже ждут проверки несколько чеков. Дождитесь ответа продавца.")
+    send = app.get(ON_RECEIPT)
+    if send is None:
+        raise ApiError(503, "unavailable", "Приём чеков сейчас выключен.")
+    receipt_id = await send(inv, data, filename, is_pdf)
+    if receipt_id is None:
+        raise ApiError(503, "receipt_not_delivered",
+                       "Не получилось передать чек продавцу. Попробуйте ещё раз через минуту.")
+    return receipt_object(db.get_receipt(deps.conn, receipt_id))
+
+
+async def upload_receipt(request: web.Request) -> web.Response:
+    """Сайт или бот продавца передаёт чек покупателя: продавец проверит его в нашем боте."""
+    merchant = shop(request)
+    inv = _own_invoice(request, merchant)
+    data, filename, is_pdf = await read_receipt(request)
+    return ok(await accept_receipt(request.app, inv, data, filename, is_pdf), 201)
+
+
+async def pay_receipt(request: web.Request) -> web.Response:
+    """Чек со страницы оплаты."""
+    found = _pay_state(request.app[DEPS], request.match_info["token"])
+    if found is None:
+        raise ApiError(404, "invoice_not_found", "Счёт не найден.")
+    data, filename, is_pdf = await read_receipt(request)
+    return ok(await accept_receipt(request.app, found[0], data, filename, is_pdf), 201)
+
+
 async def _tell_buyer_cancelled(app: web.Application, inv: dict) -> None:
     hook = app.get(ON_CANCEL)
     if hook and inv.get("buyer_id"):
@@ -488,7 +572,7 @@ def pay_status(deps: Deps, inv: dict, merchant: dict) -> dict[str, Any]:
         "description": inv.get("note") or "",
         "seconds_left": max(0, left) if inv["status"] == "open" else 0,
         "return_url": inv.get("return_url") if inv["status"] == "paid" else None,
-        "telegram_url": deps.links.bot_link(inv["token"]),
+        "receipt_status": (db.last_receipt(deps.conn, inv["id"]) or {}).get("status"),
     }
 
 
@@ -546,23 +630,29 @@ async def root(request: web.Request) -> web.Response:
     raise web.HTTPFound("/docs")
 
 
-def make_app(deps: Deps, on_cancel: Callable | None = None) -> web.Application:
-    app = web.Application(middlewares=[api_errors], client_max_size=MAX_BODY)
+def make_app(deps: Deps, on_cancel: Callable | None = None,
+             on_receipt: Callable | None = None) -> web.Application:
+    # Общий предел — под файл чека; для JSON-запросов свой, 32 КБ (body_of).
+    app = web.Application(middlewares=[api_errors], client_max_size=MAX_RECEIPT + 64 * 1024)
     app[DEPS] = deps
     if on_cancel is not None:
         app[ON_CANCEL] = on_cancel
+    if on_receipt is not None:
+        app[ON_RECEIPT] = on_receipt
     r = app.router
     r.add_get("/", root)
     r.add_get("/docs", docs)
     r.add_get("/openapi.json", openapi)
     r.add_get("/pay/{token}", pay_page)
     r.add_get("/pay/{token}/status", pay_status_json)
+    r.add_post("/pay/{token}/receipt", pay_receipt)
     r.add_get("/api/v1/health", health)
     r.add_get("/api/v1/me", me)
     r.add_post("/api/v1/invoices", create_invoice)
     r.add_get("/api/v1/invoices", list_invoices)
     r.add_get("/api/v1/invoices/{invoice_id}", get_invoice)
     r.add_post("/api/v1/invoices/{invoice_id}/cancel", cancel_invoice)
+    r.add_post("/api/v1/invoices/{invoice_id}/receipt", upload_receipt)
     r.add_get("/api/v1/payments", list_payments)
     r.add_get("/api/v1/events", list_events)
     r.add_post("/api/v1/events/{event_id}/resend", resend_event)
