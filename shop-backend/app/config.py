@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     max_open_payments_per_user: int = 3
     payment_check_enabled: bool = True
     payment_check_interval_seconds: int = 20
+    # somoni rate for bank transfers: the National Bank of Tajikistan publishes it daily (public, no key)
+    fx_auto_refresh: bool = True
+    fx_refresh_seconds: int = 3600
+    nbt_rates_url: str = "https://nbt.tj/ru/kurs/export_xml.php"
     # USDT TRC20 to your own wallet (address only — no private keys here, ever)
     trc20_address: str = ""
     trongrid_url: str = "https://api.trongrid.io"

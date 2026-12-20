@@ -23,6 +23,7 @@ from ..orders_service import FINAL, _lock_order, _refund_locked, admin_adjust_ba
 from ..payments_service import (PaymentError, assign_transfer, aware, get_watchers, ignore_transfer,
                                 watch_status)
 from ..routers.payments import payment_out
+from .. import fx
 from ..settings_store import (api_access_mode, get_limits, get_markup, sales_enabled, set_api_access_mode,
                               set_limits, set_markup, set_sales_enabled)
 from ..supplier import SupplierError, cache, get_supplier
@@ -68,6 +69,47 @@ def put_markup(data: MarkupIn, request: Request, me: User = Depends(admin_user),
     audit(db, request, me, "setting_markup", target="markup", old=old, new=data.percent)
     db.commit()
     return {"percent": str(get_markup(db))}
+
+
+class FxIn(BaseModel):
+    markup_percent: Decimal = Field(default=Decimal("0"), ge=-10, le=30, decimal_places=2)
+    manual_rate: Decimal | None = Field(default=None, gt=1, lt=100, decimal_places=4,
+                                        description="свой курс; пусто — курс Нацбанка + наценка")
+
+
+def _fx_out(db: Session) -> dict:
+    q = fx.quote(db)
+    return {"markup_percent": str(fx.get_markup(db)), "manual_rate": str(fx.get_manual(db) or "") or None,
+            "rate": f"{q['rate']:.4f}" if q else None, "source": q["source"] if q else None,
+            "nbt_rate": f"{q['nbt']:.4f}" if q and q["nbt"] else None, "nbt_date": q["nbt_date"] if q else None,
+            "fetched_at": q["fetched_at"] if q else None,
+            "example_100": f"{fx.to_tjs(Decimal(100), q['rate']):.2f}" if q else None}
+
+
+@router.get("/settings/fx")
+def get_fx(db: Session = Depends(get_db)):
+    """Somoni rate for bank transfers: official (National Bank) + markup, or a rate typed by hand."""
+    return _fx_out(db)
+
+
+@router.put("/settings/fx")
+def put_fx(data: FxIn, request: Request, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+    old = _fx_out(db)
+    fx.set_rate_settings(db, data.markup_percent, data.manual_rate)
+    audit(db, request, me, "setting_fx", target="fx", old_rate=old["rate"], markup=data.markup_percent,
+          manual=data.manual_rate)
+    db.commit()
+    return _fx_out(db)
+
+
+@router.post("/settings/fx/refresh")
+def refresh_fx(db: Session = Depends(get_db)):
+    """Ask the National Bank right now (it is also done by itself every hour)."""
+    before = fx.stored(db)
+    after = fx.refresh(db)
+    out = _fx_out(db)
+    out["refreshed"] = bool(after and (before is None or after["fetched_at"] != before["fetched_at"]))
+    return out
 
 
 class SalesIn(BaseModel):

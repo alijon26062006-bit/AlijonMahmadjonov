@@ -120,7 +120,8 @@ def _receipt_caption(db: Session, p: Payment) -> str:
         Payment.receipt_hash == p.receipt_hash, Payment.id != p.id)) if p.receipt_hash else 0
     bank = p.pay_to or "банк"
     lines = [f"🧾 <b>Чек на проверку</b> · {esc(p.public_id)}",
-             f"Сумма: <b>{money(p.amount)}</b>",
+             f"Сумма: <b>{money(p.amount)}</b>"
+             + (f" = <b>{p.amount_tjs:.2f} сомони</b> (курс {p.rate_tjs:.4f})" if p.amount_tjs is not None else ""),
              f"Клиент: <b>{esc(u.username if u else p.user_id)}</b> (ID {p.user_id})",
              f"Куда: {esc(bank)}",
              f"Прислан: {when(p.receipt_at)}"]

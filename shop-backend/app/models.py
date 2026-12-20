@@ -126,7 +126,8 @@ class Payment(Base):
     # pending|completed|expired; bank transfers also: review (receipt sent) | rejected
     status: Mapped[str] = mapped_column(String(16), default="pending")
     # 1 while pending, NULL otherwise: makes "one open invoice per exact amount" a DB rule
-    status_open: Mapped[int | None] = mapped_column(Integer, nullable=True, default=1)
+    # (no default on purpose: a default would also replace an explicit None and clash bank invoices of one sum)
+    status_open: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tx_id: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True)
     pay_to: Mapped[str] = mapped_column(String(128), default="")  # address / UID shown to the payer
     credited: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
@@ -134,6 +135,9 @@ class Payment(Base):
     note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # ---- bank transfer (manual check by the admin) ----
     bank_account_id: Mapped[int | None] = mapped_column(ForeignKey("bank_accounts.id"), nullable=True)
+    # transfer in somoni: the exact sum to send and the rate it was counted by (fixed when the invoice is made)
+    amount_tjs: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    rate_tjs: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
     receipt: Mapped[str | None] = mapped_column(String(64), nullable=True)  # file name in UPLOAD_DIR/receipts
     receipt_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # same receipt twice?
     receipt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -248,7 +252,8 @@ class Setting(Base):
 
 
 class BankAccount(Base):
-    """Requisites for paying by bank transfer (Tajik banks, USD). Shown on the top-up page."""
+    """Requisites for paying by bank transfer (Tajik banks). The client tops up in dollars and sends somoni
+    by the day's rate, or dollars: `currency` of the card / account."""
 
     __tablename__ = "bank_accounts"
 
@@ -257,6 +262,7 @@ class BankAccount(Base):
     holder: Mapped[str] = mapped_column(String(120))  # recipient name
     number: Mapped[str] = mapped_column(String(64))  # card / account / phone
     details: Mapped[str | None] = mapped_column(Text, nullable=True)  # extra instructions for the payer
+    currency: Mapped[str] = mapped_column(String(3), default="TJS", server_default="TJS")  # TJS | USD
     icon: Mapped[str | None] = mapped_column(String(64), nullable=True)  # file name in UPLOAD_DIR/banks
     min_usd: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("1"))
     max_usd: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("5000"))

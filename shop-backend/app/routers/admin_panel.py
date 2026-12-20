@@ -2,6 +2,7 @@
 analytics, CSV export, the staff action log."""
 import csv
 import io
+from typing import Literal
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -148,6 +149,7 @@ def user_activity(user_id: int, before: str | None = Query(None, max_length=40),
 def bank_admin_out(b: BankAccount) -> dict:
     return {"id": b.id, "bank_name": b.bank_name, "holder": b.holder, "number": b.number, "details": b.details or "",
             "icon_url": bank_icon_url(b.icon), "min": f"{b.min_usd:.2f}", "max": f"{b.max_usd:.2f}",
+            "currency": b.currency or "TJS",
             "active": b.active, "sort": b.sort, "created_at": iso(b.created_at)}
 
 
@@ -156,6 +158,7 @@ class BankIn(BaseModel):
     holder: str = Field(min_length=2, max_length=120)
     number: str = Field(min_length=4, max_length=64)
     details: str | None = Field(default=None, max_length=1000)
+    currency: Literal["TJS", "USD"] = "TJS"  # what the client sends to this card / account
     min_usd: Decimal = Field(default=Decimal("1"), gt=0, le=100000, decimal_places=2)
     max_usd: Decimal = Field(default=Decimal("5000"), gt=0, le=1000000, decimal_places=2)
     active: bool = True
@@ -190,6 +193,7 @@ def bank_create(data: BankIn, request: Request, me: User = Depends(admin_user), 
     if data.min_usd > data.max_usd:
         raise HTTPException(422, "Минимум больше максимума")
     b = BankAccount(bank_name=data.bank_name, holder=data.holder, number=data.number, details=data.details or None,
+                    currency=data.currency,
                     min_usd=data.min_usd, max_usd=data.max_usd, active=data.active, sort=data.sort,
                     icon=_save_icon(data.icon) if data.icon else None)
     db.add(b)
@@ -215,9 +219,10 @@ def bank_update(bank_id: int, data: BankIn, request: Request, me: User = Depends
         b.icon = None
     b.bank_name, b.holder, b.number, b.details = data.bank_name, data.holder, data.number, data.details or None
     b.min_usd, b.max_usd, b.active, b.sort = data.min_usd, data.max_usd, data.active, data.sort
+    b.currency = data.currency
     after = bank_admin_out(b)
     changed = {k: {"old": before[k], "new": after[k]} for k in ("bank_name", "holder", "number", "details", "min",
-                                                                  "max", "active", "sort") if before[k] != after[k]}
+                                                                  "max", "active", "sort", "currency") if before[k] != after[k]}
     if old_icon != b.icon:
         changed["icon"] = "changed"
     audit(db, request, me, "bank_update", target=str(b.id), bank=b.bank_name, changes=changed)

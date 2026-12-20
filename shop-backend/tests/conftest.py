@@ -5,6 +5,8 @@ os.environ.setdefault("ADMIN_EMAILS", "boss@example.com")
 os.environ.setdefault("DEFAULT_MARKUP_PERCENT", "10")
 os.environ["ORDER_SYNC_ENABLED"] = "false"
 os.environ["PAYMENT_CHECK_ENABLED"] = "false"
+os.environ["FX_AUTO_REFRESH"] = "false"  # tests set the somoni rate themselves
+os.environ["NBT_RATES_URL"] = "https://nbt.test/kurs"
 os.environ["STAFF_2FA_REQUIRED"] = "false"  # tests of 2FA switch it on themselves
 os.environ.setdefault("UPLOAD_DIR", os.path.join(os.path.dirname(__file__), "..", ".test_uploads"))
 os.environ["TG_BOT_TOKEN"] = ""
@@ -42,6 +44,17 @@ def engine():
 def mock():
     with respx.mock(base_url=SUPPLIER + "/api/v2", assert_all_called=False) as m:
         yield m
+
+
+NBT_RATE = "9.2683"  # official dollar in somoni the tests run with (nbt.tj is never called from tests)
+
+
+@pytest.fixture(autouse=True)
+def fx_rate(monkeypatch):
+    from decimal import Decimal
+    from app import fx
+    monkeypatch.setattr(fx, "fetch_nbt", lambda day=None: (Decimal(NBT_RATE), "2026-12-20"))
+    monkeypatch.setattr(fx, "_last_try", 0.0)
 
 
 @pytest.fixture

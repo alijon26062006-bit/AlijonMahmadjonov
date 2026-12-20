@@ -335,7 +335,7 @@ def bank_icon_url(name: str | None) -> str | None:
 
 def bank_public(b) -> dict:
     return {"id": b.id, "bank_name": b.bank_name, "icon_url": bank_icon_url(b.icon),
-            "min": f"{b.min_usd:.2f}", "max": f"{b.max_usd:.2f}"}
+            "min": f"{b.min_usd:.2f}", "max": f"{b.max_usd:.2f}", "currency": b.currency or "TJS"}
 
 
 def create_bank_payment(db: Session, user_id: int, bank_id: int, amount: Decimal) -> Payment:
@@ -349,6 +349,14 @@ def create_bank_payment(db: Session, user_id: int, bank_id: int, amount: Decimal
         raise PaymentError("Сумма — не больше двух знаков после точки", 422)
     if not (b.min_usd <= amount <= b.max_usd):
         raise PaymentError(f"Сумма перевода в {b.bank_name}: от ${b.min_usd:.2f} до ${b.max_usd:.2f}", 422)
+    rate = amount_tjs = None
+    if (b.currency or "TJS") == "TJS":  # the client sends somoni: count them now and keep the rate on the invoice
+        from . import fx
+        q = fx.quote(db)
+        if q is None:
+            raise PaymentError("Курс сомони сейчас недоступен. Попробуйте через несколько минут "
+                               "или выберите оплату криптовалютой.", 503)
+        rate, amount_tjs = q["rate"], fx.to_tjs(amount, q["rate"])
     now = utcnow()
     open_n = db.scalar(select(func.count()).select_from(Payment).where(
         Payment.user_id == user_id, Payment.status.in_(("pending", "review")), Payment.expires_at > now))
@@ -356,6 +364,7 @@ def create_bank_payment(db: Session, user_id: int, bank_id: int, amount: Decimal
         raise PaymentError("У вас уже есть неоплаченные счета. Оплатите или дождитесь, пока они истекут.", 429)
     p = Payment(public_id=new_public_id(db), user_id=user_id, method="bank", amount=q4(amount),
                 expected_amount=q4(amount), status="pending", status_open=None, bank_account_id=b.id,
+                amount_tjs=amount_tjs, rate_tjs=rate,
                 pay_to=b.number[:128], expires_at=now + timedelta(hours=s.bank_payment_ttl_hours), created_at=now)
     db.add(p)
     db.commit()

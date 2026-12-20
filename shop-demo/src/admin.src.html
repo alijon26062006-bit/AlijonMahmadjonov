@@ -437,6 +437,15 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
         <div class="card"><div class="card-h"><h2>API для разработчиков</h2></div>
           <div class="card-b grid"><label class="switch"><input type="checkbox" id="sApi"><i></i>API открыт для всех клиентов</label><p class="small muted">Выключено — API работает только у клиентов, которым вы включили его в карточке. Отдельному клиенту API всегда можно выключить в его карточке.</p></div></div>
       </div>
+      <div class="card"><div class="card-h"><h2>Курс сомони для банковских переводов</h2></div>
+        <form class="card-b grid" id="fFx">
+          <div class="row" style="flex-wrap:wrap;gap:24px"><div><div class="small muted">Курс Нацбанка Таджикистана</div><b class="num" style="font-size:20px" id="fxNbt">—</b><div class="small muted" id="fxWhen"></div></div>
+            <div><div class="small muted">Клиенты платят по курсу</div><b class="num" style="font-size:20px" id="fxRate">—</b><div class="small muted" id="fxEx"></div></div></div>
+          <div class="row" style="flex-wrap:wrap"><label class="f grow">Наценка на курс, %<small>Банки продают доллар дороже Нацбанка. Например, 1.5 — клиент переводит на 1.5% больше сомони.</small><input class="inp num" id="fxMarkup" inputmode="decimal" placeholder="0"></label>
+            <label class="f grow">Свой курс (необязательно)<small>Если указать, он заменит курс Нацбанка и наценку. Пусто — автоматически.</small><input class="inp num" id="fxManual" inputmode="decimal" placeholder="например 9.45"></label></div>
+          <div class="row"><button class="btn pri" type="submit">Сохранить</button><button class="btn" type="button" id="fxRefresh">Обновить курс сейчас</button></div>
+          <p class="small muted">Курс Нацбанка берётся сам каждый час. Сумма в сомони закрепляется за счётом в момент создания — потом не меняется.</p>
+        </form></div>
       <div class="two">
         <div class="card"><div class="card-h"><h2>Сотрудники</h2></div><div class="card-b" id="sStaff"></div></div>
         <div class="card"><div class="card-h"><h2>Отчёты и время</h2></div>
@@ -856,7 +865,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
       if(!d.items.length){box.innerHTML='<p class="empty">Чеков на проверке нет 👍</p>';return}
       var adm=isAdmin();
       box.innerHTML='<div class="rv">'+d.items.map(function(p){var b=p.bank||{};return '<div class="rv-item" data-p="'+esc(p.id)+'"><div class="rv-img" data-img="'+esc(p.id)+'">'+(adm?'Загружаем чек…':'Чек видит только администратор')+'</div><div class="grid" style="align-content:start">'
-        +'<div class="row"><div class="bank-ico">'+(b.icon_url?'<img src="'+esc(b.icon_url)+'" alt="">':ico('bank'))+'</div><div class="grow"><b style="font-size:20px" class="num">'+usd(p.amount)+'</b><div class="muted">'+esc(b.bank_name||'Банк')+' · '+esc(b.number||'')+'</div></div></div>'
+        +'<div class="row"><div class="bank-ico">'+(b.icon_url?'<img src="'+esc(b.icon_url)+'" alt="">':ico('bank'))+'</div><div class="grow"><b style="font-size:20px" class="num">'+usd(p.amount)+'</b>'+(p.amount_tjs?'<div class="num"><b>= '+(+p.amount_tjs).toLocaleString('ru-RU',{minimumFractionDigits:2})+' сомони</b> <span class="small muted">по курсу '+esc(p.rate_tjs)+'</span></div>':'')+'<div class="muted">'+esc(b.bank_name||'Банк')+' · '+esc(b.number||'')+'</div></div></div>'
         +'<dl class="kv"><dt>Клиент</dt><dd><a href="#client/'+p.user_id+'">'+esc(p.username||p.user_id)+'</a></dd><dt>Счёт (комментарий к переводу)</dt><dd class="mono">'+esc(p.id)+'</dd><dt>Создан</dt><dd>'+dt(p.created_at)+'</dd><dt>Чек прислан</dt><dd>'+dt(p.receipt_at)+'</dd></dl>'
         +(p.duplicate_receipt&&p.duplicate_receipt.length?'<div class="warnbox">⚠️ Этот же чек уже присылали к счёту '+esc(p.duplicate_receipt.join(', '))+'. Возможен обман.</div>':'')
         +'<p class="small muted">Сверьте сумму и время с выпиской банка. Зачисляйте только когда деньги реально пришли.</p>'
@@ -968,7 +977,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
     api('GET','/api/admin/banks').then(function(d){
       if(!d.items.length){box.innerHTML='<div class="card"><p class="empty">Реквизитов пока нет. Добавьте первый банк — и клиенты увидят оплату переводом.</p></div>';return}
       box.innerHTML=d.items.map(function(b){return '<div class="card bank'+(b.active?'':' off')+'"><div class="row"><div class="bank-ico">'+(b.icon_url?'<img src="'+esc(b.icon_url)+'" alt="">':ico('bank'))+'</div><div class="grow"><b>'+esc(b.bank_name)+'</b><div class="small muted">'+(b.active?'Показывается клиентам':'Скрыт')+' · '+b.payments+' пополнений</div></div>'+(b.active?'<span class="badge ok">Вкл</span>':'<span class="badge">Выкл</span>')+'</div>'
-        +'<div class="num">'+esc(b.number)+'</div><div class="small">Получатель: <b>'+esc(b.holder)+'</b></div><div class="small muted">Сумма: '+usd(b.min)+' – '+usd(b.max)+(b.details?' · '+esc(b.details):'')+'</div>'
+        +'<div class="num">'+esc(b.number)+'</div><div class="small">Получатель: <b>'+esc(b.holder)+'</b></div><div class="small muted">'+(b.currency==='USD'?'В долларах':'В сомони по курсу')+' · сумма: '+usd(b.min)+' – '+usd(b.max)+(b.details?' · '+esc(b.details):'')+'</div>'
         +'<div class="acts"><button class="btn sm" data-be="'+b.id+'">'+ico('edit')+'Изменить</button><button class="btn sm danger" data-bd="'+b.id+'" data-used="'+b.payments+'">'+(b.payments?'Скрыть':'Удалить')+'</button></div></div>'}).join('');
       BANKS=d.items;
     },function(e){fail(box,e)});
@@ -988,12 +997,13 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
         +'<label class="f">Название банка<input class="inp" id="mBn" maxlength="64" placeholder="Алиф, Эсхата, Душанбе Сити…" value="'+esc(b?b.bank_name:'')+'"></label>'
         +'<label class="f">Номер карты / счёта / телефона<input class="inp mono" id="mNum" maxlength="64" value="'+esc(b?b.number:'')+'"></label>'
         +'<label class="f">Получатель<small>Как в банке, чтобы клиент проверил перед переводом</small><input class="inp" id="mHold" maxlength="120" value="'+esc(b?b.holder:'')+'"></label>'
-        +'<label class="f">Подсказка клиенту (необязательно)<textarea class="inp" id="mDet" maxlength="1000" placeholder="Перевод в долларах по номеру карты. В комментарии укажите номер счёта.">'+esc(b?b.details:'')+'</textarea></label>'
+        +'<label class="f">Подсказка клиенту (необязательно)<textarea class="inp" id="mDet" maxlength="1000" placeholder="Перевод по номеру карты. В комментарии укажите номер счёта.">'+esc(b?b.details:'')+'</textarea></label>'
         +'<div class="row"><label class="f grow">Мин. сумма, $<input class="inp num" id="mMin" inputmode="decimal" value="'+esc(b?b.min:'5.00')+'"></label><label class="f grow">Макс. сумма, $<input class="inp num" id="mMax" inputmode="decimal" value="'+esc(b?b.max:'5000.00')+'"></label><label class="f" style="width:90px">Порядок<input class="inp num" id="mSort" inputmode="numeric" value="'+esc(b?b.sort:0)+'"></label></div>'
+        +'<label class="f">Клиент переводит<select class="inp" id="mCur"><option value="TJS"'+(!b||b.currency!=='USD'?' selected':'')+'>Сомони — сумма по курсу (как в Настройках)</option><option value="USD"'+(b&&b.currency==='USD'?' selected':'')+'>Доллары</option></select></label>'
         +'<label class="switch"><input type="checkbox" id="mAct"'+(!b||b.active?' checked':'')+'><i></i>Показывать клиентам</label>'+errP(),
       actions:[{label:'Отмена',close:1},{label:b?'Сохранить':'Добавить',cls:'pri',run:function(){
         var body={bank_name:$('mBn').value.trim(),number:$('mNum').value.trim(),holder:$('mHold').value.trim(),details:$('mDet').value.trim()||null,
-          min_usd:$('mMin').value.trim().replace(',','.'),max_usd:$('mMax').value.trim().replace(',','.'),sort:parseInt($('mSort').value,10)||0,active:$('mAct').checked};
+          min_usd:$('mMin').value.trim().replace(',','.'),max_usd:$('mMax').value.trim().replace(',','.'),sort:parseInt($('mSort').value,10)||0,active:$('mAct').checked,currency:$('mCur').value};
         if(body.bank_name.length<2)return Promise.reject(new Error('Укажите название банка'));
         if(body.number.length<4)return Promise.reject(new Error('Укажите номер карты или счёта'));
         if(body.holder.length<2)return Promise.reject(new Error('Укажите получателя'));
@@ -1053,10 +1063,21 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
     api('GET','/api/admin/settings/sales').then(function(d){$('sSales').checked=d.enabled});
     api('GET','/api/admin/settings/limits').then(function(d){$('sMax').value=+d.max_order_usd;$('sDay').value=+d.daily_user_usd});
     api('GET','/api/admin/settings/api').then(function(d){$('sApi').checked=d.mode==='all'});
+    api('GET','/api/admin/settings/fx').then(fxFill);
     $('sTz').value=TZ;
     api('GET','/api/admin/staff').then(function(d){$('sStaff').innerHTML='<dl class="kv">'+d.items.map(function(s){return '<dt><a href="#client/'+s.id+'">'+esc(s.username)+'</a></dt><dd>'+(s.role==='admin'?'Администратор':'Оператор')+' · '+(s.totp_enabled?'<span class="badge ok">2FA</span>':'<span class="badge warn">без 2FA</span>')+'</dd>'}).join('')+'</dl><p class="small muted" style="margin-top:10px">Оператора назначают в карточке клиента → «Аккаунт и API». Администраторы задаются в настройках сервера (ADMIN_EMAILS).</p>'},function(e){fail($('sStaff'),e)});
   };
   function saved(p){return p.then(function(){toast('Сохранено')},function(e){toast(e.message)})}
+  function fxFill(d){
+    $('fxNbt').textContent=d.nbt_rate?(+d.nbt_rate).toFixed(4)+' сом. за $1':'нет данных';
+    $('fxWhen').textContent=d.nbt_date?'на '+d.nbt_date.split('-').reverse().join('.')+(d.fetched_at?' · проверено '+dt(d.fetched_at):''):'Нацбанк пока не ответил';
+    $('fxRate').textContent=d.rate?(+d.rate).toFixed(4)+' сом. за $1':'не задан — оплата в сомони выключена';
+    $('fxEx').textContent=d.rate?(d.source==='manual'?'свой курс · ':'')+'$100 = '+(+d.example_100).toLocaleString('ru-RU',{minimumFractionDigits:2})+' сомони':'';
+    $('fxMarkup').value=+d.markup_percent||'';$('fxManual').value=d.manual_rate?+d.manual_rate:'';
+  }
+  $('fFx').addEventListener('submit',function(e){e.preventDefault();var m=$('fxManual').value.trim().replace(',','.');
+    saved(api('PUT','/api/admin/settings/fx',{markup_percent:$('fxMarkup').value.trim().replace(',','.')||'0',manual_rate:m||null}).then(fxFill))});
+  $('fxRefresh').addEventListener('click',function(){var b=this;b.disabled=true;api('POST','/api/admin/settings/fx/refresh').then(function(d){fxFill(d);toast(d.refreshed?'Курс обновлён':'Нацбанк не ответил — оставили последний курс')},function(e){toast(e.message)}).then(function(){b.disabled=false})});
   $('fMarkup').addEventListener('submit',function(e){e.preventDefault();saved(api('PUT','/api/admin/settings/markup',{percent:$('sMarkup').value.trim().replace(',','.')}))});
   $('fLimits').addEventListener('submit',function(e){e.preventDefault();saved(api('PUT','/api/admin/settings/limits',{max_order_usd:$('sMax').value.trim().replace(',','.'),daily_user_usd:$('sDay').value.trim().replace(',','.')}))});
   $('sSales').addEventListener('change',function(){var on=this.checked;saved(api('PUT','/api/admin/settings/sales',{enabled:on})).then(function(){if(!on)toast('Продажи остановлены')})});

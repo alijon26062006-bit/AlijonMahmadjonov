@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .. import fx
 from ..db import get_db
 from ..deps import current_user
 from ..config import get_settings
@@ -27,7 +28,7 @@ def bank_out(b: BankAccount | None) -> dict | None:
     if b is None:
         return None
     return {"id": b.id, "bank_name": b.bank_name, "holder": b.holder, "number": b.number, "details": b.details or "",
-            "icon_url": bank_icon_url(b.icon)}
+            "icon_url": bank_icon_url(b.icon), "currency": b.currency or "TJS"}
 
 
 def payment_out(p: Payment, db: Session | None = None) -> dict:
@@ -37,6 +38,9 @@ def payment_out(p: Payment, db: Session | None = None) -> dict:
     if p.method == "bank":
         b = db.get(BankAccount, p.bank_account_id) if db is not None and p.bank_account_id else None
         extra = {"bank": bank_out(b), "has_receipt": bool(p.receipt),
+                 # somoni to transfer (None for a dollar account) and the rate it was counted by
+                 "amount_tjs": f"{p.amount_tjs:.2f}" if p.amount_tjs is not None else None,
+                 "rate_tjs": f"{p.rate_tjs:.4f}" if p.rate_tjs is not None else None,
                  "reject_reason": p.review_note if p.status == "rejected" else None,
                  "receipt_at": aware(p.receipt_at).isoformat() if p.receipt_at else None}
     return {**extra, "id": p.public_id, "method": p.method, "method_title": info.get("title", p.method),
@@ -52,9 +56,19 @@ def methods(db: Session = Depends(get_db)):
     items = available_methods()
     banks = bank_methods(db)
     if banks:
-        items.append({"method": "bank", **METHOD_INFO["bank"], "banks": banks,
+        rate = fx.public(fx.quote(db)) if any(x["currency"] == "TJS" for x in banks) else None
+        items.append({"method": "bank", **METHOD_INFO["bank"], "banks": banks, "rate": rate,
                       "ttl_minutes": get_settings().bank_payment_ttl_hours * 60})
     return {"items": items}
+
+
+@router.get("/rate")
+def rate(db: Session = Depends(get_db)):
+    """Today's dollar in somoni (the rate bank transfers are counted by). {"usd_tjs": "9.2683", ...} or 503."""
+    q = fx.public(fx.quote(db))
+    if q is None:
+        raise HTTPException(503, "Курс сомони сейчас недоступен")
+    return q
 
 
 class PaymentIn(BaseModel):

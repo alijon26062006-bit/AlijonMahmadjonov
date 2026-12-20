@@ -15,7 +15,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from .config import get_settings
 from . import db as dbmod
-from . import tgbot
+from . import fx, tgbot
 from .notify import esc, notify
 from .orders_service import sync_pending
 from .payments_service import check_all
@@ -76,6 +76,8 @@ async def lifespan(app: FastAPI):
     if s.payment_check_enabled:
         tasks.append(asyncio.create_task(_loop("payment check", s.payment_check_interval_seconds,
                                                lambda: _with_db(check_all))))
+    if s.fx_auto_refresh:  # somoni rate of the National Bank, for bank transfers
+        tasks.append(asyncio.create_task(_loop("fx rate", s.fx_refresh_seconds, lambda: _with_db(fx.refresh))))
     if s.tg_bot_token:
         tgbot.start()  # the owner's admin bot (receipts, analytics, clients)
     yield
