@@ -47,8 +47,9 @@ def decode_data_url(data: str, max_bytes: int) -> bytes:
     return raw
 
 
-def save_image(kind: str, raw: bytes, max_side: int, fmt: str) -> tuple[str, str]:
-    """Re-encode the picture and store it. Returns (file name, sha256 of the ORIGINAL bytes)."""
+def save_image(kind: str, raw: bytes, max_side: int, fmt: str, max_bytes: int | None = None) -> tuple[str, str]:
+    """Re-encode the picture and store it. Returns (file name, sha256 of the ORIGINAL bytes).
+    For JPEG with `max_bytes`, the quality steps down (not below 55) until the file fits."""
     try:
         with Image.open(io.BytesIO(raw)) as im:
             if im.format not in ALLOWED:
@@ -60,9 +61,14 @@ def save_image(kind: str, raw: bytes, max_side: int, fmt: str) -> tuple[str, str
                 im = im.convert("RGB")
             elif im.mode not in ("RGB", "RGBA"):
                 im = im.convert("RGBA")
-            out = io.BytesIO()
-            im.save(out, {"png": "PNG", "jpg": "JPEG", "webp": "WEBP"}[fmt],
-                    **({"quality": 85, "optimize": True} if fmt == "jpg" else {}))
+            quality = 82
+            while True:
+                out = io.BytesIO()
+                im.save(out, {"png": "PNG", "jpg": "JPEG", "webp": "WEBP"}[fmt],
+                        **({"quality": quality, "optimize": True, "progressive": True} if fmt == "jpg" else {}))
+                if fmt != "jpg" or max_bytes is None or out.tell() <= max_bytes or quality <= 55:
+                    break
+                quality -= 9
     except UploadError:
         raise
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):

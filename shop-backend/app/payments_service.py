@@ -371,6 +371,9 @@ def create_bank_payment(db: Session, user_id: int, bank_id: int, amount: Decimal
     return p
 
 
+RECEIPT_SIDE, RECEIPT_MAX_BYTES = 1600, 450_000  # a receipt stays readable and opens fast in the admin and bot
+
+
 def attach_receipt(db: Session, p: Payment, raw: bytes) -> Payment:
     """Store the client's receipt and put the invoice in the admin's queue."""
     from . import uploads
@@ -382,7 +385,7 @@ def attach_receipt(db: Session, p: Payment, raw: bytes) -> Payment:
         db.rollback()
         raise PaymentError("Время счёта вышло. Создайте новый.", 409)
     try:
-        name, digest = uploads.save_image("receipts", raw, 2000, "jpg")
+        name, digest = uploads.save_image("receipts", raw, RECEIPT_SIDE, "jpg", RECEIPT_MAX_BYTES)
     except uploads.UploadError as e:
         db.rollback()
         raise PaymentError(str(e), 422)

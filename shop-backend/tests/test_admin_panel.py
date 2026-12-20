@@ -256,3 +256,37 @@ def test_analytics_and_csv_export(client, mock):
     assert "PUBG Mobile" in orders and "buyer_1" in orders
     assert client.get("/api/admin/export/secrets.csv").status_code == 404
     assert client.get("/api/admin/audit?action=export").json()["total"] == 2
+
+
+def test_big_receipt_photo_is_stored_small_and_readable(client, engine):
+    """A 12-megapixel photo of a receipt is kept at 1600 px and under 450 KB — the admin and the bot open it fast."""
+    from PIL import ImageDraw
+    from app import uploads
+    from app.models import Payment
+    from sqlalchemy.orm import Session
+    setup(client)
+    b = client.post("/api/admin/banks", json={"bank_name": "Алиф Банк", "holder": "Иван И.", "number": "5058 1234",
+                                              "min_usd": "1", "max_usd": "500"}).json()
+    login(client, "buyer@example.com")
+    p = client.post("/api/payments", json={"method": "bank", "bank_id": b["id"], "amount": "50"}).json()
+    im = Image.new("RGB", (4032, 3024))
+    d = ImageDraw.Draw(im)
+    for y in range(0, 3024, 6):  # a photo: light changes across it, lines of small text-like marks
+        d.line([(0, y), (4032, y)], fill=(200 + y % 40, 190 + y % 50, 180 + y % 60))
+    for y in range(100, 3000, 60):
+        for x in range(100, 3900, 37):
+            d.rectangle([x, y, x + 20 + (x * y) % 9, y + 28], fill=(20 + x % 30, 20, 30 + y % 40))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=95)
+    raw = buf.getvalue()
+    assert len(raw) > 2_000_000
+    r = client.post(f"/api/payments/{p['id']}/receipt",
+                    json={"image": "data:image/jpeg;base64," + base64.b64encode(raw).decode()})
+    assert r.status_code == 200, r.text
+    with Session(engine) as db:
+        name = db.query(Payment).filter_by(public_id=p["id"]).one().receipt
+    path = uploads.path_of("receipts", name)
+    size = path.stat().st_size
+    with Image.open(path) as kept:
+        assert max(kept.size) == 1600 and kept.format == "JPEG"
+    assert size <= 450_000 and size < len(raw) / 5

@@ -2369,7 +2369,7 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
     <p class="pay-muted">После перевода сделайте скриншот чека в приложении банка и загрузите его сюда. Подойдёт PNG или JPG.</p>
     <div class="pb-state" id="pbState" role="status" hidden></div>
     <img class="pb-prev" id="pbPrev" alt="Ваш чек" hidden>
-    <label class="st-go pb-file" id="pbFileL"><span id="pbFileT">Загрузить чек</span><input type="file" id="pbFile" accept="image/png,image/jpeg,image/webp" hidden></label>
+    <label class="st-go pb-file" id="pbFileL"><span id="pbFileT">Загрузить чек</span><input type="file" id="pbFile" accept="image/*" hidden></label>
     <hr>
     <div class="pay-info"><svg class="ico"><use href="#i-info"/></svg><div><p>Баланс пополнится после проверки чека — обычно в течение 30 минут в рабочее время. Страницу можно закрыть: статус виден в разделе «Транзакции».</p><p>Счёт действует до <b id="pbUntil"></b>. Не присылайте чужие или старые чеки — такие платежи отклоняются.</p></div></div>
     <a class="pay-back" href="#balance">← Вернуться в кабинет</a>
@@ -3823,19 +3823,28 @@ const order = await fetch(api + <span class="c-o">'/topups/order'</span>, {
     }
     document.querySelectorAll('[data-bcopy]').forEach(function(btn){btn.addEventListener('click',function(){if(!BP)return;var k=btn.dataset.bcopy;
       copy(k==='amt'?(BP.amount_tjs!=null?BP.amount_tjs:BP.amount):k==='ref'?BP.id:(BP.bank&&BP.bank.number)||BP.pay_to,btn)})});
+    // receipt: shrunk on the phone before sending — at most 1600 px and ~400 KB, text stays readable
+    var RC={side:1600,limit:400e3};
     function shrink(file){return new Promise(function(res,rej){
-      var r=new FileReader();r.onerror=function(){rej(new Error('Не удалось прочитать файл'))};
-      r.onload=function(){var url=r.result;if(file.size<=1.5e6)return res(url);
-        var img=new Image();img.onload=function(){var k=Math.min(1,2200/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-          var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.88))};
-        img.onerror=function(){rej(new Error('Это не картинка. Загрузите скриншот чека в PNG или JPG.'))};img.src=url};
-      r.readAsDataURL(file)})}
+      var url=URL.createObjectURL(file),img=new Image();
+      img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('Не получилось открыть картинку. Сделайте скриншот чека и загрузите его (PNG или JPG).'))};
+      img.onload=function(){URL.revokeObjectURL(url);
+        var k=Math.min(1,RC.side/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));
+        var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
+        var q=.82,data=c.toDataURL('image/jpeg',q);
+        while(data.length*.75>RC.limit&&q>.55){q-=.08;data=c.toDataURL('image/jpeg',q)}  // base64 → bytes ≈ ×0.75
+        res(data)};
+      img.src=url})}
+    function mb(n){return n<1e6?Math.max(1,Math.round(n/1e3))+' КБ':(n/1e6).toFixed(1).replace('.',',')+' МБ'}
     $('pbFile').addEventListener('change',function(){
       var f=this.files[0],inp=this;if(!f||!BP)return;inp.value='';
-      if(!/^image\/(png|jpeg|webp)$/.test(f.type)){toast('Загрузите картинку: PNG, JPG или WEBP');return}
-      if(f.size>20e6){toast('Файл слишком большой');return}
-      var lab=$('pbFileL');lab.style.pointerEvents='none';$('pbFileT').textContent='Отправляем чек…';
-      shrink(f).then(function(data){$('pbPrev').src=data;$('pbPrev').hidden=false;return L.api('POST','/api/payments/'+encodeURIComponent(BP.id)+'/receipt',{image:data})})
+      if(f.type&&!/^image\//.test(f.type)){toast('Загрузите картинку чека: скриншот или фото');return}
+      if(f.size>30e6){toast('Файл больше 30 МБ. Сделайте скриншот чека');return}
+      var lab=$('pbFileL');lab.style.pointerEvents='none';$('pbFileT').textContent='Сжимаем чек…';
+      shrink(f).then(function(data){var size=Math.round(data.length*.75);$('pbPrev').src=data;$('pbPrev').hidden=false;
+          $('pbFileT').textContent='Отправляем чек ('+mb(size)+')…';
+          return L.api('POST','/api/payments/'+encodeURIComponent(BP.id)+'/receipt',{image:data})})
         .then(function(p){toast('Чек отправлен на проверку');bankShow(p)},function(e){toast(e.message);$('pbFileT').textContent=BP.status==='review'?'Загрузить другой чек':'Загрузить чек'})
         .then(function(){lab.style.pointerEvents=''});
     });
