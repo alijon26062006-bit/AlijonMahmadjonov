@@ -73,6 +73,7 @@ label.f small{font-weight:400;color:var(--t3)}
 .err{color:var(--bad);font-size:13px;font-weight:500}
 .qr{display:grid;place-items:center;width:200px;height:200px;margin:4px auto 0;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--t3);font-size:12px;text-align:center;padding:8px}
 .qr svg{width:100%;height:100%}
+.linkish{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .secret{word-break:break-all;background:var(--soft);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;font-family:var(--mono);font-size:13px;text-align:center}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;color:var(--ink)}
 .logo svg{width:32px;height:32px}
@@ -285,7 +286,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
   <header class="top">
     <button class="burger" type="button" id="burger" aria-label="Меню" aria-controls="side" aria-expanded="false"><svg class="ico"><use href="#i-menu"/></svg></button>
     <h1 id="title">Админ-панель</h1>
-    <div class="me"><span class="badge acc" id="meRole"></span><b id="meName"></b><button class="btn sm" type="button" data-logout title="Выйти"><svg class="ico"><use href="#i-logout"/></svg><span class="sr">Выйти</span></button></div>
+    <div class="me"><span class="badge acc" id="meRole"></span><button type="button" class="linkish" id="meName" title="Вход с кодом: перенести на новый телефон или отключить"></button><button class="btn sm" type="button" data-logout title="Выйти"><svg class="ico"><use href="#i-logout"/></svg><span class="sr">Выйти</span></button></div>
   </header>
   <main class="main" id="main" tabindex="-1">
 
@@ -437,6 +438,10 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
         <div class="card"><div class="card-h"><h2>API для разработчиков</h2></div>
           <div class="card-b grid"><label class="switch"><input type="checkbox" id="sApi"><i></i>API открыт для всех клиентов</label><p class="small muted">Выключено — API работает только у клиентов, которым вы включили его в карточке. Отдельному клиенту API всегда можно выключить в его карточке.</p></div></div>
       </div>
+      <div class="card"><div class="card-h"><h2>Вход с кодом (аутентификатор)</h2></div>
+        <div class="card-b grid"><p id="tfaState" class="small muted">—</p>
+          <div class="row" style="flex-wrap:wrap"><button class="btn pri" type="button" data-tfa="move">Перенести на новый телефон</button><button class="btn danger" type="button" data-tfa="off">Отключить</button></div>
+          <p class="small muted">Нужны пароль и код из приложения, которое стоит сейчас. Потеряли телефон? Администратору — на сервере командой <span class="mono">sudo -u shop env SHOP_ENV_FILE=/etc/shop/shop.env /opt/shop/venv/bin/python -m app.cli reset-2fa ваша@почта</span> (из папки /opt/shop/current/backend). Оператору сбросит администратор в карточке оператора.</p></div></div>
       <div class="card"><div class="card-h"><h2>Курс сомони для банковских переводов</h2></div>
         <form class="card-b grid" id="fFx">
           <div class="row" style="flex-wrap:wrap;gap:24px"><div><div class="small muted">Курс Нацбанка Таджикистана</div><b class="num" style="font-size:20px" id="fxNbt">—</b><div class="small muted" id="fxWhen"></div></div>
@@ -731,7 +736,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
     api_key_created:['Создал ключ API','key','acc'],api_key_revoked:['Удалил ключ API','key',''],api_key_used:['Пользуется ключом API','code','acc'],webhook_changed:['Изменил адрес вебхука','plug','']};
   var STAFF={balance_credit:'начислил на баланс',balance_debit:'списал с баланса',user_block:'заблокировал',user_unblock:'разблокировал',user_api:'изменил API / наценку',
     user_role:'изменил роль',user_2fa_reset:'сбросил вход с кодом',order_refund:'вернул деньги за заказ',order_complete:'отметил заказ выполненным',payment_approve:'зачислил пополнение',
-    payment_reject:'отклонил пополнение',transfer_assign:'привязал перевод',ticket_reply:'ответил в поддержке',ticket_close:'закрыл обращение','2fa_enabled':'включил вход с кодом'};
+    payment_reject:'отклонил пополнение',transfer_assign:'привязал перевод',ticket_reply:'ответил в поддержке',ticket_close:'закрыл обращение','2fa_enabled':'включил вход с кодом','2fa_moved':'перенёс вход с кодом на новый телефон','2fa_disabled':'выключил вход с кодом'};
   function evRow(a){
     var t='',sub='',i='info',c='';
     if(a.type==='login'||a.type==='event'){var m=EV[a.kind]||[a.kind,'info',''];t=m[0];i=m[1];c=m[2];
@@ -1021,7 +1026,7 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
   var ACT={balance_credit:'Начисление на баланс',balance_debit:'Списание с баланса',user_block:'Блокировка клиента',user_unblock:'Разблокировка клиента',user_api:'API / личная наценка',user_role:'Смена роли',user_2fa_reset:'Сброс входа с кодом',
     order_refund:'Возврат за заказ',order_complete:'Заказ отмечен выполненным',payment_approve:'Зачисление банковского перевода',payment_reject:'Отклонение пополнения',transfer_assign:'Привязка перевода',transfer_ignore:'Перевод скрыт',
     bank_create:'Добавлены реквизиты',bank_update:'Изменены реквизиты',bank_delete:'Удалены реквизиты',bank_disable:'Реквизиты скрыты',setting_markup:'Изменена наценка',setting_sales:'Продажи вкл/выкл',setting_limits:'Изменены лимиты',
-    setting_api_mode:'Режим API',ticket_reply:'Ответ в поддержке',ticket_close:'Обращение закрыто',export:'Выгрузка в Excel','2fa_enabled':'Включён вход с кодом'};
+    setting_api_mode:'Режим API',ticket_reply:'Ответ в поддержке',ticket_close:'Обращение закрыто',export:'Выгрузка в Excel','2fa_enabled':'Включён вход с кодом','2fa_moved':'Вход с кодом перенесён на новый телефон','2fa_disabled':'Вход с кодом выключен'};
   PAGES.audit=function(){
     if($('aActor').options.length<2)api('GET','/api/admin/staff').then(function(d){d.items.forEach(function(s){var o=document.createElement('option');o.value=s.id;o.textContent=s.username+(s.role==='operator'?' (оператор)':'');$('aActor').appendChild(o)})},function(){});
     auPage=1;loadAudit();
@@ -1064,10 +1069,42 @@ pre.json{margin:0;max-height:220px;overflow:auto;background:var(--soft);border:1
     api('GET','/api/admin/settings/limits').then(function(d){$('sMax').value=+d.max_order_usd;$('sDay').value=+d.daily_user_usd});
     api('GET','/api/admin/settings/api').then(function(d){$('sApi').checked=d.mode==='all'});
     api('GET','/api/admin/settings/fx').then(fxFill);
+    tfaState();
     $('sTz').value=TZ;
     api('GET','/api/admin/staff').then(function(d){$('sStaff').innerHTML='<dl class="kv">'+d.items.map(function(s){return '<dt><a href="#client/'+s.id+'">'+esc(s.username)+'</a></dt><dd>'+(s.role==='admin'?'Администратор':'Оператор')+' · '+(s.totp_enabled?'<span class="badge ok">2FA</span>':'<span class="badge warn">без 2FA</span>')+'</dd>'}).join('')+'</dl><p class="small muted" style="margin-top:10px">Оператора назначают в карточке клиента → «Аккаунт и API». Администраторы задаются в настройках сервера (ADMIN_EMAILS).</p>'},function(e){fail($('sStaff'),e)});
   };
   function saved(p){return p.then(function(){toast('Сохранено')},function(e){toast(e.message)})}
+  // ---- own two-factor login: move to a new phone / switch off ----
+  function tfaState(){var el=$('tfaState');if(el)el.innerHTML=ME&&ME.totp_enabled?'<span class="badge ok">Включён</span> Код спрашивается при каждом входе в админку.':'<span class="badge">Выключен</span>'}
+  function tfaProve(title,label,cls,send){
+    modal({title:title,body:'<p class="small muted">Подтвердите, что это вы: пароль от админки и код из приложения-аутентификатора, которое стоит сейчас.</p>'
+        +'<label class="f">Пароль<input class="inp" id="tfPw" type="password" autocomplete="current-password"></label>'
+        +'<label class="f">Код из приложения<input class="inp mono" id="tfCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>'+errP(),
+      actions:[{label:'Отмена',close:1},{label:label,cls:cls,run:function(){var pw=$('tfPw').value,c=$('tfCode').value.replace(/\s/g,'');
+        if(!pw)return Promise.reject(new Error('Введите пароль'));if(!/^\d{6}$/.test(c))return Promise.reject(new Error('Код — 6 цифр из приложения'));
+        return send({password:pw,code:c})}}]});
+  }
+  function tfaMove(){
+    tfaProve('Перенести вход с кодом на новый телефон','Дальше','pri',function(b){return api('POST','/api/admin/2fa/move/start',b).then(function(d){
+      modal({title:'Новый телефон: отсканируйте QR-код',body:'<p class="small muted">Откройте на <b>новом</b> телефоне Google Authenticator, Aegis или 1Password и добавьте аккаунт по QR-коду. Старое приложение работает, пока вы не подтвердите новое.</p>'
+          +'<div class="qr" id="tfQr">QR-код…</div><p class="small muted" style="margin:10px 0 4px;text-align:center">Не сканируется? Введите ключ вручную:</p><div class="secret">'+esc(d.secret.replace(/(.{4})/g,'$1 ').trim())+'</div>'
+          +'<label class="f" style="margin-top:12px">Код из нового приложения<input class="inp mono" id="tfNew" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>'+errP(),
+        ready:function(){if(typeof window.qrcode!=='function'){$('tfQr').textContent='QR-код не загрузился — введите ключ вручную.';return}
+          var q=window.qrcode(0,'M');q.addData(d.uri);q.make();$('tfQr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})},
+        actions:[{label:'Отмена',close:1},{label:'Подключить',cls:'pri',run:function(){var c=$('tfNew').value.replace(/\s/g,'');
+          if(!/^\d{6}$/.test(c))return Promise.reject(new Error('Код — 6 цифр из нового приложения'));
+          return api('POST','/api/admin/2fa/move/finish',{code:c}).then(function(){toast('Готово: теперь коды берутся из нового телефона. Старый можно удалить.');tfaState()})}}]});
+      return false})});
+  }
+  function tfaOff(){
+    tfaProve('Отключить вход с кодом','Отключить','danger',function(b){return api('POST','/api/admin/2fa/disable',b).then(function(r){
+      ME.totp_enabled=false;tfaState();
+      if(r.setup_required){toast('Вход с кодом выключен. Подключите приложение заново');closeModal();boot();return false}
+      toast('Вход с кодом выключен')})});
+  }
+  document.addEventListener('click',function(e){var t=e.target.closest('[data-tfa]');if(t){if(!ME||!ME.totp_enabled){toast('Вход с кодом сейчас выключен');return}(t.dataset.tfa==='off'?tfaOff:tfaMove)()}});
+  $('meName').addEventListener('click',function(){if(!ME)return;if(!ME.totp_enabled){toast('Вход с кодом выключен');return}
+    modal({title:'Вход с кодом',body:'<p>Код из приложения-аутентификатора спрашивается при каждом входе.</p>',actions:[{label:'Отключить',cls:'danger',run:function(){setTimeout(tfaOff,0);return Promise.resolve(false)}},{label:'Перенести на новый телефон',cls:'pri',run:function(){setTimeout(tfaMove,0);return Promise.resolve(false)}}]})});
   function fxFill(d){
     $('fxNbt').textContent=d.nbt_rate?(+d.nbt_rate).toFixed(4)+' сом. за $1':'нет данных';
     $('fxWhen').textContent=d.nbt_date?'на '+d.nbt_date.split('-').reverse().join('.')+(d.fetched_at?' · проверено '+dt(d.fetched_at):''):'Нацбанк пока не ответил';

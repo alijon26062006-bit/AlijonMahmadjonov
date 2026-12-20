@@ -69,6 +69,45 @@ def test_staff_must_turn_on_2fa_and_then_log_in_with_code(client, require_2fa):
     assert client.post("/api/auth/login/2fa", json={"ticket": r2["ticket"], "code": code}).status_code == 401
 
 
+def test_move_2fa_to_a_new_phone_and_switch_it_off(client, require_2fa):
+    setup(client)
+    old = client.post("/api/admin/2fa/setup").json()["secret"]
+    assert client.post("/api/admin/2fa/enable", json={"code": totp.code_at(old)}).status_code == 200
+    nxt = lambda secret: totp.code_at(secret, time.time() + 30)  # noqa: E731  (codes are single-use: next window)
+    # proof needed: the password and a code from the phone that is on now
+    bad = client.post("/api/admin/2fa/move/start", json={"password": "wrong-pass", "code": nxt(old)})
+    assert bad.status_code == 400 and "Пароль" in bad.json()["detail"]
+    assert client.post("/api/admin/2fa/move/start", json={"password": "password123", "code": "000000"}).status_code == 400
+    start = client.post("/api/admin/2fa/move/start", json={"password": "password123", "code": nxt(old)})
+    assert start.status_code == 200
+    new = start.json()["secret"]
+    assert new != old and new in start.json()["uri"]
+    # until the new phone is confirmed, the old one stays on
+    assert client.post("/api/admin/2fa/move/finish", json={"code": "000000"}).status_code == 400
+    assert client.post("/api/admin/2fa/move/finish", json={"code": totp.code_at(new)}).status_code == 200
+    assert client.get("/api/admin/users").status_code == 200  # this device stays logged in
+    # the old phone no longer works, the new one does
+    assert client.post("/api/admin/2fa/disable", json={"password": "password123", "code": nxt(old)}).status_code == 400
+    off = client.post("/api/admin/2fa/disable", json={"password": "password123", "code": nxt(new)})
+    assert off.status_code == 200 and off.json()["setup_required"] is True
+    # the shop requires it for staff: the panel asks to connect an app again before anything else
+    assert client.get("/api/admin/me").json()["totp_enabled"] is False
+    assert client.get("/api/admin/users").json()["detail"]["code"] == "2fa_setup_required"
+    again = client.post("/api/admin/2fa/setup").json()["secret"]
+    assert client.post("/api/admin/2fa/enable", json={"code": totp.code_at(again)}).status_code == 200
+    acts = [a["action"] for a in client.get("/api/admin/audit").json()["items"]]
+    assert {"2fa_moved", "2fa_disabled"} <= set(acts)
+
+
+def test_2fa_change_is_throttled(client, require_2fa):
+    setup(client)
+    sec = client.post("/api/admin/2fa/setup").json()["secret"]
+    client.post("/api/admin/2fa/enable", json={"code": totp.code_at(sec)})
+    for _ in range(5):
+        assert client.post("/api/admin/2fa/disable", json={"password": "nope", "code": "123456"}).status_code == 400
+    assert client.post("/api/admin/2fa/disable", json={"password": "password123", "code": "123456"}).status_code == 429
+
+
 def test_totp_matches_rfc6238_vector():
     secret = base64.b32encode(b"12345678901234567890").decode()
     assert totp.code_at(secret, 59) == "287082"  # RFC 6238, SHA1, 6 digits

@@ -74,6 +74,73 @@ def totp_enable(data: CodeIn, request: Request, response: Response, me: User = D
     return {"ok": True}
 
 
+class ProveIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    code: str = Field(min_length=6, max_length=8)
+
+
+def _prove(db: Session, me: User, data: ProveIn) -> None:
+    """Password + a code from the app that is on now: only the owner of the account changes its 2FA."""
+    import time as _t
+    from .auth import _FAILS, _too_many
+    from ..security import verify_password
+    if not me.totp_enabled:
+        raise HTTPException(409, "Двухфакторный вход сейчас выключен")
+    key = f"2fa|{me.id}"
+    if _too_many(key):
+        raise HTTPException(429, "Слишком много попыток. Подождите 10 минут.")
+    if not verify_password(me.password_hash, data.password):
+        _FAILS[key].append(_t.monotonic())
+        raise HTTPException(400, "Пароль неверный")
+    step = totp.verify(me.totp_secret, data.code, me.totp_last_step)
+    if step is None:
+        _FAILS[key].append(_t.monotonic())
+        raise HTTPException(400, "Код из приложения не подошёл. Введите новый код (он меняется каждые 30 секунд).")
+    _FAILS.pop(key, None)
+    me.totp_last_step = step
+
+
+@me_router.post("/2fa/move/start")
+def totp_move_start(data: ProveIn, me: User = Depends(staff_user), db: Session = Depends(get_db)):
+    """New phone: after password + current code, a new QR code. The old app keeps working until the new one
+    is confirmed with /2fa/move/finish."""
+    _prove(db, me, data)
+    me.totp_pending = totp.new_secret()
+    db.commit()
+    return {"secret": me.totp_pending, "uri": totp.otpauth_uri(me.totp_pending, me.email, get_settings().brand_name)}
+
+
+@me_router.post("/2fa/move/finish")
+def totp_move_finish(data: CodeIn, request: Request, response: Response, me: User = Depends(staff_user),
+                     db: Session = Depends(get_db)):
+    if not me.totp_enabled or not me.totp_pending:
+        raise HTTPException(409, "Сначала получите новый QR-код")
+    step = totp.verify(me.totp_pending, data.code)
+    if step is None:
+        raise HTTPException(400, "Код из нового приложения не подошёл. Проверьте время на телефоне и введите новый код.")
+    me.totp_secret, me.totp_pending, me.totp_last_step = me.totp_pending, None, step
+    me.session_version = (me.session_version or 0) + 1  # other devices log in again, with the new phone
+    audit(db, request, me, "2fa_moved", target_user_id=me.id)
+    db.commit()
+    _set_cookie(response, me)
+    return {"ok": True}
+
+
+@me_router.post("/2fa/disable")
+def totp_disable(data: ProveIn, request: Request, response: Response, me: User = Depends(staff_user),
+                 db: Session = Depends(get_db)):
+    """Switch two-factor login off (password + current code). If the shop requires it for staff, the panel asks
+    to connect an app again right away."""
+    _prove(db, me, data)
+    me.totp_secret = me.totp_pending = None
+    me.totp_last_step = None
+    me.session_version = (me.session_version or 0) + 1
+    audit(db, request, me, "2fa_disabled", target_user_id=me.id)
+    db.commit()
+    _set_cookie(response, me)
+    return {"ok": True, "setup_required": get_settings().staff_2fa_required}
+
+
 # =====================================================================================
 # everything a client did — one timeline
 # =====================================================================================
