@@ -15,3 +15,6 @@ data/
 .env.reviziya
 .env.reviziya.tmp
 .venv-reviziya/
+
+# данные 3D-карты Душанбе нужны странице, их храним
+!dushanbe-drive/map-preview/data/
