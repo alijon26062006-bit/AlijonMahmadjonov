@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Душанбе 3D — центр города</title>
+<meta name="claude:search" content="Трёхмерная карта центра Душанбе по открытым данным OpenStreetMap: здания, проспекты, реки, парки, деревья и горы вокруг. Можно облетать город, перелетать к известным местам и ездить по улицам на машине. Похоже на прототип карты для автомобильной игры с открытым миром.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--panel:#0f1a1dd9;--ink:#f3efe6;--muted:#b9b3a4;--gold:#f2c230;--red:#d52b1e;--green:#1f7a3a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#a9c3d8;overflow:hidden}
+body{font:15px/1.45 Manrope,system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;touch-action:none}
+#view canvas{display:block;width:100%;height:100%}
+.panel{background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px}
+header{position:fixed;left:12px;top:12px;padding:10px 14px;max-width:calc(100vw - 24px)}
+h1{margin:0;font:700 19px/1.1 Unbounded,Manrope,sans-serif;letter-spacing:.02em}
+h1 b{color:var(--gold)}
+header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+#tools{position:fixed;right:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button{font:600 14px Manrope,sans-serif;color:var(--ink);background:var(--panel);border:1px solid #ffffff26;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:var(--gold);color:#1b1406;border-color:var(--gold)}
+#places{position:fixed;right:12px;top:66px;width:min(300px,calc(100vw - 24px));max-height:calc(100vh - 140px);overflow:auto;padding:8px;display:none}
+#places.open{display:block}
+#places button{display:block;width:100%;text-align:left;margin:0 0 6px;background:#ffffff0d}
+#places button:hover{background:#ffffff1f}
+#credits{position:fixed;left:12px;bottom:10px;max-width:min(720px,calc(100vw - 24px));font-size:10.5px;color:#2a2a2a;background:#ffffffb8;border-radius:8px;padding:4px 8px}
+#hint{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);padding:8px 14px;font-size:13px;color:var(--muted);white-space:nowrap}
+.label{position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;font:600 12px Manrope,sans-serif;color:#1b1406;background:#fffaf0e6;border-radius:8px;padding:3px 8px;white-space:nowrap;box-shadow:0 2px 8px #0004}
+.label::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#fffaf0e6}
+#hud{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);padding:6px 16px;text-align:center;display:none}
+#speed{font:700 30px/1 Unbounded,Manrope,sans-serif}
+#hud small{display:block;color:var(--muted);font-size:12px}
+.pad{position:fixed;bottom:84px;display:none;gap:10px}
+.pad button{width:72px;height:72px;border-radius:50%;padding:0;display:grid;place-items:center}
+.pad button.on{background:#ffffff40}
+.pad svg{width:30px;height:30px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#padL{left:16px}#padR{right:16px;flex-direction:column}
+body.drive #hud{display:block}body.drive #hint{display:none}
+body.drive.touch .pad{display:flex}
+#loader{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#9fbbd2,#d9d2bf)}
+#loader div{padding:20px 26px;text-align:center;max-width:90vw}
+#loader strong{display:block;font:700 22px Unbounded,Manrope,sans-serif;margin-bottom:6px}
+#bar{height:6px;background:#ffffff26;border-radius:3px;margin-top:12px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+@media(max-width:600px){header p{display:none}h1{font-size:15px}#hint{display:none}button{padding:0 12px}#tools{top:62px;left:12px;justify-content:flex-start}#places{top:114px;left:12px}#credits{font-size:9px;line-height:1.3}body.drive #credits{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pad{bottom:48px}.pad button{width:64px;height:64px}}
+body.drive.touch #hud{bottom:auto;top:118px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="view"></div>
+<header class="panel"><h1>DUSHANBE <b>DRIVE</b></h1><p>Центр Душанбе по данным OpenStreetMap · прототип карты</p></header>
+<div id="tools">
+  <button id="btnPlaces" aria-expanded="false">Места</button>
+  <button id="btnOrbit" aria-pressed="true">Обзор</button>
+  <button id="btnDrive" aria-pressed="false">За рулём</button>
+</div>
+<nav id="places" class="panel" aria-label="Известные места"></nav>
+<div id="hint" class="panel">Мышь: левая кнопка — двигать, правая — вращать, колесо — ближе и дальше</div>
+<div id="hud" class="panel"><span id="speed">0</span><small>км/ч · W A S D или стрелки</small></div>
+<div id="padL" class="pad">
+  <button data-k="left" aria-label="Влево"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button data-k="right" aria-label="Вправо"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<div id="padR" class="pad">
+  <button data-k="up" aria-label="Газ"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+  <button data-k="down" aria-label="Тормоз и назад"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+</div>
+<div id="credits"></div>
+<div id="loader"><div class="panel"><strong>Строю Душанбе</strong><span id="loadText">Загружаю карту…</span><div id="bar"><i></i></div></div></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
