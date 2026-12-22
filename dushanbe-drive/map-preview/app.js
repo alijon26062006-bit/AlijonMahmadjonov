@@ -9,6 +9,7 @@ import { createPerson, createCrowd, turn } from './people.js';
 import { createLife } from './life.js';
 import { createTraffic } from './traffic.js';
 import { createSound } from './sound.js';
+import { createRooms } from './rooms.js';
 
 const $ = id => document.getElementById(id);
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
@@ -877,6 +878,8 @@ async function start(saved) {
   let life = null, now = 0;
   const sound = createSound(), traffic = createTraffic({ scene, nearTiles, signal, crowd, max: MOBILE ? 12 : 26, radius: MOBILE ? 170 : 240, limitAt: (x, z) => life.limitAt(x, z), horn: d => sound.horn(d) });
   const busyAt = h => h < 5 ? 0.15 : h < 7 ? 0.45 : h < 10 ? 1 : h < 16 ? 0.75 : h < 20 ? 1 : h < 23 ? 0.5 : 0.25; // как заняты улицы по часам
+  const rooms = createRooms({ camera, view, keys, stick, mobile: MOBILE, env: scene.environment }), ROOM = { home: 'Дома', cafe: 'Кафе', hospital: 'Больница' };
+  function enterRoom(kind, opts) { if (!hero) return; walker.v = 0; walker.ok = true; if (mode !== 'room') setMode('room'); rooms.enter(kind, hero, opts); rooms.light(life.hour()); }
   const carDist = () => Math.hypot(st.x - walker.x, st.z - walker.z);
   function stepOut() { // выйти: слева от водителя, а если там стена — справа
     const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
@@ -915,28 +918,30 @@ async function start(saved) {
   }
   { // осмотреться: вести пальцем или мышью по экрану
     const el = renderer.domElement; let id = null, px = 0, py = 0;
-    el.addEventListener('pointerdown', e => { if (mode === 'walk' && id === null) { id = e.pointerId; px = e.clientX; py = e.clientY; } });
+    el.addEventListener('pointerdown', e => { if ((mode === 'walk' || mode === 'room') && id === null) { id = e.pointerId; px = e.clientX; py = e.clientY; } });
     addEventListener('pointermove', e => { if (e.pointerId !== id) return; view.yaw -= (e.clientX - px) * 0.0055; view.pitch = clamp(view.pitch + (e.clientY - py) * 0.004, -0.25, 1.1); view.idle = 0; px = e.clientX; py = e.clientY; });
     const end = e => { if (e.pointerId === id) id = null; }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
-    el.addEventListener('wheel', e => { if (mode === 'walk') view.dist = clamp(view.dist + e.deltaY * 0.004, 2, 9); }, { passive: true });
+    el.addEventListener('wheel', e => { if (mode === 'walk' || mode === 'room') view.dist = clamp(view.dist + e.deltaY * 0.004, 2, 9); }, { passive: true });
   }
 
   let lastPlay = 'walk';
-  const playing = () => mode !== 'orbit', me = () => mode === 'walk' ? walker : st;
-  function setMode(m) { // orbit — карта, drive — за рулём, walk — пешком, play — вернуться в игру
+  const playing = () => mode !== 'orbit', me = () => mode === 'walk' || mode === 'room' ? walker : st;
+  function setMode(m) { // orbit — карта, drive — за рулём, walk — пешком, room — в помещении, play — вернуться в игру
     if (m === 'play') {
       const at = lastPlay === 'walk' && walker.ok ? walker : st;
       if (!st.ok || Math.hypot(at.x - controls.target.x, at.z - controls.target.z) > 500) { spawn(controls.target); stepOut(); m = 'walk'; crowd.clear(); } else m = lastPlay;
       if (!hero) m = 'drive';
     }
-    const from = mode; mode = m; if (m !== 'orbit') lastPlay = m;
+    const from = mode; mode = m; if (m !== 'orbit') lastPlay = m === 'room' ? 'walk' : m;
+    if (from === 'room' && m !== 'room') { rooms.leave(); scene.add(hero.mesh); snapCam = true; view.dist = 4.4; view.pitch = 0.16; life.leftRoom(); }
+    renderer.clippingPlanes = m === 'room' ? rooms.planes : [];
     for (const k in keys) keys[k] = false;
-    for (const c of ['drive', 'walk']) document.body.classList.toggle(c, m === c);
+    for (const c of ['drive', 'walk', 'room']) document.body.classList.toggle(c, m === c);
     document.body.classList.toggle('play', m !== 'orbit');
     $('btnOrbit').setAttribute('aria-pressed', m === 'orbit'); $('btnDrive').setAttribute('aria-pressed', m !== 'orbit');
     controls.enabled = m === 'orbit'; car.visible = st.ok && m !== 'orbit'; if (hero) hero.mesh.visible = m === 'walk';
     scene.fog.near = m !== 'orbit' ? 600 : 1500; scene.fog.far = m !== 'orbit' ? 16000 : 32000;
-    camera.near = m === 'walk' ? 0.25 : 1; camera.updateProjectionMatrix(); 
+    camera.near = m === 'walk' || m === 'room' ? 0.2 : 1; camera.updateProjectionMatrix(); 
     [sun.shadow.bias, sun.shadow.normalBias] = m === 'walk' ? [-0.00003, 0.08] : m === 'drive' ? [-0.00008, 0.25] : [-0.0004, 0.8]; // вблизи — чёткие тени людей
     if (m !== 'orbit') { fly = null; snapCam = from === 'orbit'; placeCar(1); togglePlaces(false); }
     else { crowd.clear(); traffic.clear(); const p = lastPlay === 'walk' ? walker : st, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); controls.target.set(p.x, p.y, p.z); camera.position.set(p.x - fx * 260, p.y + 200, p.z - fz * 260); }
@@ -1040,7 +1045,7 @@ async function start(saved) {
   function newOrder() {
     const at = me(), p = randomPoi(at.x, at.z, 250, 2200) || randomPoi(at.x, at.z, 100, 9000);
     if (!p) return toast('Рядом нет мест для заказа', true);
-    job.stage = 1; job.from = p; setTarget(p); callRider(); toast('Новый заказ. ' + (mode === 'walk' ? 'Садитесь в такси и заберите пассажира: ' : 'Заберите пассажира: ') + p.n);
+    job.stage = 1; job.from = p; setTarget(p); callRider(); toast('Новый заказ. ' + (mode !== 'drive' ? 'Садитесь в такси и заберите пассажира: ' : 'Заберите пассажира: ') + p.n);
   }
   $('btnOrder').onclick = () => { if (job.stage === 0 || job.stage === 3) { if (life.order()) newOrder(); } else toast(cancelJob() ? 'Задание отменено' : 'Заказ отменён'); };
   function updateJob() {
@@ -1050,10 +1055,10 @@ async function start(saved) {
     $('taxi').classList.toggle('busy', !!t);
     if (!t) { $('job').textContent = 'Свободен'; $('jobName').textContent = 'Возьмите заказ или выберите место в списке «Места»'; $('arrow').hidden = true; return; }
     const at = me(), dx = t.rx - at.x, dz = t.rz - at.z, d = Math.hypot(dx, dz);
-    $('arrow').hidden = false; $('arrow').style.transform = `rotate(${Math.atan2(dx, -dz) + (mode === 'walk' ? view.yaw : st.yaw)}rad)`;
-    $('job').textContent = (job.stage === 1 ? 'За пассажиром' : job.stage === 2 ? 'Везём' : job.stage === 4 ? job.label : mode === 'walk' ? 'Идём' : 'Едем') + ' · ' + fmtDist(d); $('jobName').textContent = t.n;
-    if (job.stage === 4 && (mode === 'walk' ? d < 16 : d < 18 && Math.abs(st.v) < 1.5)) { const f = job.done; job.stage = 0; job.done = null; setTarget(null); f?.(); return; }
-    if (d < 16 && mode === 'walk' && job.stage === 3) { job.stage = 0; setTarget(null); toast('Вы на месте: ' + t.n); }
+    $('arrow').hidden = false; $('arrow').style.transform = `rotate(${Math.atan2(dx, -dz) + (mode !== 'drive' ? view.yaw : st.yaw)}rad)`;
+    $('job').textContent = (job.stage === 1 ? 'За пассажиром' : job.stage === 2 ? 'Везём' : job.stage === 4 ? job.label : mode !== 'drive' ? 'Идём' : 'Едем') + ' · ' + fmtDist(d); $('jobName').textContent = t.n;
+    if (job.stage === 4 && (mode !== 'drive' ? d < 16 : d < 18 && Math.abs(st.v) < 1.5)) { const f = job.done; job.stage = 0; job.done = null; setTarget(null); f?.(); return; }
+    if (d < 16 && mode !== 'drive' && job.stage === 3) { job.stage = 0; setTarget(null); toast('Вы на месте: ' + t.n); }
     if (d < 18 && mode === 'drive' && Math.abs(st.v) < 1.5) {
       if (job.stage === 1) { if (rider.s === 'wait') { rider.s = 'board'; toast('Пассажир идёт к машине'); } }
       else if (job.stage === 2) {
@@ -1081,6 +1086,7 @@ async function start(saved) {
   life = createLife({ $, st, walker, pois, crowd, toast, setDestination, mission, cancel: cancelJob, newOrder, randomPoi, nearTiles, signal, streetAt, me, mode: () => mode, time: () => now,
     limits: getJSON('data/limits.json'), sit: () => { if (mode === 'walk') useCar(); }, setLamps: on => { const u = car.userData; u.on = on; u.lamp.emissiveIntensity = on ? 3 : 0.5; u.tail.emissiveIntensity = on ? 1.6 : 0.5; },
     bringCar: () => { if (mode === 'drive') return; spawn(walker, true); placeCar(1); }, teleport: p => { if (mode === 'drive') stepOut(); setMode('walk'); Object.assign(walker, { x: p.rx + 2, z: p.rz + 2, y: H(p.rx, p.rz), v: 0 }); crowd.clear(); traffic.clear(); snapCam = true; },
+    rooms, enterRoom, leaveRoom: () => { if (mode === 'room') setMode('walk'); },
     sound, setCar: c => { const u = car.userData; u.paint.color.set(c ? c.color : '#f4b90d'); for (const m of u.taxi) m.visible = !c; }, busy: () => job.stage !== 0 || mode === 'orbit', target: () => job.target, stage: () => job.stage,
     stopNear: (x, z, r) => { let hit = false; nearTiles(x, z, r, t => { for (const s of t.stops) if (Math.hypot(s[0] - x, s[1] - z) < r) hit = true; }); return hit; } });
 
@@ -1091,14 +1097,14 @@ async function start(saved) {
   function updateMinimap() {
     const f = focus();
     $('mapImg').style.transform = `translate(${MAP / 2 - (f.x - X0) * MSCALE}px, ${MAP / 2 - (f.z - Z0) * MSCALE}px)`;
-    const yaw = mode === 'drive' ? st.yaw : mode === 'walk' ? walker.yaw : Math.atan2(-(controls.target.x - camera.position.x), -(controls.target.z - camera.position.z));
+    const yaw = mode === 'drive' ? st.yaw : mode === 'walk' || mode === 'room' ? walker.yaw : Math.atan2(-(controls.target.x - camera.position.x), -(controls.target.z - camera.position.z));
     $('me').style.transform = `translate(-50%,-50%) rotate(${-yaw}rad)`;
     if (job.target) { const dx = clamp((job.target.rx - f.x) * MSCALE, -MAP / 2 + 5, MAP / 2 - 5), dz = clamp((job.target.rz - f.z) * MSCALE, -MAP / 2 + 5, MAP / 2 - 5); $('dot').style.transform = `translate(${MAP / 2 + dx - 5}px, ${MAP / 2 + dz - 5}px)`; }
   }
 
   if (location.search.includes('dbg')) window.__dd = { camera, controls, st, walker, view, keys, stick, crowd, rider, job, newOrder, setTarget, useCar, tiles, setMode, flyTo, snap: () => { snapCam = true; } };
   if (saved?.car?.ok && ['drive', 'walk'].includes(saved.mode)) { Object.assign(st, saved.car); if (saved.walker) Object.assign(walker, saved.walker); setMode(saved.mode); }
-  window.claude?.hot?.snapshot?.(() => ({ mode, cam: [...camera.position.toArray(), ...controls.target.toArray()], car: { ...st }, walker: { ...walker } }));
+  window.claude?.hot?.snapshot?.(() => ({ mode: mode === 'room' ? 'walk' : mode, cam: [...camera.position.toArray(), ...controls.target.toArray()], car: { ...st }, walker: { ...walker } }));
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   const clock = new THREE.Clock(), v3 = new THREE.Vector3(), camGoal = new THREE.Vector3(), look = new THREE.Vector3();
@@ -1179,6 +1185,7 @@ async function start(saved) {
 
   function simulate(dt, time) { // один шаг игры, без отрисовки
     now = time;
+    if (mode === 'room') { rooms.step(dt); life.step(dt); return; }
     if (mode === 'drive') drive(dt, time); else if (hero) walk(dt);
     const p = me();
     crowd.update(dt, { x: p.x, z: p.z, foot: mode === 'walk' }, { on: true, x: st.x, z: st.z, yaw: st.yaw, v: st.v }, camera, 0.3 + 0.7 * busyAt(life.hour()));
@@ -1186,7 +1193,7 @@ async function start(saved) {
     moveRider(dt); life.step(dt);
   }
   let warp = 0;
-  if (window.__dd) Object.assign(window.__dd, { pois, setDestination, traffic, sound, busyAt, life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
+  if (window.__dd) Object.assign(window.__dd, { pois, setDestination, rooms, enterRoom, renderer, traffic, sound, busyAt, life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(mode === 'room' ? rooms.scene : scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
 
   let slow = -1, started = false, total = 0;
   function frame() {
@@ -1197,6 +1204,11 @@ async function start(saved) {
       controls.update();
       controls.target.x = clamp(controls.target.x, X0, X1); controls.target.z = clamp(controls.target.z, Z0, Z1);
       const gy = H(camera.position.x, camera.position.z) + 8; if (camera.position.y < gy) camera.position.y = gy;
+    }
+    if (mode === 'room') { // улица не нужна: рисуем только комнату
+      sound.update(dt, false, 0, false, rooms.me.v, 0.12);
+      if (time - slow > 0.4) { slow = time; $('street').textContent = ROOM[rooms.kind.replace(/\d/, '')]; updateJob(); life.tick(); if (mode === 'room') rooms.light(life.hour()); for (const L of labelEls) L.el.style.display = 'none'; }
+      renderer.render(mode === 'room' ? rooms.scene : scene, camera); return void requestAnimationFrame(frame);
     }
     const f = focus(), camDist = camera.position.distanceTo(controls.target);
     const radius = playing() ? (MOBILE ? 1000 : 1700) : clamp(camDist * 1.3, MOBILE ? 900 : 1300, MOBILE ? 1500 : 2600);

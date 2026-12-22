@@ -180,7 +180,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     S.food = clamp(S.food - dt * (v > 2.6 && !drive ? 0.17 : 0.1), 0, 100);
     S.energy = clamp(S.energy - dt * (v > 2.6 && !drive ? 0.16 : 0.085) * (S.mood < 25 ? 1.4 : 1), 0, 100);
     S.health = clamp(S.health + dt * (!S.food ? -0.12 : S.food > 50 && S.energy > 30 ? 0.03 : 0), 0, 100);
-    if (drive) { S.fuel = Math.max(0, S.fuel - v * real * 0.0006); road(real); } else { onFoot(); if (scene && Math.hypot(scene.x - walker.x, scene.z - walker.z) > 70) { leaveScene(); } }
+    if (drive) { S.fuel = Math.max(0, S.fuel - v * real * 0.0006); road(real); } else if (g.mode() === 'walk') { onFoot(); if (scene && Math.hypot(scene.x - walker.x, scene.z - walker.z) > 70) { leaveScene(); } }
     if (Math.floor(S.t / 1440) > Math.floor((S.t - dt) / 1440)) midnight();
     if ((saveIn -= real) < 0) { saveIn = 5; save(); }
     if (S.health <= 0) faint();
@@ -188,7 +188,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   function midnight() { S.money -= HOMES[S.place].rent; if (S.lastBad !== day() - 1 && S.lic.pts) S.lic.pts--; toast(`Новый день. ${HOMES[S.place].n}: −${HOMES[S.place].rent} танга`); }
   function faint() {
     const p = near(1); S.health = 60; S.food = Math.max(S.food, 60); S.energy = Math.max(S.energy, 60); S.money -= 30; S.t += 180;
-    if (p) g.teleport(p); toast('Вам стало плохо от голода. Больница вас подлечила: −30 танга', true); save();
+    if (p) { g.teleport(p); g.enterRoom('hospital', { ward: true }); } toast('Вам стало плохо от голода. Больница вас подлечила: −30 танга', true); save();
   }
   const near = c => { const m = g.me(); let b = 1e9, r = null; for (const p of g.pois) if (p.c === c) { const d = Math.hypot(p.rx - m.x, p.rz - m.z); if (d < b) { b = d; r = p; } } return r; };
   const pay = n => { if (S.money < n) { toast(`Не хватает денег: нужно ${n} танга`, true); return false; } S.money -= n; return true; };
@@ -203,22 +203,25 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   const wake = () => { S.energy = 100; S.mood = clamp(S.mood + 5 + S.place * 8, 0, 100); S.food = clamp(S.food - 20, 10, 100); S.health = clamp(S.health + 15, 0, 100); toast(`Вы выспались. ${hhmm()}, день ${day()}`); save(); };
 
   function findAct() { // что можно сделать прямо здесь — одна кнопка
+    if (g.mode() === 'room') return roomAct();
     const m = g.me(), drive = g.mode() === 'drive', at = (p, r) => Math.min(Math.hypot(p.rx - m.x, p.rz - m.z), Math.hypot(p.x - m.x, p.z - m.z)) < r;
     if (scene?.kind === 'car' && Math.abs(st.v) < 1) return ['Оформить аварию', () => { scene = null; S.t += 20; toast('Дорожная служба оформила аварию. Можно ехать'); }];
     if (scene && Math.abs(st.v) < 1) return ['Вызвать скорую', () => { scene = null; S.rep = clamp(S.rep + 1, 0, 100); toast('Скорая едет. Вы поступили правильно'); }];
     if (drive && Math.abs(st.v) > 1) return null;
     if (drive && S.fuel <= 0) return ['Привезти бензин · 15', () => { if (S.money < 15) toast('Денег мало: 15 танга записаны в долг'); S.money -= 15; S.fuel = 8; }];
-    if (S.home && at({ ...S.home, rx: S.home.x, rz: S.home.z }, 16) && !drive && (S.energy < 70 || dark())) return ['Спать до утра', sleep];
     const goal = g.target();
     if (!drive && goal && g.stage() >= 3 && !exam && Math.hypot(goal.rx - m.x, goal.rz - m.z) > 450 && g.stopNear(m.x, m.z, 16)) { const far = Math.hypot(goal.rx - m.x, goal.rz - m.z); return ['Автобус · 2', () => { if (pay(2)) skip('Вы едете на автобусе…', Math.round(10 + far / 320), () => g.teleport(goal)); }]; }
+    if (S.home && !drive && at({ ...S.home, rx: S.home.x, rz: S.home.z }, 16)) return ['Войти домой', () => g.enterRoom('home' + S.place)];
     const need = [[8, drive && S.fuel < 36, () => { const n = Math.min(Math.ceil(40 - S.fuel), Math.max(0, S.money)); return [`Заправить · ${n || 1}`, () => { if (pay(n || 1)) { S.fuel = Math.min(40, S.fuel + n); toast(`Залито ${n} л. В баке ${Math.round(S.fuel)} л`); } }]; }],
-      [5, !drive && S.food < 85, () => ['Поесть · 6', () => { if (pay(6)) { S.food = clamp(S.food + 60, 0, 100); S.energy = clamp(S.energy + 5, 0, 100); S.mood = clamp(S.mood + 6, 0, 100); toast('Вкусно. Вы сыты'); } }]],
+      [5, !drive, () => ['Войти в кафе', () => g.enterRoom('cafe')]],
       [6, !drive && S.food < 70, () => ['Купить еду · 4', () => { if (pay(4)) { S.food = clamp(S.food + 30, 0, 100); toast('Перекусили'); } }]],
-      [1, !drive && S.health < 95, () => ['Лечиться · 12', () => { if (pay(12)) { S.health = 100; toast('Врач помог. Вы здоровы'); } }]],
+      [1, !drive, () => ['Войти в больницу', () => g.enterRoom('hospital')]],
       [2, !drive && S.health < 95, () => ['Купить лекарство · 5', () => { if (pay(5)) { S.health = clamp(S.health + 25, 0, 100); toast('Стало лучше'); } }]],
       [3, !drive && (S.energy < 60 || dark()), () => ['Номер до утра · 20', () => { if (pay(20)) sleep(); }]],
       ...[12, 0].map(c => [c, !drive && S.mood < 80, () => ['Погулять час', () => skip('Вы гуляете…', 60, () => { S.mood = clamp(S.mood + 20, 0, 100); toast('Настроение лучше'); })]])];
-    for (const [c, ok, make] of need) if (ok && g.pois.some(p => p.c === c && at(p, 24))) { const o = OPEN[c]; return !o || hour() >= o[0] && hour() < o[1] ? make() : [`Закрыто до ${o[0]}:00`, () => {}]; }
+    let best = 24, hit = null; // ближайшее из подходящих мест
+    for (const [c, ok, make] of need) if (ok) for (const p of g.pois) if (p.c === c) { const d = Math.min(Math.hypot(p.rx - m.x, p.rz - m.z), Math.hypot(p.x - m.x, p.z - m.z)); if (d < best) { best = d; hit = [c, make]; } }
+    if (hit) { const o = OPEN[hit[0]]; return !o || hour() >= o[0] && hour() < o[1] ? hit[1]() : [`Закрыто до ${o[0]}:00`, () => {}]; }
     return null;
   }
   $('btnAct').onclick = () => { act?.[1](); tick(); };
@@ -262,7 +265,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   function phoneCall() {
     if (call) { if (clock > callEnds) answer(false); return; }
     if (!S.nextCall) S.nextCall = S.t + 25;
-    if (S.t < S.nextCall || open || g.busy() || exam || scene || g.mode() === 'drive' && Math.abs(st.v) > 1.5) return;
+    if (S.t < S.nextCall || open || choice || work || busyRoom || fading || g.busy() || exam || scene || g.mode() === 'drive' && Math.abs(st.v) > 1.5) return;
     const h = hour(), list = CALLS.map((c, i) => [c, i]).filter(([c, i]) => i !== S.lastCall && h >= c.from && h < c.to && S.money >= c.cost && (!c.car || !learner())); if (!list.length) { S.nextCall = S.t + 60; return; }
     const [c, i] = list[Math.floor(Math.random() * list.length)]; call = c; S.lastCall = i; callEnds = clock + 25; g.sound.ring();
     $('callWho').textContent = c.who; $('callText').textContent = c.text; $('call').hidden = false;
@@ -282,9 +285,64 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   }
   $('callYes').onclick = () => answer(true); $('callNo').onclick = () => answer(false);
   const homePlace = () => S.home && { n: HOMES[S.place].n, x: S.home.x, z: S.home.z, rx: S.home.x, rz: S.home.z };
-  function shift() { // смена в кафе
+  function shift() { // дойти до кафе; сама смена — внутри, у стойки
     const p = near(5); if (!p) return; const h = hour(); if (h < 8 || h > 18) return toast('Смены в кафе — с 8:00 до 18:00', true); if (S.energy < 40) return toast('Вы слишком устали для смены', true);
-    hide(); g.mission('На смену', p, () => skip('Смена в кафе, 4 часа…', 240, () => { S.energy = clamp(S.energy - 35, 0, 100); S.food = clamp(S.food - 5, 0, 100); S.jobs.shifts = (S.jobs.shifts || 0) + 1; earn(26); toast('Смена окончена: +26 танга'); })); toast('Идите на работу: ' + p.n);
+    hide(); g.mission('На смену', p, () => { g.enterRoom('cafe'); toast('Подойдите к стойке и начните смену'); }); toast('Идите на работу: ' + p.n);
+  }
+
+  // --- внутри: дом, кафе, больница (rooms.js) ---
+  const DISH = [['Плов', 8, 70, 'plov'], ['Шурбо', 6, 50, 'plov'], ['Самбуса', 3, 25, 'plov'], ['Лепёшка и чай', 2, 15, 'tea']];
+  let work = null, booked = false, choice = false, busyRoom = false;
+  function choose(title, list) { // список действий: меню, врач
+    choice = !!title; $('choice').hidden = !choice; if (!choice) return; $('choiceTitle').textContent = title; const box = $('choiceList'); box.innerHTML = '';
+    for (const [label, fn] of list) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; box.appendChild(b); }
+  }
+  function menu() { choose('Что закажете?', [...DISH.map(d => [`${d[0]} · ${d[1]}`, () => dine(d)]), ['Встать', () => { choose(); g.rooms.stand(); }]]); }
+  function dine([name, cost, food, kind]) {
+    if (busyRoom || !pay(cost)) return; const r = g.rooms, s = r.me.seat; if (!s) return; choose(); busyRoom = true; r.me.lock = true;
+    const take = r.dish(kind, s), at = r.room; toast(name + '. Приятного аппетита!'); r.stand(); r.sit(s, 'eat');
+    setTimeout(() => { busyRoom = false; r.me.lock = false; if (r.room !== at) return; take(); S.t += 15; S.food = clamp(S.food + food, 0, 100); S.energy = clamp(S.energy + 5, 0, 100); S.mood = clamp(S.mood + 6, 0, 100); r.stand(); r.sit(s); toast('Вкусно!'); if (g.mode() === 'room') menu(); save(); }, 5000);
+  }
+  function startShift() {
+    const h = hour(); if (h < 8 || h >= 18.5) return toast('Смены в кафе — с 8:00 до 18:00', true); if (S.energy < 40) return toast('Вы слишком устали для смены', true);
+    work = { n: 0, hands: false }; toast('Смена началась: разнесите 3 заказа гостям');
+  }
+  function shiftAct() {
+    const r = g.rooms, T = r.room.serve[work.n], m = r.me;
+    if (!work.hands) { r.mark(null); return r.near()?.id === 'counter' ? ['Взять заказ', () => { work.hands = true; r.carry(true); r.mark(T, 0.85); }] : r.near()?.id === 'door' ? ['Уйти со смены', out] : null; }
+    return Math.hypot(T.x - m.x, T.z - m.z) < 1.45 ? ['Подать на стол', () => {
+      r.carry(false); r.mark(null); r.dish('plov', { x: T.x, z: T.z + 0.3, table: T }); work.hands = false; if (++work.n < r.room.serve.length) return toast(`Подано ${work.n} из 3. Вернитесь к стойке`);
+      work = null; skip('Смена идёт, 4 часа…', 240, () => { S.energy = clamp(S.energy - 35, 0, 100); S.food = clamp(S.food - 5, 0, 100); S.jobs.shifts = (S.jobs.shifts || 0) + 1; earn(26); toast('Смена окончена: +26 танга'); });
+    }] : null;
+  }
+  const out = () => g.leaveRoom();
+  function leftRoom() { if (work) toast('Вы ушли со смены. Деньги платят только за полную', true); work = null; booked = false; busyRoom = false; g.rooms.me.lock = false; choose(); }
+  function doctor(s) {
+    const r = g.rooms, at = r.room, why = S.food < 40 ? 'Вы мало едите. Ешьте вовремя' : S.energy < 40 ? 'Вам нужен сон' : S.mood < 30 ? 'Больше отдыхайте и гуляйте' : 'Всё заживёт. Берегите себя';
+    booked = false; busyRoom = true; r.mark(null); r.sit(s); r.me.lock = true; toast('Врач осматривает вас…');
+    setTimeout(() => { busyRoom = false; r.me.lock = false; if (r.room !== at) return; S.health = 100; S.t += 20; toast(`Врач: «${why}». Вы здоровы`); save(); }, 4000);
+  }
+  function lieDown(s, then) { // сначала видно, как герой лёг, потом темнеет
+    const r = g.rooms, at = r.room; busyRoom = true; r.lie(s.lie, true); r.me.lock = true;
+    setTimeout(() => { busyRoom = false; r.me.lock = false; if (r.room === at) then(); }, 1100);
+  }
+  function roomAct() {
+    const r = g.rooms, k = r.kind, m = r.me, sitting = m.pose === 'sit' || m.pose === 'eat';
+    if (k === 'cafe' && (hour() < OPEN[5][0] || hour() >= OPEN[5][1])) { out(); toast('Кафе закрывается до 8:00'); return null; }
+    if (choice && !sitting) choose();
+    if (busyRoom || fading) return null;
+    if (work) return shiftAct();
+    if (sitting && k === 'cafe') { if (!choice) menu(); return null; }
+    if (m.pose) return ['Встать', () => r.stand()];
+    const s = r.near(); if (!s) return null;
+    if (s.id === 'door') return ['Выйти на улицу', out];
+    if (s.id === 'seat') { if (s.seat.table === 'doctor') return booked ? ['Сесть к врачу', () => doctor(s.seat)] : null; return [k === 'cafe' ? 'Сесть за стол' : 'Сесть', () => r.sit(s.seat)]; }
+    if (s.id === 'bed') return S.energy < 70 || dark() ? ['Спать до утра', () => lieDown(s, () => skip('Вы спите…', until7(), () => { wake(); r.stand(); }))] : ['Прилечь на час', () => lieDown(s, () => skip('Вы отдыхаете…', 60, () => { S.energy = clamp(S.energy + 12, 0, 100); toast('Немного отдохнули'); }))];
+    if (s.id === 'kitchen') return S.food < 85 ? ['Приготовить еду · 2', () => { if (pay(2)) skip('Вы готовите…', 30, () => { S.food = clamp(S.food + 45, 0, 100); toast('Домашняя еда: сытно и недорого'); }); }] : null;
+    if (s.id === 'shower') return S.washed === day() ? null : ['Принять душ', () => skip('Вы в душе…', 15, () => { S.washed = day(); S.mood = clamp(S.mood + 8, 0, 100); S.energy = clamp(S.energy + 5, 0, 100); toast('Свежесть! Настроение лучше'); })];
+    if (s.id === 'counter') return ['Начать смену · +26', startShift];
+    if (s.id === 'desk') return booked ? null : S.health < 95 ? ['Записаться к врачу · 12', () => { if (!pay(12)) return; booked = true; r.mark(r.room.doctorSeat); toast('Вас ждёт врач: кабинет справа'); }] : ['Спросить о здоровье', () => toast('Регистратура: вы здоровы. Приходите, если заболеете')];
+    return null;
   }
   function dress() { g.setCar(gotOwn() ? CARS[S.own] : null); }
   function earn(n) { S.money += n; S.jobs.earned += n; S.rep = clamp(S.rep + 1, 0, 100); save(); }
@@ -354,7 +412,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     if (a === 'learn') { learn = true; hide(); return g.sit(); }
     if (a === 'docs') return show('docs');
     if (a === 'home') { hide(); return S.home && g.setDestination(homePlace()); }
-    if (a === 'home1' || a === 'home2') { const k = +a[4]; if (g.mode() !== 'walk') toast('Выйдите из машины и встаньте у нужного дома', true); else if (pay(HOMES[k].first)) { S.place = k; S.home = { x: Math.round(walker.x), z: Math.round(walker.z) }; S.mood = clamp(S.mood + 25, 0, 100); toast(k === 2 ? 'Поздравляем! Это ваша квартира' : 'Квартира снята. Теперь ваш дом здесь'); save(); show(); } return; }
+    if (a === 'home1' || a === 'home2') { const k = +a[4]; if (g.mode() !== 'walk') toast('Выйдите на улицу и встаньте у нужного дома', true); else if (pay(HOMES[k].first)) { S.place = k; S.home = { x: Math.round(walker.x), z: Math.round(walker.z) }; S.mood = clamp(S.mood + 25, 0, 100); toast(k === 2 ? 'Поздравляем! Это ваша квартира' : 'Квартира снята. Теперь ваш дом здесь'); save(); show(); } return; }
     if (a.startsWith('buy_')) { const k = a.slice(4), c = CARS[k]; if (learner()) return toast('Сначала получите права', true); if (g.mode() === 'drive') return toast('Сначала выйдите из машины', true); if (pay(c.cost)) { S.own = k; S.useOwn = true; S.car = 100; S.fuel = 30; S.mood = clamp(S.mood + 30, 0, 100); dress(); hide(); g.bringCar(); toast('Поздравляем! Ваша машина ' + c.n + ' стоит рядом'); save(); } return; }
     if (a === 'swap') { if (g.mode() === 'drive') return toast('Сначала выйдите из машины', true); S.useOwn = !S.useOwn; dress(); hide(); g.bringCar(); return save(); }
     if (a === 'sound') { g.sound.toggle(); return show(); }
@@ -374,7 +432,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.repeat || g.mode() === 'orbit') return; if (e.code === 'KeyL' && g.mode() === 'drive') light(); else if (e.code === 'KeyP') open ? hide() : show(); else if (e.code === 'KeyE') act?.[1](); else if (e.code === 'Escape' && open) hide(); });
 
   return {
-    get S() { return S; }, step, tick, violate, crash, bump, answer, get call() { return call; }, homePlace, shift, events, courier, taxiOk, earn, show, hide, hour, save, limitAt, lane, light, get exam() { return exam; }, get clock() { return clock; },
+    get S() { return S; }, step, tick, leftRoom, violate, crash, bump, answer, get call() { return call; }, homePlace, shift, events, courier, taxiOk, earn, show, hide, hour, save, limitAt, lane, light, get exam() { return exam; }, get clock() { return clock; },
     maySit() { if (!learner() || learn) return true; show('docs'); toast('Прав пока нет: начните с учебной езды'); return false; },
     left() { if (zebras(st.x, st.z, 12).some(q => Math.abs((st.x - q.x) * q.dz - (st.z - q.z) * q.dx) < 3.4 && Math.abs((st.x - q.x) * q.dx + (st.z - q.z) * q.dz) < q.len / 2)) violate('park'); },
     cancelled() { exam = null; }, ride(fare) { const got = gotOwn() ? fare : Math.round(fare * 0.7); S.jobs.taxi++; earn(got); return got; },

@@ -132,6 +132,8 @@ body.touch.play #toast{top:66px;font-size:13px;padding:7px 12px}body.touch.play 
 body.touch.play #credits{left:50%;right:auto;bottom:3px;transform:translateX(-50%);padding:1px 6px;font-size:9px;background:#ffffff80;max-width:92vw}
 body.touch.play #credits b{display:inline}body.touch.play #credits:not(.open) span{display:none}body.touch.play #credits.open{white-space:normal;background:#fffffff0;z-index:7}body.touch.play #credits.open b{display:none}
 /* жизнь и законы */
+#choice{position:fixed;z-index:6;right:12px;top:66px;width:min(230px,calc(100vw - 24px));padding:10px 12px 12px;background:#101a1ef0}#choiceList{display:grid;gap:6px;margin-top:8px}#choiceList button{text-align:left}body.phone #choice,body:has(#call:not([hidden])) #choice{display:none}@media(max-height:480px){#choiceList button{min-height:40px;padding:4px 12px}}
+body.room #minimap,body.room #btnCar,body.room #speed,body.room #limit,body.room #hud small,body.room .label{display:none!important}body.room.touch #stick{display:grid}
 #call{position:fixed;z-index:7;right:12px;top:66px;width:min(300px,calc(100vw - 24px));padding:10px 14px 12px;border-left:5px solid #5fbf7a;background:#101a1ef0}#call p{margin:2px 0 8px;font-size:14px;line-height:1.35}#call div{display:flex;gap:8px}#call button{flex:1;padding:0 8px}#callYes{background:var(--gold);color:#1b1406}body.phone #call{display:none}
 #fade{position:fixed;inset:0;z-index:8;background:#0a1014;opacity:0;transition:opacity .4s;display:grid;place-items:center;font:700 22px Unbounded,Manrope,sans-serif}#fade.on{opacity:1}
 body.phone #toast{left:calc((100vw - 452px)/2);max-width:calc(100vw - 480px)}@media(max-width:700px){body.phone #toast{left:50%;max-width:calc(100vw - 24px);z-index:9}}
@@ -221,6 +223,7 @@ body.touch.play #limit{width:28px;height:28px;border-width:3px;font-size:11px;al
 <button id="btnAct" hidden></button>
 <button id="btnLight" aria-pressed="false" hidden>Фары</button>
 <div id="call" class="panel" role="alertdialog" aria-label="Звонок" hidden><b id="callWho"></b><p id="callText"></p><div><button id="callYes">Помогу</button><button id="callNo">Не могу</button></div></div>
+<div id="choice" class="panel" role="dialog" aria-labelledby="choiceTitle" hidden><b id="choiceTitle"></b><div id="choiceList"></div></div>
 <div id="fade" hidden></div>
 <section id="phone" class="panel" aria-label="Телефон героя" hidden>
   <nav><div id="tabs" role="tablist"><button data-t="life" role="tab">Жизнь</button><button data-t="work" role="tab">Работа</button><button data-t="docs" role="tab">Документы</button><button data-t="fines" role="tab">Штрафы</button><button data-t="laws" role="tab">Законы</button></div><button id="btnHang" aria-label="Закрыть телефон">✕</button></nav>

@@ -49,21 +49,44 @@ function loadKind(id) { // общие для всех копий геометр�
   return kinds.get(id);
 }
 
-export async function createPerson(id) {
-  const { d, g, material, anims } = await loadKind(id);
+// Рабочая одежда поверх текстуры: скрабы у медиков, фартук в кафе. Маска — по костям: лицо, кисти и обувь остаются.
+function dressed(g, base, wear, color) {
+  if (!g.attributes.dress) {
+    const n = g.attributes.position.count, a = new Float32Array(n * 2), p = g.attributes.position, nr = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const bare = i => i === 4 || i === 5 || i >= 9 && i <= 13 || i >= 17 && i <= 21 || i === 24 || i === 25 || i === 28 || i === 29;
+    for (let i = 0; i < n; i++) {
+      let w = 0, torso = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), v = sw.getComponent(i, k); if (!bare(b)) w += v; if (b < 4 || b === 22 || b === 26) torso += v; }
+      a[i * 2] = w; const y = p.getY(i); a[i * 2 + 1] = torso > 0.6 && nr.getZ(i) < 0.05 && y > 0.62 && y < 1.34 && Math.abs(p.getX(i)) < (y > 1.1 ? 0.13 : 0.24) ? 1 : 0;
+    }
+    g.setAttribute('dress', new THREE.BufferAttribute(a, 2));
+  }
+  const m = base.clone(), c = new THREE.Color(color), pick = wear === 'apron' ? 'y' : 'x';
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute vec2 dress; varying float vDress;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vDress = dress.${pick};`);
+    sh.fragmentShader = 'varying float vDress;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n { float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * (0.72 + 0.6 * lum), smoothstep(0.45, 0.75, vDress)); }`);
+  };
+  m.customProgramCacheKey = () => 'dress' + wear + color;
+  return m;
+}
+
+// Позы, которых нет среди записанных движений: повороты костей поверх «стоит» (кость, угол вперёд)
+const POSES = { sit: [[1, -0.05], [22, 1.5], [23, -1.5], [26, 1.5], [27, -1.5], [7, 0.45], [8, 0.75], [15, 0.45], [16, 0.75]], carry: [[7, 0.35], [8, 1.05], [15, 0.35], [16, 1.05]], eat: [[1, 0.06], [22, 1.5], [23, -1.5], [26, 1.5], [27, -1.5], [7, 0.45], [8, 0.8], [15, 0.55], [16, 1.0]] };
+
+export async function createPerson(id, wear = null, color = '#fff') {
+  const { d, g, material: base, anims } = await loadKind(id), material = wear ? dressed(g, base, wear, color) : base;
   const bones = d.parent.map((_, i) => { const b = new THREE.Bone(); b.name = 'b' + i; b.quaternion.fromArray(d.q[i]); b.position.fromArray(d.p[i]); return b; });
   d.parent.forEach((p, i) => { if (p >= 0) bones[p].add(bones[i]); });
   const mesh = new THREE.SkinnedMesh(g, material);
   mesh.add(bones[0]); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.4);
   mesh.castShadow = true; mesh.receiveShadow = true;
-  const mixer = new THREE.AnimationMixer(mesh), acts = {};
-  let cur = null;
+  const mixer = new THREE.AnimationMixer(mesh), acts = {}, sideways = new THREE.Vector3(1, 0, 0);
+  let cur = null, kept = null, keptY = 0, beat = 0;
   const person = {
     mesh, id, name: '',
     // ход анимации подстраивается под скорость, чтобы ноги не скользили
     play(name, speed = 0, fade = 0.25) {
-      if (!anims[name]) name = 'walk';
+      if (!anims[name]) name = name === 'phone' ? 'idle' : 'walk';
       const a = acts[name] ??= mixer.clipAction(anims[name].clip);
       a.timeScale = anims[name].speed > 0 ? speed / anims[name].speed : 1;
       if (a === cur) return;
@@ -71,8 +94,20 @@ export async function createPerson(id) {
       cur = a; person.name = name;
     },
     seek(t) { if (cur) cur.time = t % cur.getClip().duration; },
-    update(dt) { mixer.update(dt); },
-    dispose() { mixer.stopAllAction(); mixer.uncacheRoot(mesh); mesh.skeleton.dispose(); mesh.removeFromParent(); },
+    pose: null, // sit | eat | carry
+    update(dt) {
+      if (kept) { for (const [b, q] of kept) b.quaternion.copy(q); bones[0].position.y = keptY; kept = null; }
+      mixer.update(dt); beat += dt;
+      const P = POSES[person.pose]; if (!P) return;
+      kept = P.map(([i]) => [bones[i], bones[i].quaternion.clone()]); keptY = bones[0].position.y;
+      for (const [i, a] of P) { // поворот вокруг поперечной оси человека
+        const up = new THREE.Quaternion(); for (let b = bones[i].parent; b && b !== mesh; b = b.parent) up.premultiply(b.quaternion);
+        const bite = person.pose === 'eat' && i === 16 ? Math.max(0, Math.sin(beat * 2.6)) * 0.85 : 0;
+        bones[i].quaternion.premultiply(up).premultiply(new THREE.Quaternion().setFromAxisAngle(sideways, a + bite)).premultiply(up.invert());
+      }
+      if (person.pose !== 'carry') bones[0].position.y -= d.leg * 0.44;
+    },
+    dispose() { mixer.stopAllAction(); mixer.uncacheRoot(mesh); mesh.skeleton.dispose(); mesh.removeFromParent(); if (wear) material.dispose(); },
   };
   return person;
 }
