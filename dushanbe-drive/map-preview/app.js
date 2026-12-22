@@ -24,7 +24,8 @@ const CATS = ['Достопримечательности', 'Больницы', 
 
 // ---------- загрузка ----------
 
-function progress(text, f) { $('loadText').textContent = text; $('bar').firstElementChild.style.width = Math.round(f * 100) + '%'; }
+let shown = 0; // полоса только растёт
+function progress(text, f) { shown = Math.max(shown, Math.round(f * 100)); $('loadText').textContent = text; $('pct').textContent = shown + '%'; $('bar').firstElementChild.style.width = shown + '%'; }
 async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); }
 // двоичные данные лежат в JSON как base64: пакеты кварталов PACK×PACK — {квартал: base64}
 function unb64(s) {
@@ -263,10 +264,11 @@ function buildCar() { // такси; нос смотрит в -z
 
 async function start(saved) {
   progress('Загружаю карту города…', 0.05);
+  let got = 0; const step = p => p.then(v => { progress('Загружаю карту города…', 0.05 + ++got * 0.09); return v; });
   const [IDX, relief, pois, overviewImg] = await Promise.all([
     getJSON('data/index.json'), getJSON('data/terrain.json'), getJSON('data/pois.json'), getImage('data/overview.jpg'),
-  ]);
-  progress('Строю рельеф и горы…', 0.35);
+  ].map(step));
+  progress('Строю рельеф и горы…', 0.45);
   await new Promise(r => setTimeout(r, 20));
   $('credits').textContent = IDX.credits + '. Высоты большинства зданий оценены по площади и типу.';
   const { x0: X0, z0: Z0, x1: X1, z1: Z1, tile: TILE } = IDX.rect;
@@ -833,7 +835,7 @@ async function start(saved) {
     else if (st.ok) { const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw); controls.target.set(st.x, st.y, st.z); camera.position.set(st.x - fx * 260, st.y + 200, st.z - fz * 260); }
   }
   $('btnOrbit').onclick = () => setMode('orbit');
-  $('btnDrive').onclick = () => setMode('drive');
+  $('btnDrive').onclick = () => { setMode('drive'); checkTurn(); };
 
   // --- места: поиск, категории, подписи ---
   for (const p of pois) { p.rx ??= p.x; p.rz ??= p.z; }
@@ -971,7 +973,20 @@ async function start(saved) {
     checkRedLight(time, fx, fz);
   }
 
-  let slow = -1, started = false;
+  // --- главный экран: «Играть» и поворот телефона ---
+  function closeIntro() { const el = $('intro'); el.classList.add('out'); setTimeout(() => el.remove(), 500); }
+  const portrait = matchMedia('(orientation: portrait)'); let upright = false;
+  const checkTurn = () => { $('rotate').hidden = !(MOBILE && mode === 'drive' && portrait.matches && !upright); };
+  portrait.addEventListener('change', checkTurn);
+  $('btnUpright').onclick = () => { upright = true; checkTurn(); };
+  $('btnPlay').onclick = async () => {
+    setMode('drive'); closeIntro();
+    if (MOBILE) try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { /* где нельзя — просим повернуть вручную */ }
+    checkTurn();
+  };
+  $('btnMap').onclick = closeIntro;
+
+  let slow = -1, started = false, total = 0;
   function frame() {
     const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
     if (mode === 'drive') drive(dt, time);
@@ -1002,8 +1017,9 @@ async function start(saved) {
     renderer.render(scene, camera);
     if (!started) { // убираем заставку, когда построены ближайшие кварталы
       let pending = 0; for (const t of tiles.values()) if (IDX.tiles[t.key] && t.state !== 2 && tileDist(t, f.x, f.z) < 500) pending++;
-      progress('Строю ближайшие кварталы…', 0.5 + 0.5 / (1 + pending));
-      if (!pending || time > 30) { started = true; $('loader').remove(); }
+      total = Math.max(total, pending);
+      progress('Строю улицы и дома…', 0.5 + 0.5 * (1 - pending / Math.max(total, 1)));
+      if (!pending || time > 30) { started = true; if (saved?.cam) closeIntro(); else { $('intro').classList.add('ready'); $('btnPlay').focus({ preventScroll: true }); } }
     }
     requestAnimationFrame(frame);
   }
