@@ -241,6 +241,17 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
 
   let hints = {};
   const hint = (k, on, text) => { if (!on) hints[k] = 0; else if (!hints[k]) { hints[k] = 1; toast(text, true); } };
+  // значки нужд: видны, только когда что-то на исходе
+  const NEED = { food: '<path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 3c-2 2-3 5-3 8h3v10"/>', energy: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>', health: '<path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.4-7 10-7 10z"/>', mood: '<circle cx="12" cy="12" r="9"/><path d="M8.5 15.5c2-1.600 5-1.600 7 0M9 10h.01M15 10h.01"/>', fuel: '<path d="M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M4 21h11M7 8h5M14 11h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V9l-3-3"/>', car: '<path d="M14.5 6a4 4 0 0 0 5 5L11 19.5a2.100 2.100 0 0 1-3-3L16.5 8"/>' };
+  let needsKey = '';
+  function needs(drive) {
+    const list = [['food', S.food, 35, 'Сытость'], ['energy', S.energy, 30, 'Силы'], ['health', S.health, 40, 'Здоровье'], ['mood', S.mood, 25, 'Настроение']];
+    if (drive) list.push(['fuel', S.fuel / 40 * 100, 25, 'Бензин'], ['car', S.car, 40, 'Состояние машины']);
+    const low = list.filter(n => n[1] < n[2]), key = low.map(n => n[0] + Math.round(n[1])).join();
+    $('fuel').style.setProperty('--f', clamp(S.fuel / 40 * 100, 0, 100).toFixed(0) + '%'); $('fuel').classList.toggle('low', S.fuel < 10);
+    if (key === needsKey) return; needsKey = key; $('needs').hidden = !low.length;
+    $('needs').innerHTML = low.map(n => `<span class="need${n[1] < n[2] / 2 ? ' bad' : ''}" title="${n[3]}"><svg viewBox="0 0 24 24" aria-hidden="true">${NEED[n[0]]}</svg><span aria-label="${n[3]}">${Math.max(0, Math.round(n[1]))}%</span></span>`).join('');
+  }
   function tick() { // раз в 0,4 с
     const drive = g.mode() === 'drive', m = g.me();
     if (!S.home && g.mode() === 'walk') S.home = { n: 'Дом: комната в общежитии', x: Math.round(walker.x), z: Math.round(walker.z) };
@@ -252,7 +263,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     $('btnLight').hidden = !(drive && (dark() || lamps)); $('btnLight').setAttribute('aria-pressed', lamps);
     hint('food', S.food < 20, 'Вы голодны. Найдите кафе: телефон → «Где поесть»'); hint('energy', S.energy < 15, 'Вы устали. Идите домой спать'); hint('fuel', drive && S.fuel < 5, 'Бензин кончается. Нужна заправка'); hint('dark', drive && dark() && !lamps, 'Стемнело. Включите фары');
     for (const o of g.crowd.pool) if (o.on && o.cz && o.s === 'cross' && Math.abs(st.v) < 2 && Math.hypot(o.cz.x - st.x, o.cz.z - st.z) < 30) o.kind = true;
-    callWalkers(); badge(); phoneCall();
+    callWalkers(); badge(); phoneCall(); needs(drive);
     hint('mood', S.mood < 20, 'Настроение на нуле. Погуляйте в парке или помогите близким');
     if (open && tab === 'life' && !quiz) $('meters') && ($('meters').innerHTML = meters());
   }

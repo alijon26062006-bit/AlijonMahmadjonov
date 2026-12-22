@@ -25,16 +25,16 @@ function leafAtlas() {
 // высоты и радиусы в метрах для дерева обычного размера; lobes — [x, y, z, rx, ry, rz]
 const SPECIES = [
   { name: 'чинара', cell: 0, card: 2.7, bark: ['#8f8672', '#6f6757', '#b3aa95'], leaf: '#4c7a2c', th: 4.6, tr: [0.3, 0.18], share: 0.46,
-    far: [[0, 7.2, 0, 3.7, 2.9, 3.7]],
+    far: [[0.3, 7.6, 0, 3.0, 2.5, 3.0], [1.9, 6.3, 0.6, 2.2, 1.8, 2.2], [-1.6, 6.2, -0.7, 2.4, 1.9, 2.4]],
     lobes: [[0, 7.3, 0, 2.9, 2.3, 2.9], [2.0, 6.3, 0.5, 2.1, 1.7, 2.1], [-1.7, 6.1, 1.3, 2.1, 1.7, 2.1], [-0.5, 6.4, -2.0, 2.2, 1.7, 2.2], [0.5, 8.7, -0.2, 1.9, 1.5, 1.9]] },
   { name: 'тополь', cell: 1, card: 1.9, bark: ['#8f8a7c', '#777264', '#a9a493'], leaf: '#5d8a34', th: 3.2, tr: [0.24, 0.13], share: 0.2,
-    far: [[0, 7.8, 0, 1.4, 5.4, 1.4]],
+    far: [[0, 5.0, 0, 1.3, 2.6, 1.3], [0.1, 8.2, 0, 1.4, 2.6, 1.4], [0, 11.2, 0.1, 0.95, 2.1, 0.95]],
     lobes: [[0, 4.3, 0, 1.2, 1.9, 1.2], [0, 6.9, 0, 1.35, 2.0, 1.35], [0, 9.4, 0, 1.2, 1.9, 1.2], [0, 11.6, 0, 0.85, 1.7, 0.85]] },
   { name: 'арча', cell: 2, card: 1.5, bark: ['#6b5a48', '#5a4a3a', '#7c6a56'], leaf: '#2f5536', th: 1.3, tr: [0.17, 0.1], share: 0.14,
-    far: [[0, 3.0, 0, 1.5, 2.2, 1.5], [0, 5.2, 0, 0.75, 1.7, 0.75]],
+    far: [[0, 2.2, 0, 1.5, 1.5, 1.5], [0, 3.9, 0, 1.1, 1.4, 1.1], [0, 5.6, 0, 0.6, 1.3, 0.6]],
     lobes: [[0, 1.9, 0, 1.5, 1.1, 1.5], [0, 3.1, 0, 1.25, 1.1, 1.25], [0, 4.3, 0, 0.95, 1.0, 0.95], [0, 5.4, 0, 0.62, 0.9, 0.62], [0, 6.3, 0, 0.32, 0.65, 0.32]] },
   { name: 'клён', cell: 0, card: 2.2, bark: ['#6e6152', '#5b5044', '#857869'], leaf: '#5f8b2f', th: 2.8, tr: [0.19, 0.12], share: 0.2,
-    far: [[0, 4.6, 0, 2.5, 2.0, 2.5]],
+    far: [[0.3, 4.9, 0, 2.1, 1.8, 2.1], [-0.8, 4.2, 0.4, 1.7, 1.4, 1.7]],
     lobes: [[0, 4.8, 0, 2.2, 1.9, 2.2], [1.0, 4.1, 0.8, 1.4, 1.2, 1.4], [-1.0, 4.2, -0.7, 1.4, 1.2, 1.4]] },
 ];
 
@@ -93,7 +93,7 @@ export function createTrees({ MOBILE, H }) {
   treeGeo.cards = MOBILE ? 5 : 9;
   const HI = SPECIES.map((s, i) => treeGeo(s, true, 3 + i)), LO = SPECIES.map((s, i) => treeGeo(s, false, 3 + i, MOBILE));
   const mtx = new THREE.Matrix4(), quat = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), none = new THREE.Matrix4().makeScale(0, 0, 0);
-  const CH = 5, R = MOBILE ? 70 : 140, tiles = new Set();
+  const CH = 5, R = MOBILE ? 90 : 140, tiles = new Set();
   const matrix = o => { quat.setFromAxisAngle(Y, o.yaw); return mtx.compose(pos.set(o.x, o.y, o.z), quat, scl.set(o.k * o.wide, o.k * o.tall, o.k * o.wide)); };
   const mesh = (geo, n, cast) => { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = cast; m.receiveShadow = true; if (cast) m.customDepthMaterial = depth; return m; };
 

@@ -166,6 +166,43 @@ body.touch.play #btnPhone{width:44px;padding:0;background:#10191d80;backdrop-fil
 body.touch.play #ticket{top:64px;padding:7px 12px}body.touch.play #ticket b{font-size:13.5px}body.touch.play #ticket span{font-size:12.5px}body.touch.play #ticket small{font-size:11px}
 body.touch.play #btnAct{bottom:62px;min-height:48px}body.touch.drive #btnLight{left:auto;right:126px;bottom:102px;min-height:52px}
 body.touch.play #limit{width:28px;height:28px;border-width:3px;font-size:11px;align-self:center}
+/* Умная панель: на экране только то, что нужно сейчас */
+#dial{display:inline}#fuel,#btnHorn,#needs{display:none}#where{display:inline}#btnLight svg,#btnHorn svg{display:none}.pad small{display:none}
+#needs{position:fixed;z-index:3;top:118px;left:12px;gap:6px}body.play #needs:not([hidden]){display:flex}
+.need{display:flex;align-items:center;gap:4px;height:30px;padding:0 9px 0 7px;border-radius:15px;background:#10191dc8;border:1px solid #ffb02e;color:#ffd58a;font:700 12px/1 Manrope,sans-serif;font-variant-numeric:tabular-nums}
+.need svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.need.bad{border-color:#ff5a4d;color:#ffb1a9;animation:needPulse 1s ease-in-out infinite alternate}@keyframes needPulse{to{background:#7a1a14d8}}
+@media(prefers-reduced-motion:reduce){.need.bad{animation:none;background:#7a1a14d8}}
+body.touch.play #needs{top:62px;left:106px}body.phone #needs{display:none!important}
+body.touch.play #hud{display:flex;align-items:center;gap:8px}
+body.touch.drive #hud{background:none;border:0;box-shadow:none;padding:0;bottom:12px;max-width:calc(100vw - 340px)}
+body.touch.drive #dial{--p:0;--c:#f3f6f6;flex:none;display:grid;place-items:center;align-content:center;width:68px;height:68px;border-radius:50%;background:radial-gradient(closest-side,#10191dea 79%,transparent 81%),conic-gradient(from 225deg,var(--c) calc(var(--p)*270deg),#ffffff3d 0 270deg,transparent 0)}
+body.touch.drive #dial.warn{--c:#ffc233}body.touch.drive #dial.over{--c:#ff4a3d}
+body.touch.drive #speed{font-size:23px;line-height:1}body.touch.drive #hud small{font-size:9px;line-height:1.2;margin:0}
+body.touch.drive #fuel{display:block;width:26px;height:4px;margin-top:3px;border-radius:2px;background:#ffffff38;overflow:hidden}#fuel i{display:block;height:100%;width:var(--f,100%);background:#7ddc8a}#fuel.low i{background:#ff5a4d}
+body.touch.drive #limit{width:34px;height:34px;border-width:4px;font-size:13px;margin:0 0 30px -18px;box-shadow:0 2px 6px #0008}
+body.touch.play #where{display:flex;align-items:baseline;gap:8px;min-width:0}body.touch.drive #where{padding:4px 12px;border-radius:14px;background:#10191d80;align-self:flex-end;margin-bottom:6px}
+body.touch.drive #where #clock,body.touch.drive #where #street{margin:0}
+body.walk #dial{display:none}
+/* педали и руль */
+body.touch.play #padR{align-items:flex-end;gap:12px}
+body.touch.play .pad button{position:relative}
+body.touch.play #padR button{border-radius:16px}
+body.touch.play #padR button[data-k=up]{width:66px;height:108px;border-radius:14px 14px 22px 22px}
+body.touch.play #padR button[data-k=down]{width:86px;height:72px}
+body.touch.play #padR svg{width:34px;height:auto;max-height:72%;stroke-width:2.4}
+body.touch.play .pad small{display:block;position:absolute;left:0;right:0;bottom:5px;text-align:center;font:700 8.5px/1 Manrope,sans-serif;letter-spacing:.06em;color:#ffffffb0;pointer-events:none}
+body.touch.play #padL button{width:74px;height:74px}
+/* кнопки действия — под правым пальцем, а не посреди экрана */
+body.touch.play #btnAct{left:auto;right:22px;bottom:124px;transform:none;min-height:50px;max-width:230px;padding:0 16px;box-shadow:0 4px 14px #0007}
+body.touch.drive #btnAct{right:124px;bottom:200px}
+body.touch.drive #btnCar{bottom:200px;right:22px;min-height:48px}
+body.touch.drive #btnHorn,body.touch.drive #btnLight:not([hidden]){display:grid;place-items:center;position:fixed;z-index:3;left:auto;bottom:140px;width:52px;height:52px;min-height:0;padding:0;border-radius:50%;background:#10191d80;border-color:#ffffff30}
+body.touch.drive #btnHorn{right:22px}body.touch.drive #btnLight{right:84px}
+body.touch.drive #btnHorn svg,body.touch.drive #btnLight svg{display:block;width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.touch.drive #btnLight .t{display:none}body.touch.drive #btnLight[aria-pressed=true]{background:#ffd76a;border-color:#ffd76a}body.touch.drive #btnLight[aria-pressed=true] svg{stroke:#1b1406}
+body.touch.drive #btnHorn:active{background:#ffffff50}
+body.phone #btnHorn,body.phone #btnLight{display:none!important}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -217,11 +254,13 @@ body.touch.play #limit{width:28px;height:28px;border-width:3px;font-size:11px;al
   <div><span id="job">Свободен</span><span id="jobName"></span><span id="stats"></span></div>
   <button id="btnOrder">Взять заказ</button>
 </div>
-<div id="hud" class="panel"><span id="speed">0</span><small>км/ч</small><b id="limit" aria-label="Ограничение скорости" hidden>60</b><b id="clock"></b><span id="street">—</span></div>
+<div id="hud" class="panel"><span id="dial"><span id="speed">0</span><small>км/ч</small><i id="fuel" aria-label="Бензин"><i></i></i></span><b id="limit" aria-label="Ограничение скорости" hidden>60</b><span id="where"><b id="clock"></b><span id="street">—</span></span></div>
+<div id="needs" aria-label="Что нужно герою" hidden></div>
 <div id="toast" class="panel" role="status" hidden></div>
 <div id="ticket" class="panel" role="alert" hidden></div>
 <button id="btnAct" hidden></button>
-<button id="btnLight" aria-pressed="false" hidden>Фары</button>
+<button id="btnLight" aria-pressed="false" aria-label="Фары" hidden><svg viewBox="0 0 24 24"><path d="M10 5c-4 0-6 3-6 7s2 7 6 7c2 0 3-3 3-7s-1-7-3-7zM16 7l5-1.5M16.5 12H22M16 17l5 1.5"/></svg><span class="t">Фары</span></button>
+<button id="btnHorn" aria-label="Сигнал"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6l-6 4zM17 9c1.2 1.6 1.2 4.4 0 6M19.8 6.5c2.6 3 2.6 8 0 11"/></svg></button>
 <div id="call" class="panel" role="alertdialog" aria-label="Звонок" hidden><b id="callWho"></b><p id="callText"></p><div><button id="callYes">Помогу</button><button id="callNo">Не могу</button></div></div>
 <div id="choice" class="panel" role="dialog" aria-labelledby="choiceTitle" hidden><b id="choiceTitle"></b><div id="choiceList"></div></div>
 <div id="fade" hidden></div>
@@ -235,8 +274,8 @@ body.touch.play #limit{width:28px;height:28px;border-width:3px;font-size:11px;al
   <button data-k="right" aria-label="Вправо"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
 </div>
 <div id="padR" class="pad">
-  <button data-k="up" aria-label="Газ"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
-  <button data-k="down" aria-label="Тормоз и назад"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+  <button data-k="up" aria-label="Газ"><svg viewBox="0 0 24 40"><rect x="4" y="3" width="16" height="30" rx="4"/><path d="M8 10h8M8 15h8M8 20h8M8 25h8"/></svg><small>ГАЗ</small></button>
+  <button data-k="down" aria-label="Тормоз и назад"><svg viewBox="0 0 32 22"><rect x="3" y="3" width="26" height="14" rx="4"/><path d="M9 7v6M13.7 7v6M18.3 7v6M23 7v6"/></svg><small>ТОРМОЗ</small></button>
 </div>
 <div id="stick" aria-label="Ходьба"><i></i></div>
 <button id="btnCar" hidden>Сесть в машину</button>

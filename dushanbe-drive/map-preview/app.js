@@ -888,6 +888,7 @@ async function start(saved) {
   if (MOBILE) document.body.classList.add('touch');
 
   $('btnCar').onclick = useCar;
+  $('btnHorn').onclick = () => sound.horn(0);
   { // джойстик: слегка — шаг, до края — бег
     const el = $('stick'), knob = el.firstElementChild; let id = null;
     const move = e => { const r = el.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; knob.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; };
@@ -1146,7 +1147,8 @@ async function start(saved) {
       if (o) { const rel = Math.abs(st.v - o.v * Math.cos(o.yaw - st.yaw)); if (rel > 2) { sound.crash(); life.bump(rel); o.hold = 8; o.v = 0; } st.v = rel > 2 ? -st.v * 0.25 : Math.min(st.v, 0); } else { st.x = nx; st.z = nz; }
     }
     placeCar(Math.min(1, dt * 14));
-    $('speed').textContent = Math.round(Math.abs(st.v) * 3.6);
+    const kmh = Math.abs(st.v) * 3.6, lim = +$('limit').textContent || 60, dial = $('dial'); $('speed').textContent = Math.round(kmh);
+    dial.style.setProperty('--p', Math.min(1, kmh / 130).toFixed(3)); dial.className = kmh > lim + 10 ? 'over' : kmh > lim + 1 ? 'warn' : ''; // жёлтый — выше знака, красный — уже штраф
     let back = 11; for (let k = 3; k <= 11; k += 0.8) if (insideBuilding(st.x - fx * k, st.z - fz * k)) { back = Math.max(3.6, k - 1); break; } // не заезжать камерой в дом
     camGoal.set(st.x - fx * back, st.y + 2 + back * 0.22, st.z - fz * back);
     camGoal.y = Math.max(camGoal.y, H(camGoal.x, camGoal.z) + 1.5);
