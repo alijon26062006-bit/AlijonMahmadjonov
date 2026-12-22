@@ -196,18 +196,18 @@ export function createCrowd({ scene, H, blocked, walksNear, max, radius, events 
       }
       return at;
     },
-    update(dt, me, car, cam) {
+    update(dt, me, car, cam, share = 1) {
       frame++; tick -= dt; seen = me;
       if (tick <= 0) {
         tick = 1.2; spots = [];
         for (const w of walksNear(me.x, me.z, radius)) for (let i = 0; i < w.p.length; i++) if (Math.hypot(w.p[i][0] - me.x, w.p[i][1] - me.z) < radius + 15) spots.push([w, i]);
       }
-      let n = 0;
+      const want = Math.ceil(max * share); let n = 0, live = 0; for (const o of pool) live += o.on;
       for (let k = 0; k < pool.length; k++) {
         const o = pool[k];
-        if (!o.on) { if (n++ < 2) spawn(o, me, cam); continue; }
+        if (!o.on) { if (live < want && n++ < 2) spawn(o, me, cam); continue; }
         const d = Math.hypot(o.x - me.x, o.z - me.z);
-        if (d > radius + 25) { hide(o); continue; }
+        if (d > radius + 25 || live > want + 2 && d > radius * 0.7) { live--; hide(o); continue; }
         step(o, dt, me, car);
         o.m.mesh.position.set(o.x, H(o.x, o.z) + 0.02, o.z); o.m.mesh.rotation.y = o.yaw;
         o.acc = (o.acc || 0) + dt; // дальних анимируем через кадр

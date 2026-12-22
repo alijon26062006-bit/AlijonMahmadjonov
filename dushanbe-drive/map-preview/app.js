@@ -7,6 +7,8 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPerson, createCrowd, turn } from './people.js';
 import { createLife } from './life.js';
+import { createTraffic } from './traffic.js';
+import { createSound } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
@@ -248,9 +250,9 @@ function buildCar() { // такси; нос смотрит в -z
   }
   const sign = canvasTex(128, 40, (g, w, h) => { g.fillStyle = '#fff6d8'; g.fillRect(0, 0, w, h); g.fillStyle = '#15171a'; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ТАКСИ', w / 2, h / 2 + 2); });
   const signMat = new THREE.MeshStandardMaterial({ map: sign, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0.55 });
-  add(new THREE.BoxGeometry(0.66, 0.2, 0.2), [trim, trim, trim, trim, signMat, signMat], 0, 1.58, 0.25);
+  const taxi = []; taxi.push(add(new THREE.BoxGeometry(0.66, 0.2, 0.2), [trim, trim, trim, trim, signMat, signMat], 0, 1.58, 0.25));
   const check = canvasTex(128, 8, (g) => { g.fillStyle = '#f4b90d'; g.fillRect(0, 0, 128, 8); g.fillStyle = '#15171a'; for (let i = 0; i < 32; i++) g.fillRect(i * 4, (i % 2) * 4, 4, 4); });
-  for (const x of [-0.925, 0.925]) add(new THREE.BoxGeometry(0.012, 0.12, 2.0), new THREE.MeshStandardMaterial({ map: check, roughness: 0.4 }), x, 0.68, 0);
+  for (const x of [-0.925, 0.925]) taxi.push(add(new THREE.BoxGeometry(0.012, 0.12, 2.0), new THREE.MeshStandardMaterial({ map: check, roughness: 0.4 }), x, 0.68, 0));
   const tyre = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 22).rotateZ(Math.PI / 2), rim = new THREE.CylinderGeometry(0.21, 0.21, 0.25, 12).rotateZ(Math.PI / 2), hub = new THREE.CylinderGeometry(0.06, 0.06, 0.262, 8).rotateZ(Math.PI / 2);
   for (const x of [-0.82, 0.82]) for (const z of [-1.44, 1.42]) { add(tyre, trim, x, 0.34, z); add(rim, chrome, x, 0.34, z); add(hub, trim, x, 0.34, z); }
   const lamp = new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff1c4', emissiveIntensity: 1.6 });
@@ -261,7 +263,7 @@ function buildCar() { // такси; нос смотрит в -z
   { // свет фар на асфальте — картинкой, без настоящего источника: так телефону легче
     const beam = canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); for (const x of [0.32, 0.68]) { const r = g.createRadialGradient(w * x, h * 0.8, 1, w * x, h * 0.62, h * 0.36); r.addColorStop(0, '#d8c9a0'); r.addColorStop(0.45, '#5a5038'); r.addColorStop(1, '#000'); g.globalCompositeOperation = 'lighter'; g.fillStyle = r; g.fillRect(0, 0, w, h); } });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(13, 30).rotateX(-Math.PI / 2).translate(0, 0.12, -14), new THREE.MeshBasicMaterial({ map: beam, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -60 }));
-    m.visible = false; car.add(m); car.userData = { beam: m, lamp, tail };
+    m.visible = false; car.add(m); car.userData = { beam: m, lamp, tail, paint, taxi };
   }
   add(new THREE.BoxGeometry(0.52, 0.11, 0.03), plate, 0, 0.52, -2.34); add(new THREE.BoxGeometry(0.52, 0.11, 0.03), plate, 0, 0.6, 2.32);
   return car;
@@ -625,6 +627,7 @@ async function start(saved) {
       if (to - from < 2) continue;
       for (let v = from; v < to; v++) { p.push([ox + a.r_xyz[v * 3] * DM, oz + a.r_xyz[v * 3 + 1] * DM]); ys.push(a.r_xyz[v * 3 + 2] * DM); }
       const w = a.r_w[i] * DM, mt = a.r_mt[i], fl = a.r_fl[i], code = a.r_code[i];
+      if (code <= 4) { const xs = p.map(q => q[0]), zs = p.map(q => q[1]); tile.ways.push({ p, ys, w, mt, code, one: !!(fl & 1), box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] }); }
       const out = groups[mt] || groups[0];
       for (let v = 1; v < p.length; v++) { // асфальт чуть выше земли: по этой сетке люди и машина стоят на нём, а не в нём
         const [ax, az] = p[v - 1], [bx, bz] = p[v], s = [ax, az, ys[v - 1], bx, bz, ys[v], w / 2, mt, code];
@@ -705,6 +708,7 @@ async function start(saved) {
     for (let i = 0; i < p.length; i += 4) if (by[p[i + 3]] && !(MOBILE && p[i + 3] === 0 && (i / 4) % 2)) by[p[i + 3]].push(i);
     by.forEach((list, kind) => {
       if (!list.length) return;
+      if (kind === 1) for (const i of list) tile.stops.push([ox + p[i] * DM, oz + p[i + 1] * DM]);
       const im = new THREE.InstancedMesh(PROP_GEO[kind], propMat, list.length);
       list.forEach((i, n) => { const x = ox + p[i] * DM, z = oz + p[i + 1] * DM; quat.setFromAxisAngle(yAxis, -p[i + 2] / 10000); mtx.compose(vec.set(x, H(x, z), z), quat, scl); im.setMatrixAt(n, mtx); });
       im.castShadow = !MOBILE; im.receiveShadow = true; group.add(im);
@@ -732,7 +736,7 @@ async function start(saved) {
   function buildTile(tile, data) {
     const { a, names } = data, group = new THREE.Group();
     tile.near = groundMat(paintTile(a)); tile.patch.material = tile.near;
-    tile.foot = []; tile.grid = new Map(); tile.deck = []; tile.deckGrid = new Map(); tile.streets = []; tile.walks = []; tile.roadGrid = new Map(); tile.lights = []; tile.zebras = []; tile.names = names;
+    tile.foot = []; tile.grid = new Map(); tile.deck = []; tile.deckGrid = new Map(); tile.streets = []; tile.walks = []; tile.roadGrid = new Map(); tile.lights = []; tile.zebras = []; tile.ways = []; tile.stops = []; tile.names = names;
     if (a.f_off) for (let i = 0; i < a.f_w.length; i++) { const p = []; for (let v = a.f_off[i]; v < a.f_off[i + 1]; v++) p.push([tile.ox + a.f_xy[v * 2] * DM, tile.oz + a.f_xy[v * 2 + 1] * DM]); if (p.length > 1) tile.walks.push({ p, off: 0 }); }
     if (a.b_off) buildBuildings(tile, a, group);
     if (a.r_off) buildRoads(tile, a, group);
@@ -854,11 +858,11 @@ async function start(saved) {
   const car = buildCar(); car.visible = false; scene.add(car);
   const st = { x: 0, z: 0, yaw: 0, v: 0, y: 0, ok: false };
   const keys = { up: false, down: false, left: false, right: false };
-  function spawn(at) { // на ближайшую улицу к точке, на которую смотрим
+  function spawn(at, any) { // на ближайшую улицу к точке, на которую смотрим
     let bd = Infinity, bx = at.x, bz = at.z, yaw = 0;
     for (const t of tiles.values()) if (t.state === 2) { const s = t.streets; for (let i = 0; i + 4 < s.length; i += 4) {
-      if (s[i + 3] > 4) continue;
-      const d = Math.hypot(s[i] - at.x, s[i + 1] - at.z) + (s[i + 3] > 3 ? 40 : 0); // при прочих равных — на улицу покрупнее
+      if (s[i + 3] > (any ? 5 : 4)) continue;
+      const d = Math.hypot(s[i] - at.x, s[i + 1] - at.z) + (s[i + 3] > 3 && !any ? 40 : 0); // при прочих равных — на улицу покрупнее
       const dx = s[i + 4] - s[i], dz = s[i + 5] - s[i + 1], l = Math.hypot(dx, dz);
       if (d < bd && l > 0.5 && l < 12) { bd = d; bx = s[i]; bz = s[i + 1]; yaw = Math.atan2(-dx, -dz); }
     } }
@@ -871,6 +875,8 @@ async function start(saved) {
   const walksNear = (x, z, r) => { const out = []; nearTiles(x, z, r, t => { for (const w of t.walks) { w.box ??= w.p.reduce((b, q) => [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])], [1e9, -1e9, 1e9, -1e9]); if (w.box[0] < x + r && w.box[1] > x - r && w.box[2] < z + r && w.box[3] > z - r) out.push(w); } }); return out; };
   const crowd = createCrowd({ scene, H: (x, z) => groundAt(x, z, H(x, z)), blocked: insideBuilding, walksNear, max: MOBILE ? 14 : 26, radius: MOBILE ? 75 : 95, events: { scare: o => life?.events.scare(o), hit: o => life?.events.hit(o), crossed: o => life?.events.crossed(o) } });
   let life = null, now = 0;
+  const sound = createSound(), traffic = createTraffic({ scene, nearTiles, signal, crowd, max: MOBILE ? 12 : 26, radius: MOBILE ? 170 : 240, limitAt: (x, z) => life.limitAt(x, z), horn: d => sound.horn(d) });
+  const busyAt = h => h < 5 ? 0.15 : h < 7 ? 0.45 : h < 10 ? 1 : h < 16 ? 0.75 : h < 20 ? 1 : h < 23 ? 0.5 : 0.25; // как заняты улицы по часам
   const carDist = () => Math.hypot(st.x - walker.x, st.z - walker.z);
   function stepOut() { // выйти: слева от водителя, а если там стена — справа
     const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
@@ -933,7 +939,7 @@ async function start(saved) {
     camera.near = m === 'walk' ? 0.25 : 1; camera.updateProjectionMatrix(); 
     [sun.shadow.bias, sun.shadow.normalBias] = m === 'walk' ? [-0.00003, 0.08] : m === 'drive' ? [-0.00008, 0.25] : [-0.0004, 0.8]; // вблизи — чёткие тени людей
     if (m !== 'orbit') { fly = null; snapCam = from === 'orbit'; placeCar(1); togglePlaces(false); }
-    else { crowd.clear(); const p = lastPlay === 'walk' ? walker : st, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); controls.target.set(p.x, p.y, p.z); camera.position.set(p.x - fx * 260, p.y + 200, p.z - fz * 260); }
+    else { crowd.clear(); traffic.clear(); const p = lastPlay === 'walk' ? walker : st, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); controls.target.set(p.x, p.y, p.z); camera.position.set(p.x - fx * 260, p.y + 200, p.z - fz * 260); }
   }
   $('btnMenu').onclick = () => { const open = $('tools').classList.toggle('open'); $('btnMenu').setAttribute('aria-expanded', open); };
   $('tools').addEventListener('click', e => { if (!e.target.closest('#btnMenu')) { $('tools').classList.remove('open'); $('btnMenu').setAttribute('aria-expanded', false); } });
@@ -942,6 +948,7 @@ async function start(saved) {
   $('btnDrive').onclick = () => { if (mode === 'orbit') setMode('play'); checkTurn(); };
 
   // --- места: поиск, категории, подписи ---
+  for (let i = pois.length - 1; i >= 0; i--) if (pois[i].n === 'Republic of Tajikistan') pois.splice(i, 1); // ошибка в данных, не место
   for (const p of pois) { p.rx ??= p.x; p.rz ??= p.z; }
   let cat = -1;
   const focus = () => playing() ? me() : controls.target;
@@ -995,7 +1002,7 @@ async function start(saved) {
   function setTarget(p) { job.target = p; beacon.visible = !!p; if (p) beacon.position.set(p.rx, H(p.rx, p.rz) + 45, p.rz); $('dot').hidden = !p; }
   function setDestination(p) { dropRider(); job.done = null; life.cancelled(); job.stage = 3; setTarget(p); toast('Точка назначения: ' + p.n); }
   function randomPoi(x, z, dmin, dmax, cats) {
-    const c = pois.filter(p => { const d = Math.hypot(p.rx - x, p.rz - z); return d > dmin && d < dmax && p.n !== 'Republic of Tajikistan' && (!cats || cats.includes(p.c)); });
+    const c = pois.filter(p => { const d = Math.hypot(p.rx - x, p.rz - z); return d > dmin && d < dmax && (!cats || cats.includes(p.c)); });
     return c.length ? c[(Math.random() * c.length) | 0] : null;
   }
   // пассажир: ждёт на тротуаре, садится, а в конце поездки выходит и уходит
@@ -1051,7 +1058,7 @@ async function start(saved) {
       if (job.stage === 1) { if (rider.s === 'wait') { rider.s = 'board'; toast('Пассажир идёт к машине'); } }
       else if (job.stage === 2) {
         const km = Math.hypot(t.rx - job.from.rx, t.rz - job.from.rz) / 1000, fare = Math.round(6 + km * 3.5);
-        job.rides++; life.ride(fare); job.stage = 0; setTarget(null); toast(`Приехали! +${fare} танга`);
+        job.rides++; const got = life.ride(fare); job.stage = 0; setTarget(null); toast(`Приехали! +${got} танга` + (got < fare ? `, таксопарку ${fare - got}` : ''));
         if (rider.s === 'ride' && rider.m) { // выходит справа и идёт по своим делам
           const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
           Object.assign(rider, { s: 'leave', t: 9, x: st.x - fz * 1.7, z: st.z + fx * 1.7, yaw: st.yaw - Math.PI / 2 - 0.4 }); rider.m.mesh.visible = true; rider.m.play('walk', 1.4, 0);
@@ -1072,8 +1079,10 @@ async function start(saved) {
 
   // --- жизнь: время, силы, деньги, права, штрафы (life.js) ---
   life = createLife({ $, st, walker, pois, crowd, toast, setDestination, mission, cancel: cancelJob, newOrder, randomPoi, nearTiles, signal, streetAt, me, mode: () => mode, time: () => now,
-    limits: getJSON('data/limits.json'), sit: () => { if (mode === 'walk') useCar(); }, setLamps: on => { const u = car.userData; u.beam.visible = on; u.lamp.emissiveIntensity = on ? 3 : 0.5; u.tail.emissiveIntensity = on ? 1.6 : 0.5; },
-    bringCar: () => { if (mode === 'drive') return; spawn(walker); placeCar(1); }, teleport: p => { if (mode === 'drive') stepOut(); setMode('walk'); Object.assign(walker, { x: p.rx + 2, z: p.rz + 2, y: H(p.rx, p.rz), v: 0 }); crowd.clear(); snapCam = true; } });
+    limits: getJSON('data/limits.json'), sit: () => { if (mode === 'walk') useCar(); }, setLamps: on => { const u = car.userData; u.on = on; u.lamp.emissiveIntensity = on ? 3 : 0.5; u.tail.emissiveIntensity = on ? 1.6 : 0.5; },
+    bringCar: () => { if (mode === 'drive') return; spawn(walker, true); placeCar(1); }, teleport: p => { if (mode === 'drive') stepOut(); setMode('walk'); Object.assign(walker, { x: p.rx + 2, z: p.rz + 2, y: H(p.rx, p.rz), v: 0 }); crowd.clear(); traffic.clear(); snapCam = true; },
+    sound, setCar: c => { const u = car.userData; u.paint.color.set(c ? c.color : '#f4b90d'); for (const m of u.taxi) m.visible = !c; }, busy: () => job.stage !== 0 || mode === 'orbit', target: () => job.target, stage: () => job.stage,
+    stopNear: (x, z, r) => { let hit = false; nearTiles(x, z, r, t => { for (const s of t.stops) if (Math.hypot(s[0] - x, s[1] - z) < r) hit = true; }); return hit; } });
 
   // --- мини-карта ---
   const MAP = MOBILE ? 84 : 168, MSCALE = MAP / 2600; // в окне 2,6 км
@@ -1110,7 +1119,7 @@ async function start(saved) {
       const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), dx = nx - st.x, dz = nz - st.z, a = dx * fx + dz * fz, b = -dx * fz + dz * fx, ea = 2.6 - Math.abs(a), eb = 1.25 - Math.abs(b);
       if (ea > 0 && eb > 0 && Math.abs(w.y - st.y) < 3) { const na = ea < eb ? Math.sign(a) * 2.6 : a, nb = ea < eb ? b : (b < 0 ? -1.25 : 1.25); nx = st.x + fx * na - fz * nb; nz = st.z + fz * na + fx * nb; }
     }
-    const hit = (x, z) => insideBuilding(x + 0.35, z) || insideBuilding(x - 0.35, z) || insideBuilding(x, z + 0.35) || insideBuilding(x, z - 0.35);
+    const hit = (x, z) => (traffic.hit(x, z, 0.25) && !traffic.hit(w.x, w.z, 0.25)) || insideBuilding(x + 0.35, z) || insideBuilding(x - 0.35, z) || insideBuilding(x, z + 0.35) || insideBuilding(x, z - 0.35);
     if (!hit(nx, nz)) { w.x = nx; w.z = nz; } else if (!hit(nx, w.z)) w.x = nx; else if (!hit(w.x, nz)) w.z = nz; else if (hit(w.x, w.z)) { w.x = nx; w.z = nz; } // последнее — чтобы не застрять внутри
     w.y += (groundAt(w.x, w.z, w.y) - w.y) * Math.min(1, dt * 14);
     hero.play(w.v < 0.25 ? 'idle' : w.v > 2.6 ? 'run' : 'walk', w.v); hero.update(dt);
@@ -1137,8 +1146,11 @@ async function start(saved) {
     const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
     const nx = clamp(st.x + fx * st.v * dt, X0 + 20, X1 - 20), nz = clamp(st.z + fz * st.v * dt, Z0 + 20, Z1 - 20);
     const nose = st.v >= 0 ? 2.3 : -2.3;
-    if (insideBuilding(nx + fx * nose, nz + fz * nose) || insideBuilding(nx + fx * nose - fz * 0.9, nz + fz * nose + fx * 0.9) || insideBuilding(nx + fx * nose + fz * 0.9, nz + fz * nose - fx * 0.9)) { life.crash(Math.abs(st.v)); st.v *= -0.25; }
-    else { st.x = nx; st.z = nz; }
+    if (insideBuilding(nx + fx * nose, nz + fz * nose) || insideBuilding(nx + fx * nose - fz * 0.9, nz + fz * nose + fx * 0.9) || insideBuilding(nx + fx * nose + fz * 0.9, nz + fz * nose - fx * 0.9)) { if (Math.abs(st.v) > 4) sound.crash(); life.crash(Math.abs(st.v)); st.v *= -0.25; }
+    else {
+      const o = traffic.hit(nx + fx * nose, nz + fz * nose, 0.1) || traffic.hit(nx + fx * nose - fz * 0.8, nz + fz * nose + fx * 0.8) || traffic.hit(nx + fx * nose + fz * 0.8, nz + fz * nose - fx * 0.8);
+      if (o) { const rel = Math.abs(st.v - o.v * Math.cos(o.yaw - st.yaw)); if (rel > 2) { sound.crash(); life.bump(rel); o.hold = 8; o.v = 0; } st.v = rel > 2 ? -st.v * 0.25 : Math.min(st.v, 0); } else { st.x = nx; st.z = nz; }
+    }
     placeCar(Math.min(1, dt * 14));
     $('speed').textContent = Math.round(Math.abs(st.v) * 3.6);
     let back = 11; for (let k = 3; k <= 11; k += 0.8) if (insideBuilding(st.x - fx * k, st.z - fz * k)) { back = Math.max(3.6, k - 1); break; } // не заезжать камерой в дом
@@ -1157,6 +1169,7 @@ async function start(saved) {
   portrait.addEventListener('change', checkTurn);
   $('btnUpright').onclick = () => { upright = true; checkTurn(); };
   $('btnPlay').onclick = async () => {
+    sound.start();
     setMode('play'); closeIntro();
     toast(MOBILE ? 'Круг слева — ходьба, до края — бег. Ведите пальцем по экрану, чтобы осмотреться' : 'WASD — ходьба, Shift — бег, мышь — осмотреться, F — сесть в машину');
     if (MOBILE) try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { /* где нельзя — просим повернуть вручную */ }
@@ -1168,11 +1181,12 @@ async function start(saved) {
     now = time;
     if (mode === 'drive') drive(dt, time); else if (hero) walk(dt);
     const p = me();
-    crowd.update(dt, { x: p.x, z: p.z, foot: mode === 'walk' }, { on: true, x: st.x, z: st.z, yaw: st.yaw, v: st.v }, camera);
+    crowd.update(dt, { x: p.x, z: p.z, foot: mode === 'walk' }, { on: true, x: st.x, z: st.z, yaw: st.yaw, v: st.v }, camera, 0.3 + 0.7 * busyAt(life.hour()));
+    traffic.update(dt, time, { x: p.x, z: p.z, foot: mode === 'walk' }, { on: st.ok, x: st.x, z: st.z, yaw: st.yaw }, camera, busyAt(life.hour()), lampGlow.opacity);
     moveRider(dt); life.step(dt);
   }
   let warp = 0;
-  if (window.__dd) Object.assign(window.__dd, { life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
+  if (window.__dd) Object.assign(window.__dd, { pois, setDestination, traffic, sound, busyAt, life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
 
   let slow = -1, started = false, total = 0;
   function frame() {
@@ -1192,7 +1206,8 @@ async function start(saved) {
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.copy(sf); sun.position.copy(sf).addScaledVector(sunDir, 3000);
     if (flag) flag.userData.wave(time);
-    updateLights(time);
+    updateLights(time); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
+    sound.update(dt, mode === 'drive', Math.abs(st.v), keys.up, mode === 'walk' ? walker.v : 0, playing() ? busyAt(life.hour()) : 0);
     if (time - slow > 0.4) { slow = time; pickLabels(); if (playing()) { $('street').textContent = streetAt(f.x, f.z) || '—'; updateJob(); life.tick(); } setDaylight(playing() ? life.hour() : 12); }
     for (const L of labelEls) {
       if (!L.p) continue;
