@@ -271,7 +271,7 @@ async function start(saved) {
   ].map(step));
   progress('Строю рельеф и горы…', 0.45);
   await new Promise(r => setTimeout(r, 20));
-  $('credits').textContent = IDX.credits + '; люди: Microsoft Rocketbox (MIT). Высоты большинства зданий оценены по площади и типу.';
+  $('credits').innerHTML = '<b>© OpenStreetMap и др.</b><span></span>'; $('credits').lastChild.textContent = IDX.credits + '; люди: Microsoft Rocketbox (MIT). Высоты большинства зданий оценены по площади и типу.';
   const { x0: X0, z0: Z0, x1: X1, z1: Z1, tile: TILE } = IDX.rect;
   const NTX = (X1 - X0) / TILE, NTZ = (Z1 - Z0) / TILE;
   const PAL = IDX.palette;
@@ -897,6 +897,9 @@ async function start(saved) {
     if (m !== 'orbit') { fly = null; snapCam = from === 'orbit'; placeCar(1); togglePlaces(false); }
     else { crowd.clear(); const p = lastPlay === 'walk' ? walker : st, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); controls.target.set(p.x, p.y, p.z); camera.position.set(p.x - fx * 260, p.y + 200, p.z - fz * 260); }
   }
+  $('btnMenu').onclick = () => { const open = $('tools').classList.toggle('open'); $('btnMenu').setAttribute('aria-expanded', open); };
+  $('tools').addEventListener('click', e => { if (!e.target.closest('#btnMenu')) { $('tools').classList.remove('open'); $('btnMenu').setAttribute('aria-expanded', false); } });
+  $('credits').onclick = () => $('credits').classList.toggle('open');
   $('btnOrbit').onclick = () => { if (mode !== 'orbit') setMode('orbit'); };
   $('btnDrive').onclick = () => { if (mode === 'orbit') setMode('play'); checkTurn(); };
 
@@ -938,7 +941,7 @@ async function start(saved) {
   function pickLabels() {
     const f = focus(), far = mode === 'walk' ? 220 : mode === 'drive' ? 450 : clamp(camera.position.distanceTo(controls.target) * 0.9, 350, 9000);
     const set = pois.map(p => [Math.hypot(p.x - f.x, p.z - f.z) * (p.c === 0 ? 0.25 : p.c === 1 ? 0.6 : 1), p])
-      .filter(e => e[0] < far && (far < 2500 || e[1].c <= 1 || e[1].c === 10)).sort((a, b) => a[0] - b[0]).slice(0, LABELS).map(e => e[1]);
+      .filter(e => e[0] < far && (far < 2500 || e[1].c <= 1 || e[1].c === 10)).sort((a, b) => a[0] - b[0]).slice(0, MOBILE && playing() ? 4 : LABELS).map(e => e[1]);
     labelEls.forEach((L, i) => {
       L.p = set[i] || null;
       if (L.p) { L.el.textContent = L.p.n; L.el.dataset.c = L.p.c; L.y = H(L.p.x, L.p.z) + (L.p.h || 22) + 8; } else L.el.style.display = 'none';
@@ -993,13 +996,14 @@ async function start(saved) {
   }
   $('btnOrder').onclick = () => { if (job.stage === 0 || job.stage === 3) newOrder(); else { job.stage = 0; setTarget(null); dropRider(); toast('Заказ отменён'); } };
   function updateJob() {
-    const el = $('job'), t = job.target;
-    $('btnOrder').textContent = job.stage === 1 || job.stage === 2 ? 'Отменить заказ' : 'Взять заказ';
-    $('stats').textContent = `Поездок: ${job.rides} · Заработано: ${job.money} сомони` + (job.fines ? ` · Проездов на красный: ${job.fines}` : '');
-    if (!t) { el.textContent = 'Свободен. Возьмите заказ или выберите место в списке «Места».'; $('arrow').hidden = true; return; }
+    const t = job.target, busy = job.stage === 1 || job.stage === 2;
+    $('btnOrder').textContent = busy ? (MOBILE ? '✕' : 'Отменить заказ') : MOBILE ? 'Заказ' : 'Взять заказ'; $('btnOrder').ariaLabel = busy ? 'Отменить заказ' : 'Взять заказ'; $('btnOrder').classList.toggle('x', busy);
+    $('stats').textContent = MOBILE ? `${job.money} сомони` : `Поездок: ${job.rides} · Заработано: ${job.money} сомони` + (job.fines ? ` · Проездов на красный: ${job.fines}` : '');
+    $('taxi').classList.toggle('busy', !!t);
+    if (!t) { $('job').textContent = 'Свободен'; $('jobName').textContent = 'Возьмите заказ или выберите место в списке «Места»'; $('arrow').hidden = true; return; }
     const at = me(), dx = t.rx - at.x, dz = t.rz - at.z, d = Math.hypot(dx, dz);
     $('arrow').hidden = false; $('arrow').style.transform = `rotate(${Math.atan2(dx, -dz) + (mode === 'walk' ? view.yaw : st.yaw)}rad)`;
-    el.textContent = (job.stage === 1 ? 'Заберите пассажира: ' : job.stage === 2 ? 'Везите пассажира: ' : 'Едем: ') + t.n + ' · ' + fmtDist(d);
+    $('job').textContent = (job.stage === 1 ? 'За пассажиром' : job.stage === 2 ? 'Везём' : 'Едем') + ' · ' + fmtDist(d); $('jobName').textContent = t.n;
     if (d < 16 && mode === 'walk' && job.stage === 3) { job.stage = 0; setTarget(null); toast('Вы на месте: ' + t.n); }
     if (d < 18 && mode === 'drive' && Math.abs(st.v) < 1.5) {
       if (job.stage === 1) { if (rider.s === 'wait') { rider.s = 'board'; toast('Пассажир идёт к машине'); } }
@@ -1025,7 +1029,7 @@ async function start(saved) {
   }
 
   // --- мини-карта ---
-  const MAP = MOBILE ? 104 : 168, MSCALE = MAP / 2600; // в окне 2,6 км
+  const MAP = MOBILE ? 84 : 168, MSCALE = MAP / 2600; // в окне 2,6 км
   $('mapImg').src = overviewImg.src; $('mapImg').style.width = W * MSCALE + 'px'; $('mapImg').style.height = D * MSCALE + 'px';
   $('minimap').style.width = $('minimap').style.height = MAP + 'px';
   function updateMinimap() {
@@ -1090,7 +1094,8 @@ async function start(saved) {
     else { st.x = nx; st.z = nz; }
     placeCar(Math.min(1, dt * 14));
     $('speed').textContent = Math.round(Math.abs(st.v) * 3.6);
-    camGoal.set(st.x - fx * 11, st.y + 4.4, st.z - fz * 11);
+    let back = 11; for (let k = 3; k <= 11; k += 0.8) if (insideBuilding(st.x - fx * k, st.z - fz * k)) { back = Math.max(3.6, k - 1); break; } // не заезжать камерой в дом
+    camGoal.set(st.x - fx * back, st.y + 2 + back * 0.22, st.z - fz * back);
     camGoal.y = Math.max(camGoal.y, H(camGoal.x, camGoal.z) + 1.5);
     if (snapCam) { camera.position.copy(camGoal); snapCam = false; } else camera.position.lerp(camGoal, 1 - Math.exp(-dt * 5));
     look.set(st.x + fx * 6, st.y + 1.4, st.z + fz * 6); camera.lookAt(look);
