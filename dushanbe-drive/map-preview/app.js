@@ -215,25 +215,47 @@ function propGeometries() {
   return [lamp, stop, underpass, fountain];
 }
 
-function buildCar() { // такси
+function buildCar() { // такси; нос смотрит в -z
   const car = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: '#f4c20d', roughness: 0.32, metalness: 0.45 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#141a20', roughness: 0.12, metalness: 0.5 });
-  const tyre = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: 0.9 });
+  const paint = new THREE.MeshStandardMaterial({ color: '#f4b90d', roughness: 0.28, metalness: 0.35 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#10171d', roughness: 0.08, metalness: 0.6 });
+  const trim = new THREE.MeshStandardMaterial({ color: '#1a1c1f', roughness: 0.7 });
+  const chrome = new THREE.MeshStandardMaterial({ color: '#c9ced3', roughness: 0.25, metalness: 0.9 });
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; car.add(m); return m; };
-  add(new THREE.BoxGeometry(1.84, 0.56, 4.6), paint, 0, 0.62, 0);
-  const cabin = new THREE.BoxGeometry(1.66, 0.56, 2.5); // сужаем верх, чтобы кабина не была кирпичом
-  { const p = cabin.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * 0.84); p.setZ(i, p.getZ(i) * 0.72); } cabin.computeVertexNormals(); }
-  add(cabin, dark, 0, 1.18, 0.2);
-  add(new THREE.BoxGeometry(1.36, 0.05, 1.75), paint, 0, 1.47, 0.2);
-  add(new THREE.BoxGeometry(0.62, 0.2, 0.26), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#ffe9a0', emissiveIntensity: 0.7 }), 0, 1.6, 0.1);
-  const check = canvasTex(64, 8, (g) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#f4c20d'; g.fillRect(i * 4, j * 4, 4, 4); } });
-  for (const x of [-0.925, 0.925]) add(new THREE.BoxGeometry(0.02, 0.16, 3.2), new THREE.MeshStandardMaterial({ map: check }), x, 0.72, 0);
-  const wheel = new THREE.CylinderGeometry(0.35, 0.35, 0.26, 14); wheel.rotateZ(Math.PI / 2);
-  for (const [x, z] of [[-0.86, -1.45], [0.86, -1.45], [-0.86, 1.45], [0.86, 1.45]]) add(wheel, tyre, x, 0.35, z);
-  const lamp = new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff4cc', emissiveIntensity: 1.5 });
+  // боковой силуэт (x — вперёд, y — вверх) вытягиваем на ширину машины
+  const extrude = (draw, width, bevel) => {
+    const s = new THREE.Shape(); draw(s);
+    return new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 10 }).translate(0, 0, bevel - width / 2).rotateY(Math.PI / 2);
+  };
+  const taper = (geo, y0, y1, k) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - (1 - k) * clamp((p.getY(i) - y0) / (y1 - y0), 0, 1))); geo.computeVertexNormals(); return geo; };
+  add(extrude(s => {
+    s.moveTo(2.12, 0.34); s.quadraticCurveTo(2.26, 0.38, 2.24, 0.6); s.quadraticCurveTo(2.2, 0.76, 1.95, 0.8);
+    s.quadraticCurveTo(1.4, 0.9, 0.95, 0.93); s.lineTo(-1.5, 0.96); s.quadraticCurveTo(-2.05, 0.97, -2.18, 0.88); s.quadraticCurveTo(-2.26, 0.7, -2.2, 0.4);
+    s.lineTo(-1.83, 0.32); s.absarc(-1.42, 0.35, 0.41, Math.PI, 0, true); s.lineTo(1.03, 0.3); s.absarc(1.44, 0.35, 0.41, Math.PI, 0, true); s.lineTo(2.12, 0.34);
+  }, 1.84, 0.08), paint, 0, 0, 0);
+  add(new THREE.BoxGeometry(1.5, 0.3, 4.2), trim, 0, 0.42, 0);
+  const cab = s => { s.moveTo(1.0, 0.92); s.quadraticCurveTo(0.6, 1.24, 0.22, 1.4); s.quadraticCurveTo(-0.3, 1.47, -0.85, 1.4); s.quadraticCurveTo(-1.25, 1.24, -1.62, 0.95); s.lineTo(1.0, 0.92); };
+  add(taper(extrude(cab, 1.66, 0.05), 0.95, 1.45, 0.8), glass, 0, 0, 0);
+  add(taper(extrude(s => { s.moveTo(0.3, 1.38); s.quadraticCurveTo(-0.3, 1.5, -0.92, 1.38); s.lineTo(-0.92, 1.42); s.quadraticCurveTo(-0.3, 1.54, 0.3, 1.42); s.lineTo(0.3, 1.38); }, 1.7, 0.03), 0.95, 1.45, 0.8), paint, 0, 0, 0);
+  for (const sx of [-1, 1]) { // стойки, зеркала, ручки
+    const pillar = (u0, y0, u1, y1, w) => { const l = Math.hypot(u1 - u0, y1 - y0), m = add(new THREE.BoxGeometry(0.05, l, w), paint, sx * 0.765, (y0 + y1) / 2, -(u0 + u1) / 2); m.rotation.set(-Math.atan2(u1 - u0, y1 - y0), 0, sx * 0.3, 'XYZ'); };
+    pillar(1.0, 0.93, 0.26, 1.42, 0.07); pillar(-0.32, 0.93, -0.32, 1.45, 0.09); pillar(-1.6, 0.95, -0.88, 1.42, 0.12);
+    add(new THREE.BoxGeometry(0.2, 0.13, 0.12), paint, sx * 1.0, 1.0, -0.72);
+    for (const z of [-0.12, 0.92]) add(new THREE.BoxGeometry(0.03, 0.03, 0.18), chrome, sx * 0.925, 0.84, z);
+  }
+  const sign = canvasTex(128, 40, (g, w, h) => { g.fillStyle = '#fff6d8'; g.fillRect(0, 0, w, h); g.fillStyle = '#15171a'; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ТАКСИ', w / 2, h / 2 + 2); });
+  const signMat = new THREE.MeshStandardMaterial({ map: sign, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0.55 });
+  add(new THREE.BoxGeometry(0.66, 0.2, 0.2), [trim, trim, trim, trim, signMat, signMat], 0, 1.58, 0.25);
+  const check = canvasTex(128, 8, (g) => { g.fillStyle = '#f4b90d'; g.fillRect(0, 0, 128, 8); g.fillStyle = '#15171a'; for (let i = 0; i < 32; i++) g.fillRect(i * 4, (i % 2) * 4, 4, 4); });
+  for (const x of [-0.925, 0.925]) add(new THREE.BoxGeometry(0.012, 0.12, 2.0), new THREE.MeshStandardMaterial({ map: check, roughness: 0.4 }), x, 0.68, 0);
+  const tyre = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 22).rotateZ(Math.PI / 2), rim = new THREE.CylinderGeometry(0.21, 0.21, 0.25, 12).rotateZ(Math.PI / 2), hub = new THREE.CylinderGeometry(0.06, 0.06, 0.262, 8).rotateZ(Math.PI / 2);
+  for (const x of [-0.82, 0.82]) for (const z of [-1.44, 1.42]) { add(tyre, trim, x, 0.34, z); add(rim, chrome, x, 0.34, z); add(hub, trim, x, 0.34, z); }
+  const lamp = new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff1c4', emissiveIntensity: 1.6 });
   const tail = new THREE.MeshStandardMaterial({ color: '#a01010', emissive: '#ff2a1a', emissiveIntensity: 0.8 });
-  for (const x of [-0.65, 0.65]) { add(new THREE.BoxGeometry(0.4, 0.14, 0.05), lamp, x, 0.72, -2.31); add(new THREE.BoxGeometry(0.42, 0.14, 0.05), tail, x, 0.74, 2.31); }
+  const plate = new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.6 });
+  for (const x of [-0.66, 0.66]) { add(new THREE.BoxGeometry(0.4, 0.13, 0.12), lamp, x, 0.67, -2.28); add(new THREE.BoxGeometry(0.42, 0.14, 0.1), tail, x, 0.76, 2.29); }
+  add(new THREE.BoxGeometry(0.78, 0.12, 0.08), trim, 0, 0.66, -2.3); add(new THREE.BoxGeometry(1.5, 0.12, 0.08), trim, 0, 0.42, -2.26); add(new THREE.BoxGeometry(1.5, 0.12, 0.08), trim, 0, 0.42, 2.24);
+  add(new THREE.BoxGeometry(0.52, 0.11, 0.03), plate, 0, 0.52, -2.34); add(new THREE.BoxGeometry(0.52, 0.11, 0.03), plate, 0, 0.6, 2.32);
   return car;
 }
 
