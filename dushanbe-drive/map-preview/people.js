@@ -89,8 +89,8 @@ function walkPoint(w, i, side) {
   return [p[i][0] - dz / l * w.off * side, p[i][1] + dx / l * w.off * side];
 }
 
-export function createCrowd({ scene, H, blocked, walksNear, max, radius }) {
-  const pool = [], v = new THREE.Vector3(); let spots = [], tick = 0, frame = 0, age = 0, filled = false;
+export function createCrowd({ scene, H, blocked, walksNear, max, radius, events = {} }) {
+  const pool = [], v = new THREE.Vector3(); let spots = [], seen = { x: 0, z: 0 }, tick = 0, frame = 0, age = 0, filled = false;
 
   (async () => { // модели подгружаются по одной, чтобы не дёргать кадры
     for (let i = 0; i < max; i++) {
@@ -99,7 +99,7 @@ export function createCrowd({ scene, H, blocked, walksNear, max, radius }) {
     }
   })().catch(e => console.warn('прохожие', e));
 
-  const place = (o, x, z, yaw) => { Object.assign(o, { on: true, x, z, yaw, t: 0, buddy: null }); o.m.mesh.visible = true; };
+  const place = (o, x, z, yaw) => { Object.assign(o, { on: true, x, z, yaw, t: 0, buddy: null, cz: null, kind: false }); o.m.mesh.visible = true; };
   const hide = o => { o.on = false; o.m.mesh.visible = false; if (o.buddy) { o.buddy.buddy = null; o.buddy.t = 0; o.buddy = null; } };
   const pause = (o, name, t) => { o.s = 'stand'; o.t = t; o.m.play(name); o.m.seek(Math.random() * 9); };
   const go = o => { o.s = 'walk'; o.buddy = null; o.m.play('walk', o.pace); };
@@ -126,17 +126,31 @@ export function createCrowd({ scene, H, blocked, walksNear, max, radius }) {
     }
   }
 
+  function settle(o) { // после перехода — на ближайший тротуар
+    let best = 22, at = null; o.cz = null;
+    for (const [w, i] of spots) for (const s of w.off ? [1, -1] : [1]) { const q = walkPoint(w, i, s), d = Math.hypot(q[0] - o.x, q[1] - o.z); if (d < best) { best = d; at = { w, i, side: s, dir: Math.random() < 0.5 ? 1 : -1 }; } }
+    if (at) { Object.assign(o, at); go(o); } else hide(o);
+  }
+
   function step(o, dt, me, car) {
+    if (o.s === 'wait') { o.t += dt; if (o.ready()) { o.s = 'cross'; o.m.play('walk', 1.5); } else if (o.t > 25) { settle(o); return; } }
     // машина едет на человека — отбегает в сторону
     const rx = o.x - car.x, rz = o.z - car.z, fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw), sgn = car.v < 0 ? -1 : 1;
     const ahead = (rx * fx + rz * fz) * sgn, lat = -rx * fz + rz * fx, sp = Math.abs(car.v);
-    if (car.on && sp > 2 && ahead > -1 && ahead < 4 + sp * 1.3 && Math.abs(lat) < 2.4 && o.s !== 'flee') {
+    const near = o.s === 'cross' ? 3.5 + sp * sp / 20 : 4 + sp * 1.3; // на переходе ждёт, что водитель затормозит
+    if (car.on && sp > 2 && ahead > -1 && ahead < near && Math.abs(lat) < 2.4 && o.s !== 'flee') {
+      if (o.cz) events.scare?.(o);
       const s = lat >= 0 ? 1 : -1; if (o.buddy) { o.buddy.buddy = null; o.buddy.t = Math.min(o.buddy.t, 0.4); o.buddy = null; }
       o.s = 'flee'; o.t = 1.3; o.fl = Math.atan2(fz * s, -fx * s); o.m.play('run', 4.2, 0.12);
     }
     let sx = 0, sz = 0, want = o.yaw;
     if (o.s === 'flee') {
-      want = o.fl; sx = -Math.sin(o.fl) * 4.2; sz = -Math.cos(o.fl) * 4.2; o.t -= dt; if (o.t <= 0) go(o);
+      want = o.fl; sx = -Math.sin(o.fl) * 4.2; sz = -Math.cos(o.fl) * 4.2; o.t -= dt; if (o.t <= 0) { if (o.cz) settle(o); else go(o); }
+    } else if (o.s === 'wait') {
+      want = Math.atan2(o.x - o.cx, o.z - o.cy);
+    } else if (o.s === 'cross') {
+      const dx = o.cx - o.x, dz = o.cy - o.z; want = Math.atan2(-dx, -dz); sx = -Math.sin(o.yaw) * 1.5; sz = -Math.cos(o.yaw) * 1.5;
+      if (Math.hypot(dx, dz) < 0.7) { events.crossed?.(o); settle(o); return; }
     } else if (o.s === 'stand') {
       o.t -= dt; if (o.t <= 0) go(o);
     } else {
@@ -160,6 +174,7 @@ export function createCrowd({ scene, H, blocked, walksNear, max, radius }) {
     if (o.s === 'walk') for (const q of pool) if (q !== o && q.on && Math.abs(q.x - nx) < 0.6 && Math.abs(q.z - nz) < 0.6) push(q.x, q.z, 0.55);
     if (car.on) {
       const dx = nx - car.x, dz = nz - car.z, a = dx * fx + dz * fz, b = -dx * fz + dz * fx;
+      if (Math.abs(a) < 2.4 && Math.abs(b) < 1 && sp > 4) events.hit?.(o);
       if (Math.abs(a) < 2.6 && Math.abs(b) < 1.3) { const nb = b >= 0 ? 1.3 : -1.3; nx = car.x + fx * a - fz * nb; nz = car.z + fz * a + fx * nb; }
     }
     if (blocked(nx, nz)) { if (o.s === 'walk') { if ((o.stuck = (o.stuck || 0) + dt) > 0.5) { o.stuck = 0; o.dir *= -1; o.i = Math.max(0, Math.min(o.w.p.length - 1, o.i + o.dir)); } } }
@@ -168,6 +183,12 @@ export function createCrowd({ scene, H, blocked, walksNear, max, radius }) {
 
   return {
     pool,
+    cross(q, ready) { // поставить человека у «зебры»; ready() решает, когда ему идти
+      const far = o => Math.hypot(o.x - seen.x, o.z - seen.z), o = pool.find(p => !p.on) || pool.filter(p => p.s === 'walk' && !p.cz).sort((a, b) => far(b) - far(a))[0]; if (!o) return null;
+      const s = Math.random() < 0.5 ? 1 : -1, r = q.len / 2 + 1.4, x = q.x - q.dx * r * s, z = q.z - q.dz * r * s; if (blocked(x, z)) return null;
+      place(o, x, z, Math.atan2(-q.dx * s, -q.dz * s)); Object.assign(o, { s: 'wait', cz: q, cx: q.x + q.dx * r * s, cy: q.z + q.dz * r * s, ready }); o.m.play('idle');
+      return o;
+    },
     walkSpot(x, z, r) { // ближайшая точка тротуара — где ждёт пассажир
       let best = r, at = null;
       for (const w of walksNear(x, z, r)) for (let i = 0; i < w.p.length; i++) if (Math.abs(w.p[i][0] - x) < r + 12 && Math.abs(w.p[i][1] - z) < r + 12) for (const s of w.off ? [1, -1] : [1]) {
@@ -176,7 +197,7 @@ export function createCrowd({ scene, H, blocked, walksNear, max, radius }) {
       return at;
     },
     update(dt, me, car, cam) {
-      frame++; tick -= dt;
+      frame++; tick -= dt; seen = me;
       if (tick <= 0) {
         tick = 1.2; spots = [];
         for (const w of walksNear(me.x, me.z, radius)) for (let i = 0; i < w.p.length; i++) if (Math.hypot(w.p[i][0] - me.x, w.p[i][1] - me.z) < radius + 15) spots.push([w, i]);
