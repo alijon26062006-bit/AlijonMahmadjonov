@@ -112,6 +112,8 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     if (S.lic.pts >= 10 && !S.lic.stop) { S.lic.stop = true; S.lic.theory = false; learn = false; text = 'Набрано 10 баллов. Права приостановлены: сдайте экзамен заново'; }
     ticket(L, text, detail); save(); return true;
   }
+  // камера: снимает сразу, без ожидания
+  function radar() { const kmh = Math.abs(st.v) * 3.6; if (kmh <= limit + 10) return false; over = 0; violate(kmh > limit + 30 ? 'speed2' : 'speed1', `Камера: ${Math.round(kmh)} км/ч, разрешено ${limit}`); return true; }
   let ticketTimer = 0;
   function ticket(L, text, detail) {
     $('ticket').innerHTML = `<b>${esc(L.n)}</b>${detail ? `<span>${esc(detail)}</span>` : ''}<span>${esc(text)}</span><small>Кодекс об адм. правонарушениях, ${esc(L.art)}</small>`;
@@ -147,7 +149,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
       q.used = clock; if (Math.random() > 0.6) continue;
       let light = null; g.nearTiles(q.x, q.z, 25, t => { for (const L of t.lights) if (Math.hypot(L.x - q.x, L.z - q.z) < 22 && Math.cos(L.hd) * fx + Math.sin(L.hd) * fz > 0.7) light = L; });
       // у светофора идёт, только когда машинам красный и хватит времени; без светофора — когда машина ещё далеко
-      g.crowd.cross(q, () => light ? g.signal(light.phase, g.time()) === 0 && g.signal(light.phase, g.time() + 9) === 0 : true);
+      g.crowd.cross(q, () => light ? g.signal(light.phase, g.time()) === 0 && g.signal(light.phase, g.time() + 9) === 0 && !g.carsNear(q.x, q.z, 22) : true);
       return;
     }
   }
@@ -168,9 +170,20 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
 
   // --- жизнь ---
   let feet = 0;
+  let zin = null;
+  function redWalk() { // переход со светофором: пока машинам горит зелёный, пешеходам — красный человечек
+    let on = null;
+    for (const q of zebras(walker.x, walker.z, 14)) { const dx = walker.x - q.x, dz = walker.z - q.z, k = dx * q.dx + dz * q.dz; if (Math.abs(k) < q.len / 2 - 0.3 && Math.abs(-dx * q.dz + dz * q.dx) < 2.6) { on = q; on.k = k; } }
+    if (!on) { zin = null; return; }
+    if (on.light === undefined) { on.light = null; g.nearTiles(on.x, on.z, 30, t => { for (const L of t.lights) { const dx = on.x - L.x, dz = on.z - L.z, c = Math.cos(L.hd), s = Math.sin(L.hd), f = dx * c + dz * s; if (f > 0 && f < 10 && Math.abs(-dx * s + dz * c) < on.len && Math.abs(on.dx * c + on.dz * s) < 0.4) on.light = L; } }); }
+    if (!on.light) return;
+    if (!zin || zin.q !== on) zin = { q: on, k0: on.k, done: false };
+    if (!zin.done && Math.abs(on.k - zin.k0) > 3 && g.signal(on.light.phase, g.time()) === 2) { zin.done = true; violate('walk', 'Красный сигнал для пешеходов: дождитесь зелёного человечка'); }
+  }
   function onFoot() { // пеший переход дороги: пересёк ось широкой улицы вне перехода
     const l = lane(walker.x, walker.z, walker.y, 0, 1);
     if (l && l.w > 7 && prev && prev !== l.side && clock - feet < 1.5 && !zebras(walker.x, walker.z, 9).length) violate('walk', 'Перейдите по «зебре» или через подземный переход');
+    redWalk();
     prev = l ? l.side : null; if (l) feet = clock;
   }
   function step(dt) {
@@ -432,7 +445,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.repeat || g.mode() === 'orbit') return; if (e.code === 'KeyL' && g.mode() === 'drive') light(); else if (e.code === 'KeyP') open ? hide() : show(); else if (e.code === 'KeyE') act?.[1](); else if (e.code === 'Escape' && open) hide(); });
 
   return {
-    get S() { return S; }, step, tick, leftRoom, violate, crash, bump, answer, get call() { return call; }, homePlace, shift, events, courier, taxiOk, earn, show, hide, hour, save, limitAt, lane, light, get exam() { return exam; }, get clock() { return clock; },
+    get S() { return S; }, step, tick, leftRoom, radar, violate, crash, bump, answer, get call() { return call; }, homePlace, shift, events, courier, taxiOk, earn, show, hide, hour, save, limitAt, lane, light, get exam() { return exam; }, get clock() { return clock; },
     maySit() { if (!learner() || learn) return true; show('docs'); toast('Прав пока нет: начните с учебной езды'); return false; },
     left() { if (zebras(st.x, st.z, 12).some(q => Math.abs((st.x - q.x) * q.dz - (st.z - q.z) * q.dx) < 3.4 && Math.abs((st.x - q.x) * q.dx + (st.z - q.z) * q.dz) < q.len / 2)) violate('park'); },
     cancelled() { exam = null; }, ride(fare) { const got = gotOwn() ? fare : Math.round(fare * 0.7); S.jobs.taxi++; earn(got); return got; },
