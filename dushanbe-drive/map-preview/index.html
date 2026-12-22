@@ -66,7 +66,15 @@ button[aria-pressed=true]{background:var(--gold);color:#1b1406;border-color:var(
 .pad button.on{background:#ffffff40}
 .pad svg{width:30px;height:30px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 #padL{left:16px}#padR{right:16px;flex-direction:column}
-body.drive #hud{display:block}body.drive #hint{display:none}body.drive #taxi{display:flex}
+body.play #hud{display:block}body.play #hint{display:none}body.play #taxi{display:flex}
+body.play header p{display:none}body.drive #btnCar{bottom:152px}
+body.walk #speed,body.walk #hud small{display:none}
+#btnCar{position:fixed;z-index:3;left:50%;bottom:122px;transform:translateX(-50%);display:none;background:var(--gold);color:#1b1406;border-color:var(--gold);font-weight:700}
+body.play #btnCar:not([hidden]){display:block}
+#stick{position:fixed;z-index:3;left:24px;bottom:44px;width:128px;height:128px;border-radius:50%;background:#16222880;border:1px solid #ffffff40;display:none;place-items:center;touch-action:none}
+#stick i{width:54px;height:54px;border-radius:50%;background:#ffffffc0;pointer-events:none}
+body.walk.touch #stick{display:grid}
+body.touch #btnCar{left:auto;right:20px;bottom:206px;transform:none;min-width:88px;min-height:52px}body.walk.touch #btnCar{bottom:80px;min-height:72px}
 body.drive.touch .pad{display:flex}
 #intro{position:fixed;inset:0;z-index:9;overflow:hidden;background:#1b2430;transition:opacity .5s}
 #intro.out{opacity:0;pointer-events:none}
@@ -91,7 +99,7 @@ body.drive.touch .pad{display:flex}
 @media(prefers-reduced-motion:reduce){#cover{animation:none}}
 @media(max-width:700px){header p{display:none}h1{font-size:15px}#hint{display:none}button{padding:0 12px}
 #tools{top:62px;left:12px;justify-content:flex-start}#places{top:114px;left:12px;max-height:calc(100vh - 200px)}
-#credits{font-size:9px;line-height:1.3;max-width:calc(100vw - 24px)}body.drive #credits{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#credits{font-size:9px;line-height:1.3;max-width:calc(100vw - 24px)}body.play #credits{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #minimap{top:12px;bottom:auto}#busy{top:118px}
 #taxi{top:124px;left:12px;transform:none;width:calc(100vw - 24px);padding:8px}#btnOrder{padding:0 10px;font-size:13px}
 #toast{top:200px}.label{font-size:11px;max-width:160px}
@@ -102,9 +110,9 @@ body.drive.touch .pad{display:flex}
 #minimap{top:10px;left:10px;right:auto;bottom:auto}#busy{left:124px;top:10px}
 #tools{top:10px;right:10px}#places{top:62px;right:10px;max-height:calc(100vh - 72px)}
 #taxi{top:10px;left:126px;transform:none;width:min(360px,calc(100vw - 440px));min-width:230px;padding:6px 8px;gap:8px}#job{font-size:12.5px;line-height:1.25;display:block}#taxi br{display:none}#stats{font-size:11px}#btnOrder{padding:0 10px;font-size:12.5px}
-body.drive #hud{display:flex;align-items:baseline;gap:4px}#hud{bottom:24px;padding:3px 12px;max-width:calc(100vw - 380px)}#hud small{margin:0}#speed{font-size:19px}#street{font-size:12px;margin-left:8px}
+body.play #hud{display:flex;align-items:baseline;gap:4px}#hud{bottom:24px;padding:3px 12px;max-width:calc(100vw - 380px)}#hud small{margin:0}#speed{font-size:19px}#street{font-size:12px;margin-left:8px}
 #credits{font-size:9px;line-height:1.3;bottom:4px;left:50%;transform:translateX(-50%);max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 6px}
-#toast{top:84px}.pad{bottom:22px}.pad button{width:68px;height:68px}#padL{left:22px}#padR{right:22px;flex-direction:row-reverse}}
+#toast{top:84px}.pad{bottom:22px}.pad button{width:68px;height:68px}#padL{left:22px}#padR{right:22px;flex-direction:row-reverse}#stick{bottom:22px}body.touch #btnCar{bottom:102px;right:22px}body.walk.touch #btnCar{bottom:40px}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -140,7 +148,7 @@ body.drive #hud{display:flex;align-items:baseline;gap:4px}#hud{bottom:24px;paddi
 <div id="tools">
   <button id="btnPlaces" aria-expanded="false">Места</button>
   <button id="btnOrbit" aria-pressed="true">Обзор</button>
-  <button id="btnDrive" aria-pressed="false">За рулём</button>
+  <button id="btnDrive" aria-pressed="false">Игра</button>
 </div>
 <nav id="places" class="panel" aria-label="Места города">
   <input id="search" type="search" placeholder="Больница, гостиница, рынок…" aria-label="Поиск места" autocomplete="off">
@@ -165,6 +173,8 @@ body.drive #hud{display:flex;align-items:baseline;gap:4px}#hud{bottom:24px;paddi
   <button data-k="up" aria-label="Газ"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
   <button data-k="down" aria-label="Тормоз и назад"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
 </div>
+<div id="stick" aria-label="Ходьба"><i></i></div>
+<button id="btnCar" hidden>Сесть в машину</button>
 <div id="credits"></div>
 <script type="module" src="app.js"></script>
 </body>
