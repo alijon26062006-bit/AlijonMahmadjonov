@@ -17,7 +17,9 @@ MAT = dict(paint=('#ffffff', .17, .3, 1, 0), glass=('#0c1216', .05, .55, 0, 0), 
   chrome=('#d5d9dc', .16, 1, 0, 0), alloy=('#aeb4b9', .3, .85, 0, 0), steel=('#8f959a', .45, .6, 0, 0), disc=('#6d7175', .35, .8, 0, 0), dark=('#08090a', .95, 0, 0, 0), floor=('#101113', .95, 0, 0, 0),
   housing=('#22262a', .12, .7, 0, 0), lens=('#e9eef2', .08, .35, 0, 1), drl=('#f7fafc', .1, .2, 0, 5), tail=('#8e0c10', .12, .25, 0, 2), tail2=('#4d070a', .12, .3, 0, 0), white=('#d9dcdf', .15, .3, 0, 0),
   turnL=('#c9690c', .15, .3, 0, 3), turnR=('#c9690c', .15, .3, 0, 4), mirror=('#8fa3b0', .04, .95, 0, 0), yellow=('#f4b90d', .4, 0, 0, 0), black=('#15171a', .4, 0, 0, 0), sign=('#fff6d8', .5, 0, 0, 6),
-  tent=('#4a7198', .85, 0, 0, 0), tent2=('#3f6388', .85, 0, 0, 0), wood=('#5b6167', .8, .1, 0, 0), board=('#ffb21e', .6, 0, 0, 5))
+  tent=('#4a7198', .85, 0, 0, 0), tent2=('#3f6388', .85, 0, 0, 0), wood=('#5b6167', .8, .1, 0, 0), board=('#ffb21e', .6, 0, 0, 5),
+  dash=('#33363a', .8, 0, 0, 0), dash2=('#44484c', .75, 0, 0, 0), carpet=('#1a1b1d', .98, 0, 0, 0), seat=('#3b3a3a', .88, 0, 0, 0), seat2=('#4d4b49', .9, 0, 0, 0), beige=('#8d7f6b', .8, 0, 0, 0), beige2=('#a19480', .8, 0, 0, 0), brown=('#4a3a30', .85, 0, 0, 0), brown2=('#5c493c', .85, 0, 0, 0),
+  walnut=('#5a3219', .28, .05, 0, 0), leather=('#1c1d1f', .5, 0, 0, 0), screen=('#0a1420', .12, .2, 0, 0), knob=('#dfe3e6', .4, .1, 0, 0), side=('#d9820f', .15, .3, 0, 0))
 lin = lambda h: [((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 if int(h[i:i + 2], 16) > 10 else int(h[i:i + 2], 16) / 255 / 12.92 for i in (1, 3, 5)]
 
 def pchip(T):  # монотонная гладкая кривая по точкам (аргумент по убыванию или возрастанию)
@@ -146,7 +148,7 @@ class Car:
         s.m.smooth(40)
         tr = [[Vector(p) for p in f[0]] for f in s.m.F]; V, I = [], []
         for f in tr: I.append(list(range(len(V), len(V) + len(f)))); V += f
-        s.bvh = BVHTree.FromPolygons(V, I)
+        s.bvh = BVHTree.FromPolygons(V, I); Car.last = s; s.hood = Car.hood
     raw = None
     def side(s, u):  # край крыши: x и y верхней кромки боковых стёкол
         w, S, T = s.W(u), s.S(u), s.T(u); xb, yb = w - .1, S + .03; ye = max(yb + .012, T - s.crown * (1 + .6 * (T - yb < .3))); g = smooth(.02, .1, T - s.hood(u)) if s.hood else 1
@@ -199,7 +201,7 @@ class Car:
                 (u0, y0), (u1, y1) = C[k], C[(k + 1) % 26]
                 if max(y0, y1) < s.B(cu) - .02: continue
                 x0, x1 = [min(s.on(u, max(y, s.B(cu) + .02))[0], w + .05) - .002 for u, y in ((u0, y0), (u1, y1))]; s.m.add([(w - deep, y0, u0), (x0, y0, u0), (x1, y1, u1), (w - deep, y1, u1)][::-1], 'dark')
-            s.m.add([(w - deep, y, u) for u, y in C], 'dark')
+            s.m.add([(w - deep, max(y, s.B(cu) - .03), u) for u, y in C], 'dark')
     def dlo(s, u0, u1, y0=.05, top=.06, split=(), mat='glass', edge=.022, slope=(0, 0), n=7):
         """Боковые стёкла: чёрная окантовка и стёкла внутри; верх повторяет крышу. split — середины стоек (u, ширина, наклон)."""
         def ring(k):
@@ -393,6 +395,180 @@ def bus():
     b.smooth(35); m.F += b.F
     return m, dict(L=5.72, w=2.55, h=3.2, wheels=[[1.07, 3.35], [1.07, -2.75]], r=r, wheel='steel', pf=[.54, c.front(0, .54) + .012], pr=[.78, c.front(0, .78, -1) - .012]), None
 
+
+disc = lambda x, y, a, b=None, n=20, t=0: [(x + a * math.cos(k) * math.cos(t) - (b or a) * math.sin(k) * math.sin(t), y + a * math.cos(k) * math.sin(t) + (b or a) * math.sin(k) * math.cos(t)) for k in (2 * PI * i / n for i in range(n))]
+def bumper(c, y, h, sg, mat, x=.79, push=.05, wrap=.42, ends=None):  # отдельный бампер, огибающий угол
+    m = c.m; X = [x * k / 6 for k in range(7)]; P = [(v, c.front(v, y, sg) + sg * push) for v in X]; e = c.L[0 if sg > 0 else 1]; P += [(c.W(e - sg * .12) + push * .8, P[-1][1] - sg * .07), (c.W(e - sg * wrap) + push * .6, e - sg * wrap)]; q = (h / 2, h * .28, -h * .28, -h / 2); d = (.022, 0, 0, .022)
+    for (x0, u0), (x1, u1) in zip(P, P[1:]):
+        t = np.array([x1 - x0, u1 - u0]); t /= np.linalg.norm(t); n = np.array([-t[1], t[0]]) * (1 if sg > 0 else -1)
+        if n @ np.array([.3, sg]) < 0: n = -n
+        i = len(m.F)
+        for k in range(3):
+            A = [(x0 - n[0] * d[k], y + q[k], u0 - n[1] * d[k]), (x1 - n[0] * d[k], y + q[k], u1 - n[1] * d[k]), (x1 - n[0] * d[k + 1], y + q[k + 1], u1 - n[1] * d[k + 1]), (x0 - n[0] * d[k + 1], y + q[k + 1], u0 - n[1] * d[k + 1])]; m.add(A, ends if ends and k == 1 else mat)
+        for yy in (q[0], q[3]): m.add([(x0 - n[0] * .022, y + yy, u0 - n[1] * .022), (x1 - n[0] * .022, y + yy, u1 - n[1] * .022), (x1 - n[0] * .09, y + yy, u1 - n[1] * .09), (x0 - n[0] * .09, y + yy, u0 - n[1] * .09)], mat)
+        m.fix(i, ((x0 + x1) / 2 - n[0] * .3, y, (u0 + u1) / 2 - n[1] * .3))
+def belt(c, a, b, dy=.035, w=.014, mat='chrome'):  # блестящая полоса под стёклами
+    n = 9; U = [a + (b - a) * i / n for i in range(n + 1)]; c.line([(u, c.S(u) + dy) for u in U], w, mat=mat, over=('paint', 'rubber'))
+def chromes(c, y, a, b, w=.014, mat='chrome'): c.line([(a, y), (b, y)], w, mat=mat)
+def grille(c, P, n, mat='chrome', frame=.022, u=1.4, vert=0, bar=.007):  # решётка в рамке
+    C = np.mean(P, 0); c.m.cut(P, 'xy', 'chrome', u, 9, F_, ('paint',)); Q = [(0 if p[0] < 1e-6 else p[0] - frame, p[1] + (frame if p[1] < C[1] else -frame)) for p in P]; c.m.cut(Q, 'xy', 'dark', u, 9, None, ('chrome',)); ys = [p[1] for p in Q]; xs = max(p[0] for p in Q); bars(c, min(ys) + .004, max(ys) - .004, xs * .96, n, mat, bar, .004)
+    for i in range(vert): x = xs * (i + .5) / vert * .97; c.m.box(mat, x, (min(ys) + max(ys)) / 2, c.front(x, (min(ys) + max(ys)) / 2) + .004, .006, max(ys) - min(ys), .01)
+
+def vaz(k):  # «шестёрка» и «семёрка»: один кузов, разные перед, фонари и отделка
+    six = k == 6; L = (2.075, -2.075); wh = (1.232, -1.192); r = .29
+    T = curve([(2.075, .845), (2.02, .872), (1.6, .915), (.97, .965)], [(.97, .965), (.74, 1.13), (.46, 1.335), (.34, 1.385), (0, 1.43), (-.4, 1.436), (-.78, 1.40), (-.90, 1.355), (-1.10, 1.19), (-1.30, 1.005)], [(-1.30, 1.005), (-1.6, .985), (-1.98, .955), (-2.075, .925)])
+    S = curve([(2.075, .80), (1.9, .835), (1.4, .87), (.9, .90), (-.9, .92), (-1.5, .92), (-2.075, .885)]); W = curve([(2.075, .765), (1.95, .79), (1.5, .803), (0, .806), (-1.4, .80), (-1.9, .785), (-2.075, .755)]); B = curve([(2.075, .33), (1.9, .27), (1.0, .235), (-1.5, .24), (-1.95, .30), (-2.075, .35)])
+    Car.hood = staticmethod(lambda u: .965 + (.97 - u) * .018 if -1.30 < u < .97 else T(u))
+    c = Car(T, S, W, B, L, wh, r, tumble=.27, bow=.035, flare=.014, R=.028, rear_bow=.03, hoodx=.9, crown=.045, nose=pchip([(.3, -.05), (.42, -.01), (.52, .0), (.8, .0), (.9, -.02)]), tail=pchip([(.3, .04), (.5, .0), (.9, .0), (1.0, .02)])); m = c.m
+    c.arches(.05); c.dlo(.80, -1.13, .045, .055, [(-.24, .06), (-.93, .035)]); c.glass(.985, 1.375, .69, .535, .05, 1.2); c.glass(1.025, 1.355, .645, .525, -1.6, -.6, -1); s0 = .275
+    c.line([(.77, .88), (.77, .45), (.70, s0)]); c.line([(-.24, .90), (-.24, s0)]); c.line([(-1.08, .91), (-1.02, .70), (-.86, .56), (-.84, s0)]); c.line([(.70, s0), (-.84, s0)]); c.line([(.665, 2.0), (.69, .98)], ax='xu', face=(0, 1, 0, .35), lo=.5); c.line([(.66, -1.36), (.655, -2.03)], ax='xu', face=(0, 1, 0, .4), lo=.8)
+    belt(c, .82, -1.2, .03); chromes(c, .655 if six else .60, 1.0, -.92, .022 if six else .04, 'chrome' if six else 'trim'); chromes(c, .655 if six else .60, 1.98, 1.50, .022 if six else .04, 'chrome' if six else 'trim'); chromes(c, .655 if six else .60, -1.48, -1.98, .022 if six else .04, 'chrome' if six else 'trim')
+    m.cut(disc(1.60, .72, .028), 'uy', 'side', .5, 9, (1, 0, 0, .4), ('paint',)); m.box('dark', c.side(-1.16)[0] + .075, 1.12, -1.13, .012, .10, .07) if 0 else None
+    if six:  # четыре круглые фары в чёрной панели с блестящей рамкой
+        m.cut(rq(0, .735, .575, .805), 'xy', 'chrome', 1.7, 9, F_, ('paint',)); m.cut(rq(0, .722, .588, .792), 'xy', 'black', 1.7, 9, None, ('chrome',)); bars(c, .60, .78, .355, 7, 'trim', .009, .006); m.box('chrome', 0, .69, c.front(0, .69) + .012, .70, .012, .008)
+        for x in (.45, .635): m.cut(disc(x, .69, .093), 'xy', 'chrome', 1.7, 9, None, ('black',)); m.cut(disc(x, .69, .081), 'xy', 'housing', 1.7, 9, None, ('chrome',)); m.cut(disc(x, .69, .074), 'xy', 'lens', 1.7, 9, None, ('housing',))
+        for u in (0, .10, .20, .30): m.box('trim', u, .69, c.front(u, .69) + .006, .007, .18, .008)
+        m.cut(rq(.48, .70, .385, .43), 'xy', 'turnR', 1.7, 9, F_, ('paint', 'floor')); lights_rear(c, rq(.36, .735, .665, .795), -1.9, [(rq(.60, .725, .675, .785), 'turnR'), (rq(.475, .59, .675, .785), 'tail'), (rq(.37, .465, .675, .785), 'white')]); m.cut(rq(0, .74, .81, .822), 'xy', 'chrome', -9, -1.9, R_, ('paint',))
+    else:  # прямоугольные фары, высокая блестящая решётка
+        grille(c, rq(0, .30, .565, .845), 5, 'chrome', .02, 1.7, 9, .006); m.cut(rq(.325, .745, .605, .80), 'xy', 'black', 1.7, 9, F_, ('paint',)); m.cut(rq(.335, .625, .615, .79), 'xy', 'housing', 1.7, 9, None, ('black',)); m.cut(rq(.35, .61, .628, .778), 'xy', 'lens', 1.7, 9, None, ('housing',)); m.cut(rq(.64, .742, .615, .79), 'xy', 'turnR', 1.7, 9, None, ('black',)); m.cut([(1.92, .615), (2.06, .615), (2.06, .79), (1.92, .79)], 'uy', 'turnR', .5, 9, (1, 0, 0, .35), ('paint',))
+        lights_rear(c, rq(.37, .745, .60, .82), -1.9, [(rq(.62, .735, .61, .81), 'turnR'), (rq(.49, .61, .715, .81), 'tail'), (rq(.49, .61, .61, .705), 'tail'), (rq(.38, .48, .61, .705), 'white'), (rq(.38, .48, .715, .81), 'tail')])
+    bumper(c, .475, .115 if six else .13, 1, 'chrome', .70, .055, .40, None if six else 'black'); bumper(c, .485, .115 if six else .13, -1, 'chrome', .70, .055, .42, None if six else 'black')
+    if six:
+        for sg in (1, -1): m.box('trim', .34, .475, c.front(.34, .475, sg) + sg * .075, .055, .17, .05, .012)
+    plate_dark(c, .73 if six else .71, -1, .28, .075); mirror_arm(c, .62, .965, .72); handle(c, -.10, .80, 'chrome'); handle(c, -.80, .81, 'chrome'); wiper(c, .5, .0, .99, 1); m.box('steel', .48, .245, -2.02, .04, .04, .2, .012)
+    U = [.30 - i * .13 for i in range(10)]; i0 = len(m.F)
+    for a, b in zip(U, U[1:]):  # водосток над дверями
+        (x0, y0), (x1, y1) = c.side(a), c.side(b); m.add([(x0 + .004, y0 - .020, a), (x0 + .012, y0 - .006, a), (x1 + .012, y1 - .006, b), (x1 + .004, y1 - .020, b)], 'chrome'); m.fix(len(m.F) - 1, (0, 1.2, (a + b) / 2))
+    pf = [.475, c.front(0, .475) + .072]; pr = [.735, c.front(0, .735, -1) - .012]
+    return c, dict(L=2.13, w=1.62, h=1.44, wheels=[[.67, 1.232], [.67, -1.192]], r=r, wheel='rim', pf=pf, pr=pr), dict(cowl=(.96, .955), style='vaz6' if six else 'vaz7'), 'cap'
+
+def w124():
+    L = (2.37, -2.37); wh = (1.42, -1.38); r = .317
+    T = curve([(2.37, .80), (2.30, .835), (1.9, .885), (1.06, .955)], [(1.06, .955), (.80, 1.13), (.47, 1.335), (.28, 1.40), (0, 1.438), (-.5, 1.446), (-.92, 1.41), (-1.08, 1.35), (-1.32, 1.17), (-1.55, 1.02)], [(-1.55, 1.02), (-1.9, 1.005), (-2.28, .985), (-2.37, .95)])
+    S = curve([(2.37, .745), (2.1, .80), (1.6, .845), (1.0, .88), (-1.0, .925), (-1.7, .935), (-2.37, .90)]); W = curve([(2.37, .79), (2.2, .835), (1.8, .862), (0, .87), (-1.4, .865), (-2.0, .84), (-2.37, .775)]); B = curve([(2.37, .27), (2.15, .215), (1.0, .2), (-1.7, .2), (-2.15, .25), (-2.37, .31)])
+    Car.hood = staticmethod(lambda u: .955 + (1.06 - u) * .026 if -1.55 < u < 1.06 else T(u))
+    c = Car(T, S, W, B, L, wh, r, tumble=.30, bow=.075, flare=.016, R=.035, rear_bow=.055, hoodx=.9, crown=.05, nose=pchip([(.2, -.03), (.34, .045), (.50, .045), (.56, .0), (.72, -.03), (.85, -.07)]), tail=pchip([(.2, .03), (.36, -.035), (.52, -.035), (.58, .0), (1.0, .03)])); m = c.m
+    c.arches(.045); c.dlo(.87, -1.36, .045, .055, [(-.31, .07), (-1.06, .04)]); c.glass(.97, 1.385, .735, .565, .05, 1.3); c.glass(1.045, 1.375, .69, .555, -1.8, -.6, -1); s0 = .245
+    c.line([(.83, .86), (.83, s0)]); c.line([(-.31, .90), (-.31, s0)]); c.line([(-1.25, .92), (-1.17, .74), (-.97, .63), (-.94, s0)]); c.line([(.83, s0), (-.94, s0)]); c.line([(.70, 2.18), (.745, .98)], ax='xu', face=(0, 1, 0, .35), lo=.5); c.line([(.71, -1.60), (.69, -2.31)], ax='xu', face=(0, 1, 0, .4), lo=.8)
+    belt(c, .88, -1.42, .028, .012)
+    for a, b in ((1.98, 1.06), (.82, -.30), (-.32, -.93), (-1.75, -2.02)): m.cut([(a, s0 + .01), (b, s0 + .01), (b, .555), (a, .555)], 'uy', 'dash2', .5, 9, (1, 0, 0, .3), ('paint',)); m.cut([(a, .54), (b, .54), (b, .552), (a, .552)], 'uy', 'chrome', .5, 9, (1, 0, 0, .3), ('dash2',))  # накладки низа дверей
+    grille(c, [(0, .565), (.265, .565), (.30, .80), (0, .805)], 6, 'steel', .022, 1.9, 1, .007); m.box('chrome', 0, .69, c.front(0, .69) + .008, .014, .22, .01)
+    lights_front(c, [(.325, .575), (1.0, .575), (1.0, .74), (.355, .745)], 1.95, [rq(.36, .485, .59, .73, .005), rq(.50, .655, .59, .73)], None, [rq(.672, 1.0, .588, .732)])
+    m.cut(rq(0, 1, .375, .545), 'xy', 'dash2', 2.05, 9, (0, 0, 1, .15), ('paint',)); m.cut(rq(0, 1, .53, .545), 'xy', 'chrome', 2.05, 9, (0, 0, 1, .15), ('dash2',)); m.cut(rq(0, .52, .27, .36), 'xy', 'dark', 1.9, 9, F_, ('paint',)); bars(c, .28, .355, .5, 2, 'trim', .012, .004); m.cut(rq(.58, .72, .28, .355), 'xy', 'white', 1.9, 9, F_, ('paint',)); m.cut(rq(0, 1, .375, .545), 'xy', 'dash2', -9, -2.0, (0, 0, -1, .15), ('paint',)); m.cut(rq(0, 1, .53, .545), 'xy', 'chrome', -9, -2.0, (0, 0, -1, .15), ('dash2',))
+    lights_rear(c, [(.445, .63), (1.0, .63), (1.0, .865), (.49, .865)], -2.02, [(rq(.655, 1.0, .755, .855), 'turnR'), (rq(.655, 1.0, .64, .745), 'tail'), (rq(.505, .645, .755, .855), 'tail'), (rq(.475, .645, .64, .745), 'white')]); plate_dark(c, .745, -1, .32, .085); c.line([(0, .60), (.70, .60)], ax='xy', face=R_, lo=-9, hi=-1.9)
+    mirror_arm(c, .74, .975, .92); handle(c, -.17, .79); handle(c, -.92, .80); wiper(c, .1, .1, .99, 1); m.box('steel', .50, .24, -2.24, .05, .05, .22, .012)
+    return c, dict(L=2.42, w=1.77, h=1.45, wheels=[[.755, 1.42], [.755, -1.38]], r=r, wheel='rim', pf=[.46, c.front(0, .46) + .012], pr=[.745, c.front(0, .745, -1) - .012]), dict(cowl=(1.05, .945), style='w124'), 'holes'
+
+def w210():
+    L = (2.40, -2.418); wh = (1.436, -1.396); r = .322
+    T = curve([(2.40, .67), (2.30, .745), (2.0, .835), (1.6, .905), (1.10, .965)], [(1.10, .965), (.80, 1.155), (.46, 1.335), (.18, 1.41), (-.3, 1.43), (-.78, 1.405), (-1.10, 1.32), (-1.42, 1.16), (-1.68, 1.035)], [(-1.68, 1.035), (-2.0, 1.02), (-2.3, .985), (-2.418, .93)])
+    S = curve([(2.40, .58), (2.1, .72), (1.7, .81), (1.1, .88), (.1, .915), (-1.0, .94), (-1.8, .95), (-2.2, .925), (-2.418, .87)]); W = curve([(2.40, .765), (2.2, .845), (1.8, .885), (1.0, .897), (-1.3, .899), (-1.9, .87), (-2.2, .835), (-2.418, .77)]); B = curve([(2.40, .25), (2.15, .195), (1.0, .185), (-1.8, .185), (-2.2, .235), (-2.418, .30)])
+    Car.hood = staticmethod(lambda u: .965 + (1.10 - u) * .026 if -1.68 < u < 1.10 else T(u))
+    c = Car(T, S, W, B, L, wh, r, tumble=.35, bow=.17, flare=.02, rear_bow=.095, crown=.055, nose=pchip([(.2, .0), (.40, .05), (.56, .03), (.70, -.06), (.9, -.08)]), tail=pchip([(.2, .03), (.44, -.045), (.60, -.035), (.8, .0), (1.05, .015)])); m = c.m
+    c.arches(.045); c.dlo(.90, -1.46, .045, .058, [(-.33, .075), (-1.12, .045)]); c.glass(.98, 1.385, .755, .565, .05, 1.35); c.glass(1.055, 1.365, .70, .545, -1.95, -.7, -1); s0 = .235
+    c.line([(.85, .87), (.89, .60), (.87, s0 + .05), (.79, s0)]); c.line([(-.33, .92), (-.33, s0)]); c.line([(-1.33, .94), (-1.22, .79), (-1.01, .69), (-.95, .5), (-.94, s0)]); c.line([(.79, s0), (-.94, s0)]); c.line([(.60, 2.18), (.735, 1.6), (.775, 1.0)], ax='xu', face=(0, 1, 0, .3), lo=.5); c.line([(.70, -1.74), (.70, -2.32)], ax='xu', face=(0, 1, 0, .4), lo=.8); belt(c, .92, -1.5, .03, .011)
+    for a, b in ((2.02, 1.02), (.86, -.32), (-.34, -.94), (-1.8, -2.1)): m.cut([(a, .485), (b, .485), (b, .545), (a, .545)], 'uy', 'chrome', .5, 9, (1, 0, 0, .3), ('paint',)); m.cut([(a, .485), (b, .485), (b, .533), (a, .533)], 'uy', 'paint', .5, 9, (1, 0, 0, .3), ('chrome',))
+    for x, y, a, b, t in ((.655, .655, .118, .105, .32), (.425, .60, .098, .083, .22)):  # четыре овальные фары
+        m.cut(disc(x, y, a, b, 26, t), 'xy', 'seam', 1.7, 9, None, ('paint',)); m.cut(disc(x, y, a - .008, b - .008, 26, t), 'xy', 'housing', 1.7, 9, None, ('seam',)); m.cut(disc(x, y, a - .03, b - .028, 22, t), 'xy', 'lens', 1.7, 9, None, ('housing',))
+    m.cut([(.79, .60), (1.0, .66), (1.0, .735), (.80, .715)], 'xy', 'turnR', 1.7, 9, F_, ('paint',)); grille(c, [(0, .565), (.20, .565), (.295, .715), (0, .73)], 5, 'steel', .02, 1.8, 1, .006)
+    m.cut([(0, .285), (.46, .285), (.52, .385), (0, .40)], 'xy', 'dark', 1.6, 9, F_, ('paint',)); bars(c, .29, .39, .47, 3, 'trim', .012, .005); m.cut(disc(.65, .345, .055, .042), 'xy', 'dark', 1.6, 9, F_, ('paint',)); m.cut(disc(.65, .345, .042, .032), 'xy', 'white', 1.6, 9, F_, ('dark',)); m.cut(rq(0, .95, .492, .503), 'xy', 'chrome', 1.7, 9, (0, 0, 1, .1), ('paint',))
+    lights_rear(c, [(.47, .675), (1.0, .70), (1.0, .90), (.78, .905), (.52, .855)], -1.98, [([(.55, .79), (1.0, .805), (1.0, .885), (.78, .89), (.56, .845)], 'tail'), (rq(.74, 1.0, .72, .79, 0, .005), 'turnR'), (rq(.62, .73, .70, .775), 'white'), (rq(.50, .61, .695, .77), 'tail')]); plate_dark(c, .755, -1, .31, .08); m.cut(rq(0, .44, .855, .872), 'xy', 'chrome', -9, -2, R_, ('paint',)); c.line([(0, .60), (.64, .60), (.68, .67)], ax='xy', face=R_, lo=-9, hi=-1.9); m.cut(rq(0, .95, .492, .503), 'xy', 'chrome', -9, -1.9, (0, 0, -1, .1), ('paint',)); m.cut([(0, .2), (.70, .2), (.74, .31), (0, .31)], 'xy', 'trim', -9, -1.9, R_)
+    mirror_arm(c, .74, 1.0, .98); handle(c, -.18, .79); handle(c, -1.0, .81); wiper(c, .5, .0, 1.0, 1); m.box('steel', .55, .24, -2.28, .08, .05, .2, .015)
+    return c, dict(L=2.46, w=1.82, h=1.44, wheels=[[.78, 1.436], [.78, -1.396]], r=r, wheel='rim', pf=[.445, c.front(0, .445) + .012], pr=[.755, c.front(0, .755, -1) - .012]), dict(cowl=(1.08, .95), style='w210'), 'spoke'
+
+def w212():
+    L = (2.42, -2.448); wh = (1.457, -1.417); r = .333
+    T = curve([(2.42, .745), (2.34, .80), (2.0, .895), (1.5, .965), (1.08, 1.005)], [(1.08, 1.005), (.80, 1.17), (.44, 1.355), (.14, 1.445), (-.3, 1.47), (-.8, 1.44), (-1.18, 1.335), (-1.72, 1.09)], [(-1.72, 1.09), (-2.0, 1.08), (-2.32, 1.055), (-2.448, 1.0)])
+    S = curve([(2.42, .64), (2.15, .76), (1.7, .85), (1.1, .915), (.1, .95), (-1.0, .985), (-1.8, 1.0), (-2.2, .975), (-2.448, .91)]); W = curve([(2.42, .81), (2.2, .88), (1.8, .92), (1.0, .925), (-1.3, .927), (-1.9, .905), (-2.2, .865), (-2.448, .81)]); B = curve([(2.42, .24), (2.15, .19), (1.0, .18), (-1.8, .18), (-2.2, .23), (-2.448, .30)])
+    Car.hood = staticmethod(lambda u: 1.005 + (1.08 - u) * .03 if -1.72 < u < 1.08 else T(u))
+    c = Car(T, S, W, B, L, wh, r, bow=.14, flare=.024, rear_bow=.085, nose=pchip([(.2, .0), (.42, .05), (.60, .03), (.74, -.03), (.9, -.05)]), tail=pchip([(.2, .03), (.45, -.05), (.62, -.045), (.8, .0), (1.0, -.012), (1.1, 0)])); m = c.m
+    c.arches(.04); c.dlo(.90, -1.50, .05, .06, [(-.34, .075), (-1.10, .05)]); c.glass(1.015, 1.425, .77, .58, .05, 1.35); c.glass(1.10, 1.40, .71, .55, -1.95, -.6, -1); s0 = .235
+    c.line([(.86, .90), (.92, .62), (.90, s0 + .05), (.80, s0)]); c.line([(-.34, .955), (-.34, s0)]); c.line([(-1.40, .98), (-1.25, .82), (-1.04, .74), (-.97, .5), (-.95, s0)]); c.line([(.80, s0), (-.95, s0)]); c.line([(.62, 2.2), (.765, 1.5), (.80, 1.03)], ax='xu', face=(0, 1, 0, .3), lo=.5); c.line([(.70, -1.78), (.71, -2.36)], ax='xu', face=(0, 1, 0, .4), lo=.8); belt(c, .92, -1.56, .032, .013)
+    c.line([(1.9, .60), (.9, .665), (-.9, .72), (-1.8, .80)], .006); m.cut([(1.02, .24), (-.98, .24), (-.98, .262), (1.02, .262)], 'uy', 'chrome', .5, 9, (1, 0, 0, .2), ('paint',))
+    for P, q in (([(.62, .60), (.88, .655), (.92, .79), (.80, .805), (.635, .74)], .02), ([(.39, .60), (.585, .60), (.60, .735), (.41, .71)], .018)):  # две угловатые фары с каждой стороны
+        C = np.mean(P, 0); m.cut(P, 'xy', 'seam', 1.7, 9, None, ('paint',)); m.cut([tuple(C + (np.array(p) - C) * .94) for p in P], 'xy', 'housing', 1.7, 9, None, ('seam',)); m.cut(disc(C[0], C[1] - .004, .06), 'xy', 'chrome', 1.7, 9, None, ('housing',)); m.cut(disc(C[0], C[1] - .004, .052), 'xy', 'lens', 1.7, 9, None, ('chrome',))
+    m.cut([(.90, .70), (1.0, .735), (1.0, .79), (.91, .785)], 'xy', 'turnR', 1.7, 9, F_, ('paint',)); grille(c, [(0, .52), (.31, .52), (.365, .60), (.33, .745), (0, .765)], 4, 'chrome', .022, 1.8, 1, .012)
+    m.cut([(0, .27), (.40, .27), (.44, .40), (0, .41)], 'xy', 'dark', 1.6, 9, F_, ('paint',)); bars(c, .28, .40, .40, 4, 'trim', .01, .005); m.cut([(.52, .28), (.80, .31), (.78, .42), (.50, .41)], 'xy', 'dark', 1.6, 9, F_, ('paint',)); m.cut(rq(.53, .76, .375, .395, 0, .01), 'xy', 'drl', 1.6, 9, F_, ('dark',))
+    lights_rear(c, [(.43, .77), (1.0, .755), (1.0, .945), (.74, .955), (.46, .905)], -2.0, [([(.47, .855), (1.0, .865), (1.0, .93), (.74, .94), (.48, .892)], 'tail'), (rq(.68, 1.0, .77, .80), 'tail'), (rq(.68, 1.0, .81, .85), 'turnR'), (rq(.47, .66, .785, .84), 'white')]); m.cut(rq(0, .42, .865, .882), 'xy', 'chrome', -9, -2, R_, ('paint',)); plate_dark(c, .77, -1, .29, .08); m.cut([(0, .2), (.72, .2), (.76, .34), (0, .34)], 'xy', 'trim', -9, -1.9, R_); c.line([(0, .62), (.64, .62), (.70, .76)], ax='xy', face=R_, lo=-9, hi=-1.9)
+    for x in (.52,): m.box('chrome', x, .27, c.front(x, .30, -1) - .0, .17, .055, .03, .015)
+    mirror_arm(c, .72, 1.03, 1.0); handle(c, -.18, .83); handle(c, -1.03, .855); wiper(c, .5, .0, 1.04, 1); m.box('dark', 0, 1.485, -.8, .03, .045, .12, .008)
+    return c, dict(L=2.49, w=1.88, h=1.48, wheels=[[.80, 1.457], [.80, -1.417]], r=r, wheel='rim', pf=[.45, c.front(0, .45) + .012], pr=[.77, c.front(0, .77, -1) - .012]), dict(cowl=(1.05, .985), style='w212'), 'ten'
+
+# ---------------- салон ----------------
+STYLE = dict(  # обивка, вторая обивка, дерево или пластик на панели, руль
+    taxi=('seat', 'seat2', 'dash2', 3), hatch=('seat', 'seat2', 'dash2', 3), suv=('leather', 'dash', 'steel', 4), vaz6=('brown', 'brown2', 'walnut', 2), vaz7=('seat', 'carpet', 'dash2', 2), w124=('beige', 'beige2', 'walnut', 4), w210=('leather', 'dash2', 'walnut', 4), w212=('leather', 'dash', 'steel', 3))
+def cabin(c, cowl, style, auto=True, ex=None):
+    seat, seat2, deco, spokes = STYLE[style]; uc, yc = cowl; old = style.startswith('vaz'); m = Mesh(); Wi = c.W(uc) - .10; ud = uc - (.36 if old else .44); xd = -.35 if old else -.37; yd = yc + (-.02 if old else .005)
+    def slab(P, x0, x1, mat):  # профиль (u, y) вытянут поперёк машины
+        i = len(m.F); P = [(p[0], p[1]) for p in P]; C = np.mean(P, 0)
+        for a, b in zip(P, P[1:] + P[:1]): m.add([(x0, a[1], a[0]), (x1, a[1], a[0]), (x1, b[1], b[0]), (x0, b[1], b[0])], mat)
+        for x in (x0, x1): m.add([(x, y, u) for u, y in P], mat)
+        m.fix(i, ((x0 + x1) / 2, C[1], C[0]))
+    def cushion(x, y, u, w, h, d, tilt, mat, mid=None):  # мягкая подушка: скруглённый ящик под наклоном
+        i = len(m.F); m.box(mat, 0, 0, 0, w, h, d, min(h, w) * .28)
+        if mid: m.box(mid, 0, h * .06, .0, w * .56, h * .98, d * 1.03, h * .2)
+        s, k = math.sin(tilt), math.cos(tilt)
+        for j in range(i, len(m.F)): P, N, t = m.F[j]; m.F[j] = (np.array([(p[0] + x, p[1] * k - p[2] * s + y, p[1] * s + p[2] * k + u) for p in P]), None, t)
+    slab([(uc + .10, yc + .012), (ud + .10, yd + .01), (ud + .02, yd - .015), (ud, yd - .06), (ud + .05, yd - .20), (ud + .16, yd - .36), (uc + .1, yd - .36)], -Wi, Wi, 'dash')  # панель
+    slab([(ud + .004, yd - .07), (ud - .008, yd - .075), (ud + .022, yd - .155), (ud + .04, yd - .15)], -Wi + .02, Wi - .02, deco)
+    slab([(uc + .2, .30), (uc + .12, yd - .30), (uc + .16, yd - .3), (uc + .24, .30)], -Wi, Wi, 'carpet'); m.box('carpet', 0, .27 if not style == 'suv' else .42, -.25, 2 * Wi, .03, 2.9)
+    cw, ch = (.36, .125) if old else (.34, .12); yb = yd + (.105 if old else .11); m.box('dash', xd, yb + .043, ud + .10, cw + .07, .035, .22, .015); [m.box('dash', xd + q * (cw / 2 + .02), yb, ud + .11, .03, .13, .2, .012) for q in (-1, 1)]; m.box('black', xd, yb - .03, ud + .135, cw + .03, ch + .02, .06)
+    dial = [xd, yb - .03, ud + .088, cw, ch, .16]
+    ycon = .30 if style != 'suv' else .45  # тоннель и консоль
+    slab([(ud + .12, yd - .16), (ud - .02, yd - .20), (ud - .06, ycon + .20), (-.42, ycon + .20), (-.45, ycon - .02), (ud + .12, ycon - .02)] if not old else [(ud + .12, ycon + .14), (-.2, ycon + .12), (-.5, ycon - .02), (ud + .12, ycon - .02)], -.105, .105, 'dash2')
+    m.box('dark' if old else 'black', 0, yd - .115, ud + .02, .20, .07, .03, .008); m.box('screen' if style in ('w212', 'taxi', 'hatch', 'suv') else 'trim', 0, yd - .115 if style != 'w212' else yd + .02, ud + .0, .17, .055 if style != 'w212' else .095, .02, .006); [m.box('knob' if old else 'chrome', q, yd - .19, ud + .02, .028, .028, .03, .008) for q in (-.065, 0, .065)]
+    for q in ([-.62, -.13, .13, .62] if not old else [-.68, .68]): m.box('black', q * Wi / .82, yd - .045, ud + .012, .10, .05, .03, .012); [m.box('trim', q * Wi / .82, yd - .045 + z, ud - .004, .09, .005, .012) for z in (-.012, .012)]
+    m.box('dash2', .40, yd - .23, ud + .055, .40, .11, .03, .01); m.box('chrome', .40, yd - .19, ud + .036, .05, .012, .01)
+    seatY = ycon + (.10 if not old else .09); us = ud - .60
+    for x in (xd, -xd):  # передние сиденья
+        cushion(x, seatY + .05, us + .02, .50, .16, .52, -.10, seat, seat2); cushion(x, seatY + .40, us - .30, .48, .60, .13, .24, seat, seat2); cushion(x, seatY + .80, us - .40, .25, .17, .09, .2, seat); m.box('steel', x, seatY + .70, us - .375, .13, .1, .012)
+    ur = max(us - .98, c.L[1] + .95); cushion(0, seatY + .07, ur + .10, 2 * Wi - .12, .18, .50, -.08, seat); cushion(0, seatY + .38, ur - .18, 2 * Wi - .14, .56, .14, .30, seat); [cushion(x, seatY + .41, ur - .12, .46, .44, .07, .30, seat2) for x in (-.36, .36)]
+    m.box('dash2', 0, c.S(ur - .4) + .01, ur - .46, 2 * Wi - .1, .02, .42)
+    for sx in (-1, 1):  # двери: подлокотник, ручка, карман
+        for a, b in ((ud - .02, us - .28), (us - .42, ur + .05)):
+            L_ = a - b; um = (a + b) / 2; m.box(seat2 if seat2 != 'carpet' else 'dash2', sx * (Wi + .045), seatY + .16, um, .03, .36, L_, .01); m.box('dash2', sx * (Wi + .01), seatY + .25, um - .04, .07, .045, L_ * .62, .015); m.box('chrome', sx * (Wi + .02), seatY + .36, um + L_ * .28, .015, .02, .10, .005); m.box('dash', sx * (Wi + .02), seatY - .0, um, .04, .10, L_ * .8, .012)
+    yt = c.T(uc - .62) - .085; m.box('black', 0, yt, uc - .60, .24, .068, .022, .02); m.box('mirror', 0, yt, uc - .614, .222, .052, .004); m.box('black', 0, yt + .05, uc - .575, .02, .07, .02)
+    m.box('dash2', 0, c.T(uc - .74) - .03, uc - .74, .16, .02, .12, .006)  # плафон
+    P = [(xd + .10, .055, .10), (xd - .01, .10, .06)] + ([] if auto else [(xd - .13, .055, .06)])
+    for x, w, h in P: m.box('rubber', x, .40 if style != 'suv' else .54, uc + .10, w, h if w < .08 else .055, .02, .006); m.box('steel', x, .47 if style != 'suv' else .62, uc + .13, .012, .14, .012)
+    m.smooth(38)
+    R = .205 if old else .188; h = Mesh(); n, k = 40, 10; t = .0115 if old else .0165; ring = lambda a, b: ((R + t * math.cos(b)) * math.cos(a), (R + t * math.cos(b)) * math.sin(a), t * 1.15 * math.sin(b))
+    for i in range(n):
+        for j in range(k): h.add([ring(2 * PI * (i + d) / n, 2 * PI * (j + e) / k) for d, e in ((0, 0), (1, 0), (1, 1), (0, 1))], 'leather')
+    A = {2: (200, 340), 3: (180, 360, 270), 4: (172, 368, 235, 305)}[spokes]; hub = .055 if old else .075
+    for a in A:
+        a = math.radians(a); e = np.array([math.cos(a), math.sin(a)]); q = np.array([-e[1], e[0]]); i = len(h.F); w0, w1 = (.022, .013) if old else (.036, .02)
+        Q = [(*(e * hub * .7 - q * w0), .03), (*(e * hub * .7 + q * w0), .03), (*(e * (R - .004) + q * w1), .0), (*(e * (R - .004) - q * w1), .0)]; h.add(Q, 'trim'); h.add([(p[0], p[1], p[2] + .012) for p in Q][::-1], 'trim'); h.add([Q[0], Q[3], (Q[3][0], Q[3][1], Q[3][2] + .012), (Q[0][0], Q[0][1], Q[0][2] + .012)], 'trim'); h.add([Q[1], Q[2], (Q[2][0], Q[2][1], Q[2][2] + .012), (Q[1][0], Q[1][1], Q[1][2] + .012)][::-1], 'trim'); h.fix(i, (*(e * R * .5), .02))
+    h.ball('trim' if not old else 'black', 0, 0, .02, hub * (1.15 if not old else 1), hub, .035, 20, 10); h.lathe('trim', [(0, .02), (.001, .02)], 6); i = len(h.F); h.box('dash', 0, 0, .16, .05, .05, .26, .015); h.smooth(45)
+    tilt = .42; g = Mesh(); H_ = .20 if old else .10; g.box('steel' if old else 'dash2', 0, H_ / 2, 0, .014 if old else .035, H_, .014 if old else .03); g.ball('black' if old else 'leather', 0, H_ + .015, 0, .023, .027, .023); g.ball('carpet', 0, .005, 0, .055, .03, .055)
+    if not old and auto: g.box('chrome', 0, H_ - .02, 0, .04, .008, .036, .004)
+    g.smooth(45)
+    wheel_at = [xd, yd - .035, ud - .13]; lev = [0, ycon + (.13 if old else .20), ud - (.26 if not old else .16)]
+    cab = dict(wheel=wheel_at, tilt=tilt, lever=lev, dial=dial, eye=[xd, c.T(us + .05) - (.17 if old else .185), us + .06], style=style)
+    r3 = lambda v: [round(float(z), 4) for z in v]; cab = {q: r3(v) if isinstance(v, list) else v for q, v in cab.items()}
+    return m, h, g, cab
+
+def rim(kind):  # колёса этих машин; радиус 1, лицом в +x
+    m = Mesh(); tall = kind in ('cap', 'holes'); ri = .60 if kind == 'cap' else .635 if tall else .70
+    m.lathe('rubber', [(-.33, ri), (-.35, ri + .2), (-.29, .982), (-.1, 1.0), (.1, 1.0), (.29, .982), (.345, .90), (.345, ri + .1), (.30, ri)], 34); m.lathe('rubber', [(.346, .86), (.350, .85), (.350, .80), (.346, .79)], 34)
+    if kind == 'cap':
+        m.lathe('steel', [(.30, ri), (.315, .585), (.29, .555), (.15, .53), (.12, .44), (.19, .31), (.21, .25)], 30); m.lathe('chrome', [(.20, .25), (.25, .235), (.28, .15), (.285, 0)], 24)
+        for k in range(12): a = 2 * PI * k / 12; e = np.array([math.cos(a), math.sin(a)]); t = np.array([-e[1], e[0]]); m.add([(.147, *(e * (.44 + .045 * math.cos(i * PI / 4)) + t * .042 * math.sin(i * PI / 4))) for i in range(8)], 'dark')
+    elif kind == 'holes':
+        m.lathe('alloy', [(.30, ri), (.33, .625), (.31, .60), (.25, .585), (.235, .50), (.24, .30), (.27, .17), (.275, 0)], 34)
+        for k in range(15): a = 2 * PI * k / 15; e = np.array([math.cos(a), math.sin(a)]); t = np.array([-e[1], e[0]]); m.add([(.252, *(e * (.47 + .062 * math.cos(i * PI / 6)) + t * .062 * math.sin(i * PI / 6))) for i in range(12)], 'dark')
+    else:
+        m.lathe('alloy', [(.30, ri), (.33, ri - .012), (.30, ri - .04), (.1, ri - .06), (-.1, ri - .065)], 34); m.lathe('dark', [(-.02, ri - .06), (-.02, 0)], 20); m.lathe('disc', [(0, .47), (.02, .46), (.02, .2)], 22); n = 8 if kind == 'spoke' else 10
+        for k in range(n):
+            a = 2 * PI * k / n; e = np.array([math.cos(a), math.sin(a)]); t = np.array([-e[1], e[0]]); w = (.075, .055, .085) if kind == 'spoke' else (.05, .032, .045); q = [[(x, *(e * rr - t * z)), (x, *(e * rr + t * z)), (x - .12, *(e * rr + t * z * 1.4)), (x - .12, *(e * rr - t * z * 1.4))] for rr, x, z in zip((.14, .42, ri - .02), (.23, .27, .28), w)]
+            for a0, b0 in zip(q, q[1:]):
+                for i, j in ((0, 1), (1, 2), (3, 0)): m.add([a0[i], b0[i], b0[j], a0[j]], 'alloy')
+        m.lathe('alloy', [(.12, .22), (.25, .21), (.265, .1), (.265, 0)], 20)
+        for k in range(5): a = 2 * PI * k / 5; m.lathe('steel', [(0, 0)] * 2, 3) if 0 else None
+    m.smooth(38); return m
+NEW = dict(vaz2106=lambda: vaz(6), vaz2107=lambda: vaz(7), w124=w124, w210=w210, w212=w212)
+OLD_CAB = dict(sedan=((1.0, .975), 'taxi', True), hatch=((.95, .99), 'hatch', False), suv=((1.02, 1.165), 'suv', True))  # салон прежних машин игрока
+
 # ---------------- колёса ----------------
 def wheel(kind):
     m = Mesh(); r = 1.0  # радиус 1, лицом в +x; ширина в долях радиуса
@@ -456,7 +632,7 @@ def save(name, parts, extra):
         acc.append(a); return len(acc) - 1
     n = 0
     for k, m in parts.items():
-        V, I = tri(m, shade(m, k != 'wheel')); n += len(I) // 3; v4 = lambda a: np.concatenate([a, np.zeros((len(a), 1))], 1)
+        V, I = tri(m, shade(m, k in ('body', 'taxi'))); n += len(I) // 3; v4 = lambda a: np.concatenate([a, np.zeros((len(a), 1))], 1)
         nr = V[:, 3:6] / np.maximum(1e-9, np.linalg.norm(V[:, 3:6], axis=1, keepdims=True))
         at = dict(POSITION=put(V[:, :3].astype('<f4'), 5126, 'VEC3', mm=True), NORMAL=put(np.round(nr * 32767).astype('<i2')[:, :3] if 0 else (nr).astype('<f4'), 5126, 'VEC3'), COLOR_0=put(np.round(v4(V[:, 6:9]) * 65535 + [0, 0, 0, 65535]).astype('<u2'), 5123, 'VEC4', True), _MAT=put(np.round(V[:, 9:13] * [255, 255, 255, 1]).astype('u1'), 5121, 'VEC4'))
         meshes.append(dict(name=k, primitives=[dict(attributes=at, indices=put(I.astype('<u2') if len(V) < 65536 else I.astype('<u4'), 5123 if len(V) < 65536 else 5125, 'SCALAR', target=34963))])); nodes.append(dict(mesh=len(meshes) - 1, name=k))
@@ -467,6 +643,9 @@ def save(name, parts, extra):
 
 MODELS = dict(sedan=sedan, classic=classic, hatch=hatch, suv=suv, van=van, truck=truck, bus=bus)
 if __name__ == '__main__':
-    for k in sys.argv[1:] or [*MODELS, 'alloy', 'steel']:
+    for k in sys.argv[1:] or [*MODELS, *NEW, 'alloy', 'steel']:
         if k in ('alloy', 'steel'): save(k, dict(wheel=wheel(k)), {}); continue
-        m, ex, taxi = MODELS[k](); save(k, dict(body=m, **({'taxi': taxi} if taxi else {})), ex)
+        if k in NEW: c, ex, cb, rm = NEW[k](); body = c.done(); cm, h, g, ex['cab'] = cabin(c, cb['cowl'], cb['style'], k[0] == 'w'); save(k, dict(body=body, cabin=cm, helm=h, lever=g, rim=rim(rm)), ex); continue
+        m, ex, taxi = MODELS[k](); P = dict(body=m, **({'taxi': taxi} if taxi else {}))
+        if k in OLD_CAB: cw, st, au = OLD_CAB[k]; cm, h, g, ex['cab'] = cabin(Car.last, cw, st, au); P.update(cabin=cm, helm=h, lever=g)
+        save(k, P, ex)

@@ -152,7 +152,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
       q.used = clock; if (Math.random() > 0.6) continue;
       let light = null; g.nearTiles(q.x, q.z, 25, t => { for (const L of t.lights) if (Math.hypot(L.x - q.x, L.z - q.z) < 22 && Math.cos(L.hd) * fx + Math.sin(L.hd) * fz > 0.7) light = L; });
       // у светофора идёт, только когда машинам красный и хватит времени; без светофора — когда машина ещё далеко
-      g.crowd.cross(q, () => light ? g.signal(light.phase, g.time()) === 0 && g.signal(light.phase, g.time() + 9) === 0 && !g.carsNear(q.x, q.z, 22) : true);
+      g.crowd.cross(q, () => light ? g.pedGreen(light, g.time()) && g.signal(light, g.time() + Math.min(9, q.len / 1.3)) === 0 && !g.carsNear(q.x, q.z, 22) : true);
       return;
     }
   }
@@ -181,7 +181,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     if (on.light === undefined) { on.light = null; g.nearTiles(on.x, on.z, 30, t => { for (const L of t.lights) { const dx = on.x - L.x, dz = on.z - L.z, c = Math.cos(L.hd), s = Math.sin(L.hd), f = dx * c + dz * s; if (f > 0 && f < 10 && Math.abs(-dx * s + dz * c) < on.len && Math.abs(on.dx * c + on.dz * s) < 0.4) on.light = L; } }); }
     if (!on.light) return;
     if (!zin || zin.q !== on) zin = { q: on, k0: on.k, done: false };
-    if (!zin.done && Math.abs(on.k - zin.k0) > 3 && g.signal(on.light.phase, g.time()) === 2) { zin.done = true; violate('walk', 'Красный сигнал для пешеходов: дождитесь зелёного человечка'); }
+    if (!zin.done && Math.abs(on.k - zin.k0) > 3 && g.signal(on.light, g.time()) === 2) { zin.done = true; violate('walk', 'Красный сигнал для пешеходов: дождитесь зелёного человечка'); }
   }
   function onFoot() { // пеший переход дороги: пересёк ось широкой улицы вне перехода
     const l = lane(walker.x, walker.z, walker.y, 0, 1);
@@ -459,7 +459,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   setTimeout(dress);
   const light = on => { lamps = on ?? !lamps; g.setLamps(lamps); $('btnLight').setAttribute('aria-pressed', lamps); };
   $('btnLight').onclick = () => light();
-  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.repeat || g.mode() === 'orbit') return; if (e.code === 'KeyL' && g.mode() === 'drive') light(); else if (e.code === 'KeyP') open ? hide() : show(); else if (e.code === 'KeyE') act?.[1](); else if (e.code === 'Escape' && open) hide(); });
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.repeat || g.mode() === 'orbit') return; if (e.code === 'KeyL' && g.mode() === 'drive') light(); else if (e.code === 'KeyP') open ? hide() : show(); else if (e.code === (g.mode() === 'drive' ? 'KeyG' : 'KeyE')) act?.[1](); else if (e.code === 'Escape' && open) hide(); });
 
   return {
     get S() { return S; }, step, tick, leftRoom, radar, violate, crash, bump, answer, get call() { return call; }, homePlace, shift, events, courier, taxiOk, earn, show, hide, hour, save, limitAt, lane, light, get exam() { return exam; }, get clock() { return clock; },

@@ -88,7 +88,7 @@ export function createTraffic({ scene, models, nearTiles, signal, crowd, max, ra
       if (w.one && LANES[w.mt].length) c.lane %= LANES[w.mt].length;
       c.off = lateral(c); c.x = q.x - q.tz * dir * c.off; c.z = q.z + q.tx * dir * c.off; c.y = q.y; c.yaw = Math.atan2(-q.tx * dir, -q.tz * dir); c.sl = 0;
       if (cars.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 14)) continue;
-      if (c.taxi) c.color = '#f4b90d';
+      if (c.taxi) c.color = '#f4b90d'; { const m = M[kind]; c.hl = m.L; c.hw = m.w / 2; c.mass = { bus: 10500, truck: 4800, van: 2300, suv: 1900, classic: 1100, hatch: 1120 }[kind] || 1400; c.push = null; c.onPush = (dx, dz, h, spin) => { c.push ??= { x: 0, z: 0, w: 0 }; c.push.x += dx; c.push.z += dz; c.push.w = clamp(c.push.w + spin * 0.5, -3, 3); c.v = 0; c.hold = Math.max(c.hold, h > 2 ? 8 : 2); }; }
       c.last = c.yaw; cars.push(c); return;
     }
   }
@@ -102,7 +102,7 @@ export function createTraffic({ scene, models, nearTiles, signal, crowd, max, ra
     for (const o of crowd.pool) if (o.on && o.s === 'cross') { const q = o.cz, a = (q.x - c.x) * fx + (q.z - c.z) * fz; if (a > 2 && a < 45 && Math.abs(-(q.x - c.x) * fz + (q.z - c.z) * fx) < q.len / 2 && a - m.L - 3.5 < free) { free = Math.max(0, a - m.L - 3.5); by = 'ped'; } } else if (o.on && (o.s === 'flee' || o.s === 'walk')) see(o.x, o.z, 0.1, 0.6, 'ped');
     nearTiles(c.x + fx * 20, c.z + fz * 20, 25, t => { for (const L of t.lights) {
       const a = (L.x - c.x) * fx + (L.z - c.z) * fz; if (a < 0.5 - m.L || a < 0.5 && c.v > 2.5 || a > 45 || Math.cos(L.hd) * fx + Math.sin(L.hd) * fz < 0.75 || Math.abs(-(L.x - c.x) * fz + (L.z - c.z) * fx) > L.len / 2 + 1) continue;
-      const s = signal(L.phase, time); if (s === 2 || s === 1 && a < c.v * c.v / 9) continue;
+      const s = signal(L, time); if (s === 2 || s === 1 && a < c.v * c.v / 9) continue;
       if (a - m.L - 0.8 < free) { free = a - m.L - 0.8; by = 'light'; }
     } });
     if (c.hold > 0) { c.hold -= dt; free = 0; by = 'hold'; }
@@ -123,6 +123,8 @@ export function createTraffic({ scene, models, nearTiles, signal, crowd, max, ra
     const q = at(c.way, c.s), goal = lateral(c); c.off += clamp(goal - c.off, -1.4 * dt * Math.max(1, c.v / 4), 1.4 * dt * Math.max(1, c.v / 4));
     const gx = q.x - q.tz * c.dir * c.off, gz = q.z + q.tx * c.dir * c.off, k = Math.min(1, dt * (1.2 + c.v * 0.55));
     const ox = c.x, oz = c.z; c.x += (gx - c.x) * k; c.z += (gz - c.z) * k; c.y += (q.y - c.y) * Math.min(1, dt * 8);
+    if (c.push || c.hold > 0) { // после удара машина скользит по асфальту и остаётся там, куда её отбросило
+      c.x = ox; c.z = oz; if (c.push) { const P = c.push, sp = Math.hypot(P.x, P.z), f = Math.max(0, 1 - 6.5 * dt / Math.max(sp, 1e-3)); c.x += P.x * dt; c.z += P.z * dt; c.yaw += P.w * dt; P.x *= f; P.z *= f; P.w *= Math.max(0, 1 - dt * 3); if (sp < 0.05 && Math.abs(P.w) < 0.05) c.push = null; } c.last = c.yaw; return true; }
     const mx = c.x - ox, mz = c.z - oz, moved = Math.hypot(mx, mz);
     if (moved > 0.004 && mx * fx + mz * fz > -0.3 * moved) c.yaw = turn(c.yaw, Math.atan2(-mx, -mz), Math.min(1, dt * 7)); else c.yaw = turn(c.yaw, Math.atan2(-q.tx * c.dir, -q.tz * c.dir), Math.min(1, dt * 0.5 * c.v));
     c.sl += (q.sl * c.dir - c.sl) * Math.min(1, dt * 5); if (c.sigT > 0) c.sigT -= dt;

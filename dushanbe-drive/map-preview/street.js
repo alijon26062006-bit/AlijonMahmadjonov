@@ -18,10 +18,14 @@ function colored(geo, hex) {
 const box = (w, h, d, x, y, z, hex) => colored(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex);
 const cyl = (r1, r2, h, x, y, z, hex, seg = 8) => colored(new THREE.CylinderGeometry(r1, r2, h, seg).translate(x, y, z), hex);
 
-// Сигналы: круг 46 с. Машинам: 20 с зелёный (последние 3 с мигает), 3 с жёлтый, 23 с красный (последние 2 с — с жёлтым).
-// Пешеходам через эту же дорогу: зелёный с 24-й по 41-ю секунду круга.
-export const cycle = (phase, t) => (((t + phase * 23) % 46) + 46) % 46;
-export const pedGreen = (phase, t) => { const s = cycle(phase, t); return s >= 24 && s < 41; };
+// Сигналы: у каждого перекрёстка свой круг, своя длина зелёного на каждой улице и свой сдвиг (data/signals.json, tools/signals.mjs).
+// Машинам: зелёный (последние 3 с мигает), 3 с жёлтый, красный (последние 2 с — с жёлтым). Пешеходам через ту же дорогу —
+// отдельная фаза: зелёный загорается через 2 с после красного машинам и гаснет за время, нужное, чтобы дойти.
+const YEL = 3, ALLRED = 2;
+export function planOf(S, key, i, group) { const id = S?.t?.[key]?.[i], [C, off, g0, g1] = S?.j?.[id] || [46, 0, 20, 16], k = group ? 1 : 0; return { C, g: k ? g1 : g0, at: k ? g0 + YEL + ALLRED : 0, off, id: id ?? -1 }; }
+export const cycle = (L, t) => { const p = L.plan; return ((t + p.off - p.at) % p.C + p.C) % p.C; };
+export const pedWindow = L => { const p = L.plan, a = p.g + YEL + 2; return [a, Math.max(a + 6, p.C - 2 - Math.min(9, Math.ceil(L.len / 1.4)))]; };
+export const pedGreen = (L, t) => { const s = cycle(L, t), [a, b] = pedWindow(L); return s >= a && s < b; };
 
 // ---------- картинки ----------
 export const SIGN = { ped: 0, main: 1, yield: 2, noentry: 3, oneway: 4, bus: 5, camera: 6, stop: 7, kids: 8, 5: 15, 10: 16, 20: 17, 30: 18, 40: 19, 50: 20, 60: 21, 70: 22, 90: 23 };
@@ -145,12 +149,12 @@ export function createStreet({ scene, H, MOBILE, limits, pois }) {
     for (const tile of lightTiles) {
       const S = tile.sig; if (!S || S.state === tick) continue; S.state = tick;
       tile.lights.forEach((L, i) => {
-        const s = cycle(L.phase, t), green = s < 20 && (s < 17 || on), yellow = s >= 20 && s < 23 || s >= 44, red = s >= 23;
+        const s = cycle(L, t), { C, g: G } = L.plan, green = s < G && (s < G - 3 || on), yellow = s >= G && s < G + YEL || s >= C - 2, red = s >= G + YEL, [pa, pb] = pedWindow(L);
         for (let k = 0; k < 6; k++) { const b = k % 3, lit = b === 0 ? red : b === 1 ? yellow : green; S.lens.setColorAt(i * 6 + k, LENS[lit ? b : 3 + b]); }
-        const n = s < 20 ? Math.ceil(20 - s) : red ? Math.ceil(46 - s) : -1, kind = s < 20 ? 1 : 0, show = n >= 0 && (s < 17 || s >= 20 || on);
+        const n = s < G ? Math.ceil(G - s) : red ? Math.ceil(C - s) : -1, kind = s < G ? 1 : 0, show = n >= 0 && (s < G - 3 || s >= G || on);
         for (const k of [0, 2]) { setCell(S.glyphs, i * 8 + k, show && n > 9 ? Math.floor(n / 10) : 15, 16, kind); setCell(S.glyphs, i * 8 + k + 1, show ? n % 10 : 15, 16, kind); }
-        const pg = s >= 24 && s < 41, pn = pg ? Math.ceil(41 - s) : s < 24 ? Math.ceil(24 - s) : Math.ceil(70 - s);
-        setCell(S.glyphs, i * 8 + 4, pg ? 15 : 10, 16, 0); setCell(S.glyphs, i * 8 + 5, pg && (s < 38 || on) ? 11 : 15, 16, 1);
+        const pg = s >= pa && s < pb, pn = pg ? Math.ceil(pb - s) : s < pa ? Math.ceil(pa - s) : Math.ceil(C + pa - s);
+        setCell(S.glyphs, i * 8 + 4, pg ? 15 : 10, 16, 0); setCell(S.glyphs, i * 8 + 5, pg && (s < pb - 3 || on) ? 11 : 15, 16, 1);
         setCell(S.glyphs, i * 8 + 6, pn > 9 ? Math.floor(pn / 10) : 15, 16, pg ? 1 : 0); setCell(S.glyphs, i * 8 + 7, pn % 10, 16, pg ? 1 : 0);
       });
       S.lens.instanceColor.needsUpdate = S.glyphs.instanceColor.needsUpdate = true;
