@@ -93,7 +93,7 @@ export function createTrees({ MOBILE, H }) {
   treeGeo.cards = MOBILE ? 5 : 9;
   const HI = SPECIES.map((s, i) => treeGeo(s, true, 3 + i)), LO = SPECIES.map((s, i) => treeGeo(s, false, 3 + i, MOBILE));
   const mtx = new THREE.Matrix4(), quat = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), none = new THREE.Matrix4().makeScale(0, 0, 0);
-  const CH = 5, R = MOBILE ? 90 : 140, tiles = new Set();
+  const CH = 5, R = MOBILE ? 65 : 140, tiles = new Set();
   const matrix = o => { quat.setFromAxisAngle(Y, o.yaw); return mtx.compose(pos.set(o.x, o.y, o.z), quat, scl.set(o.k * o.wide, o.k * o.tall, o.k * o.wide)); };
   const mesh = (geo, n, cast) => { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = cast; m.receiveShadow = true; if (cast) m.customDepthMaterial = depth; return m; };
 

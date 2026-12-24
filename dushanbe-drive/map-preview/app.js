@@ -12,6 +12,7 @@ import { createSound } from './sound.js';
 import { createRooms } from './rooms.js';
 import { createStreet } from './street.js';
 import { createTrees } from './trees.js';
+import { createHouses, facade } from './houses.js';
 
 const $ = id => document.getElementById(id);
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
@@ -88,62 +89,6 @@ function markingTex(mt) {
       const y = (0.3 + i * 3.5) * m;
       if (!oneway && i === lanes / 2) { if (lanes >= 4) { solid(y - line); solid(y + line); } else g.fillRect(0, y - line / 2, w * 0.5, line); }
       else g.fillRect(0, y - line / 2, w * 0.25, line);
-    }
-  });
-}
-
-// Фасады: одна плитка — 2×2 «ячейки» (окно на этаж), рисуется светлой и красится цветом дома.
-function facadeTex(kind) {
-  return canvasTex(256, 256, (g, W, Hh) => {
-    const rnd = mulberry(kind.length * 7 + 3);
-    g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh);
-    for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * 0.045})`; g.fillRect(rnd() * W, rnd() * Hh, 2 + rnd() * 3, 2 + rnd() * 3); }
-    const C = 128;
-    const glass = (x, y, w, h, dark = 0) => {
-      const gr = g.createLinearGradient(x, y, x + w * 0.3, y + h);
-      gr.addColorStop(0, dark ? '#3c4d5c' : '#62798b'); gr.addColorStop(1, dark ? '#16202a' : '#27343f');
-      g.fillStyle = gr; g.fillRect(x, y, w, h);
-    };
-    for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 2; cx++) {
-      const x = cx * C, y = cy * C;
-      if (kind === 'gen') {
-        g.fillStyle = '#f4f2ec'; g.fillRect(x + 28, y + 24, 72, 78);
-        glass(x + 33, y + 29, 62, 68); g.fillStyle = '#f1efe8'; g.fillRect(x + 62, y + 29, 4, 68); g.fillRect(x + 33, y + 52, 62, 3);
-        g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x + 26, y + 102, 76, 5);
-      } else if (kind === 'sov') {
-        g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x, y, C, 2); g.fillRect(x, y, 2, C);
-        if (cx === 0) { glass(x + 34, y + 30, 60, 62); g.fillStyle = '#eee'; g.fillRect(x + 62, y + 30, 4, 62); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 32, y + 92, 64, 4); }
-        else { // лоджия с ограждением
-          g.fillStyle = 'rgba(20,26,32,.82)'; g.fillRect(x + 14, y + 22, 100, 78);
-          glass(x + 22, y + 26, 84, 44, 1);
-          g.fillStyle = '#d9dde0'; g.fillRect(x + 12, y + 70, 104, 34); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x + 12, y + 104, 104, 4);
-          g.fillStyle = 'rgba(0,0,0,.1)'; for (let i = 0; i < 6; i++) g.fillRect(x + 20 + i * 17, y + 72, 2, 30);
-        }
-      } else if (kind === 'mod') {
-        glass(x + 4, y + 26, 120, 74, 1);
-        g.fillStyle = '#f5f5f2'; g.fillRect(x, y + 100, C, 12); g.fillRect(x, y, C, 6);
-        g.fillStyle = '#d7dadc'; g.fillRect(x + 62, y + 26, 4, 74); if (cx === 1) g.fillRect(x + 4, y + 74, 120, 26);
-      } else if (kind === 'civic') {
-        g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x + 4, y, 12, C); g.fillRect(x, y + 118, C, 4);
-        g.fillStyle = '#f7f5ef'; g.fillRect(x + 6, y, 8, C);
-        glass(x + 42, y + 14, 52, 98); g.fillStyle = '#f4f2ec'; g.fillRect(x + 66, y + 14, 4, 98); g.fillRect(x + 42, y + 44, 52, 3);
-        g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 38, y + 112, 60, 5);
-      } else if (kind === 'ind') {
-        g.fillStyle = 'rgba(0,0,0,.07)'; for (let i = 0; i < 8; i++) g.fillRect(x + i * 16, y, 3, C);
-        if (cx === 0 && cy === 0) glass(x + 24, y + 16, 80, 26, 1);
-        g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x, y + 124, C, 4);
-      } else if (kind === 'house') {
-        if (cx === 0) { g.fillStyle = '#f6f4ee'; g.fillRect(x + 40, y + 34, 48, 54); glass(x + 44, y + 38, 40, 46); g.fillStyle = '#f3f1ea'; g.fillRect(x + 62, y + 38, 3, 46); }
-        g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x, y + 114, C, 14);
-      } else if (kind === 'shop') {
-        g.fillStyle = '#fff'; g.fillRect(x, y, C, 30); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y + 28, C, 3);
-        glass(x + 6, y + 36, 116, 78, 1); g.fillStyle = '#cfd3d6'; g.fillRect(x + 62, y + 36, 4, 78);
-        g.fillStyle = 'rgba(40,40,40,.9)'; g.fillRect(x, y + 114, C, 14);
-        g.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 5; i++) g.fillRect(x + 18 + i * 20, y + 10, 12, 9);
-      } else { // стекло
-        glass(x, y, C, C, 1); g.fillStyle = 'rgba(220,228,235,.75)'; g.fillRect(x, y, C, 5); g.fillRect(x, y, 4, C);
-        g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x + 8, y + 10, 50, 110);
-      }
     }
   });
 }
@@ -414,26 +359,24 @@ async function start(saved) {
   }
 
   // --- общие материалы ---
-  const FAC = { gen: facadeTex('gen'), sov: facadeTex('sov'), mod: facadeTex('mod'), civic: facadeTex('civic'), ind: facadeTex('ind'), house: facadeTex('house'), shop: facadeTex('shop'), glass: facadeTex('glass') };
-  for (const t of Object.values(FAC)) t.anisotropy = ANISO;
-  const wallMats = {};
-  const windows = t => { // светятся стёкла в части «ячеек»: стекло на картинке — тёмное и синеватое
-    const src = t.image, c = canvasTex(src.width, src.height, (g, w, h) => {
-      g.drawImage(src, 0, 0); const d = g.getImageData(0, 0, w, h), p = d.data;
-      for (let i = 0; i < p.length; i += 4) { const x = i / 4 % w, y = i / 4 / w | 0, on = p[i + 2] > p[i] + 8 && p[i] < 130 && (x < w / 2) === (y < h / 2); p[i] = on ? 255 : 0; p[i + 1] = on ? 196 : 0; p[i + 2] = on ? 112 : 0; }
-      g.putImageData(d, 0, 0);
-    });
-    c.wrapS = t.wrapS; c.wrapT = t.wrapT; return c;
-  };
-  for (const k of Object.keys(FAC)) wallMats[k] = new THREE.MeshStandardMaterial({ emissive: '#ffffff', emissiveMap: windows(FAC[k]), emissiveIntensity: 0, map: FAC[k], vertexColors: true, roughness: k === 'glass' ? 0.12 : k === 'mod' ? 0.5 : 0.84, metalness: k === 'glass' ? 0.55 : k === 'mod' ? 0.15 : 0 });
+  const FAC = {}, wallMats = {}, houses = createHouses({ MOBILE });
+  for (const k of ['gen', 'sov', 'mod', 'modb', 'modc', 'civic', 'ind', 'house', 'shop', 'glass']) {
+    const f = FAC[k] = facade(k); for (const t of Object.values(f)) t.anisotropy = ANISO;
+    wallMats[k] = new THREE.MeshStandardMaterial({ map: f.map, normalMap: f.normalMap, roughnessMap: f.rm, metalnessMap: f.rm, roughness: 1, metalness: 1, emissive: '#ffffff', emissiveMap: f.light, emissiveIntensity: 0, vertexColors: true });
+  }
   const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.12 });
+  roofMat.onBeforeCompile = sh => { // пятна и полосы рулонной кровли, чтобы крыша не была одноцветной
+    sh.vertexShader = 'varying vec3 vRw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRw = position;');
+    sh.fragmentShader = 'varying vec3 vRw;\nfloat rh(vec2 p){ p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\nfloat rn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1, 0)), f.x), mix(rh(i + vec2(0, 1)), rh(i + vec2(1, 1)), f.x), f.y); }\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { float n = rn(vRw.xz * 0.35) * 0.6 + rn(vRw.xz * 1.7) * 0.4, seam = smoothstep(0.93, 0.98, fract(vRw.x * 0.9)); diffuseColor.rgb *= 0.82 + 0.36 * n - 0.10 * seam; }`);
+  };
   const goldMat = new THREE.MeshStandardMaterial({ color: '#d9b048', roughness: 0.28, metalness: 0.9 });
   const concreteMat = new THREE.MeshStandardMaterial({ color: '#a8a49b', roughness: 0.9, side: THREE.DoubleSide });
   const KIND_TEX = ['gen', 'house', 'civic', 'ind', 'civic', 'glass', 'sov', 'mod', 'shop'];
-  const CELL = { gen: [3.4, 3.1], house: [4.2, 3.0], civic: [3.8, 3.8], ind: [4.5, 4.2], glass: [3.6, 3.6], sov: [3.3, 2.9], mod: [3.6, 3.1], shop: [4.0, 3.6] };
+  const CELL = { modb: [3.8, 3.1], modc: [3.6, 3.1], gen: [3.4, 3.1], house: [4.2, 3.0], civic: [3.8, 3.8], ind: [4.5, 4.2], glass: [3.6, 3.6], sov: [3.3, 2.9], mod: [3.6, 3.1], shop: [4.0, 3.6] };
   const FACADE = ['#e9e4d8', '#e6d6b0', '#e8d08a', '#e2b48f', '#d9b0a6', '#b9c4c9', '#c9d2b0', '#d5c2a0', '#c2bfb6', '#d8dee2', '#c98a64', '#d9c39a', '#efe9dc', '#cdb89a', '#dccfb9', '#bfae94'];
   const SOVIET = ['#d8d2c4', '#cfc6b4', '#d9c9a8', '#c9b08f', '#b98a6c', '#c7ccce', '#ddd8cc', '#cdbf9f', '#bfb5a4', '#e2dccf', '#c4a184', '#d5cdb8', '#c9c4b8', '#b9a48a', '#d6cfc0', '#cbb99c'];
-  const MODERN = ['#f1efe9', '#e9e2d2', '#dfe6ea', '#f3eee2', '#e4dac6', '#d9e0e3'];
+  const MODERN = ['#fbf6ea', '#f0dcb4', '#e9eef0', '#f6e6c6', '#e2b98c', '#f4f1ea', '#d9a27a', '#efe2cf'], CLAD = ['#a8553f', '#d8b98a', '#8c5a44', '#cfd3d4', '#b98a5e'];
   const ROOF = ['#6f6c68', '#7d7a74', '#8a8580', '#5f5d5a', '#9b958c', '#6b665e'];
   const METAL_ROOF = ['#4f7f5a', '#8e3b2f', '#3d5f8c', '#a7adb3', '#6d2e35', '#2f6b6b', '#b8bcc0'];
   const GLASS = ['#8fa9bd', '#7f9fab', '#9ab3c5', '#6f8fa4'];
@@ -503,7 +446,12 @@ async function start(saved) {
 
   // --- здания квартала ---
   const fc = new THREE.Color(), rc = new THREE.Color(), sc = new THREE.Color();
+  const inRing = (ring, x, z, m = 0) => { // точка внутри контура не ближе m метров к стене
+    let on = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) on = !on;
+      if (m) { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < m) return false; } } return on; };
+  const landmarks = { owns: () => false };
   function buildBuildings(tile, a, group) {
+    houses.begin(tile);
     const { ox, oz } = tile, n = a.b_h.length;
     const walls = {}; for (const k of Object.keys(FAC)) walls[k] = bucket(true, true, true);
     const roofs = bucket(false, true, true), gold = bucket(false, false, true);
@@ -518,6 +466,7 @@ async function start(saved) {
       for (const [x, z] of ring) { const y = H(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); minx = Math.min(minx, x); maxx = Math.max(maxx, x); minz = Math.min(minz, z); maxz = Math.max(maxz, z); }
       const h = a.b_h[b] * DM, kind = a.b_k[b], ci = a.b_c[b], minH = a.b_m[b] * DM;
       foot.push({ ring, minx, minz, maxx, maxz });
+      if (landmarks.owns(ring)) continue; // знаменитое здание стоит отдельной моделью
       let tex = KIND_TEX[kind] || 'gen';
       if (kind === 1) { fc.set(['#ece6d8', '#e3d7bd', '#f0ece4', '#d9cbb0', '#e6dccb', '#d2c7b3'][ci % 6]); rc.set(METAL_ROOF[ci % METAL_ROOF.length]); }
       else if (kind === 2) { fc.set(['#f1ece0', '#ece3cf', '#f4f1ea', '#e7dfd0'][ci % 4]); rc.set('#8b8781'); }
@@ -525,7 +474,7 @@ async function start(saved) {
       else if (kind === 4) { fc.set('#f6f3ea'); rc.set('#d8b04a'); }
       else if (kind === 5) { fc.set(GLASS[ci % GLASS.length]); rc.set('#6a6e72'); }
       else if (kind === 6) { fc.set(SOVIET[ci]); rc.set(ROOF[ci % ROOF.length]); }
-      else if (kind === 7) { fc.set(MODERN[ci % MODERN.length]); rc.set('#77797b'); }
+      else if (kind === 7) { tex = ['mod', 'modb', 'modc'][(ci + cnt) % 3]; fc.set(tex === 'modc' ? CLAD[ci % CLAD.length] : MODERN[ci % MODERN.length]); rc.set('#77797b'); }
       else if (kind === 8) { fc.set(FACADE[ci]); rc.set(ROOF[ci % ROOF.length]); tex = h > 7 ? 'gen' : 'shop'; }
       else { fc.set(FACADE[ci]); rc.set(ROOF[ci % ROOF.length]); }
       // двускатная крыша у частных домов, если пятно почти прямоугольное
@@ -557,6 +506,7 @@ async function start(saved) {
           Wb.uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
           for (let q = 0; q < 4; q++) { Wb.col.push(r, gg, bb); Wb.nrm.push(nx, 0, nz); }
           Wb.idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
+          if (cols && Wb !== walls.shop) houses.wall(tile, { ax, az, bx, bz, nx, nz, len, y0: floor, rows, rowH: (yb - floor) / rows, cols, kind, tex, seed: (from * 31 + i * 7 + ci) | 0, r: fc.r, g: fc.g, b: fc.b, ground: ya < lo + 0.1 });
         };
         if (shop && yShop < top - 3) {
           sc.set(SHOP_SIGN[(ci + (i >> 1)) % SHOP_SIGN.length]);
@@ -594,6 +544,22 @@ async function start(saved) {
         for (const [p, q, s] of tris) {
           const up = (ring[q][1] - ring[p][1]) * (ring[s][0] - ring[p][0]) - (ring[q][0] - ring[p][0]) * (ring[s][1] - ring[p][1]);
           up >= 0 ? R.idx.push(k + p, k + q, k + s) : R.idx.push(k + p, k + s, k + q);
+        }
+        // парапет: наружная и внутренняя стенки с крышкой
+        if (h >= 6 && kind !== 3 && kind !== 4 && area > 60) {
+          const ph = kind === 7 || kind === 5 ? 1.3 : 0.8, W = 0.3, inn = ring.map((p, i) => {
+            const a = ring[(i + cnt - 1) % cnt], b2 = ring[(i + 1) % cnt], l1 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, l2 = Math.hypot(b2[0] - p[0], b2[1] - p[1]) || 1;
+            const n1 = [(p[1] - a[1]) / l1, -(p[0] - a[0]) / l1], n2 = [(b2[1] - p[1]) / l2, -(b2[0] - p[0]) / l2], m = Math.max(0.35, (1 + n1[0] * n2[0] + n1[1] * n2[1])); return [p[0] - (n1[0] + n2[0]) / m * W, p[1] - (n1[1] + n2[1]) / m * W]; });
+          for (let i = 0; i < cnt; i++) {
+            const p = ring[i], q = ring[(i + 1) % cnt], pi = inn[i], qi = inn[(i + 1) % cnt], o = [q[1] - p[1], p[0] - q[0]], t2 = top + ph, c1 = [fc.r * 0.9, fc.g * 0.9, fc.b * 0.9];
+            pushTri([p[0], top, p[1]], [q[0], top, q[1]], [q[0], t2, q[1]], ...c1, o); pushTri([p[0], top, p[1]], [q[0], t2, q[1]], [p[0], t2, p[1]], ...c1, o);
+            pushTri([pi[0], top, pi[1]], [qi[0], top, qi[1]], [qi[0], t2, qi[1]], ...c1, [-o[0], -o[1]]); pushTri([pi[0], top, pi[1]], [qi[0], t2, qi[1]], [pi[0], t2, pi[1]], ...c1, [-o[0], -o[1]]);
+            pushTri([p[0], t2, p[1]], [q[0], t2, q[1]], [qi[0], t2, qi[1]], 0.6, 0.6, 0.58, 1); pushTri([p[0], t2, p[1]], [qi[0], t2, qi[1]], [pi[0], t2, pi[1]], 0.6, 0.6, 0.58, 1);
+          }
+        }
+        if (h >= 8 && area > 140 && kind !== 4) { // вентшахты, антенны, баки
+          const pts = [], pr = mulberry(from * 13 + ci); for (let t = 0; t < 30 && pts.length < Math.min(6, 1 + area / 160); t++) { const x = minx + pr() * (maxx - minx), z = minz + pr() * (maxz - minz); if (inRing(ring, x, z, 1.6)) pts.push([x, z]); }
+          houses.roof(tile, pts, top, h, kind, from + ci);
         }
         if (h >= 20 && kind !== 4 && area > 150) { // надстройка лифта на крыше
           let cx = 0, cz = 0; for (const [x, z] of ring) { cx += x; cz += z; } cx /= cnt; cz /= cnt;
@@ -729,7 +695,7 @@ async function start(saved) {
     tile.patch.material = tile.far;
     if (tile.near) { tile.near.map.dispose(); tile.near.dispose(); tile.near = null; }
     if (tile.group) { scene.remove(tile.group); tile.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); tile.group = null; }
-    street.drop(tile); trees.drop(tile); tile.foot = tile.grid = tile.deck = tile.deckGrid = tile.streets = tile.walks = tile.roadGrid = tile.lights = null; tile.state = 0;
+    street.drop(tile); trees.drop(tile); houses.drop(tile); tile.foot = tile.grid = tile.deck = tile.deckGrid = tile.streets = tile.walks = tile.roadGrid = tile.lights = null; tile.state = 0;
   }
 
   // --- подгрузка кварталов вокруг точки внимания ---
@@ -1208,7 +1174,7 @@ async function start(saved) {
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.copy(sf); sun.position.copy(sf).addScaledVector(sunDir, 3000);
     if (flag) flag.userData.wave(time);
-    street.updateLights(time); street.night(lampGlow.opacity); street.update(dt); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
+    street.updateLights(time); street.night(lampGlow.opacity); street.update(dt); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time); houses.update(camera.position.x, camera.position.z, mode !== 'orbit'); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
     sound.update(dt, mode === 'drive', Math.abs(st.v), keys.up, mode === 'walk' ? walker.v : 0, playing() ? busyAt(life.hour()) : 0);
     if (time - slow > 0.4) { slow = time; pickLabels(); if (playing()) { $('street').textContent = streetAt(f.x, f.z) || '—'; updateJob(); life.tick(); } setDaylight(playing() ? life.hour() : 12); }
     for (const L of labelEls) {
