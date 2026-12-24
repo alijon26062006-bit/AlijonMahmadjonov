@@ -5,7 +5,7 @@ const UNIT = 5; // один «показатель для расчётов» и�
 const KEY = 'dd-life-1';
 const RATE = 0.5; // сколько игровых минут проходит за секунду: сутки — 48 минут
 const HOMES = [{ n: 'Комната в общежитии', rent: 10 }, { n: 'Съёмная квартира', rent: 25, first: 50 }, { n: 'Своя квартира', rent: 4, first: 1500 }];
-const CARS = { varzob: { n: '«Варзоб», с пробегом', cost: 350, color: '#e9ebec', power: 1 }, pamir: { n: '«Памир-1», новый', cost: 1200, color: '#1f2a36', power: 1.2 } };
+const CARS = { varzob: { n: '«Варзоб», с пробегом', cost: 350, kind: 'hatch', color: '#e9ebec', power: 1 }, pamir: { n: '«Памир-1», новый', cost: 1200, kind: 'suv', color: '#1f2a36', power: 1.2 } };
 const OPEN = { 2: [8, 22], 5: [8, 23], 6: [7, 22], 12: [7, 23], 0: [7, 23] }; // часы работы
 
 // Люди, которые звонят герою. go — цепочка мест: 'home' или номер категории
