@@ -13,6 +13,7 @@ import { createRooms } from './rooms.js';
 import { createStreet } from './street.js';
 import { createTrees } from './trees.js';
 import { createHouses, facade } from './houses.js';
+import { createLandmarks } from './landmarks.js';
 
 const $ = id => document.getElementById(id);
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
@@ -449,7 +450,7 @@ async function start(saved) {
   const inRing = (ring, x, z, m = 0) => { // точка внутри контура не ближе m метров к стене
     let on = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) on = !on;
       if (m) { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < m) return false; } } return on; };
-  const landmarks = { owns: () => false };
+  const landmarks = await createLandmarks({ base: 'data/landmarks/', renderer });
   function buildBuildings(tile, a, group) {
     houses.begin(tile);
     const { ox, oz } = tile, n = a.b_h.length;
@@ -465,8 +466,8 @@ async function start(saved) {
       let lo = Infinity, hi = -Infinity, minx = Infinity, minz = Infinity, maxx = -Infinity, maxz = -Infinity;
       for (const [x, z] of ring) { const y = H(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); minx = Math.min(minx, x); maxx = Math.max(maxx, x); minz = Math.min(minz, z); maxz = Math.max(maxz, z); }
       const h = a.b_h[b] * DM, kind = a.b_k[b], ci = a.b_c[b], minH = a.b_m[b] * DM;
-      foot.push({ ring, minx, minz, maxx, maxz });
-      if (landmarks.owns(ring)) continue; // знаменитое здание стоит отдельной моделью
+      const own = landmarks.owns(ring); if (own !== 'drop') foot.push({ ring, minx, minz, maxx, maxz });
+      if (own) continue; // знаменитое здание стоит отдельной моделью
       let tex = KIND_TEX[kind] || 'gen';
       if (kind === 1) { fc.set(['#ece6d8', '#e3d7bd', '#f0ece4', '#d9cbb0', '#e6dccb', '#d2c7b3'][ci % 6]); rc.set(METAL_ROOF[ci % METAL_ROOF.length]); }
       else if (kind === 2) { fc.set(['#f1ece0', '#ece3cf', '#f4f1ea', '#e7dfd0'][ci % 4]); rc.set('#8b8781'); }
@@ -575,6 +576,7 @@ async function start(saved) {
     for (const k of Object.keys(walls)) if (walls[k].idx.length) { const m = toMesh(walls[k], wallMats[k]); m.castShadow = m.receiveShadow = true; group.add(m); }
     if (roofs.idx.length) { const m = toMesh(roofs, roofMat); m.castShadow = m.receiveShadow = true; group.add(m); }
     if (gold.idx.length) { const m = toMesh(gold, goldMat); m.castShadow = true; group.add(m); }
+    for (const ring of landmarks.solid(tile, TILE)) { const X = ring.map(p => p[0]), Z = ring.map(p => p[1]); foot.push({ ring, minx: Math.min(...X), maxx: Math.max(...X), minz: Math.min(...Z), maxz: Math.max(...Z) }); }
     tile.foot = foot;
     for (const f of foot) for (let x = Math.floor(f.minx / 40); x <= Math.floor(f.maxx / 40); x++) for (let z = Math.floor(f.minz / 40); z <= Math.floor(f.maxz / 40); z++) { const k = x + ',' + z; (tile.grid.get(k) || tile.grid.set(k, []).get(k)).push(f); }
   }
@@ -688,13 +690,13 @@ async function start(saved) {
     if (a.l) buildLights(tile, a, group);
     if (a.p) buildProps(tile, a, group);
     street.buildSigns(tile, group, tile.stops); street.buildCurbs(tile, group);
-    if (a.t_s) trees.build(tile, a, group, (x, z) => street.surface(tile, x, z));
-    tile.group = group; scene.add(group); tile.state = 2;
+    if (a.t_s) trees.build(tile, a, group, (x, z) => street.surface(tile, x, z), landmarks.clear);
+    tile.group = group; scene.add(group); tile.state = 2; landmarks.build(tile, TILE, H);
   }
   function unloadTile(tile) {
     tile.patch.material = tile.far;
     if (tile.near) { tile.near.map.dispose(); tile.near.dispose(); tile.near = null; }
-    if (tile.group) { scene.remove(tile.group); tile.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); tile.group = null; }
+    if (tile.group) { scene.remove(tile.group); for (const o of [...tile.group.children]) if (o.userData.landmark) tile.group.remove(o); tile.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); tile.group = null; }
     street.drop(tile); trees.drop(tile); houses.drop(tile); tile.foot = tile.grid = tile.deck = tile.deckGrid = tile.streets = tile.walks = tile.roadGrid = tile.lights = null; tile.state = 0;
   }
 
@@ -1057,7 +1059,7 @@ async function start(saved) {
     if (job.target) { const dx = clamp((job.target.rx - f.x) * MSCALE, -MAP / 2 + 5, MAP / 2 - 5), dz = clamp((job.target.rz - f.z) * MSCALE, -MAP / 2 + 5, MAP / 2 - 5); $('dot').style.transform = `translate(${MAP / 2 + dx - 5}px, ${MAP / 2 + dz - 5}px)`; }
   }
 
-  if (location.search.includes('dbg')) window.__dd = { camera, controls, st, walker, view, keys, stick, crowd, rider, job, newOrder, setTarget, useCar, tiles, setMode, flyTo, snap: () => { snapCam = true; } };
+  if (location.search.includes('dbg')) window.__dd = { camera, controls, st, walker, view, keys, stick, crowd, rider, job, newOrder, setTarget, useCar, tiles, setMode, flyTo, insideBuilding, snap: () => { snapCam = true; } };
   if (saved?.car?.ok && ['drive', 'walk'].includes(saved.mode)) { Object.assign(st, saved.car); if (saved.walker) Object.assign(walker, saved.walker); setMode(saved.mode); }
   window.claude?.hot?.snapshot?.(() => ({ mode: mode === 'room' ? 'walk' : mode, cam: [...camera.position.toArray(), ...controls.target.toArray()], car: { ...st }, walker: { ...walker } }));
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -1174,7 +1176,7 @@ async function start(saved) {
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.copy(sf); sun.position.copy(sf).addScaledVector(sunDir, 3000);
     if (flag) flag.userData.wave(time);
-    street.updateLights(time); street.night(lampGlow.opacity); street.update(dt); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time); houses.update(camera.position.x, camera.position.z, mode !== 'orbit'); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
+    street.updateLights(time); street.night(lampGlow.opacity); landmarks.night(lampGlow.opacity); street.update(dt); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time); houses.update(camera.position.x, camera.position.z, mode !== 'orbit'); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
     sound.update(dt, mode === 'drive', Math.abs(st.v), keys.up, mode === 'walk' ? walker.v : 0, playing() ? busyAt(life.hour()) : 0);
     if (time - slow > 0.4) { slow = time; pickLabels(); if (playing()) { $('street').textContent = streetAt(f.x, f.z) || '—'; updateJob(); life.tick(); } setDaylight(playing() ? life.hour() : 12); }
     for (const L of labelEls) {

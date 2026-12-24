@@ -1,0 +1,206 @@
+{
+ "nation": {
+  "photos": [
+   {
+    "file": "Palace of Nations, Dushanbe, Tajikistan (1).jpg",
+    "author": "автор не записан — см. страницу файла",
+    "license": "см. страницу файла",
+    "page": "https://commons.wikimedia.org/wiki/File:Palace_of_Nations,_Dushanbe,_Tajikistan_(1).jpg"
+   }
+  ],
+  "guessed": "Спина и крыша достроены по симметрии."
+ },
+ "opera": {
+  "photos": [
+   {
+    "file": "Ayni Opera Theatre, Dushanbe, Tajikistan.jpg",
+    "author": "Veni from New York, USA",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Ayni_Opera_Theatre,_Dushanbe,_Tajikistan.jpg"
+   }
+  ],
+  "guessed": "Виден только главный фасад; боковые и задний — упрощённо. Рисунок афиш не воспроизведён."
+ },
+ "vahdat": {
+  "photos": [
+   {
+    "file": "Здание Кохи Вахдат (дворец). г. Душанбе.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Здание_Кохи_Вахдат_(дворец)._г._Душанбе.jpg"
+   }
+  ],
+  "guessed": "Боковые фасады — предположение."
+ },
+ "museum": {
+  "photos": [
+   {
+    "file": "National Museum of Tajikistan Национальный музей Таджикистана(0) Осорхонаи милли.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:National_Museum_of_Tajikistan_Национальный_музей_Таджикистана(0)_Осорхонаи_милли.jpg"
+   }
+  ],
+  "guessed": "Западная и северная стороны — предположение. Эмблема на наклонном овале не воспроизведена."
+ },
+ "circus": {
+  "photos": [
+   {
+    "file": "Цирк Таджикистана - panoramio.jpg",
+    "author": "www.kob.tj",
+    "license": "CC BY 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Цирк_Таджикистана_-_panoramio.jpg"
+   }
+  ],
+  "guessed": "Интерьер и задняя сторона не показаны на фото."
+ },
+ "istiqlol": {
+  "photos": [
+   {
+    "file": "Stele of Independence of Tajikistan. 2022 summer.jpg",
+    "author": "Nasthave",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Stele_of_Independence_of_Tajikistan._2022_summer.jpg"
+   },
+   {
+    "file": "Stele of Independence of Tajikistan 02.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Stele_of_Independence_of_Tajikistan_02.jpg"
+   },
+   {
+    "file": "Stele of Independence of Tajikistan 03.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Stele_of_Independence_of_Tajikistan_03.jpg"
+   }
+  ],
+  "guessed": "Высота 121 м (30 м основание, 91 м ствол) — из открытых описаний; число лент и беседок на глаз."
+ },
+ "parliament": {
+  "photos": [
+   {
+    "file": "The new Parliament building of Tajikistan 04.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:The_new_Parliament_building_of_Tajikistan_04.jpg"
+   },
+   {
+    "file": "The new Parliament building of Tajikistan 07.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:The_new_Parliament_building_of_Tajikistan_07.jpg"
+   },
+   {
+    "file": "Бинои Маҷлиси Олии Тоҷикистон 05.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Бинои_Маҷлиси_Олии_Тоҷикистон_05.jpg"
+   }
+  ],
+  "guessed": "Восточная сторона — по симметрии."
+ },
+ "navruz": {
+  "photos": [
+   {
+    "file": "Kohi Navruz (Navruz Palace) in Dushanbe, Tajikistan (G gpJOZc7q4).jpg",
+    "author": "Sorbon689",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kohi_Navruz_(Navruz_Palace)_in_Dushanbe,_Tajikistan_(G_gpJOZc7q4).jpg"
+   }
+  ],
+  "guessed": "Купол над залом — по описанию, на фото его нет. Прямоугольник с карты перед порталом убран: на фото там площадь с фонтаном."
+ },
+ "mosque": {
+  "photos": [
+   {
+    "file": "Mosque Grand Masjid Abu Hanifa 02.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Mosque_Grand_Masjid_Abu_Hanifa_02.jpg"
+   },
+   {
+    "file": "Mosque Grand Masjid Abu Hanifa 06.jpg",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Mosque_Grand_Masjid_Abu_Hanifa_06.jpg"
+   }
+  ],
+  "guessed": "Высоты 74 м и 43 м и 17 малых куполов — из открытых описаний; расстановка малых куполов и низкая передняя часть — предположение."
+ },
+ "somoni": {
+  "photos": [
+   {
+    "file": "Ismoili Somoni monument Dushanbe 2026.jpg",
+    "author": "Зинҳор Насрӣ",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Ismoili_Somoni_monument_Dushanbe_2026.jpg"
+   },
+   {
+    "file": "Panorama with Dousti Square.jpg",
+    "author": "Adam Harangozó",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Panorama_with_Dousti_Square.jpg"
+   },
+   {
+    "file": "Modern Center of Dushanbe, Tajikistan (43804970971).jpg",
+    "author": "Ninara from Helsinki, Finland",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Modern_Center_of_Dushanbe,_Tajikistan_(43804970971).jpg"
+   }
+  ],
+  "guessed": "На карте нет контура: место — между точками карты, размеры — на глаз. Фигура сделана по фото другого памятника Сомони в Душанбе (Modern Center of Dushanbe): у главного памятника рука со скипетром поднята выше."
+ },
+ "rudaki": {
+  "photos": [
+   {
+    "file": "Памятник Рудаки в Душанбе.jpg",
+    "author": "Eritasardakan77",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Памятник_Рудаки_в_Душанбе.jpg"
+   }
+  ],
+  "guessed": "На карте нет контура: место — по кругу дорожек в парке; куда смотрит фигура и точный рисунок мозаики — предположение."
+ },
+ "library": {
+  "photos": [
+   {
+    "file": "Национальная библиотека Таджикистана, г. Душанбе.JPG",
+    "author": "Шухрат Саъдиев",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Национальная_библиотека_Таджикистана,_г._Душанбе.JPG"
+   }
+  ],
+  "guessed": "Южная сторона — предположение."
+ },
+ "station": {
+  "photos": [
+   {
+    "file": "Dushanbe Railway Station - panoramio.jpg",
+    "author": "Maris Teteris",
+    "license": "CC BY 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Dushanbe_Railway_Station_-_panoramio.jpg"
+   }
+  ],
+  "guessed": "Сторона путей — по симметрии."
+ },
+ "ismaili": {
+  "photos": [
+   {
+    "file": "Ismaili Center, Dushanbe, Tajikistan.JPG",
+    "author": "Rjruiziii",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Ismaili_Center,_Dushanbe,_Tajikistan.JPG"
+   }
+  ],
+  "guessed": "Контур настоящий; расстановка окон, башен и залов внутри контура — предположение."
+ },
+ "borbad": {
+  "photos": [],
+  "guessed": "Фотографии не нашлось: вид — по словесному описанию."
+ },
+ "borbad2": {
+  "photos": [],
+  "guessed": "Фотографии не нашлось: вид — по словесному описанию (цилиндр 30 м, узорный бетон)."
+ }
+}

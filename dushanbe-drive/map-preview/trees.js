@@ -93,14 +93,16 @@ export function createTrees({ MOBILE, H }) {
   treeGeo.cards = MOBILE ? 5 : 9;
   const HI = SPECIES.map((s, i) => treeGeo(s, true, 3 + i)), LO = SPECIES.map((s, i) => treeGeo(s, false, 3 + i, MOBILE));
   const mtx = new THREE.Matrix4(), quat = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), none = new THREE.Matrix4().makeScale(0, 0, 0);
-  const CH = 5, R = MOBILE ? 65 : 140, tiles = new Set();
+  // совсем далёкие кварталы: один ствол и один шар на дерево
+  const VLO = SPECIES.map((s, i) => { const [a] = s.far.length > 2 ? [s.far[1]] : [s.far[0]], top = Math.max(...s.far.map(l => l[1] + l[4])), low = Math.min(...s.far.map(l => l[1] - l[4])); return treeGeo({ ...s, far: [[0, (top + low) / 2, 0, a[3] * 1.35, (top - low) / 2, a[5] * 1.35]] }, false, 3 + i, true); });
+  const CH = 10, R = MOBILE ? 60 : 130, tiles = new Set();
   const matrix = o => { quat.setFromAxisAngle(Y, o.yaw); return mtx.compose(pos.set(o.x, o.y, o.z), quat, scl.set(o.k * o.wide, o.k * o.tall, o.k * o.wide)); };
   const mesh = (geo, n, cast) => { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = cast; m.receiveShadow = true; if (cast) m.customDepthMaterial = depth; return m; };
 
-  function build(tile, a, group, surface) {
+  function build(tile, a, group, surface, clear) {
     const step = MOBILE ? 2 : 1, n = Math.ceil(a.t_s.length / step), rnd = rng(tile.i * 31 + tile.j), list = [], count = [0, 0, 0, 0], DM = 0.1;
     for (let q = 0; q < n; q++) {
-      const i = q * step, x = tile.ox + a.t_xz[i * 2] * DM, z = tile.oz + a.t_xz[i * 2 + 1] * DM, k = a.t_s[i] / 100 * 0.9;
+      const i = q * step, x = tile.ox + a.t_xz[i * 2] * DM, z = tile.oz + a.t_xz[i * 2 + 1] * DM, k = a.t_s[i] / 100 * 0.9; if (clear && clear(x, z)) continue;
       // деревья одной породы растут рядом: порода зависит от места, иногда попадается другая
       let r = rnd() < 0.72 ? hash(Math.floor(x / 110), Math.floor(z / 110)) : rnd(), sp = 0; while (sp < 3 && r > SPECIES[sp].share) r -= SPECIES[sp++].share;
       const o = { x, z, y: surface(x, z) - 0.25, k, sp, yaw: rnd() * 6.283, wide: 0.88 + rnd() * 0.3, tall: 0.9 + rnd() * 0.28, shade: 0.86 + rnd() * 0.26, warm: rnd(), li: count[sp]++, chunk: Math.min(CH - 1, Math.floor((x - tile.ox) / (1000 / CH))) + CH * Math.min(CH - 1, Math.floor((z - tile.oz) / (1000 / CH))) };
@@ -132,6 +134,7 @@ export function createTrees({ MOBILE, H }) {
       time.value = t; const S = 1000 / CH;
       for (const tile of tiles) {
         const T = tile.trees; if (!T) continue;
+        const td = Math.hypot(Math.max(tile.ox - x, 0, x - tile.ox - 1000), Math.max(tile.oz - z, 0, z - tile.oz - 1000)), far = td > (MOBILE ? 150 : 600); if (T.far !== far) { T.far = far; T.lo.forEach((m, sp) => { if (m) m.geometry = (far ? VLO : LO)[sp]; }); }
         for (let c = 0; c < CH * CH; c++) {
           const x0 = tile.ox + (c % CH) * S, z0 = tile.oz + Math.floor(c / CH) * S, d = Math.hypot(Math.max(x0 - x, 0, x - x0 - S), Math.max(z0 - z, 0, z - z0 - S)), has = T.hi.has(c);
           if (near && !has && d < R) setChunk(T, c, true); else if (has && (!near || d > R + 40)) setChunk(T, c, false);
