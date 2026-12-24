@@ -11,7 +11,7 @@ let stage = null, settings = getSettings(), soundOn = true; try { soundOn = loca
 const enter = () => import('./app.js');
 const skip = /[?&]dbg/.test(location.search) || window.claude?.hot?.data?.cam; // проверки игры и обновление страницы на ходу — сразу в город
 
-if (skip) { root.remove(); enter(); } else { wire(); open(); }
+if (skip) { root.remove(); enter(); } else { wire(); location.hash === '#ploshchadka' ? poly() : open(); }
 
 async function open() {
   let done = 0; const step = () => { $('tLoad').firstElementChild.style.width = Math.min(100, ++done / 11 * 100) + '%'; };
@@ -144,7 +144,14 @@ $('tExit').onclick = () => { // в Telegram закрываем мини-прил
 };
 $('byeBack').onclick = () => { $('bye').hidden = true; $('front').inert = false; $('tExit').focus(); };
 
+$('tPoly').onclick = poly;
 $('tPlay').onclick = () => { if (!getProfile()) return register(play); play(); };
+}
+async function poly() { // тестовая сцена: гараж выключаем, чтобы не держать в памяти две сцены
+  if (play.on) return; play.on = true; const box = $('poly'); box.hidden = false; stage?.dispose(); stage = null; root.classList.remove('live');
+  const back = () => { box.hidden = true; play.on = false; try { history.replaceState(null, '', location.pathname + location.search); } catch { /* адрес менять нельзя */ } root.classList.remove('ready'); open(); };
+  try { const { startPoly } = await import('./poly/scene.js'), api = await startPoly(box, { gfx: settings.gfx, onExit: back }); if (window.__dd) window.__dd.poly = api; }
+  catch (e) { console.error('испытательная площадка', e); box.innerHTML = ''; back(); $('tNote').textContent = 'Площадка не открылась. Попробуйте ещё раз.'; }
 }
 async function play() {
   if (play.on) return; play.on = true; root.classList.add('busy'); $('front').inert = true;

@@ -205,18 +205,20 @@ body.touch.drive #btnHorn:active{background:#ffffff50}
 body.phone #btnHorn,body.phone #btnLight{display:none!important}
 </style>
 <link rel="stylesheet" href="title.css">
+<link rel="stylesheet" href="poly/poly.css">
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}
 </script>
 </head>
 <body>
+<div id="poly" hidden></div>
 <main id="title" aria-label="Главный экран">
   <picture><source media="(max-aspect-ratio: 17/20)" srcset="data/title/poster_port.webp"><img id="poster" alt="" src="data/title/poster_land.webp"></picture>
   <div id="stage" aria-hidden="true"></div>
   <div id="shadeL"></div>
   <div id="front">
     <div><h2>DUSHANBE<br>DRIVE</h2><p id="who"></p></div>
-    <nav id="menu" aria-label="Меню"><button id="tPlay">Играть</button><button id="tSet">Настройки</button><button id="tExit">Выход</button></nav>
+    <nav id="menu" aria-label="Меню"><button id="tPlay">Играть</button><button id="tPoly">Испытательная площадка</button><button id="tSet">Настройки</button><button id="tExit">Выход</button></nav>
   </div>
   <p id="tNote" role="status">Открываю гараж…</p>
   <div id="tLoad"><i></i></div>

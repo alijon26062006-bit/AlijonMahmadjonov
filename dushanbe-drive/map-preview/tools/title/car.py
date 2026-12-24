@@ -2,14 +2,15 @@
 
 Что меняем: убираем логотипы Khronos и 3D Commerce, ставим игровой номер, упрощаем скрытые мелочи,
 сливаем детали по материалам: кузов отдельно от четырёх колёс, чтобы работала подвеска.
-Запуск: python car.py <CarConcept.glb> <куда.glb>
+Запуск: python car.py <CarConcept.glb> <куда.glb> [parts]
+parts — раздельные двери, капот, задняя крышка, стёкла, зеркала и руль на своих осях: для машины, которая ездит и бьётся.
 """
 import io, math, os, sys, tempfile
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-SRC, OUT = sys.argv[1:3]
+SRC, OUT = sys.argv[1:3]; PARTS = 'parts' in sys.argv[3:]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=SRC)
 D = bpy.data; tmp = tempfile.mkdtemp()
 for im in D.images:  # одноцветные картинки WebP не принимает
@@ -20,6 +21,11 @@ col = bpy.context.scene.collection
 objs = [o for o in D.objects if o.type == 'MESH']; name = lambda o: o.name.split('.')[0]
 for o in list(objs):  # знак на руле — чужой логотип; дворники прорежены: их 24 тысячи треугольников
     if 'Emblem' in o.name: D.objects.remove(o); objs.remove(o)
+if PARTS:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'poly')); import engine
+    for o in list(objs):
+        if name(o) == 'Engine': D.objects.remove(o); objs.remove(o)
+    objs += engine.add(col)
 EASY = {'BodyWindshieldWipers': 0.10, 'InteriorSeatsFrame1': 0.35, 'InteriorSeatsFrame2': 0.4, 'BodyHoodInterior01': 0.3, 'InteriorCage': 0.6, 'InteriorRearPanels': 0.4,
         'BodyHood': 0.62, 'BodyRearPanelsColor1': 0.62, 'BodyPanelsColor2': 0.6, 'BodyPillars': 0.6, 'BodyWindshield': 0.5, 'BodyRearwindow': 0.5}
 dg = bpy.context.evaluated_depsgraph_get()
@@ -34,22 +40,46 @@ def chain(o):
     while o: yield o; o = o.parent
 
 
+HINGE = {'DoorL': (1.02, -.93, .5), 'DoorR': (-1.02, -.93, .5), 'Hood': (0, -2.3, .22), 'Hatch': (0, .44, 1.12)}  # оси дверей, капота и задней крышки
+for s_ in 'LR': HINGE['GlassDoor' + s_] = HINGE['Mirror' + s_] = HINGE['Door' + s_]
+HINGE['GlassHatch'] = HINGE['Hatch']
+
+
+def piece(n):
+    for s in 'LR':
+        if n == f'BodyDoor{s}Window': return 'GlassDoor' + s
+        if n.startswith(f'BodyDoor{s}Mirror'): return 'Mirror' + s
+        if n.startswith((f'BodyDoor{s}', f'InteriorDoor{s}')): return 'Door' + s
+    if n == 'BodyRearwindow': return 'GlassHatch'
+    if n == 'InteriorRearHatch': return 'Hatch'
+    if n in ('BodyWindshield', 'BodyWindowsRearSides'): return 'Glass' + n[4:]
+    if n.startswith('BodyHood') or n == 'BodyHeadlights': return 'Hood'
+    if n.startswith(('InteriorSteeringWheel', 'InteriorSteeringCylinder', 'InteriorSteeringEmblem', 'InteriorSteeringHandle')): return 'Steer'
+    if n.startswith('Engine_'): return 'Engine'
+    return 'Body'
+
+
 groups, done = {}, []
 for o in objs:
     me = D.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg); me.transform(o.matrix_world)
     if o.matrix_world.determinant() < 0: me.flip_normals()
-    w = wheel_of(o); part = w or 'Body'
+    w = wheel_of(o); part = w or (piece(name(o)) if PARTS else 'Body')
     if w and ('BrakePad' in o.name): part = w.replace('Wheel', 'Brake')  # суппорт не крутится
     k = D.objects.new('p', me); col.objects.link(k); groups.setdefault(part, []).append(k)
+axis = D.objects['InteriorSteeringCylinder'].matrix_world.copy(); print('руль', axis.translation[:], axis.to_euler()[:])
 centers = {n: D.objects[n].matrix_world.translation.copy() for n in list(groups) if n.startswith('Wheel')}
 for o in list(D.objects):
     if o.name != 'p' and not o.name.startswith('p.'): D.objects.remove(o)
 low = min((o.matrix_world @ v.co).z for n in groups if n.startswith('Wheel') for o in groups[n] for v in o.data.vertices)
 lo, hi = [f(centers[n].y for n in centers) for f in (min, max)]; mid = (lo + hi) / 2  # начало координат — между осями, на земле
-for part, os_ in groups.items():
-    c = centers.get(part.replace('Brake', 'Wheel'), Vector((0, mid, low)))
+YAW = {}
+for part, os_ in sorted(groups.items(), key=lambda k: not k[0].startswith('Wheel')):
+    c = centers.get(part.replace('Brake', 'Wheel')) or (Vector(HINGE[part]) if part in HINGE else axis.translation if part == 'Steer' else Vector((0, mid, low)))
     with bpy.context.temp_override(active_object=os_[0], selected_editable_objects=os_, selected_objects=os_): bpy.ops.object.join()
     j = os_[0]; j.name = part; j.data.transform(Matrix.Translation(-c)); j.location = c - Vector((0, mid, low))
+    if PARTS and 'Front' in part:  # в исходной модели передние колёса повёрнуты: ставим прямо
+        if part.startswith('Wheel'): v = np.array([x.co[:] for x in j.data.vertices]); ax = np.linalg.eigh(np.cov(v.T))[1][:, 0]; ax *= np.sign(ax[0]); YAW[part[5:]] = math.atan2(ax[1], ax[0])
+        j.data.transform(Matrix.Rotation(-YAW[part[5:]], 4, 'Z')); print('поворот', part, round(math.degrees(YAW[part[5:]]), 1))
     print(part, len(j.data.loop_triangles) or sum(len(p.vertices) - 2 for p in j.data.polygons), [round(x, 3) for x in j.location], len(j.data.materials))
 
 # --- картинки без чужих знаков ---
