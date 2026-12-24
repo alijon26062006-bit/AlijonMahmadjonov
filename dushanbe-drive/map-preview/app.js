@@ -15,6 +15,7 @@ import { createTrees } from './trees.js';
 import { createHouses, facade } from './houses.js';
 import { createLandmarks } from './landmarks.js';
 import { loadCars, createPlayerCar, night as carNight } from './cars.js';
+import { homePoint, getSettings } from './profile.js';
 
 const $ = id => document.getElementById(id);
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
@@ -211,7 +212,7 @@ async function start(saved) {
   };
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 1, high: 2 }[getSettings().gfx] || (MOBILE ? 1.5 : 2)));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -747,6 +748,8 @@ async function start(saved) {
   const fp = IDX.flag || { x: 0, z: 0 };
   controls.target.set(fp.x - 150, H(fp.x - 150, fp.z + 150), fp.z + 150);
   camera.position.set(fp.x + 650, H(fp.x, fp.z) + 520, fp.z + 1050);
+  const home = homePoint(); // город открывается там, где герой живёт
+  if (home) { controls.target.set(home.x, H(home.x, home.z), home.z); camera.position.set(home.x + 160, H(home.x, home.z) + 190, home.z + 260); }
   if (saved?.cam?.length === 6) { camera.position.fromArray(saved.cam, 0); controls.target.fromArray(saved.cam, 3); }
   controls.update();
 
@@ -833,7 +836,7 @@ async function start(saved) {
   function setMode(m) { // orbit — карта, drive — за рулём, walk — пешком, room — в помещении, play — вернуться в игру
     if (m === 'play') {
       const at = lastPlay === 'walk' && walker.ok ? walker : st;
-      if (!st.ok || Math.hypot(at.x - controls.target.x, at.z - controls.target.z) > 500) { spawn(controls.target); stepOut(); m = 'walk'; crowd.clear(); } else m = lastPlay;
+      if (!st.ok || Math.hypot(at.x - controls.target.x, at.z - controls.target.z) > 500) { spawn(controls.target, home && Math.hypot(home.x - controls.target.x, home.z - controls.target.z) < 30); stepOut(); m = 'walk'; crowd.clear(); } else m = lastPlay;
       if (!hero) m = 'drive';
     }
     const from = mode; mode = m; if (m !== 'orbit') lastPlay = m === 'room' ? 'walk' : m;
@@ -1092,10 +1095,11 @@ async function start(saved) {
     sound.start();
     setMode('play'); closeIntro();
     toast(MOBILE ? 'Круг слева — ходьба, до края — бег. Ведите пальцем по экрану, чтобы осмотреться' : 'WASD — ходьба, Shift — бег, мышь — осмотреться, F — сесть в машину');
-    if (MOBILE) try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { /* где нельзя — просим повернуть вручную */ }
+    if (MOBILE && !window.__ddEnter) try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { /* где нельзя — просим повернуть вручную */ }
     checkTurn();
   };
   $('btnMap').onclick = closeIntro;
+  addEventListener('pointerdown', () => sound.start(), { once: true }); // на айфоне звук включается только касанием
 
   function simulate(dt, time) { // один шаг игры, без отрисовки
     now = time;
@@ -1148,7 +1152,7 @@ async function start(saved) {
       let pending = 0; for (const t of tiles.values()) if (IDX.tiles[t.key] && t.state !== 2 && tileDist(t, f.x, f.z) < 500) pending++;
       total = Math.max(total, pending);
       progress('Строю улицы и дома…', 0.5 + 0.5 * (1 - pending / Math.max(total, 1)));
-      if ((!pending && heroDone) || time > 30) { started = true; if (saved?.cam) closeIntro(); else { $('intro').classList.add('ready'); $('btnPlay').focus({ preventScroll: true }); } }
+      if ((!pending && heroDone) || time > 30) { started = true; if (saved?.cam) closeIntro(); else if (window.__ddEnter) { $('btnPlay').onclick(); window.__ddEnter = false; } else { $('intro').classList.add('ready'); $('btnPlay').focus({ preventScroll: true }); } }
     }
     requestAnimationFrame(frame);
   }

@@ -204,11 +204,25 @@ body.touch.drive #btnLight .t{display:none}body.touch.drive #btnLight[aria-press
 body.touch.drive #btnHorn:active{background:#ffffff50}
 body.phone #btnHorn,body.phone #btnLight{display:none!important}
 </style>
+<link rel="stylesheet" href="title.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
 </head>
 <body>
+<main id="title" aria-label="Главный экран">
+  <picture><source media="(max-aspect-ratio: 17/20)" srcset="data/title/poster_port.webp"><img id="poster" alt="" src="data/title/poster_land.webp"></picture>
+  <div id="stage" aria-hidden="true"></div>
+  <div id="shadeL"></div>
+  <div id="front">
+    <div><h2>DUSHANBE<br>DRIVE</h2><p id="who"></p></div>
+    <nav id="menu" aria-label="Меню"><button id="tPlay">Играть</button><button id="tSet">Настройки</button><button id="tExit">Выход</button></nav>
+  </div>
+  <p id="tNote" role="status">Открываю гараж…</p>
+  <div id="tLoad"><i></i></div>
+  <section id="sheet" class="sheet" inert></section>
+  <div id="bye" role="dialog" aria-labelledby="byeT" hidden><h3 id="byeT">До встречи в Душанбе</h3><p>Всё сохранено. Теперь эту вкладку можно закрыть.</p><button id="byeBack">Вернуться в игру</button></div>
+</main>
 <div id="intro">
   <img id="cover" alt="">
   <div id="shade"></div>
@@ -280,6 +294,6 @@ body.phone #btnHorn,body.phone #btnLight{display:none!important}
 <div id="stick" aria-label="Ходьба"><i></i></div>
 <button id="btnCar" hidden>Сесть в машину</button>
 <div id="credits"></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="title.js"></script>
 </body>
 </html>

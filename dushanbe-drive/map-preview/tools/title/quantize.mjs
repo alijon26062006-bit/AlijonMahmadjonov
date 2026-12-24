@@ -1,0 +1,3 @@
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { weld, quantize, dedup, prune } from '@gltf-transform/functions'; import fs from 'fs';
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), [, , a, b] = process.argv, d = await io.read(a);
+await d.transform(dedup(), weld(), prune({ keepAttributes: true }), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 })); await io.write(b, d); console.log(b.split('/').pop(), fs.statSync(a).size >> 10, '→', fs.statSync(b).size >> 10, 'КБ', d.getRoot().listTextures().map(t => t.getName() + ':' + (t.getImage().length >> 10)).join(' '));

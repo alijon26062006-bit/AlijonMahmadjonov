@@ -13,7 +13,7 @@ export function createSound() {
   }
   const tone = (f, t, v, type = 'square', at = 0) => { const o = ctx.createOscillator(), g = ctx.createGain(), s = ctx.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + 0.02); g.gain.setValueAtTime(v, s + t - 0.05); g.gain.linearRampToValueAtTime(0, s + t); o.connect(g).connect(out); o.start(s); o.stop(s + t); };
   return {
-    start, get on() { return on; },
+    start, get on() { return on; }, stop() { ctx?.close?.(); ctx = null; },
     toggle() { on = !on; try { localStorage.setItem('dd-sound', on ? '1' : '0'); } catch { /* хранилище закрыто */ } start(); out?.gain.setTargetAtTime(on ? 0.55 : 0, ctx.currentTime, 0.05); },
     horn(d) { if (ctx && on && d < 90) for (const f of [392, 494]) tone(f, 0.35, 0.09 * (1 - d / 100)); },
     ring() { if (ctx && on) [880, 1175, 880, 1175].forEach((f, i) => tone(f, 0.11, 0.07, 'sine', i * 0.13)); },

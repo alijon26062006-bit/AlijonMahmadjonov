@@ -1,6 +1,8 @@
 // Жизнь и законы в игре: время суток, силы, деньги, работа, права, штрафы.
 // Нормы и размеры взысканий — из Кодекса РТ об административных правонарушениях (текст Национального центра
 // законодательства, ncz.tj, поправки до 2025 года; закон № 2237 от 16.02.2026 ещё не учтён). Деньги, баллы и документы — игровые, юридической силы не имеют.
+import { getProfile, saveProfile, fullName } from './profile.js';
+
 const UNIT = 5; // один «показатель для расчётов» из закона = 5 игровых танга
 const KEY = 'dd-life-1';
 const RATE = 0.5; // сколько игровых минут проходит за секунду: сутки — 48 минут
@@ -61,6 +63,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   const { $, st, walker, toast } = g, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let S = fresh();
   try { const old = JSON.parse(localStorage.getItem(KEY)); if (old?.v === 1) S = { ...S, ...old, lic: { ...S.lic, ...old.lic }, jobs: { ...S.jobs, ...old.jobs } }; } catch { /* нет сохранения */ }
+  const who = getProfile(); if (who) { S.name = fullName(who); if (who.move) S.home = null; } // новый дом герой займёт, когда выйдет на улицу
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* хранилище закрыто */ } };
   addEventListener('pagehide', save);
 
@@ -254,7 +257,10 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   }
   function tick() { // раз в 0,4 с
     const drive = g.mode() === 'drive', m = g.me();
-    if (!S.home && g.mode() === 'walk') S.home = { n: 'Дом: комната в общежитии', x: Math.round(walker.x), z: Math.round(walker.z) };
+    if (!S.home && g.mode() === 'walk') {
+      S.home = { n: 'Дом: комната в общежитии', x: Math.round(walker.x), z: Math.round(walker.z) }; const p = getProfile();
+      if (p?.move) { S.addr = [p.home.label, p.home.no].filter(Boolean).join(', '); saveProfile({ ...p, move: false }); save(); }
+    }
     limit = drive ? limitAt(st.x, st.z) : limit;
     $('limit').hidden = !drive; $('limit').textContent = limit; $('limit').classList.toggle('over', drive && Math.abs(st.v) * 3.6 > limit + 1);
     $('clock').textContent = hhmm();
@@ -420,7 +426,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     if (g.mode() === 'drive' && Math.abs(st.v) > 1.5) return toast('За рулём телефон нельзя. Сначала остановитесь', true);
     tab = t; open = true; $('phone').hidden = false; $('btnPhone').setAttribute('aria-expanded', true); document.body.classList.add('phone');
     for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === t);
-    $('screen').innerHTML = VIEWS[t](); const i = $('heroName'); if (i) i.oninput = () => { S.name = i.value.trim(); save(); };
+    $('screen').innerHTML = VIEWS[t](); const i = $('heroName'); if (i) i.oninput = () => { S.name = i.value.trim(); save(); const p = getProfile(), [first, ...last] = S.name.split(' '); if (p && first) saveProfile({ ...p, first, last: last.join(' ') }); };
   }
   function hide() { open = false; quiz = null; $('phone').hidden = true; $('btnPhone').setAttribute('aria-expanded', false); document.body.classList.remove('phone'); }
   $('btnPhone').onclick = () => open ? hide() : show();
@@ -436,7 +442,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     if (a === 'learn') { learn = true; hide(); return g.sit(); }
     if (a === 'docs') return show('docs');
     if (a === 'home') { hide(); return S.home && g.setDestination(homePlace()); }
-    if (a === 'home1' || a === 'home2') { const k = +a[4]; if (g.mode() !== 'walk') toast('Выйдите на улицу и встаньте у нужного дома', true); else if (pay(HOMES[k].first)) { S.place = k; S.home = { x: Math.round(walker.x), z: Math.round(walker.z) }; S.mood = clamp(S.mood + 25, 0, 100); toast(k === 2 ? 'Поздравляем! Это ваша квартира' : 'Квартира снята. Теперь ваш дом здесь'); save(); show(); } return; }
+    if (a === 'home1' || a === 'home2') { const k = +a[4]; if (g.mode() !== 'walk') toast('Выйдите на улицу и встаньте у нужного дома', true); else if (pay(HOMES[k].first)) { S.place = k; S.home = { x: Math.round(walker.x), z: Math.round(walker.z) }; S.addr = g.streetAt(S.home.x, S.home.z) || ''; S.mood = clamp(S.mood + 25, 0, 100); toast(k === 2 ? 'Поздравляем! Это ваша квартира' : 'Квартира снята. Теперь ваш дом здесь'); save(); show(); } return; }
     if (a.startsWith('buy_')) { const k = a.slice(4), c = CARS[k]; if (learner()) return toast('Сначала получите права', true); if (g.mode() === 'drive') return toast('Сначала выйдите из машины', true); if (pay(c.cost)) { S.own = k; S.useOwn = true; S.car = 100; S.fuel = 30; S.mood = clamp(S.mood + 30, 0, 100); dress(); hide(); g.bringCar(); toast('Поздравляем! Ваша машина ' + c.n + ' стоит рядом'); save(); } return; }
     if (a === 'swap') { if (g.mode() === 'drive') return toast('Сначала выйдите из машины', true); S.useOwn = !S.useOwn; dress(); hide(); g.bringCar(); return save(); }
     if (a === 'sound') { g.sound.toggle(); return show(); }
