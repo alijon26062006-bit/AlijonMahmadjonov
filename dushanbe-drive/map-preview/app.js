@@ -215,7 +215,7 @@ async function start(saved) {
   };
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, { low: 1, high: 2 }[getSettings().gfx] || (MOBILE ? 1.5 : 2)));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, getSettings().gfx === 'high' ? 2 : MOBILE ? 1.5 : 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -702,7 +702,7 @@ async function start(saved) {
     cityGrass = createCityGrass({ scene, H, tiles: grassTiles, MOBILE, press });
   }
   function greenery() {
-    if (!cityGrass) return; const c = camera.position, on = mode !== 'orbit' && c.y - H(c.x, c.z) < 14;
+    if (!cityGrass) return; const c = camera.position, on = quality.grass && mode !== 'orbit' && c.y - H(c.x, c.z) < 14;
     if (on) { press[4].set(walker.x, walker.z, 0.42); driving.V.wheels.forEach((w, i) => press[i].set(w.mx ?? 1e6, w.mz ?? 1e6, 0.4)); } cityGrass.update(c, on);
   }
   const nearTiles = (x, z, r, fn) => { const seen = new Set(); for (const dx of [-r, r]) for (const dz of [-r, r]) { const t = tileAt(x + dx, z + dz); if (t && t.state === 2 && !seen.has(t)) { seen.add(t); fn(t); } } };
@@ -1110,9 +1110,19 @@ async function start(saved) {
   let warp = 0;
   if (window.__dd) Object.assign(window.__dd, { pois, setDestination, street, trees, rooms, enterRoom, renderer, traffic, sound, busyAt, life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(mode === 'room' ? rooms.scene : scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
 
+  // --- плавность: игра сама снижает нагрузку, если телефон не успевает; «Низкая» начинает с облегчённой картинки, «Высокая» не трогает ничего ---
+  const quality = (() => {
+    const base = renderer.getPixelRatio(), gfx = getSettings().gfx, win = [], bad = new Set(), LV = [[1, 1, 1000], [0.8, 0.72, 850], [0.67, 0.5, 700], [0.55, 0, 600]]; let last = 0, hold = 0, sum = 0;
+    const q = { level: -1, on: gfx !== 'high' && !/[?&]dbg/.test(location.search), radius: 1000, span: 1, grass: true, ms: 0, set(l) {
+      if (l === q.level) return; const [r, span, radius] = LV[q.level = l], size = (MOBILE ? 2048 : 4096) >> (l ? 1 : 0); renderer.setPixelRatio(Math.max(0.7, base * r)); q.span = span || 1; q.radius = radius; q.grass = l < 2;
+      sun.castShadow = span > 0; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; } },
+      tick(now, live) { const d = now - last; last = now; if (!q.on || !live || d > 600) { win.length = sum = 0; return; } win.push(d); sum += d; if (win.length < 90 && (sum < 4000 || win.length < 8)) return; q.ms = win.sort((a, b) => a - b)[win.length >> 1]; sum = 0; win.length = 0; if (hold-- > 0) return; // середина окна: подгрузка кварталов не считается
+        if (q.ms > 30 && q.level < 3) { bad.add(q.level); q.set(q.level + 1); hold = 1; } else if (q.ms < 17.6 && q.level > 0 && !bad.has(q.level - 1) && gfx !== 'low') { q.set(q.level - 1); hold = 1; } } };
+    q.set(gfx === 'low' ? 2 : 0); return q;
+  })(); if (window.__dd) window.__dd.quality = quality;
   let slow = -1, started = false, total = 0; const camYaw = () => Math.atan2(-(car.position.x - camera.position.x), -(car.position.z - camera.position.z)); // тени нужны там, куда смотрит камера
   function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
+    const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime; quality.tick(performance.now(), started && playing() && !document.hidden);
     if (playing()) simulate(dt, time);
     else {
       if (fly) { fly.t = Math.min(1, fly.t + dt / 1.6); const e = fly.t * fly.t * (3 - 2 * fly.t); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.t >= 1) fly = null; }
@@ -1126,10 +1136,10 @@ async function start(saved) {
       renderer.render(mode === 'room' ? rooms.scene : scene, camera); return void requestAnimationFrame(frame);
     }
     const f = focus(), camDist = camera.position.distanceTo(controls.target);
-    const radius = playing() ? (MOBILE ? 1000 : 1700) : clamp(camDist * 1.3, MOBILE ? 900 : 1300, MOBILE ? 1500 : 2600);
+    const radius = playing() ? quality.radius * (MOBILE ? 1 : 1.7) : clamp(camDist * 1.3, MOBILE ? 900 : 1300, MOBILE ? 1500 : 2600);
     streamTiles(f.x, f.z, radius);
     const sf = mode === 'drive' ? v3.set(st.x - Math.sin(camYaw()) * 45, st.y, st.z - Math.cos(camYaw()) * 45) : mode === 'walk' ? walker : controls.target;
-    const span = mode === 'walk' ? 80 : mode === 'drive' ? 90 : clamp(camDist * 0.9, 300, 1500);
+    const span = mode === 'walk' ? 80 * quality.span : mode === 'drive' ? 90 * quality.span : clamp(camDist * 0.9, 300, 1500);
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.copy(sf); sun.position.copy(sf).addScaledVector(sunDir, 3000);
     if (flag) flag.userData.wave(time);

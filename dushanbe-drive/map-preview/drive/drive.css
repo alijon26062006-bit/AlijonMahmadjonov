@@ -50,3 +50,8 @@ body.touch.drive #btnAct{right:auto;left:50%;bottom:22px;transform:translateX(-5
 @media(max-height:500px){#drv #dset header{display:flex}}
 body.touch.play #dset header{display:flex}
 @media(max-width:760px) and (orientation:landscape){#dash{left:calc(102px + env(safe-area-inset-left)*.6);transform:none}}
+/* совсем узкий экран: приборы короче, огни поворотников видны на самих кнопках */
+@media(max-width:700px) and (orientation:landscape){#dash{grid-template-columns:auto auto auto auto;column-gap:6px;padding:5px 8px 9px}#dash .turn{display:none}#dash .spd{min-width:56px}#dash .spd b{font-size:24px}#dash .spd small{display:none}#dash .gear{min-width:28px}#dash .lim{width:28px;height:28px;border-width:3px;font-size:11px}#dtop{right:calc(108px + env(safe-area-inset-right)*.6);gap:4px}#dtop button{width:40px}}
+/* вертикально: карта под кнопками слева, приборы справа от неё */
+@media(orientation:portrait){body.touch.play.drive #minimap{top:calc(62px + env(safe-area-inset-top)*.6)}#dash{left:auto;right:10px;transform:none}body.touch.drive.work #taxi{left:104px;max-width:calc(100vw - 114px)}}
+@media(max-width:380px) and (orientation:portrait){#dash{column-gap:5px;padding-left:8px;padding-right:8px}#dash .spd{min-width:62px}}
