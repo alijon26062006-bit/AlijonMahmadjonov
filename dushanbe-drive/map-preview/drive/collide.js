@@ -3,7 +3,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const P = []; for (const z of [-1, -0.5, 0, 0.5, 1]) for (const x of [-1, 1]) P.push([x, z]); P.push([0, -1], [0, 1], [-0.5, -1], [0.5, -1], [-0.5, 1], [0.5, 1]); // точки по краю кузова
 const inside = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 
-export function createCollider({ V, houses, posts, cars, onHit }) {
+export function createCollider({ V, houses, posts, cars, onHit, rails }) {
   const box = { x: 0, z: 0, fx: 0, fz: 0, rx: 0, rz: 0, hl: 2, hw: 0.8 }, hull = { shrink: 0.04 };
   function read() { const R = V.R, S = V.spec, u = V.st.cgU; const l = Math.hypot(R[2], R[8]) || 1; box.fx = -R[2] / l; box.fz = -R[8] / l; box.rx = -box.fz; box.rz = box.fx; box.x = V.p.x - box.fx * u; box.z = V.p.z - box.fz * u; box.hl = S.L / 2 - hull.shrink; box.hw = S.W / 2 - hull.shrink; }
   const loc = (x, z) => { const dx = x - box.x, dz = z - box.z; return [dx * box.rx + dz * box.rz, dx * box.fx + dz * box.fz]; };
@@ -20,6 +20,11 @@ export function createCollider({ V, houses, posts, cars, onHit }) {
       }
       if (!best) for (const q of r) { const [a, b] = loc(q[0], q[1]), n = pushOut(a, b, 0); if (n && (!best || n[2] > best[2])) best = [...n, q[0], q[1]]; } // угол дома внутри машины
       if (best) { const h = V.impact(best[3], V.p.y, best[4], best[0], best[1], Math.min(best[2], 0.5)); read(); done++; if (h > 0.4) onHit('house', h, best[3], best[4], best[0], best[1]); }
+    }
+    if (rails) for (const g of rails(box.x, box.z)) { // ограждение моста: изнутри не выехать
+      const [ax, az, bx, bz, nx, nz, l, ya, yb] = g; let best = null;
+      for (const [a, b] of P) { const x = box.x + box.rx * a * box.hw + box.fx * b * box.hl, z = box.z + box.rz * a * box.hw + box.fz * b * box.hl, k = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (l * l); if (k < 0 || k > 1) continue; const d = -((x - ax) * nx + (z - az) * nz), y = V.p.y - (ya + (yb - ya) * k); if (d > 0 && d < 1.1 && y > -0.3 && y < 1.9 && (!best || d > best[0])) best = [d, x, z]; }
+      if (!best || (box.x - ax) * nx + (box.z - az) * nz < 0) continue; const h = V.impact(best[1], V.p.y, best[2], nx, nz, Math.min(best[0], 0.4)); read(); done++; if (h > 0.4) onHit('rail', h, best[1], best[2], nx, nz);
     }
     for (const o of posts(box.x, box.z, near)) { // столбы, деревья, светофоры
       const [a, b] = loc(o[0], o[1]), n0 = Math.abs(a) < box.hw && Math.abs(b) < box.hl; let n = null, cx = o[0], cz = o[1];

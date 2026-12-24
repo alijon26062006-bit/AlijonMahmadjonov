@@ -26,14 +26,14 @@ const C = THREE.ShaderChunk;
 const LEAF_LIGHT = C.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `vec3 irradiance = saturate(dot(geometryNormal, directLight.direction) * 0.62 + 0.38) * directLight.color * 0.92;
   irradiance += directLight.color * vec3(1.05, 1.2, 0.4) * pow(saturate(dot(-geometryViewDir, directLight.direction) * 0.6 + 0.4), 3.0) * 0.8;`).replace('directSpecular += irradiance *', 'directSpecular += dotNL * directLight.color *');
 const LEAF_NORMAL = C.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
-export function leafMaterial(o, tall) {
+export function leafMaterial({ faded, ...o }, tall) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, vertexColors: true, roughness: 0.8, envMapIntensity: 0.5, alphaTest: 0.36, ...o }); m.defines = { ...m.defines, LEAFY: '' };
   m.onBeforeCompile = sh => { sway(sh, tall); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', LEAF_LIGHT).replace('#include <normal_fragment_begin>', LEAF_NORMAL)
-    .replace('#include <alphatest_fragment>', `{ vec2 px = fwidth(vMapUv) * 1024.0; diffuseColor.a *= 1.0 + 0.35 * clamp(log2(max(px.x, px.y)), 0.0, 4.0); }\n#include <alphatest_fragment>`); }; // вдали листва не редеет
-  m.customProgramCacheKey = () => 'leaf' + tall; return m;
+    .replace('#include <map_fragment>', '#include <map_fragment>\n' + (faded ? 'diffuseColor.rgb /= max(sampledDiffuseColor.a, 0.06);' : '')).replace('#include <alphatest_fragment>', `{ vec2 px = fwidth(vMapUv) * 1024.0; diffuseColor.a *= 1.0 + 0.35 * clamp(log2(max(px.x, px.y)), 0.0, 4.0); }\n#include <alphatest_fragment>`); }; // вдали листва не редеет
+  m.customProgramCacheKey = () => 'leaf' + tall + !!faded; return m;
 }
-const barkMaterial = (map, normalMap, tall) => { const m = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: 0.93, normalScale: new THREE.Vector2(1.1, 1.1) }); m.onBeforeCompile = sh => sway(sh, tall); m.customProgramCacheKey = () => 'bark' + tall; return m; };
-const depthOf = (map, tall) => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: map ? 0.4 : 0, side: THREE.DoubleSide }); if (map) m.defines = { LEAFY: '' }; m.onBeforeCompile = sh => sway(sh, tall); m.customProgramCacheKey = () => 'td' + tall + !!map; return m; };
+export const barkMaterial = (map, normalMap, tall) => { const m = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: 0.93, normalScale: new THREE.Vector2(1.1, 1.1) }); m.onBeforeCompile = sh => sway(sh, tall); m.customProgramCacheKey = () => 'bark' + tall; return m; };
+export const depthOf = (map, tall) => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: map ? 0.4 : 0, side: THREE.DoubleSide }); if (map) m.defines = { LEAFY: '' }; m.onBeforeCompile = sh => sway(sh, tall); m.customProgramCacheKey = () => 'td' + tall + !!map; return m; };
 
 export async function createTrees({ renderer, scene, spots, near = 34, far = 95, low = false }) {
   const kinds = [...new Set(spots.map(s => s.kind))], loader = new GLTFLoader();
@@ -64,36 +64,36 @@ export async function createTrees({ renderer, scene, spots, near = 34, far = 95,
 }
 
 // дальний вид: дерево, снятое один раз с двух сторон на два скрещённых листа
-function impostor(renderer, geo, bark, map, info) {
+export function impostor(renderer, geo, bark, map, info) {
   const S = 512, rt = new THREE.WebGLRenderTarget(S * 2, S, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.NoColorSpace }), sc = new THREE.Scene(), W = Math.max(info.crown[0] * 1.35, info.height * 0.3), cam = new THREE.OrthographicCamera(-W, W, info.height * 1.06, 0, 0.1, 200);
   const flat = (m, o) => new THREE.MeshBasicMaterial({ map: m, vertexColors: true, side: THREE.DoubleSide, ...o }); sc.add(new THREE.Mesh(geo.bark0, flat(bark)), new THREE.Mesh(geo.leaf0, flat(map, { alphaTest: 0.4 })));
-  const was = [renderer.getRenderTarget(), renderer.autoClear, renderer.toneMapping, renderer.getClearAlpha(), renderer.getClearColor(new THREE.Color())]; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor('#2d3a17', 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.autoClear = false;
+  const was = [renderer.getRenderTarget(), renderer.autoClear, renderer.toneMapping, renderer.getClearAlpha(), renderer.getClearColor(new THREE.Color())]; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor('#6f8f45', 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.autoClear = false;
   for (const i of [0, 1]) { rt.viewport.set(i * S, 0, S, S); renderer.setRenderTarget(rt); cam.position.set(i ? 90 : 0, 0, i ? 0 : 90); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); renderer.render(sc, cam); }
   rt.viewport.set(0, 0, S * 2, S); renderer.setRenderTarget(was[0]); renderer.autoClear = was[1]; renderer.toneMapping = was[2]; renderer.setClearColor(was[4], was[3]);
   const P = [], N = [], U = [], C2 = [], I = []; for (const i of [0, 1]) { const b = P.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const a = (u * 2 - 1) * W, y = v * info.height * 1.06; P.push(i ? 0 : a, y, i ? -a : 0); const n = new THREE.Vector3(i ? 0.4 : (u * 2 - 1), 0.35 + v * 0.7, i ? -(u * 2 - 1) : 0.4).normalize(); N.push(n.x, n.y, n.z); U.push((i + u) / 2, v); C2.push(1.1, 1.1, 1.1); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C2, 3)); g.setIndex(I);
-  return { geo: g, map: rt.texture, mat: leafMaterial({ map: rt.texture, roughness: 0.85, alphaTest: 0.3 }, info.height) };
+  return { geo: g, map: rt.texture, mat: leafMaterial({ map: rt.texture, roughness: 0.85, alphaTest: 0.3, faded: true }, info.height) };
 }
 
 // ---------- трава: пучки следуют за камерой, растут только на газонах, расступаются под ногами и колёсами ----------
-export function createGrass({ scene, lawns, count, radius, press }) {
+export function createGrass({ scene, lawns, count, radius, press, mask }) {
   const blades = 7, P = [], K = [], I = [], r = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   for (let b = 0; b < blades; b++) { const a = r() * 6.283, d = r() * 0.13, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.75 + r() * 0.5, w = 0.007 + r() * 0.006, t = r() * 6.283, cx = Math.cos(t), cz = Math.sin(t), lean = 0.25 + r() * 0.55, o = P.length / 3;
     for (const [y, ww] of [[0, 1], [0.45, 0.85], [1, 0]]) for (const s of ww ? [-1, 1] : [0]) { P.push(x + cx * w * ww * s - cz * lean * y * y * 0.12, y * h, z + cz * w * ww * s + cx * lean * y * y * 0.12); K.push(y, r()); }
     I.push(o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 4); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(K, 2)); g.setIndex(I); g.instanceCount = count;
   const at = new Float32Array(count * 4); for (let i = 0; i < count; i++) at.set([r() * radius * 2, r() * radius * 2, r() * 6.283, r()], i * 4); g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }), u = { uC: { value: new THREE.Vector2() }, uL: { value: lawns.map(l => new THREE.Vector4(...l)) }, uP: { value: press } };
+  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }), u = { uC: { value: new THREE.Vector2() }, uP: { value: press }, ...(mask ? { uM: { value: mask.tex }, uB: { value: mask.box } } : { uL: { value: lawns.map(l => new THREE.Vector4(...l)) } }) }; // mask — карта травы города: где растёт и на какой высоте
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, u, { uT: wind.t, uWind: wind.power });
-    sh.vertexShader = `uniform float uT, uWind; uniform vec2 uC; uniform vec4 uL[${lawns.length}]; uniform vec3 uP[${press.length}]; attribute vec4 at; attribute vec2 kind; varying vec3 vG;
+    sh.vertexShader = `uniform float uT, uWind; uniform vec2 uC; ${mask ? 'uniform sampler2D uM; uniform vec4 uB;' : `uniform vec4 uL[${lawns.length}];`} uniform vec3 uP[${press.length}]; attribute vec4 at; attribute vec2 kind; varying vec3 vG;
       float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }\n` + sh.vertexShader
-      .replace('#include <begin_vertex>', `float S = ${(radius * 2).toFixed(1)}; vec2 w = mod(at.xy - uC, S) - S * 0.5 + uC; float on = 0.0; for (int i = 0; i < ${lawns.length}; i++) { vec4 l = uL[i]; on = max(on, step(l.x + 0.08, w.x) * step(w.x, l.z - 0.08) * step(l.y + 0.08, w.y) * step(w.y, l.w - 0.08)); }
+      .replace('#include <begin_vertex>', `float S = ${(radius * 2).toFixed(1)}; vec2 w = mod(at.xy - uC, S) - S * 0.5 + uC; float on = 0.0, gy = 0.13; ${mask ? 'vec4 gm = texture2D(uM, (w - uB.xy) / uB.z); on = smoothstep(0.55, 0.9, gm.r); gy = uB.w + gm.g - 0.01;' : `for (int i = 0; i < ${lawns.length}; i++) { vec4 l = uL[i]; on = max(on, step(l.x + 0.08, w.x) * step(w.x, l.z - 0.08) * step(l.y + 0.08, w.y) * step(w.y, l.w - 0.08)); }`}
         float dist = length(w - cameraPosition.xz), patchy = vn(w * 0.45), hh = (0.07 + 0.1 * at.w + 0.07 * patchy) * on * (1.0 - smoothstep(S * 0.36, S * 0.5, dist)), c = cos(at.z), s = sin(at.z);
         vec3 transformed = vec3(position.x * c - position.z * s, position.y * hh, position.x * s + position.z * c); transformed.xz *= step(0.001, hh) * (0.8 + smoothstep(4.0, S * 0.45, dist) * 1.6);
         float bend = kind.x * kind.x * hh; transformed.xz += (vec2(0.9, 0.35) * (0.35 + sin(uT * 1.6 + w.x * 0.35 + w.y * 0.2) * 0.45) + vec2(sin(uT * 4.0 + at.z * 9.0), cos(uT * 3.4 + at.z * 7.0)) * 0.12) * bend * uWind;
         for (int i = 0; i < ${press.length}; i++) { vec2 d = w - uP[i].xy; float q = 1.0 - smoothstep(uP[i].z * 0.5, uP[i].z, length(d)); transformed.xz += normalize(d + 0.001) * q * kind.x * 0.12; transformed.y *= 1.0 - 0.72 * q; }
-        transformed.x += w.x; transformed.z += w.y; transformed.y += 0.13;
-        vG = mix(vec3(0.032, 0.062, 0.012), mix(vec3(0.12, 0.2, 0.035), vec3(0.24, 0.26, 0.075), patchy * 0.7 + kind.y * 0.25), kind.x);`);
+        transformed.x += w.x; transformed.z += w.y; transformed.y += gy;
+        vG = mix(vec3(0.032, 0.062, 0.012), mix(vec3(0.12, 0.2, 0.035), vec3(0.24, 0.26, 0.075), patchy * 0.7 + kind.y * 0.25), kind.x);${mask ? ' if (at.w > 0.955 && patchy > 0.42) vG = mix(vG, at.w > 0.985 ? vec3(0.62, 0.05, 0.03) : at.w > 0.97 ? vec3(0.75, 0.55, 0.05) : vec3(0.7, 0.7, 0.66), smoothstep(0.62, 0.8, kind.x));' : ''}`);
     sh.fragmentShader = 'varying vec3 vG;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = vG;').replace('#include <lights_physical_pars_fragment>', LEAF_LIGHT).replace('#include <normal_fragment_begin>', LEAF_NORMAL); };
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; scene.add(mesh);
   return { mesh, update: cam => u.uC.value.set(cam.x, cam.z) };

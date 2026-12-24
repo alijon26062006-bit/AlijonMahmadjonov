@@ -10,6 +10,7 @@ import { createLife } from './life.js';
 import { createTraffic, plateMaterial, PLATE } from './traffic.js';
 import { createSound } from './sound.js';
 import { createRooms } from './rooms.js';
+import { roadDetail, groundDetail, loadSurfaces, createIron, createCityGrass } from './surface.js';
 import { createStreet, cycle, pedGreen, planOf } from './street.js';
 import { createTrees } from './trees.js';
 import { createHouses, facade } from './houses.js';
@@ -126,7 +127,7 @@ function toMesh(o, mat) {
 const bucket = (uv, col, nrm) => ({ pos: [], idx: [], ...(uv ? { uv: [] } : {}), ...(col ? { col: [] } : {}), ...(nrm ? { nrm: [] } : {}) });
 
 // Лента дороги по осевой линии; p — [x, z], ys — высоты. Возвращает номер первой вершины.
-function ribbon(p, ys, width, uScale, out) {
+function ribbon(p, ys, width, uScale, out, lift) { // lift(x, z, y) — край дороги не ниже земли: на косогоре земля не должна закрывать асфальт
   const n = p.length, hw = width / 2, base = out.pos.length / 3; let len = 0;
   for (let i = 0; i < n; i++) {
     const a = p[Math.max(i - 1, 0)], c = p[i], b = p[Math.min(i + 1, n - 1)];
@@ -137,6 +138,7 @@ function ribbon(p, ys, width, uScale, out) {
     let tx = ax / al + bx / bl, tz = az / al + bz / bl; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
     const nx = -tz, nz = tx, m = 1 / Math.max(nx * (-az / al) + nz * (ax / al), 0.5);
     if (i) len += Math.hypot(c[0] - p[i - 1][0], c[1] - p[i - 1][1]);
+    if (lift) { const L = [c[0] + nx * hw * m, c[1] + nz * hw * m], R = [c[0] - nx * hw * m, c[1] - nz * hw * m], u = len / uScale, k = base + (i - 1) * 3; out.pos.push(L[0], lift(L[0], L[1], ys[i]), L[1], c[0], lift(c[0], c[1], ys[i]), c[1], R[0], lift(R[0], R[1], ys[i]), R[1]); out.uv.push(u, 0, u, 0.5, u, 1); if (i) out.idx.push(k, k + 3, k + 1, k + 1, k + 3, k + 4, k + 1, k + 4, k + 2, k + 2, k + 4, k + 5); continue; }
     out.pos.push(c[0] + nx * hw * m, ys[i], c[1] + nz * hw * m, c[0] - nx * hw * m, ys[i], c[1] - nz * hw * m);
     out.uv.push(len / uScale, 0, len / uScale, 1);
     if (i) { const k = base + (i - 1) * 2; out.idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
@@ -263,15 +265,7 @@ async function start(saved) {
 
   // --- земля: вода блестит (цвет воды узнаём прямо в шейдере, чтобы не держать вторую текстуру) ---
   const wl = new THREE.Color(PAL.water);
-  const groundMat = map => {
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 });
-    m.onBeforeCompile = sh => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>',
-        `#include <roughnessmap_fragment>\n float wm = 1.0 - smoothstep(0.03, 0.09, distance(diffuseColor.rgb, vec3(${wl.r.toFixed(4)}, ${wl.g.toFixed(4)}, ${wl.b.toFixed(4)})));\n roughnessFactor = mix(roughnessFactor, 0.1, wm);`);
-    };
-    m.customProgramCacheKey = () => 'ground-water';
-    return m;
-  };
+  const groundMat = (map, fine) => { const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 }); m.userData.fine = fine; return groundDetail(m, wl, new THREE.Color('#cac3b5')); };
 
   // обзорная карта на дальние кварталы
   let ovSource = overviewImg;
@@ -342,8 +336,8 @@ async function start(saved) {
 
   const roadMat = (map, lvl) => new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1 - lvl, polygonOffsetUnits: -4 - lvl * 2 });
   const plainTex = canvasTex(256, 256, (g, w, h) => speckle(g, w, h, '#58595b', 5, 0.2));
-  const ROAD_MATS = [roadMat(plainTex, 1)];
-  for (let mt = 1; mt <= 6; mt++) { const t = markingTex(mt); t.anisotropy = ANISO; ROAD_MATS[mt] = roadMat(t, 3); }
+  const ROAD_MATS = [roadDetail(roadMat(plainTex, 1))];
+  for (let mt = 1; mt <= 6; mt++) { const t = markingTex(mt); t.anisotropy = ANISO; const n = [0, 2, 4, 6, 1, 2, 3][mt]; ROAD_MATS[mt] = roadDetail(roadMat(t, 3), n === 1 ? 4.6 : n * 3.5 + 0.6); }
   ROAD_MATS[7] = roadMat(canvasTex(64, 64, (g, w, h) => speckle(g, w, h, '#8f7f63', 9, 0.2)), 1);
   ROAD_MATS[8] = roadMat(canvasTex(64, 64, (g, w, h) => { speckle(g, w, h, '#c6beb0', 3, 0.1); g.strokeStyle = 'rgba(0,0,0,.14)'; for (let i = 0; i <= 4; i++) { g.strokeRect(i * 16, 0, 16, 64); g.strokeRect(0, i * 16, 64, 16); } }), 2);
   ROAD_MATS[9] = roadMat(canvasTex(64, 64, (g, w, h) => { speckle(g, w, h, '#62584f', 5, 0.2); g.fillStyle = '#3d3632'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 4, h); g.fillStyle = '#a2a2a8'; g.fillRect(0, h * 0.3, w, 3); g.fillRect(0, h * 0.7 - 3, w, 3); }), 2);
@@ -554,7 +548,7 @@ async function start(saved) {
           const c = gx + ',' + gz, l = tile.roadGrid.get(c); l ? l.push(s) : tile.roadGrid.set(c, [s]);
         }
       }
-      const base = ribbon(p, ys, w, mt >= 1 && mt <= 6 ? 12 : 6, out);
+      const base = ribbon(p, ys, w, mt >= 1 && mt <= 6 ? 12 : 6, out, fl & 2 ? null : (x, z, y) => Math.max(y, H(x, z) + 0.035));
       if (fl & 2) { // мост: запоминаем настил для машины; добавляем борта, низ и опоры эстакады
         for (let v = 0; v < p.length; v++) tile.deck.push(p[v][0], p[v][1], ys[v], w / 2);
         if (fl & 4 || w > 6) {
@@ -586,7 +580,7 @@ async function start(saved) {
       const dy = H(x + px * wid / 2, z + pz * wid / 2) - H(x, z); // уклон вдоль дороги
       const P = (s, t) => [x + dx * len / 2 * s + px * wid / 2 * t, y + dy * t, z + dz * len / 2 * s + pz * wid / 2 * t];
       const c = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)];
-      for (const v of c) o.pos.push(v[0], v[1], v[2]);
+      for (const v of c) o.pos.push(v[0], Math.max(v[1], Math.min(H(v[0], v[2]) + 0.05, v[1] + 0.8)), v[2]);
       const u0 = zebra ? 0 : 0.25, u1 = zebra ? len : 0.25; o.uv.push(u0, 0, u1, 0, u1, 1, u0, 1);
       const up = (c[1][2] - c[0][2]) * (c[2][0] - c[0][0]) - (c[1][0] - c[0][0]) * (c[2][2] - c[0][2]);
       up >= 0 ? o.idx.push(k, k + 1, k + 2, k, k + 2, k + 3) : o.idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
@@ -646,19 +640,19 @@ async function start(saved) {
     });
   }
 
-  const trees = createTrees({ MOBILE, H });
+  const trees = createTrees({ MOBILE, H, scene }), iron = createIron({ MOBILE });
 
   function buildTile(tile, data) {
     const { a, names } = data, group = new THREE.Group();
-    tile.near = groundMat(paintTile(a)); tile.patch.material = tile.near;
-    tile.foot = []; tile.grid = new Map(); tile.deck = []; tile.deckGrid = new Map(); tile.streets = []; tile.walks = []; tile.roadGrid = new Map(); tile.lights = []; tile.zebras = []; tile.ways = []; tile.stops = []; tile.lamps = []; tile.posts = null; tile.names = names;
+    tile.near = groundMat(paintTile(a), true); tile.green = null; tile.patch.material = tile.near;
+    tile.foot = []; tile.grid = new Map(); tile.deck = []; tile.deckGrid = new Map(); tile.streets = []; tile.walks = []; tile.roadGrid = new Map(); tile.lights = []; tile.zebras = []; tile.ways = []; tile.stops = []; tile.lamps = []; tile.posts = tile.rails = null; tile.names = names;
     if (a.f_off) for (let i = 0; i < a.f_w.length; i++) { const p = []; for (let v = a.f_off[i]; v < a.f_off[i + 1]; v++) p.push([tile.ox + a.f_xy[v * 2] * DM, tile.oz + a.f_xy[v * 2 + 1] * DM]); if (p.length > 1) tile.walks.push({ p, off: 0 }); }
     if (a.b_off) buildBuildings(tile, a, group);
     if (a.r_off) buildRoads(tile, a, group);
     if (a.m) buildMarks(tile, a, group);
     if (a.l) buildLights(tile, a, group);
     if (a.p) buildProps(tile, a, group);
-    street.buildSigns(tile, group, tile.stops); street.buildCurbs(tile, group);
+    street.buildSigns(tile, group, tile.stops); street.buildCurbs(tile, group); iron(tile, group);
     if (a.t_s) trees.build(tile, a, group, (x, z) => street.surface(tile, x, z), landmarks.clear);
     tile.group = group; scene.add(group); tile.state = 2; landmarks.build(tile, TILE, H);
   }
@@ -699,6 +693,18 @@ async function start(saved) {
     $('busy').hidden = !(fetching || ready.length);
   }
   const tileAt = (x, z) => tiles.get(Math.floor((x - X0) / TILE) + '_' + Math.floor((z - Z0) / TILE));
+  // --- трава вокруг игрока; настоящие картинки земли и деревья догружаются в фоне, игра их не ждёт ---
+  const press = Array.from({ length: 5 }, () => new THREE.Vector3(1e6, 1e6, 0.5)); let cityGrass = null;
+  const grassTiles = { at: (x, z) => tileAt(x, z) };
+  async function nature() {
+    try { await loadSurfaces(); } catch (e) { console.warn('поверхности', e); }
+    try { await trees.load(renderer); } catch (e) { console.warn('деревья', e); }
+    cityGrass = createCityGrass({ scene, H, tiles: grassTiles, MOBILE, press });
+  }
+  function greenery() {
+    if (!cityGrass) return; const c = camera.position, on = mode !== 'orbit' && c.y - H(c.x, c.z) < 14;
+    if (on) { press[4].set(walker.x, walker.z, 0.42); driving.V.wheels.forEach((w, i) => press[i].set(w.mx ?? 1e6, w.mz ?? 1e6, 0.4)); } cityGrass.update(c, on);
+  }
   const nearTiles = (x, z, r, fn) => { const seen = new Set(); for (const dx of [-r, r]) for (const dz of [-r, r]) { const t = tileAt(x + dx, z + dz); if (t && t.state === 2 && !seen.has(t)) { seen.add(t); fn(t); } } };
 
   // --- столкновения, высота под машиной, название улицы ---
@@ -716,22 +722,21 @@ async function start(saved) {
     });
     return hit;
   };
-  const groundAt = (x, z, near) => {
-    const h = H(x, z); let y = h, walk = h, onRoad = false, best = Infinity, deckY = null;
+  const groundAt = (x, z, near, up = 3) => { // up — насколько выше может быть дорога: колесо не запрыгивает на эстакаду над собой
+    const h = H(x, z); let y = h, walk = h, onRoad = false, end = 1e9, endY = 0, wend = 1e9, wendY = 0;
     nearTiles(x, z, 30, t => {
-      const gx = Math.floor(x / 16), gz = Math.floor(z / 16), d = t.deck;
+      const gx = Math.floor(x / 16), gz = Math.floor(z / 16);
       for (const s of t.roadGrid.get(gx + ',' + gz) || []) {
-        const dx = s[3] - s[0], dz = s[4] - s[1], k = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-        const ry = s[2] + (s[5] - s[2]) * k; if (Math.abs(ry - near) > 3) continue; const dd = Math.hypot(s[0] + dx * k - x, s[1] + dz * k - z);
-        if (dd < s[6]) { onRoad = true; if (ry > y) y = ry; } else if (s[10] && dd < s[6] + 3.9) walk = Math.max(walk, dd < s[6] + 2.6 ? ry + 0.13 : ry + 0.13 + (h - ry - 0.13) * (dd - s[6] - 2.6) / 1.3); // тротуар
-      }
-      for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) {
-        const l = t.deckGrid.get((gx + p) + ',' + (gz + q)); if (!l) continue;
-        for (const i of l) { const dd = Math.hypot(d[i] - x, d[i + 1] - z); if (dd < d[i + 3] + 5 && Math.abs(d[i + 2] - near) < 3 && dd < best) { best = dd; deckY = d[i + 2]; } }
+        const dx = s[3] - s[0], dz = s[4] - s[1], kk = ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), k = clamp(kk, 0, 1), beside = kk > -0.002 && kk < 1.002 && dx * dx + dz * dz > 0.01; // за концом отрезка высоту даёт следующий отрезок, иначе на подъёме выходят ступеньки
+        const ry = s[2] + (s[5] - s[2]) * k; if (ry - near > up || near - ry > 3) continue; const dd = Math.hypot(s[0] + dx * k - x, s[1] + dz * k - z);
+        if (dd >= s[6] + (s[10] ? 3.9 : 0)) continue;
+        const cx = s[0] + dx * k, cz = s[1] + dz * k, q = dd > 0.05 ? s[6] / dd : 0, er = Math.max(ry, H(cx + (x - cx) * q, cz + (z - cz) * q) + 0.035); // край дороги: так же, как нарисовано в ribbon и buildCurbs
+        if (dd < s[6]) { onRoad ||= true; const c = Math.max(ry, H(cx, cz) + 0.035), v = c + (er - c) * dd / s[6]; if (!beside) { if (dd < end) { end = dd; endY = v; } } else { onRoad = 2; if (v > y) y = v; } }
+        else { const v = dd < s[6] + 0.3 ? er + 0.13 : dd < s[6] + 2.6 ? Math.max(er + 0.13, h + 0.03) : er + 0.13 + (h - er - 0.13) * (dd - s[6] - 2.6) / 1.3; if (!beside) { if (dd < wend) { wend = dd; wendY = v; } } else walk = Math.max(walk, v); } // тротуар
       }
     });
-    if (!onRoad) y = Math.max(y, walk);
-    return deckY !== null ? Math.max(y, deckY) : y;
+    if (onRoad === true) y = Math.max(y, endY); if (walk === h && wend < 1e9) walk = Math.max(walk, wendY);
+    return onRoad ? y : Math.max(y, walk);
   };
   const streetAt = (x, z) => {
     let best = 18, name = '';
@@ -1128,7 +1133,7 @@ async function start(saved) {
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.copy(sf); sun.position.copy(sf).addScaledVector(sunDir, 3000);
     if (flag) flag.userData.wave(time);
-    street.updateLights(time); street.night(lampGlow.opacity); landmarks.night(lampGlow.opacity); carNight.value = lampGlow.opacity; street.update(dt); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time); houses.update(camera.position.x, camera.position.z, mode !== 'orbit'); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
+    street.updateLights(time); street.night(lampGlow.opacity); landmarks.night(lampGlow.opacity); carNight.value = lampGlow.opacity; street.update(dt); camera.getWorldDirection(v3); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time, dt, v3.x, v3.z); greenery(dt); houses.update(camera.position.x, camera.position.z, mode !== 'orbit'); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
     sound.update(dt, mode === 'drive', Math.abs(st.v), driving.V.input.gas > 0.1, mode === 'walk' ? walker.v : 0, playing() ? busyAt(life.hour()) : 0);
     if (time - slow > 0.4) { slow = time; pickLabels(); if (playing()) { $('street').textContent = streetAt(f.x, f.z) || '—'; updateJob(); life.tick(); } setDaylight(playing() ? life.hour() : 12); }
     for (const L of labelEls) {
@@ -1144,7 +1149,7 @@ async function start(saved) {
       let pending = 0; for (const t of tiles.values()) if (IDX.tiles[t.key] && t.state !== 2 && tileDist(t, f.x, f.z) < 500) pending++;
       total = Math.max(total, pending);
       progress('Строю улицы и дома…', 0.5 + 0.5 * (1 - pending / Math.max(total, 1)));
-      if ((!pending && heroDone) || time > 30) { started = true; if (saved?.cam) closeIntro(); else if (window.__ddEnter) { $('btnPlay').onclick(); window.__ddEnter = false; } else { $('intro').classList.add('ready'); $('btnPlay').focus({ preventScroll: true }); } }
+      if ((!pending && heroDone) || time > 30) { started = true; const nat = nature(); if (window.__dd) window.__dd.nature = nat; if (saved?.cam) closeIntro(); else if (window.__ddEnter) { $('btnPlay').onclick(); window.__ddEnter = false; } else { $('intro').classList.add('ready'); $('btnPlay').focus({ preventScroll: true }); } }
     }
     requestAnimationFrame(frame);
   }

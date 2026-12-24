@@ -1,6 +1,8 @@
 // Деревья города: чинара, пирамидальный тополь, арча и небольшое круглое дерево.
 // Вблизи — с листвой (карточки с листьями вокруг плотной кроны), вдали — простая крона: так выдерживает телефон.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { texture, leafMaterial, barkMaterial, depthOf, impostor, wind } from './poly/nature.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PI = Math.PI;
@@ -76,7 +78,9 @@ function treeGeo(sp, hi, seed, simple) {
   return mergeGeometries(parts);
 }
 
-export function createTrees({ MOBILE, H }) {
+// Настоящие деревья: ствол с корой, ветви, отдельные листья (ez-tree, см. data/poly/LICENSES.txt) — три уровня подробности.
+const REAL = ['chinar', 'chinar2', 'poplar', 'pine', 'ash'], realOf = o => o.sp === 0 ? (o.shade > 1 ? 0 : 1) : o.sp === 1 ? 2 : o.sp === 2 ? 3 : 4, TOP = [13.5, 10.5, 15.5, 8.4, 8.6], CAP = [[5, 34], [22, 120]];
+export function createTrees({ MOBILE, H, scene }) {
   const map = leafAtlas(), time = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, vertexColors: true, roughness: 0.9 });
   mat.onBeforeCompile = sh => { // ветер: крона слегка качается, листья дрожат
@@ -111,7 +115,34 @@ export function createTrees({ MOBILE, H }) {
     const lo = count.map((c, sp) => c ? mesh(LO[sp], c, !MOBILE) : null), chunks = Array.from({ length: CH * CH }, () => []);
     for (const o of list) { lo[o.sp].setMatrixAt(o.li, matrix(o)); lo[o.sp].setColorAt(o.li, tint.setRGB(o.shade * (0.94 + o.warm * 0.1), o.shade, o.shade * (0.9 + (1 - o.warm) * 0.12))); chunks[o.chunk].push(o); }
     for (const m of lo) if (m) group.add(m);
-    tile.trees = { lo, chunks, hi: new Map(), group }; tiles.add(tile);
+    tile.trees = { lo, chunks, hi: new Map(), group }; tiles.add(tile); if (real) plant(tile);
+  }
+  // --- подробные деревья: загружаются в фоне и заменяют простые ---
+  let real = null, wait = 0; const A0 = MOBILE ? 13 : 26, A1 = MOBILE ? 36 : 88, seen = new Set();
+  const real4 = o => { const k = o.k * TOP[o.r] / real[o.r].info.height * 1.05; quat.setFromAxisAngle(Y, o.yaw); return mtx.compose(pos.set(o.x, o.y + 0.2, o.z), quat, scl.set(k * o.wide, k * o.tall, k * o.wide)); };
+  const toneOf = o => tint.setHSL(0.235 + o.warm * 0.03, 0.2, 0.8 + (o.shade - 0.86) * 0.7);
+  async function load(renderer) {
+    const loader = new GLTFLoader(), D = 'data/poly/', [leaves, leavesN, pine] = await Promise.all([texture('leaves.webp', true, 4), MOBILE ? null : texture('leaves_n.webp'), texture('pine.webp', true, 4)]), barks = {};
+    const got = await Promise.all(REAL.map(async (name, i) => {
+      const g = await loader.parseAsync(await (await fetch(D + name + '.glb')).arrayBuffer(), ''), info = g.parser.json.scenes[0].extras, geo = {}; g.scene.traverse(o => { if (o.isMesh) geo[o.name] = o.geometry; });
+      const [bm, bn] = await (barks[info.bark] ??= Promise.all([texture(`bark_${info.bark}.webp`, true, 4), texture(`bark_${info.bark}_n.webp`)])), map = info.cell === 4 ? pine : leaves, bark = barkMaterial(bm, MOBILE ? null : bn, info.height), leaf = leafMaterial({ map, normalMap: info.cell === 4 ? null : leavesN }, info.height), imp = impostor(renderer, geo, bm, map, info), db = depthOf(null, info.height), dl = depthOf(map, info.height);
+      const lev = [0, 1].map(l => [[geo['bark' + l], bark, db], [geo['leaf' + l], leaf, dl]].map(([gg, m, dm]) => { const n = new THREE.InstancedMesh(gg, m, CAP[MOBILE ? 0 : 1][l]); n.count = 0; n.castShadow = n.receiveShadow = true; n.customDepthMaterial = dm; n.frustumCulled = false; n.setColorAt(0, tint.set('#fff')); scene.add(n); return n; }));
+      return { info, imp, depth: depthOf(imp.map, info.height), lev };
+    }));
+    real = got; for (const t of tiles) plant(t);
+  }
+  function plant(tile) {
+    const T = tile.trees; if (!T || T.real) return; for (const c of [...T.hi.keys()]) setChunk(T, c, false); for (const m of T.lo) if (m) { T.group.remove(m); m.dispose(); }
+    const by = REAL.map(() => []); for (const c of T.chunks) for (const o of c) { o.r = realOf(o); o.lod = 2; o.ri = by[o.r].push(o) - 1; }
+    T.real = by.map((l, r) => { if (!l.length) return null; const m = new THREE.InstancedMesh(real[r].imp.geo, real[r].imp.mat, l.length); l.forEach((o, i) => { m.setMatrixAt(i, real4(o)); m.setColorAt(i, toneOf(o)); }); m.castShadow = !MOBILE; m.receiveShadow = true; m.customDepthMaterial = real[r].depth; T.group.add(m); return m; });
+    if (T.gone) return; T.lo = [];
+  }
+  function lods(x, z, near, dx, dz) {
+    const cand = [], S = 1000 / CH; if (near) for (const tile of tiles) { const T = tile.trees; if (!T?.real || x < tile.ox - A1 || x > tile.ox + 1000 + A1 || z < tile.oz - A1 || z > tile.oz + 1000 + A1) continue; for (let c = 0; c < CH * CH; c++) { const x0 = tile.ox + (c % CH) * S, z0 = tile.oz + Math.floor(c / CH) * S; if (x < x0 - A1 || x > x0 + S + A1 || z < z0 - A1 || z > z0 + S + A1) continue; for (const o of T.chunks[c]) { const ex = o.x - x, ez = o.z - z, d = Math.hypot(ex, ez); if (d < A1 && !(d > 22 && ex * dx + ez * dz < -0.15 * d)) cand.push([d, o, T]); } } }
+    cand.sort((a, b) => a[0] - b[0]); const cap = CAP[MOBILE ? 0 : 1], n = REAL.map(() => [0, 0]), now = new Set(), dirty = new Set();
+    for (const [d, o, T] of cand) { let l = d < A0 + (o.lod === 0 ? 3 : 0) && n[o.r][0] < cap[0] ? 0 : 1; if (n[o.r][l] >= cap[l]) continue; const i = n[o.r][l]++; for (const m of real[o.r].lev[l]) { m.setMatrixAt(i, real4(o)); m.setColorAt(i, toneOf(o)); } now.add(o); if (o.lod === 2) { T.real[o.r].setMatrixAt(o.ri, none); dirty.add(T.real[o.r]); } o.lod = l; o.T = T; }
+    for (const o of seen) if (!now.has(o)) { o.lod = 2; if (o.T.real) { o.T.real[o.r].setMatrixAt(o.ri, real4(o)); dirty.add(o.T.real[o.r]); } } seen.clear(); for (const o of now) seen.add(o);
+    for (const m of dirty) m.instanceMatrix.needsUpdate = true; real.forEach((k, r) => k.lev.forEach((ms, l) => { for (const m of ms) { m.count = n[r][l]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } }));
   }
   function setChunk(T, c, on) {
     const list = T.chunks[c]; if (!list.length) return;
@@ -127,11 +158,11 @@ export function createTrees({ MOBILE, H }) {
     T.hi.set(c, made);
   }
   return {
-    build, species: SPECIES.map(s => s.name),
-    drop(tile) { if (tile.trees) for (const list of tile.trees.hi.values()) for (const m of list) m.dispose(); tile.trees = null; tiles.delete(tile); },
+    build, load, get real() { return real; }, count: () => real?.map(k => k.lev.map(l => l[0].count)), species: SPECIES.map(s => s.name),
+    drop(tile) { if (tile.trees) { for (const list of tile.trees.hi.values()) for (const m of list) m.dispose(); tile.trees.real?.forEach(m => m?.dispose()); for (const o of seen) if (o.T === tile.trees) seen.delete(o); } tile.trees = null; tiles.delete(tile); },
     // рядом с игроком — деревья с листвой, дальше — простые
-    update(x, z, near, t) {
-      time.value = t; const S = 1000 / CH;
+    update(x, z, near, t, dt = 0.016, dx = 0, dz = 0) {
+      time.value = wind.t.value = t; if (real) { if ((wait -= dt) <= 0) { wait = 0.13; lods(x, z, near, dx, dz); } return; } const S = 1000 / CH;
       for (const tile of tiles) {
         const T = tile.trees; if (!T) continue;
         const td = Math.hypot(Math.max(tile.ox - x, 0, x - tile.ox - 1000), Math.max(tile.oz - z, 0, z - tile.oz - 1000)), far = td > (MOBILE ? 150 : 600); if (T.far !== far) { T.far = far; T.lo.forEach((m, sp) => { if (m) m.geometry = (far ? VLO : LO)[sp]; }); }

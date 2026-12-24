@@ -88,7 +88,7 @@ export function createVehicle({ ground, rough = () => 0, on = () => {} }) {
     // колёса
     let Fx = 0, Fy = -M * G, Fz = 0, Tx = 0, Ty = 0, Tz = 0, slipMax = 0, lockMax = 0, grounded = 0; spinning = false; const Iw = 0.75 * S.r / 0.3, Mq = M / 4, mounts = 0.38;
     for (const o of wheels) { // высота земли под колесом и ход подвески
-      const mx = p.x + R[0] * o.x + R[1] * (S.r + mounts - S.cg[0]) + R[2] * o.z, my = p.y + R[3] * o.x + R[4] * (S.r + mounts - S.cg[0]) + R[5] * o.z, mz = p.z + R[6] * o.x + R[7] * (S.r + mounts - S.cg[0]) + R[8] * o.z; let g = ground(mx, mz, my - S.r - mounts); const uy = Math.max(0.5, upy);
+      const mx = p.x + R[0] * o.x + R[1] * (S.r + mounts - S.cg[0]) + R[2] * o.z, my = p.y + R[3] * o.x + R[4] * (S.r + mounts - S.cg[0]) + R[5] * o.z, mz = p.z + R[6] * o.x + R[7] * (S.r + mounts - S.cg[0]) + R[8] * o.z; let g = ground(mx, mz, my - S.r - mounts, 0.9); const uy = Math.max(0.5, upy);
       if (o.g === null) o.g = g; const rate = Math.max(1.2, speed * 0.75) * dt; o.g += clamp(g - o.g, -Math.max(rate, 0.05), rate); g = o.g + rough(mx, mz, speed); // на бордюр колесо закатывается, а не прыгает
       const len = (my - g) / uy, hub = S.r * 2 + mounts - len, was = o.up; o.up = clamp(hub - S.r, -o.sag, 0.16); o.on = hub - S.r > -o.sag && upy > 0.2; o.rate = clamp((o.up - was) / dt, -4, 4); o.mx = mx - upx * (len); o.my = my - upy * len; o.mz = mz - upz * len;
     }
@@ -114,7 +114,7 @@ export function createVehicle({ ground, rough = () => 0, on = () => {} }) {
     { const V = Math.hypot(v.x, v.y, v.z), D = 0.6 * S.cd * V; Fx -= v.x * D; Fy -= v.y * D; Fz -= v.z * D; }
     // днище и крыша не проваливаются
     const hl = S.L / 2 - 0.1, hw = S.W / 2 - 0.08; for (const [x, y, z] of [[hw, 0.2, hl], [-hw, 0.2, hl], [hw, 0.2, -hl], [-hw, 0.2, -hl], [hw * 0.75, S.H, 0.7], [-hw * 0.75, S.H, 0.7], [hw * 0.75, S.H, -0.5], [-hw * 0.75, S.H, -0.5]]) {
-      if (y > 1 && upy > 0.6) continue; const ly = y - S.cg[0], lz = z + st.cgU, rx = R[0] * x + R[1] * ly + R[2] * lz, ry = R[3] * x + R[4] * ly + R[5] * lz, rz = R[6] * x + R[7] * ly + R[8] * lz, d = ground(p.x + rx, p.z + rz, p.y - 0.4) - p.y - ry; if (d <= 0) continue;
+      if (y > 1 && upy > 0.6) continue; const ly = y - S.cg[0], lz = z + st.cgU, rx = R[0] * x + R[1] * ly + R[2] * lz, ry = R[3] * x + R[4] * ly + R[5] * lz, rz = R[6] * x + R[7] * ly + R[8] * lz, d = ground(p.x + rx, p.z + rz, p.y - 0.4, 0.9) - p.y - ry; if (d <= 0) continue;
       const vx = v.x + w.y * rz - w.z * ry, vy = v.y + w.z * rx - w.x * rz, vz = v.z + w.x * ry - w.y * rx, N = clamp(d * M * 110 - vy * M * 5, 0, M * 40), h = Math.hypot(vx, vz) + 0.05, fx = -vx / h * N * 0.4, fz = -vz / h * N * 0.4; Fx += fx; Fy += N; Fz += fz; Tx += ry * fz - rz * N; Ty += rz * fx - rx * fz; Tz += rx * N - ry * fx;
     }
     v.x += Fx / M * dt; v.y += Fy / M * dt; v.z += Fz / M * dt; ax += ((Fx * fwx + Fy * fwy + Fz * fwz) / M - ax) * 0.2; ay += ((Fx * R[0] + Fz * R[6]) / M - ay) * 0.2;

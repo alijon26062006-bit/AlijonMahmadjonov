@@ -245,7 +245,7 @@ export function createStreet({ scene, H, MOBILE, limits, pois }) {
     const h = H(x, z), cell = tile.roadGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)); let road = -1e9, walk = -1e9;
     if (cell) for (const g of cell) {
       const dx = g[3] - g[0], dz = g[4] - g[1], k = clamp(((x - g[0]) * dx + (z - g[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(g[0] + dx * k - x, g[1] + dz * k - z), ry = g[2] + (g[5] - g[2]) * k;
-      if (d < g[6]) road = Math.max(road, ry); else if (g[10] && d < g[6] + WALK + SKIRT) walk = Math.max(walk, d < g[6] + WALK ? ry + KERB : ry + KERB + (h - ry - KERB) * (d - g[6] - WALK) / SKIRT);
+      if (d < g[6]) road = Math.max(road, ry); else if (g[10] && d < g[6] + WALK + SKIRT) { const cx = g[0] + dx * k, cz = g[1] + dz * k, ry = Math.max(g[2] + (g[5] - g[2]) * k, H(cx + (x - cx) / d * g[6], cz + (z - cz) / d * g[6]) + 0.035); walk = Math.max(walk, d < g[6] + WALK ? (d < g[6] + 0.3 ? ry + KERB : Math.max(ry + KERB, h + 0.03)) : ry + KERB + (h - ry - KERB) * (d - g[6] - WALK) / SKIRT); }
     }
     return road > -1e8 ? Math.max(h, road) : Math.max(h, walk);
   }
@@ -259,8 +259,11 @@ export function createStreet({ scene, H, MOBILE, limits, pois }) {
         const [ax, az] = w.p[i - 1], [bx, bz] = w.p[i], len = Math.hypot(bx - ax, bz - az); if (len < 0.3) continue;
         const tx = (bx - ax) / len, tz = (bz - az) / len, n = Math.max(1, Math.ceil(len / STEP)), ya = w.ys[i - 1], yb = w.ys[i];
         for (const side of [1, -1]) {
-          const nx = -tz * side, nz = tx * side, P = (f, off, dy) => [ax + tx * len * f + nx * (hw + off), ya + (yb - ya) * f + dy, az + tz * len * f + nz * (hw + off)];
-          const free = f => { for (const off of [0.15, 2, WALK + SKIRT - 0.2]) { const q = P(f, off, 0); if (inRoad(q[0], q[2], q[1], w.id)) return false; } return true; };
+          const nx = -tz * side, nz = tx * side, P = (f, off, dy) => { const ex = ax + tx * len * f + nx * hw, ez = az + tz * len * f + nz * hw; return [ex + nx * off, Math.max(ya + (yb - ya) * f, H(ex, ez) + 0.035) + dy, ez + nz * off]; };
+          const level = f => { let l = 0; for (const off of [0.15, 2, WALK + SKIRT - 0.2]) { const q = P(f, off, 0); if (inRoad(q[0], q[2], q[1], w.id)) break; l++; } return l; }; // 3 — полный тротуар, 2 — узкий, 1 — только бордюр
+          const known = new Map(), lv = f => { let v = known.get(f); if (v === undefined) known.set(f, v = level(f)); return v; };
+          for (const L of [3, 2, 1]) {
+          const free = f => lv(f) === L, wide = L === 3 ? WALK : L === 2 ? 1.75 : 0.34, high = (q, up) => { q[1] = Math.max(q[1], H(q[0], q[2]) + up); return q; };
           const edge = (f0, f1) => { for (let k = 0; k < 4; k++) { const m = (f0 + f1) / 2; if (free(m)) f0 = m; else f1 = m; } return f0; }; // f0 свободно, f1 занято
           let from = -1, last = 0;
           for (let k = 0; k <= n + 1; k++) {
@@ -268,13 +271,14 @@ export function createStreet({ scene, H, MOBILE, limits, pois }) {
             if (ok && from < 0) from = k > 0 ? edge(f, (k - 1) / n) : 0;
             else if (!ok && from >= 0) {
               const f0 = from, f1 = k <= n ? edge(last, f) : 1; from = -1; if (f1 - f0 < 0.2 / len) continue;
-              const u0 = (run + len * f0) / 2, u1 = (run + len * f1) / 2, ground = f => { const q = P(f, WALK + SKIRT, 0); q[1] = H(q[0], q[2]) - 0.04; return q; };
-              const A = P(f0, 0.02, -0.03), B = P(f1, 0.02, -0.03), C = P(f1, 0.02, lift), D = P(f0, 0.02, lift), E = P(f1, 0.3, lift), F = P(f0, 0.3, lift), G = P(f1, WALK, lift), I = P(f0, WALK, lift), J = ground(f1), K = ground(f0);
+              const u0 = (run + len * f0) / 2, u1 = (run + len * f1) / 2, ground = f => { const q = P(f, wide + (L === 3 ? SKIRT : 0.05), 0); q[1] = Math.min(H(q[0], q[2]), L < 3 ? q[1] : 1e9) - 0.04; return q; };
+              const A = P(f0, 0.02, -0.03), B = P(f1, 0.02, -0.03), C = P(f1, 0.02, lift), D = P(f0, 0.02, lift), E = P(f1, 0.3, lift), F = P(f0, 0.3, lift), G = L > 1 ? high(P(f1, wide, lift), 0.03) : P(f1, wide, lift), I = L > 1 ? high(P(f0, wide, lift), 0.03) : P(f0, wide, lift), J = ground(f1), K = ground(f0);
               quad(o, A, B, C, D, u0, u1); quad(o, D, C, E, F, u0, u1);
-              quad(paved, F, E, G, I, u0, u1, 0.15, WALK / 2); quad(paved, I, G, J, K, u0, u1, WALK / 2, (WALK + SKIRT) / 2);
-              for (const f of [f0, f1]) { const t = P(f, 0.02, lift), e = P(f, WALK, lift), g2 = ground(f), l = P(f, 0.02, -0.5); quad(paved, t, e, [g2[0], g2[1] - 0.4, g2[2]], l, 0, 1, 0, 0.2); } // торец
+              if (L > 1) quad(paved, F, E, G, I, u0, u1, 0.15, wide / 2); quad(L > 1 ? paved : plain, I, G, J, K, u0, u1, wide / 2, (wide + (L === 3 ? SKIRT : 0.2)) / 2);
+              for (const f of [f0, f1]) { const t = P(f, 0.02, lift), e = L > 1 ? high(P(f, wide, lift), 0.03) : P(f, wide, lift), g2 = ground(f), l = P(f, 0.02, -0.5); quad(paved, t, e, [g2[0], g2[1] - 0.4, g2[2]], l, 0, 1, 0, 0.2); } // торец
             }
             if (ok) last = f;
+          }
           }
         }
         run += len;
