@@ -3,8 +3,9 @@ plugins { id 'com.android.application' }
 // Ключ подписи — вне репозитория: android/keystore.properties (storeFile, storePassword, keyAlias, keyPassword)
 def ks = new Properties(), kf = rootProject.file(findProperty('ddKeys') ?: 'keystore.properties')
 if (kf.exists()) kf.withInputStream { ks.load(it) }
+def shared = new Properties(); rootProject.file('shared.properties').withInputStream { shared.load(it) }
 def text = { String v -> '"' + (v ?: '').replace('"', '') + '"' }
-def MANIFEST = findProperty('ddManifest') ?: 'https://raw.githubusercontent.com/alijon26062006-bit/AlijonMahmadjonov/claude/exciting-lovelace-nv3k7j/dushanbe-drive/cdn/manifest.json'
+def MANIFEST = findProperty('ddManifest') ?: shared.manifest
 
 android {
     namespace 'tj.dushanbedrive.game'
@@ -17,7 +18,7 @@ android {
         versionName '1.0.0'
         buildConfigField 'String', 'MANIFEST', text(MANIFEST)        // откуда приложение берёт список файлов
         buildConfigField 'String', 'SERVER', text(findProperty('ddServer')) // запасной адрес игрового сервера; главный — в подписанном манифесте
-        buildConfigField 'String', 'KEY', text('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIDFelbiO1ghuxaL1/5RldZDZq6QduRwB7cDhiftQRvxLzRn0basfVA0CkC+N0t2K7GDzm0iU3qYiEXwKZhJhCA==') // открытый ключ: чужой манифест приложение не примет
+        buildConfigField 'String', 'KEY', text(shared.key) // открытый ключ: чужой манифест приложение не примет
         buildConfigField 'boolean', 'TEST', 'false'
         manifestPlaceholders = [http: 'false', label: 'DUSHANBE DRIVE']
     }
@@ -29,6 +30,7 @@ android {
         check { initWith release; applicationIdSuffix '.test'; versionNameSuffix '-проверка'; buildConfigField 'boolean', 'TEST', 'true'; manifestPlaceholders = [http: 'true', label: 'DUSHANBE DRIVE (тест)'] }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main { java.srcDirs += 'src/plain/java' } } // экран загрузки без Flutter
     lint { abortOnError true; checkReleaseBuilds true }
     bundle { language { enableSplit false } }
 }

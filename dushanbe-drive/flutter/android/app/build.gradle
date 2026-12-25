@@ -1,0 +1,51 @@
+// Приложение на Flutter. Java-код (загрузчик, проверка файлов, окно игры), картинки и ресурсы общие с ../../android, здесь свой только экран загрузки.
+plugins {
+    id 'com.android.application'
+    id 'dev.flutter.flutter-gradle-plugin'
+}
+
+def base = rootProject.file('../../android')
+def ks = new Properties(), kf = new File(findProperty('ddKeys') ?: "$base/keystore.properties")   // ключ подписи лежит вне репозитория
+if (kf.exists()) kf.withInputStream { ks.load(it) }
+def shared = new Properties(); new File(base, 'shared.properties').withInputStream { shared.load(it) }
+def text = { String v -> '"' + (v ?: '').replace('"', '') + '"' }
+
+android {
+    namespace = 'tj.dushanbedrive.game'
+    compileSdk = 36
+    ndkVersion = flutter.ndkVersion
+    defaultConfig {
+        applicationId = 'tj.dushanbedrive.game'
+        minSdk = 24
+        targetSdk = 36
+        versionCode = flutter.versionCode       // из pubspec.yaml
+        versionName = flutter.versionName
+        buildConfigField 'String', 'MANIFEST', text(findProperty('ddManifest') ?: shared.manifest)
+        buildConfigField 'String', 'SERVER', text(findProperty('ddServer'))
+        buildConfigField 'String', 'KEY', text(shared.key)
+        buildConfigField 'boolean', 'TEST', 'false'
+        manifestPlaceholders.putAll([http: 'false', label: 'DUSHANBE DRIVE'])
+    }
+    buildFeatures { buildConfig = true }
+    sourceSets {
+        main {
+            java.srcDirs = ['src/main/java', "$base/app/src/main/java"]
+            res.srcDirs = ["$base/app/src/main/res"]
+            assets.srcDirs = ["$base/app/src/main/assets"]
+            manifest.srcFile "$base/app/src/main/AndroidManifest.xml"
+        }
+        maybeCreate('release').manifest.srcFile 'src/main/AndroidManifest.xml'     // метка Flutter, сливается с общим манифестом
+        maybeCreate('check').manifest.srcFile 'src/main/AndroidManifest.xml'
+    }
+    signingConfigs { if (kf.exists()) release { storeFile = file(ks.storeFile); storePassword = ks.storePassword; keyAlias = ks.keyAlias; keyPassword = ks.keyPassword } }
+    buildTypes {
+        release { minifyEnabled = true; shrinkResources = true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), "$base/app/proguard.txt"; if (kf.exists()) signingConfig = signingConfigs.release }
+        // проверочная сборка: ставится рядом с настоящей, разрешает адрес сервера в домашней сети
+        check { initWith release; applicationIdSuffix = '.test'; versionNameSuffix = '-проверка'; buildConfigField 'boolean', 'TEST', 'true'; manifestPlaceholders.putAll([http: 'true', label: 'DUSHANBE DRIVE (тест)']) }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    packaging { jniLibs { useLegacyPackaging = true } }   // библиотеки Flutter в APK сжаты: файл для скачивания вдвое меньше
+    bundle { language { enableSplit = false } }
+}
+
+flutter { source = '../..' }

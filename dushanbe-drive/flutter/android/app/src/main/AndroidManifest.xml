@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Только метка для Flutter. Весь манифест общий: ../../../../../android/app/src/main/AndroidManifest.xml -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <meta-data android:name="flutterEmbedding" android:value="2" />
+    </application>
+</manifest>

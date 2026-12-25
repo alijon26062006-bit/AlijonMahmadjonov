@@ -1,0 +1,25 @@
+name: dushanbe_drive
+description: "DUSHANBE DRIVE для Android: экран загрузки на Flutter, сама игра открывается внутри приложения."
+publish_to: 'none'
+version: 1.0.1+2
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: false
+  fonts:
+    - family: Manrope
+      fonts: [{ asset: fonts/manrope-latin.ttf }]
+    - family: ManropeCyr
+      fonts: [{ asset: fonts/manrope-cyrillic.ttf }]
+    - family: Unbounded
+      fonts: [{ asset: fonts/unbounded-latin.ttf }]
