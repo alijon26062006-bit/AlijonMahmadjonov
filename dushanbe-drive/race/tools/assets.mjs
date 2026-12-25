@@ -12,6 +12,10 @@ function grab(prims, off = [0, 0, 0], sem = SEM) { // несколько кус�
 }
 function thin(m, target, err) { const pos = new Float32Array(m.V.POSITION), uv = m.V.TEXCOORD_3, at = new Float32Array(m.n * 5); for (let i = 0; i < m.n; i++) { for (let k = 0; k < 3; k++) at[i * 5 + k] = m.V.NORMAL[i * 3 + k]; at[i * 5 + 3] = uv ? uv[i * 2] : 0; at[i * 5 + 4] = uv ? uv[i * 2 + 1] : 0; }
   let [ix, e] = MeshoptSimplifier.simplifyWithAttributes(m.I, pos, 3, at, 5, [.3, .3, .3, .5, 1], null, target * 3, err, []); if (ix.length > target * 3 * 1.25) [ix, e] = MeshoptSimplifier.simplifySloppy(m.I, pos, 3, null, target * 3, err * 3); return compact(m, ix); }
+function whole(d, names) { const V = Object.fromEntries(SEM.map(s => [s, []])), I = []; let n = 0; for (const k of names) { const g = grab(get(d, k), d.getRoot().listNodes().find(x => x.getName() === k).getTranslation()); for (const s of SEM) for (const v of g.V[s]) V[s].push(v); for (const i of g.I) I.push(i + n); n += g.n; } return { V, I: new Uint32Array(I), n }; }
+function fine(m, target, err) { // упрощение, при котором хром, краска и стекло не смешиваются
+  const pos = new Float32Array(m.V.POSITION), W = 11, at = new Float32Array(m.n * W); for (let i = 0; i < m.n; i++) { for (let k = 0; k < 3; k++) { at[i * W + k] = m.V.NORMAL[i * 3 + k]; at[i * W + 3 + k] = m.V.COLOR_0[i * 4 + k]; } for (let k = 0; k < 2; k++) { at[i * W + 6 + k] = m.V.TEXCOORD_2[i * 2 + k]; at[i * W + 8 + k] = Math.min(1, m.V.TEXCOORD_3[i * 2 + k]); } at[i * W + 10] = m.V.TEXCOORD_0[i * 2] + m.V.TEXCOORD_0[i * 2 + 1]; }
+  const [ix, e] = MeshoptSimplifier.simplifyWithAttributes(m.I, pos, 3, at, W, [.35, .35, .35, 1, 1, 1, 1.5, 1.5, 2, 2, .8], null, target * 3, err, []); console.log('  ', m.I.length / 3, '->', ix.length / 3, 'ошибка', e.toFixed(5)); return compact(m, ix); }
 function compact(m, ix) { const map = new Int32Array(m.n).fill(-1); let n = 0; const V = Object.fromEntries(Object.keys(m.V).map(k => [k, []])), I = new Uint32Array(ix.length); ix.forEach((a, k) => { if (map[a] < 0) { map[a] = n++; for (const s in V) { const w = m.V[s].length / m.n; for (let q = 0; q < w; q++) V[s].push(m.V[s][a * w + q]); } } I[k] = map[a]; }); return { V, I, n }; }
 async function out(file, list, q = {}) {
   const d = new Document(), b = d.createBuffer(), sc = d.createScene();
@@ -22,10 +26,10 @@ async function out(file, list, q = {}) {
 const only = process.argv[4];
 for (const c of ['vaz2106', 'vaz2107', 'w124', 'w210', 'w212', 'sedan', 'hatch', 'suv', 'van', 'bus']) {
   if (only && only !== c) continue; const d = await io.read(`${G}/cars/${c}.glb`), wh = ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR'], nodes = d.getRoot().listNodes();
-  let body = c === 'vaz2106' ? grab(get(await io.read(`${G}/cars/vaz2106_far.glb`), 'body')) : grab(get(d, 'shell')); const w = grab(get(d, 'wheelFR')), W = w.I.length / 3 > 2600 ? thin(w, 2000, .01) : w;
+  let body = c === 'vaz2106' ? fine(whole(d, ['shell', 'hood', 'trunk', 'doorFL', 'doorFR', 'doorRL', 'doorRR', 'steer']), 46000, .012) : grab(get(d, 'shell')); const w = grab(get(d, 'wheelFR')), W = w.I.length / 3 > 2600 ? thin(w, 2000, .01) : w;
   const list = [['body', body], ['wheel', W]]; // колесо одно, ставится четыре раза
   const all = { V: Object.fromEntries(SEM.map(s => [s, []])), I: [], n: 0 }; const add = (m, off, flip) => { for (const s of SEM) for (let i = 0; i < m.V[s].length; i++) { const k = i % 3; all.V[s].push(s === 'POSITION' ? (flip && (k !== 1) ? -m.V[s][i] : m.V[s][i]) + off[k] : s === 'NORMAL' && flip && k !== 1 ? -m.V[s][i] : m.V[s][i]); } for (const i of m.I) all.I.push(i + all.n); all.n += m.n; };
-  const lw = thin(W, 90, .08); const lb = thin(body, c === 'bus' ? 1500 : 2200, .02); add(lb, [0, 0, 0]); for (const n of wh) add(lw, nodes.find(x => x.getName() === n).getTranslation(), /L$/.test(n)); all.I = new Uint32Array(all.I); list.push(['low', all]);
+  const lw = thin(W, 90, .08); const lb = thin(body, c === 'bus' ? 1500 : 2200, .02); add(lb, [0, 0, 0]); for (const n of wh) add(lw, nodes.find(x => x.getName() === n).getTranslation(), /L$/.test(n)); all.I = new Uint32Array(all.I); list.push(['low', all]); if (c === 'vaz2106') list.push(['mid', fine(body, 9000, .03)]);
   await out(`${O}/cars/${c}.glb`, list);
 }
 if (!only || only === 'trees') for (const t of ['chinar', 'chinar2', 'ash', 'poplar', 'pine', 'bush']) { const d = await io.read(`${G}/nature/${t}.glb`), S = ['POSITION', 'NORMAL', 'TEXCOORD_0']; await out(`${O}/trees/${t}.glb`, [['bark', grab(get(d, 'bark1'), [0, 0, 0], S)], ['leaf', grab(get(d, 'leaf1'), [0, 0, 0], S)]], { quantizePosition: 13, quantizeTexcoord: 14 }); }
