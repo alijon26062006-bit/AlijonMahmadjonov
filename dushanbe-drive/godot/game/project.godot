@@ -1,0 +1,51 @@
+config_version=5
+
+[application]
+
+config/name="DUSHANBE DRIVE"
+config/version="2.0.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.6", "Mobile")
+boot_splash/bg_color=Color(0.055, 0.07, 0.09, 1)
+boot_splash/show_image=false
+run/max_fps=60
+run/flush_stdout_on_print=true
+run/flush_stdout_on_print.debug=true
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+
+[physics]
+
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d.mobile=1
+reflections/sky_reflections/ggx_samples=32
+environment/defaults/default_clear_color=Color(0.055, 0.07, 0.09, 1)
+
+[audio]
+
+driver/enable_input=true
