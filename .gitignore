@@ -18,3 +18,4 @@ data/
 
 # данные 3D-карты Душанбе нужны странице, их храним
 !dushanbe-drive/map-preview/data/
+dushanbe-drive/server/node_modules/

@@ -1,0 +1,149 @@
+// Сервер экономики DUSHANBE DRIVE. Игра присылает намерение («взять задание», «ответ — 2»), сервер сам считает деньги, опыт и должность.
+// Запуск: DATABASE_URL=postgres://… BOT_TOKEN=… ADMIN_TOKENS=имя:ключ,имя2:ключ2 node server.js
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { act, fresh, view, PARTS, CARS, partCost } from '../map-preview/economy/core.js';
+import { JOBS } from '../map-preview/economy/jobs.js';
+import { levelOf, BIZ } from '../map-preview/economy/config.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '../map-preview'), load = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', f)));
+const pois = load('pois.json').filter(p => p.n !== 'Republic of Tajikistan').map(p => ({ ...p, x: p.rx ?? p.x, z: p.rz ?? p.z })), world = { pois, stops: load('stops.json') };
+const BASE = Object.fromEntries(Object.values(JOBS).map(j => [j.id, j.rate])), rnd = () => crypto.randomInt(2 ** 32) / 2 ** 32, sha = s => crypto.createHash('sha256').update(s).digest();
+class Bad extends Error { constructor(m, code = 400) { super(m); this.code = code; } }
+const bad = (m, c) => { throw new Bad(m, c); }, int = (v, lo, hi, m = 'Неверное число') => Number.isInteger(+v) && +v >= lo && +v <= hi ? +v : bad(m), str = (v, n) => String(v ?? '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, n);
+const SERVICE = { repair: { job: 'mechanic', n: 'Ремонт машины' }, heal: { job: 'doctor', n: 'Приём врача', price: 40 }, food: { job: 'courier', n: 'Доставка еды', price: 34 } }; // что можно заказать у живых игроков
+
+export function createServer({ db, botToken = '', admins = '', guests = false, reserveSec = 90, log = console, clock = Date.now } = {}) {
+  const pool = new pg.Pool({ connectionString: db, max: 12 }), ADMIN = new Map(admins.split(',').filter(Boolean).map(s => { const i = s.indexOf(':'); return [sha(s.slice(i + 1)).toString('hex'), s.slice(0, i)]; }));
+  // одна операция = одна транзакция; при взаимной блокировке повторяем
+  async function tx(fn) { for (let k = 0; ; k++) { const c = await pool.connect(); try { await c.query('begin'); const v = await fn(c); await c.query('commit'); return v; } catch (e) { await c.query('rollback').catch(() => {}); if ((e.code === '40P01' || e.code === '40001') && k < 6) { await new Promise(r => setTimeout(r, 5 + Math.random() * 40 * (k + 1))); continue; } throw e; } finally { c.release(); } } }
+  const one = async (c, q, a) => (await c.query(q, a)).rows[0], lock = (c, id) => one(c, 'select * from players where id=$1 for no key update', [id]);
+  const notify = (c, id, text) => c.query('insert into notices(player_id,text) values($1,$2)', [id, text]), alarm = (c, id, kind, detail) => c.query('insert into alarms(player_id,kind,detail) values($1,$2,$3)', [id, kind, detail]);
+  const state = p => ({ ...p.state, money: p.balance, xp: p.xp, rep: p.rep, cur: p.job, flags: p.flags });
+  async function save(c, p, S, lines, ref = null) { // баланс и журнал — всегда вместе
+    let b = p.balance; for (const l of lines) { b += l.n; await c.query('insert into ledger(player_id,amount,kind,note,ref,balance_after) values($1,$2,$3,$4,$5,$6)', [p.id, l.n, l.kind, str(l.note, 80), ref, b]); }
+    if (b !== S.money) throw new Error(`баланс ${S.money} не сходится с журналом ${b}`); const { money, xp, rep, cur, flags, ...rest } = S;
+    await c.query('update players set balance=$2,xp=$3,rep=$4,job=$5,flags=$6,state=$7,online_at=now() where id=$1', [p.id, b, xp, Math.round(rep), cur, flags, rest]); Object.assign(p, { balance: b, xp, rep, job: cur, flags, state: rest });
+  }
+  const move = (c, p, n, kind, note, ref) => { const S = state(p); S.money += n; if (S.money < 0 && n < 0) bad('Не хватает денег'); return save(c, p, S, [{ n, kind, note }], ref); };
+
+  // ---------- вход ----------
+  function telegram(init) { // подпись Telegram: без ключа бота подделать нельзя
+    if (!botToken) bad('Вход через Telegram не настроен', 503); const q = new URLSearchParams(init), hash = q.get('hash') || ''; q.delete('hash'); const text = [...q].map(([k, v]) => `${k}=${v}`).sort().join('\n'), key = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest(), sum = crypto.createHmac('sha256', key).update(text).digest();
+    if (hash.length !== 64 || !crypto.timingSafeEqual(sum, Buffer.from(hash.padEnd(64, '0').replace(/[^0-9a-f]/g, '0'), 'hex'))) bad('Подпись Telegram неверна', 401); if (Date.now() / 1000 - +q.get('auth_date') > 86400) bad('Вход устарел: откройте игру заново', 401); return JSON.parse(q.get('user'));
+  }
+  async function login(b) {
+    let tg = null, name = str(b.name, 24) || 'Житель'; if (b.initData) { const u = telegram(String(b.initData)); tg = u.id; name = str(b.name || u.first_name, 24) || name; } else if (!guests) bad('Откройте игру через Telegram', 401);
+    const token = crypto.randomBytes(32).toString('base64url');
+    const id = await tx(async c => { let p = tg && await one(c, 'select id from players where tg_id=$1', [tg]); if (!p) { const { money, xp, rep, cur, flags, ...rest } = fresh(clock()); p = await one(c, 'insert into players(tg_id,name,state) values($1,$2,$3) on conflict (tg_id) do update set name=players.name returning *', [tg, name, rest]); if (!p.balance && !await one(c, 'select 1 from ledger where player_id=$1 limit 1', [p.id])) await save(c, p, { ...state(p), money }, [{ n: money, kind: 'start', note: 'Начальный капитал' }]); }
+      await c.query("insert into sessions values($1,$2,now()+interval '30 days')", [sha(token), p.id]); return p.id; });
+    return { token, id: +id };
+  }
+  const who = async req => { const t = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization || '')?.[1] || bad('Войдите в игру', 401), s = await one(pool, 'select player_id from sessions where token_hash=$1 and expires_at>now()', [sha(t)]); return s ? +s.player_id : bad('Войдите в игру', 401); };
+
+  // ---------- команда игрока ----------
+  async function once(c, id, key, fn, peers = []) { // тот же ключ — тот же ответ. Всех участников блокируем сразу и по возрастанию номера: так операции не ждут друг друга по кругу
+    if (peers.length) await c.query('select 1 from players where id=any($1) order by id for no key update', [[id, ...peers]]);
+    key = str(key, 64); if (key.length < 8) bad('Нет ключа операции'); const p = await lock(c, id) || bad('Игрок не найден', 404); const old = await one(c, 'select reply from requests where player_id=$1 and key=$2', [id, key]); if (old) return old.reply; if (p.frozen) bad('Счёт остановлен до проверки. Напишите в поддержку', 403);
+    const reply = await fn(p); await c.query('insert into requests(player_id,key,reply) values($1,$2,$3)', [id, key, reply]); return reply;
+  }
+  const command = (id, b) => tx(async c => once(c, id, b.key, async p => {
+    const S = state(p), cmd = String(b.cmd), args = b.args && typeof b.args === 'object' && !Array.isArray(b.args) ? b.args : {}, env = { now: clock(), r: rnd, world }; let order = null, boss = null;
+    if (S.cur && JOBS[S.cur]) { const st = await one(c, 'select s.*,p.state->\'biz\' as biz from staff s join players p on p.id=s.owner_id where s.player_id=$1', [id]); if (st && st.job === S.cur) { const z = st.biz?.find(v => v.id === st.biz_id); if (z && !z.closed) { boss = st; env.boss = { mult: st.mult }; } else { await c.query('delete from staff where player_id=$1', [id]); await notify(c, id, 'Дело, где вы работали, закрылось'); } } }
+    if (cmd === 'task' && !S.task && JOBS[S.cur]?.serves) { // сначала живые клиенты, потом город
+      const kind = JOBS[S.cur].serves; order = await one(c, `select o.*,p.name,p.state->>'use' as car from orders o join players p on p.id=o.client_id where o.kind=$1 and o.status='wait' and o.client_id<>$2 and (select count(*) from orders x where x.client_id=o.client_id and x.worker_id=$2 and x.created_at>now()-interval '1 day')<3 order by o.id limit 1 for update of o skip locked`, [kind, id]);
+      if (order) env.client = { order: +order.id, n: order.name, part: order.detail.part, car: CARS[order.car]?.n };
+    }
+    const o = act(S, cmd, args, env), d = o.out?.done; await save(c, p, o.S, o.log, d ? 'работа' : null);
+    if (order) { if (o.err) order = null; else await c.query("update orders set status='taken',worker_id=$2,taken_at=now() where id=$1", [order.id, id]); }
+    const was = S.task?.client?.order; if (was && !o.S.task && !d) await c.query("update orders set status='wait',worker_id=null where id=$1 and status='taken'", [was]); // бросил — заказ вернулся в очередь
+    if (d) { await c.query('insert into work_log(player_id,job,title,quality,seconds,norm,pay,client_id,boss_id) values($1,$2,$3,$4,$5,$6,$7,(select client_id from orders where id=$8),$9)', [id, S.cur, d.title, d.q, Math.round((env.now - S.task.born) / 1000), d.sec, d.sum, was || null, boss?.owner_id || null]);
+      if (d.rush) await alarm(c, id, 'rush', { job: S.cur, title: d.title }); if (was) await serve(c, was, d.q, id);
+      if (boss && d.sum) { const own = await lock(c, boss.owner_id), T = state(own), z = T.biz.find(v => v.id === boss.biz_id); if (z) { const rev = Math.round(d.base * 1.35); z.cash += rev - d.sum; z.sum.rev += rev; z.sum.wage += d.sum; await save(c, own, T, []); } } }
+    return { ok: !o.err, err: o.err || null, out: o.out, S: view(o.S) };
+  }, (await c.query("select owner_id id from staff where player_id=$1 union select client_id from orders where worker_id=$1 and status='taken'", [id])).rows.map(r => r.id)));
+  // выполненный заказ: польза клиенту и отметка
+  async function serve(c, oid, q, worker) {
+    const cl = await one(c, 'select client_id from orders where id=$1', [oid]); if (!cl) return; const p = await lock(c, cl.client_id), o = await one(c, "select * from orders where id=$1 and status in ('wait','taken') for update", [oid]); if (!o) return; const S = state(p), full = worker ? 70 + 30 * q : 80;
+    if (o.kind === 'repair') { const car = S.cars[S.use]; if (car) car.parts[o.detail.part] = Math.max(car.parts[o.detail.part], Math.round(full)); } else (S.fx ??= []).push({ k: o.kind, v: Math.round(o.kind === 'heal' ? full : 45) });
+    await save(c, p, S, []); await c.query('update orders set status=$2,done_at=now(),worker_id=$3 where id=$1', [oid, worker ? 'done' : 'reserve', worker || null]); await notify(c, p.id, `${SERVICE[o.kind].n}: готово. ${worker ? 'Поставьте оценку мастеру' : 'Свободных людей не было, помогла дежурная служба'}`);
+  }
+  async function reserve() { const l = (await pool.query("select id from orders where status='wait' and created_at<now()-make_interval(secs=>$1) or status='taken' and taken_at<now()-interval '15 minutes' limit 20", [reserveSec])).rows; for (const { id } of l) await tx(c => serve(c, id, 0, null)).catch(e => log.error('резерв', e.message)); return l.length; }
+
+  // ---------- между игроками ----------
+  const SOCIAL = {
+    async transfer(c, p, b) {
+      const n = int(b.n, 1, 1e6), to = int(b.to, 1, 2e15), S = state(p), lvl = levelOf(p.xp); if (to === +p.id) bad('Себе перевести нельзя'); if (lvl < 3) bad('Переводы доступны с третьего уровня');
+      const sent = +(await one(c, "select coalesce(-sum(amount),0) s from ledger where player_id=$1 and kind='transfer' and amount<0 and at>now()-interval '1 day'", [p.id])).s, max = 400 + 150 * lvl; if (sent + n > max) bad(`За сутки можно перевести не больше ${max} сомони`); if (S.money < n) bad('Не хватает денег');
+      const q = await lock(c, to) || bad('Такого игрока нет', 404); if (q.frozen) bad('Счёт получателя остановлен'); const tax = Math.ceil(n * 0.03), ref = `перевод ${p.id}→${to}`; await move(c, p, -n, 'transfer', `Игроку ${q.name}`, ref); if (n > tax) await move(c, q, n - tax, 'transfer', `От игрока ${p.name}`, ref); await notify(c, to, `${p.name} перевёл вам ${n - tax} сомони`);
+      const k = +(await one(c, "select count(*) n from ledger where ref=$1 and amount<0 and at>now()-interval '1 day'", [ref])).n; if (k === 6) await alarm(c, p.id, 'pair', { to, transfers: k }); return { tax };
+    },
+    async order(c, p, b) { const s = Object.hasOwn(SERVICE, b.kind) ? SERVICE[b.kind] : bad('Нет такой услуги'); let price = s.price, detail = {}; if (b.kind === 'repair') { const S = state(p), car = S.cars[S.use] || bad('Нет своей машины'); if (!Object.hasOwn(PARTS, b.part)) bad('Нет такой детали'); if (car.parts[b.part] > 95) bad('Деталь в порядке'); price = Math.max(5, partCost(S.use, b.part, car.parts[b.part])); detail = { part: b.part }; }
+      if (await one(c, "select 1 from orders where client_id=$1 and kind=$2 and status in ('wait','taken')", [p.id, b.kind])) bad('Такой заказ уже ждёт'); await move(c, p, -price, 'order', s.n); const o = await one(c, 'insert into orders(client_id,kind,detail,price) values($1,$2,$3,$4) returning id', [p.id, b.kind, detail, price]);
+      const free = (await c.query("select id from players where job=$1 and online_at>now()-interval '10 minutes' and id<>$2 limit 20", [s.job, p.id])).rows; for (const f of free) await notify(c, f.id, `Новый клиент: ${s.n.toLowerCase()}. Возьмите задание`); return { id: +o.id, price, free: free.length }; },
+    async cancelorder(c, p, b) { const o = await one(c, "update orders set status='cancel' where id=$1 and client_id=$2 and status='wait' returning price", [int(b.id, 1, 2e15), p.id]) || bad('Заказ уже взяли'); await move(c, p, o.price, 'refund', 'Отмена заказа'); return {}; },
+    async rate(c, p, b) { const st = int(b.stars, 1, 5), o = await one(c, "update orders set stars=$3 where id=$1 and client_id=$2 and status='done' and stars is null returning worker_id,price", [int(b.id, 1, 2e15), p.id, st]) || bad('Оценить нельзя'); const w = await lock(c, o.worker_id), S = state(w); S.rep = Math.max(0, Math.min(100, S.rep + st - 3)); const tip = st === 5 ? Math.ceil(o.price * 0.1) : 0; if (tip) S.money += tip; await save(c, w, S, tip ? [{ n: tip, kind: 'tips', note: 'Премия за оценку 5' }] : []); await notify(c, w.id, `${p.name} поставил оценку ${st} из 5`); return {}; },
+    async vacancy(c, p, b) { const z = state(p).biz.find(v => v.id === +b.biz) || bad('Нет такого дела'), job = BIZ[z.type].job; if (!JOBS[job]) bad('Эта профессия ещё в разработке: пока работают наёмные сотрудники'); const mult = Math.max(0.8, Math.min(1.6, +b.mult || 1)), v = await one(c, 'insert into vacancies(owner_id,biz_id,job,mult,places) values($1,$2,$3,$4,$5) returning id', [p.id, z.id, job, mult, int(b.places ?? 1, 1, 10)]);
+      const l = (await c.query("select id from players where job=$1 and online_at>now()-interval '1 day' and id<>$2 limit 50", [job, p.id])).rows; for (const f of l) await notify(c, f.id, `Вакансия: ${JOBS[job].n} в «${z.name}», оплата ×${mult}`); return { id: +v.id, told: l.length }; },
+    async closevacancy(c, p, b) { await c.query('update vacancies set open=false where id=$1 and owner_id=$2', [int(b.id, 1, 2e15), p.id]); return {}; },
+    async invite(c, p, b) { const v = await one(c, 'select * from vacancies where id=$1 and owner_id=$2 and open', [int(b.id, 1, 2e15), p.id]) || bad('Нет такой вакансии'); await notify(c, int(b.to, 1, 2e15), `${p.name} приглашает вас на работу: ${JOBS[v.job].n}, вакансия № ${v.id}`); return {}; },
+    async join(c, p, b) { const v = await one(c, 'select * from vacancies where id=$1 and open for update', [int(b.id, 1, 2e15)]) || bad('Вакансия закрыта'); if (+v.owner_id === +p.id) bad('Это ваше дело'); if (p.job !== v.job) bad(`Сначала устройтесь по профессии «${JOBS[v.job].n}»`); await c.query('insert into staff values($1,$2,$3,$4,$5) on conflict (player_id) do update set owner_id=$2,biz_id=$3,job=$4,mult=$5,since=now()', [p.id, v.owner_id, v.biz_id, v.job, v.mult]); await c.query('update vacancies set places=places-1,open=places>1 where id=$1', [v.id]); await notify(c, v.owner_id, `${p.name} теперь работает у вас`); return {}; },
+    async leave(c, p) { const s = await one(c, 'delete from staff where player_id=$1 returning owner_id', [p.id]) || bad('Вы ни у кого не работаете'); await notify(c, s.owner_id, `${p.name} уволился`); return {}; },
+    async boss(c, p, b) { // действия руководителя: только со своими людьми, всё пишется в журнал
+      const w = int(b.who, 1, 2e15), s = await one(c, 'select * from staff where player_id=$1 and owner_id=$2 for update', [w, p.id]) || bad('Это не ваш сотрудник'); if (b.act === 'fire') { await c.query('delete from staff where player_id=$1', [w]); await notify(c, w, 'Вас уволили. Основная работа осталась'); } else if (b.act === 'mult') { const m = Math.max(0.8, Math.min(1.6, +b.mult || 1)); await c.query('update staff set mult=$2 where player_id=$1', [w, m]); await notify(c, w, `Новая оплата: ×${m}`); } else bad('Нет такого действия');
+      await c.query("insert into admin_log(admin,action,target,detail) values($1,$2,$3,$4)", [`игрок ${p.id}`, 'boss.' + b.act, String(w), { from: s.mult, to: b.mult ?? null }]); return {}; },
+    async plan(c, p, b) { const t = new Date(b.at); if (!(t > Date.now()) || t - Date.now() > 7 * 864e5) bad('Время смены — в ближайшие семь дней'); if (!p.job) bad('Сначала устройтесь на работу'); await c.query('insert into shifts_plan values($1,$2,$3) on conflict do nothing', [p.id, p.job, t]); return {}; },
+    async report(c, p, b) { const text = str(b.text, 600); if (text.length < 10) bad('Опишите, что случилось'); const n = +(await one(c, "select count(*) n from reports where from_id=$1 and at>now()-interval '1 day'", [p.id])).n; if (n >= 5) bad('Не больше пяти жалоб в сутки'); const r = await one(c, 'insert into reports(from_id,about_id,ref,text) values($1,$2,$3,$4) returning id', [p.id, b.about ? int(b.about, 1, 2e15) : null, str(b.ref, 60), text]); return { id: +r.id }; },
+    async seen(c, p) { await c.query('update notices set seen=true where player_id=$1 and not seen', [p.id]); const S = state(p); if (S.fx?.length) { S.fx = []; await save(c, p, S, []); } return {}; },
+  };
+  const peer = async (c, b) => { const v = +(b.do === 'transfer' ? b.to : b.do === 'rate' ? (await one(c, 'select worker_id from orders where id=$1', [int(b.id, 1, 2e15)]))?.worker_id : 0); return Number.isSafeInteger(v) && v > 0 ? [v] : []; };
+  const social = (id, b) => tx(async c => once(c, id, b.key, async p => { const f = Object.hasOwn(SOCIAL, b.do) ? SOCIAL[b.do] : bad('Нет такого действия'); const out = await f(c, p, b); return { ok: true, out, S: view(state(p)) }; }, await peer(c, b)));
+  async function me(id) {
+    const q = (s, a = [id]) => pool.query(s, a).then(r => r.rows), [[p], notices, orders, staff, boss, vac, board, led] = await Promise.all([q('select * from players where id=$1'), q('select id,text,at from notices where player_id=$1 and not seen order by id limit 20'), q("select o.id,o.kind,o.price,o.status,o.stars,w.name worker from orders o left join players w on w.id=o.worker_id where o.client_id=$1 and (o.status in ('wait','taken') or o.status='done' and o.stars is null) order by o.id desc limit 10"),
+      q("select s.player_id id,s.biz_id biz,s.mult,p.name,p.online_at>now()-interval '10 minutes' online,(select count(*)::int from work_log w where w.player_id=s.player_id and w.boss_id=$1 and w.at>now()-interval '7 days') done from staff s join players p on p.id=s.player_id where s.owner_id=$1"), q('select s.mult,s.biz_id biz,p.name,p.id from staff s join players p on p.id=s.owner_id where s.player_id=$1'),
+      q("select v.id,v.job,v.mult,v.places,p.name,p.id owner from vacancies v join players p on p.id=v.owner_id where v.open order by v.id desc limit 30", []), q("select job,count(*)::int n from players where job is not null and online_at>now()-interval '10 minutes' group by job", []), q('select amount,kind,note,balance_after,at from ledger where player_id=$1 order by id desc limit 30')]);
+    return { id, name: p.name, S: view(state(p)), notices, orders, staff, boss: boss[0] || null, vacancies: vac, online: Object.fromEntries(board.map(b => [b.job, b.n])), ledger: led };
+  }
+
+  // ---------- администрация ----------
+  const applyRates = async () => { const s = await one(pool, "select value from settings where key='rates'"); for (const id in BASE) JOBS[id].rate = BASE[id] * (s?.value?.[id] || 1); };
+  const ADM = {
+    async overview() { const q = (s, a) => pool.query(s, a).then(r => r.rows); const [money, days, jobs, rich, alarms, reports, adj, rates, check] = await Promise.all([q("select count(*)::int players,count(*) filter (where online_at>now()-interval '10 minutes')::int online,coalesce(sum(balance),0)::int m,coalesce(percentile_cont(0.5) within group (order by balance),0)::int median from players"),
+      q("select date_trunc('day',at)::date d,kind,sum(amount)::int n from ledger where at>now()-interval '7 days' group by 1,2 order by 1 desc,3 desc"), q("select job,count(*)::int n,round(avg(quality)::numeric,2)::float q,round((sum(pay)*3600.0/nullif(sum(seconds),0))::numeric)::int as hour,round((sum(norm)::numeric/nullif(sum(seconds),0)),2)::float pace from work_log where at>now()-interval '7 days' group by job order by n desc"),
+      q("with e as (select player_id,sum(amount)::int n from ledger where amount>0 and kind<>'start' and at>now()-interval '1 day' group by 1), m as (select percentile_cont(0.5) within group (order by n) v from e) select e.player_id id,p.name,e.n,m.v::int median,e.n>10*m.v as odd,p.flags from e join players p on p.id=e.player_id,m order by e.n desc limit 20"), q('select a.*,p.name from alarms a left join players p on p.id=a.player_id where not closed order by a.id desc limit 50'), q("select r.*,a.name from_name,b.name about_name from reports r join players a on a.id=r.from_id left join players b on b.id=r.about_id where status in ('new','work') order by r.id limit 50"), q('select a.*,p.name from adjustments a join players p on p.id=a.player_id where confirmed_by is null order by a.id'), q("select value from settings where key='rates'"),
+      q('select count(*)::int bad from (select p.id from players p left join ledger l on l.player_id=p.id group by p.id having p.balance<>coalesce(sum(l.amount),0)) x')]);
+      return { money: money[0], days, jobs, rich, alarms, reports, adjustments: adj, rates: Object.fromEntries(Object.keys(BASE).filter(k => BASE[k]).map(k => [k, { base: BASE[k], k: rates[0]?.value?.[k] || 1 }])), broken: check[0].bad }; },
+    async player(b) { const id = int(b.id, 1, 2e15), p = await one(pool, 'select * from players where id=$1', [id]) || bad('Нет игрока', 404); return { id, name: p.name, frozen: p.frozen, flags: p.flags, created: p.created_at, S: view(state(p)), ledger: (await pool.query('select * from ledger where player_id=$1 order by id desc limit 100', [id])).rows, work: (await pool.query('select * from work_log where player_id=$1 order by id desc limit 50', [id])).rows }; },
+    async freeze(b, a, c) { const p = await lock(c, int(b.id, 1, 2e15)) || bad('Нет игрока', 404); await c.query('update players set frozen=$2 where id=$1', [p.id, !!b.on]); return { target: p.id }; },
+    async rate(b, a, c) { if (!BASE[b.job]) bad('Нет такой профессии'); const s = (await one(c, "select value from settings where key='rates' for update"))?.value || {}, was = s[b.job] || 1, k = +b.k; if (!(k >= 0.5 && k <= 1.5)) bad('Коэффициент от 0,5 до 1,5'); if (Math.abs(k - was) > 0.1001) bad('За один раз — не больше чем на 10 %'); s[b.job] = Math.round(k * 100) / 100; await c.query("insert into settings values('rates',$1,$2) on conflict (key) do update set value=$1,by=$2,at=now()", [s, a]); return { target: b.job, from: was }; },
+    async report(b, a, c) { if (!['work', 'right', 'wrong'].includes(b.status)) bad('Неверный статус'); if (b.status !== 'work' && str(b.decision, 400).length < 5) bad('Напишите решение'); const r = await one(c, "update reports set status=$2,decision=$3,admin=$4,closed_at=case when $2='work' then null else now() end where id=$1 and status in ('new','work') returning *", [int(b.id, 1, 2e15), b.status, str(b.decision, 400), a]) || bad('Жалоба уже закрыта'); if (b.status !== 'work') { await notify(c, r.from_id, `Жалоба № ${r.id} рассмотрена: ${str(b.decision, 200)}`); if (b.status === 'right' && r.about_id) { const p = await lock(c, r.about_id), S = state(p); S.rep = Math.max(0, S.rep - 10); await save(c, p, S, []); } } return { target: r.id }; },
+    async alarm(b, a, c) { await c.query('update alarms set closed=true where id=$1', [int(b.id, 1, 2e15)]); return { target: b.id }; },
+    async adjust(b, a, c) { const n = int(b.amount, -1e6, 1e6); if (!n || str(b.reason, 200).length < 5) bad('Нужны сумма и причина'); const r = await one(c, 'insert into adjustments(player_id,amount,reason,by) values($1,$2,$3,$4) returning id', [int(b.id, 1, 2e15), n, str(b.reason, 200), a]); return { target: b.id, adjustment: +r.id }; },
+    async confirm(b, a, c) { const r = await one(c, 'select * from adjustments where id=$1 and confirmed_by is null for update', [int(b.id, 1, 2e15)]) || bad('Уже подтверждено'); if (r.by === a) bad('Подтвердить должен другой администратор', 403); await c.query('update adjustments set confirmed_by=$2 where id=$1', [r.id, a]); const p = await lock(c, r.player_id); await move(c, p, r.amount, 'admin', r.reason, `исправление ${r.id}`); return { target: r.player_id }; },
+  };
+  async function admin(req, act2, b) { const t = req.headers['x-admin'] || '', name = ADMIN.get(sha(t).toString('hex')) || bad('Нет доступа', 403), f = Object.hasOwn(ADM, act2) ? ADM[act2] : bad('Нет такого действия', 404); if (act2 === 'overview' || act2 === 'player') return { ...(await f(b)), admin: name }; const out = await tx(async c => { const v = await f(b, name, c); await c.query('insert into admin_log(admin,action,target,detail) values($1,$2,$3,$4)', [name, act2, String(v.target ?? ''), { ...b }]); return v; }); if (act2 === 'rate') await applyRates(); return { ok: true, ...out }; }
+
+  // ---------- HTTP ----------
+  const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream' }, bucket = new Map();
+  const slowdown = (k, max) => { const t = Date.now(), b = bucket.get(k) || { n: max, t }; b.n = Math.min(max, b.n + (t - b.t) / 1000 * max / 3); b.t = t; if (b.n < 1) bad('Слишком часто', 429); b.n--; bucket.set(k, b); if (bucket.size > 5e4) bucket.clear(); };
+  const body = req => new Promise((ok, no) => { let s = '', n = 0; req.on('data', d => { n += d.length; if (n > 16384) no(new Bad('Слишком большой запрос', 413)); else s += d; }).on('end', () => { try { const v = s ? JSON.parse(s) : {}; v && typeof v === 'object' ? ok(v) : no(new Bad('Неверный запрос')); } catch { no(new Bad('Неверный запрос')); } }).on('error', no); });
+  const server = http.createServer(async (req, res) => {
+    const u = new URL(req.url, 'http://x'), send = (code, v) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)); };
+    try {
+      if (u.pathname === '/api/ping') return send(200, { game: 'dushanbe-drive', guests });
+      if (u.pathname.startsWith('/api/')) {
+        if (u.pathname === '/api/login') { slowdown('ip' + req.socket.remoteAddress, 30); return send(200, await login(await body(req))); }
+        const id = await who(req); slowdown(id, 40); if (u.pathname === '/api/me') return send(200, await me(id)); if (req.method !== 'POST') bad('Нужен POST', 405); const b = await body(req);
+        if (u.pathname === '/api/act') return send(200, await command(id, b)); if (u.pathname === '/api/social') return send(200, await social(id, b)); bad('Не найдено', 404);
+      }
+      if (u.pathname.startsWith('/admin/api/')) { slowdown('adm' + req.socket.remoteAddress, 60); return send(200, await admin(req, u.pathname.slice(11), await body(req))); }
+      const f = u.pathname === '/admin' ? path.join(HERE, 'admin.html') : path.join(ROOT, path.normalize(decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname))); if (f !== path.join(HERE, 'admin.html') && !f.startsWith(ROOT + path.sep)) bad('Не найдено', 404);
+      const st = await fs.promises.stat(f).catch(() => null); if (!st?.isFile()) bad('Не найдено', 404); res.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); fs.createReadStream(f).pipe(res);
+    } catch (e) { if (e instanceof Bad) return res.headersSent ? res.end() : send(e.code, { ok: false, err: e.message }); log.error(u.pathname, e); if (!res.headersSent) send(500, { ok: false, err: 'Ошибка сервера. Деньги не изменились, повторите' }); }
+  });
+  let timer = null; return { server, pool, reserve, async start(port) { await pool.query(fs.readFileSync(path.join(HERE, 'schema.sql'), 'utf8')); await applyRates(); timer = setInterval(() => reserve().catch(e => log.error('резерв', e.message)), 5000); setInterval(() => pool.query("delete from requests where at<now()-interval '3 days'").catch(() => {}), 36e5).unref(); await new Promise(r => server.listen(port, r)); return server.address().port; }, async stop() { clearInterval(timer); await new Promise(r => { server.close(r); server.closeAllConnections(); }); await pool.end(); } };
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const E = process.env; if (!E.DATABASE_URL) { console.error('Нужна переменная DATABASE_URL'); process.exit(1); }
+  const s = createServer({ db: E.DATABASE_URL, botToken: E.BOT_TOKEN, admins: E.ADMIN_TOKENS, guests: E.GUESTS === '1' }); console.log('Игра: порт', await s.start(+E.PORT || 8080)); for (const k of ['SIGTERM', 'SIGINT']) process.on(k, () => s.stop().then(() => process.exit(0)));
+}

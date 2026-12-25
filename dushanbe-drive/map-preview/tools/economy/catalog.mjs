@@ -1,0 +1,9 @@
+// Проверка каталога и выгрузка в таблицу: node tools/economy/catalog.mjs [файл.csv]
+import fs from 'node:fs'; import { CATALOG, CATS, find } from '../../economy/catalog.js'; import { JOBS, LIVE } from '../../economy/jobs.js';
+const err = [], uniq = (k, f) => { const m = new Map(); for (const c of CATALOG) { const v = f(c); if (m.has(v)) err.push(`${k}: «${c.n}» = «${m.get(v)}»: ${v}`); m.set(v, c.n); } };
+uniq('id', c => c.id); uniq('название', c => c.n.toLowerCase()); uniq('механика', c => c.game.toLowerCase()); uniq('обязанности', c => c.duties.join().toLowerCase());
+for (const c of CATALOG) { if (!find(c.needs)) err.push(`${c.id} зависит от ${c.needs}, такого нет`); if (c.needs === c.id) err.push(c.id + ' зависит от себя'); if (!c.game || !c.duties[0] || !(c.level > 0 && c.level < 25)) err.push('неполная строка ' + c.id); if (c.steps.some(s => !['go', 'pick', 'multi', 'seq', 'num', 'aim', 'probe', 'hold'].includes(s))) err.push(c.id + ' неизвестный шаг'); }
+for (const j of LIVE) { const c = CATALOG.find(v => v.live === j); if (!c) err.push('нет в каталоге: ' + j); else if (c.level !== JOBS[j].level) err.push(`${j}: уровень ${c.level} ≠ ${JOBS[j].level}`); }
+console.log(`всего ${CATALOG.length}, работают ${CATALOG.filter(c => c.live).length};`, Object.keys(CATS).map(k => `${CATS[k]}: ${CATALOG.filter(c => c.cat === k).length}`).join(', ')); console.log(err.length ? err.join('\n') : 'повторов и битых связей нет');
+if (process.argv[2]) fs.writeFileSync(process.argv[2], '\ufeff' + ['id;название;категория;статус;уровень;ставка в час;курс;репутация;права;обязанности;своя механика;шаги движка;зависит от', ...CATALOG.map(c => [c.id, c.n, CATS[c.cat], c.live ? 'работает' : 'план', c.level, c.rate, c.course, c.rep, c.lic ? 'да' : '', c.duties.join(', '), c.game, c.steps.join(' → '), find(c.needs)?.n].join(';'))].join('\n'));
+process.exit(err.length ? 1 : 0);
