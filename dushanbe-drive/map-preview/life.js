@@ -75,13 +75,16 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   const gotOwn = () => S.own && S.useOwn;
   let learn = false, exam = null, lamps = false, scene = null, limit = 60, last = {}, clock = 0, saveIn = 5, tab = 'life', open = false, quiz = null, act = null;
 
-  // --- настоящие ограничения скорости с карты: 60 в городе, кроме отмеченных участков ---
+  // --- ограничения скорости: Правила дорожного движения РТ, Постановление Правительства № 323 от 29.06.2017 (mmih.tj, документ 129930) ---
+  // п. 132: в населённом пункте не больше 60, в жилых зонах и дворах не больше 20; п. 134: знак 3.24 меняет предел — такие участки взяты с карты
+  const ZONE = 20;
   const lim = new Map(); let base = 60;
   g.limits.then(d => { base = limit = d.def; for (let i = 0; i < d.p.length; i += 3) { const k = Math.floor(d.p[i] / 20) + ',' + Math.floor(d.p[i + 1] / 20); lim.get(k)?.push(i) ?? lim.set(k, [i]); } lim.p = d.p; }).catch(e => console.warn('скорости', e));
   function limitAt(x, z) {
     let best = 12, v = base; const p = lim.p; if (!p) return v;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of lim.get((Math.floor(x / 20) + a) + ',' + (Math.floor(z / 20) + b)) || []) { const d = Math.hypot(p[i] - x, p[i + 1] - z); if (d < best) { best = d; v = p[i + 2]; } }
-    return v;
+    let near = 1.5, yard = false; g.nearTiles(x, z, 2, t => { for (const s of t.roadGrid?.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []) { if (s[8] > 5) continue; const dx = s[3] - s[0], dz = s[4] - s[1], k = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(s[0] + dx * k - x, s[1] + dz * k - z) - s[6]; if (d < near) { near = d; yard = s[8] === 5 || s[8] === 4 && s[6] < 2.75; } } }); // чья это дорога: двор и жилая зона или улица
+    return yard ? Math.min(v, ZONE) : v;
   }
 
   // --- где машина относительно дороги ---
@@ -124,10 +127,10 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   }
   $('ticket').onclick = () => { $('ticket').hidden = true; show('fines'); };
 
-  let over = 0, wrong = 0, dim = 0, prev = null;
+  let over = 0, was = 60, wrong = 0, dim = 0, prev = null;
   function road(dt) {  // правила для водителя, каждый шаг игры
     const v = Math.abs(st.v), kmh = v * 3.6, fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), s = Math.sign(st.v) || 1;
-    over = kmh > limit + 10 ? over + dt : 0;
+    if (limit < was) over = -4; was = limit; over = kmh > limit + 10 ? over + dt : Math.min(over, 0); // въехал в зону с меньшим пределом — есть время притормозить
     if (over > 2) { over = 0; violate(kmh > limit + 30 ? 'speed2' : 'speed1', `${Math.round(kmh)} км/ч, разрешено ${limit}`); }
     const l = v > 3 && st.v > 0 ? lane(st.x, st.z, st.y, fx, fz) : null, against = l && l.mt >= 4 ? l.dir < -0.85 : l && Math.abs(l.dir) > 0.85 && l.off < -1.2;
     wrong = against ? wrong + dt : 0;

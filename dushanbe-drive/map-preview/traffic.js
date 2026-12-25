@@ -107,7 +107,7 @@ export function createTraffic({ scene, models, nearTiles, signal, crowd, max, ra
     } });
     if (c.hold > 0) { c.hold -= dt; free = 0; by = 'hold'; }
     const w = c.way, ahead = at(w, clamp(c.s + c.dir * (6 + c.v), 0, w.L)), bend = Math.max(0, 1 - (ahead.tx * fx + ahead.tz * fz) * c.dir);
-    const top = (w.code >= 4 ? 7 : limitAt(c.x, c.z) / 3.6 * c.pace) * clamp(1 - bend * 1.6, 0.3, 1) * (c.kind === 'bus' ? 0.85 : 1);
+    const top = (w.code >= 4 ? w.w < 5.5 ? 5.4 : 7 : limitAt(c.x, c.z) / 3.6 * c.pace) * clamp(1 - bend * 1.6, 0.3, 1) * (c.kind === 'bus' ? 0.85 : 1);
     const want = free < 1.2 ? 0 : Math.min(top, Math.sqrt(5 * (free - 1)));
     const v0 = c.v; c.v += clamp(want - c.v, -8 * dt, 2.4 * dt); if (c.v < 0.05) c.v = 0;
     const acc = (c.v - v0) / Math.max(dt, 1e-3), kk = Math.min(1, dt * 6); c.brake += ((acc < -0.8 || c.v < 0.2 ? 1 : 0) - c.brake) * Math.min(1, dt * 14); c.pit += (clamp(acc, -7, 3) * 0.0045 - c.pit) * kk; c.roll += c.v * dt; c.blink = (c.blink + dt * 1.5) % 1;
