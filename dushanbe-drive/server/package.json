@@ -6,7 +6,7 @@
   "description": "Сервер DUSHANBE DRIVE: общий мир, экономика, вход, разрешения на голос; хранит всё в PostgreSQL",
   "scripts": {
     "start": "node server.js",
-    "test": "node test.mjs"
+    "test": "node test.mjs && node test-world.mjs"
   },
   "engines": {
     "node": ">=20"

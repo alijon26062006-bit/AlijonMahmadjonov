@@ -33,12 +33,12 @@ final class Loader {
     private void work() { Manifest.Item i; while (!stop && fail == null && (i = q.poll()) != null) try { one(i); } catch (Exception e) { if (fail == null) fail = e; } }
 
     private void one(Manifest.Item i) throws Exception {
-        File p = part(i); int bad = 0;
+        File p = part(i); int bad = 0; long best = p.length(); // пока файл растёт, обрывы не считаются: на слабом интернете их бывает много
         for (int n = 1; ; n++) try {
             grab(i, p); if (stop) return;
             if (!i.sha.equals(Store.sha(new java.io.FileInputStream(p)))) { done.addAndGet(-Math.min(p.length(), i.size)); p.delete(); if (++bad > 2) throw new SecurityException("файл " + i.path + " повреждён на сервере"); continue; }
             if (!p.renameTo(store.file(i))) throw new IOException("не удалось сохранить файл"); return;
-        } catch (IOException e) { if (stop) return; if (n >= TRIES || fail != null) throw e; Thread.sleep(Math.min(8000, 500L << n)); }
+        } catch (IOException e) { if (stop) return; if (p.length() > best) { best = p.length(); n = 0; } if (n >= TRIES || fail != null) throw e; Thread.sleep(Math.min(8000, 500L << n)); }
     }
     private void grab(Manifest.Item i, File p) throws Exception {
         long have = p.length(); if (have > i.size) { p.delete(); done.addAndGet(-i.size); have = 0; } if (have == i.size) return;
