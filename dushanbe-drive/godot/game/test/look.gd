@@ -15,9 +15,9 @@ func _ready() -> void:
 		await wait(1.0)
 		var b: Other = null
 		for id in g.others: b = g.others[id]; break
-		p.global_position = b.global_position + Vector3(1.2, 0.05, 0.9); main.net.players[1].pos = p.global_position; await wait(0.5); await snap("greet"); print("рядом ", p.global_position.distance_to(b.global_position)); var d := b.global_position - p.global_position; p.yaw = atan2(-d.x, -d.z) + 1.3; main.net.ask("greet", [b.id]); var t := 0.0
-		while (g.shakes.is_empty() or g.shakes[0].stage == 0 or g.shakes[0].t < 0.8) and t < 90: await get_tree().process_frame; t += get_process_delta_time()
-		Engine.time_scale = 0.004; await snap("shake"); Engine.time_scale = 1.0
+		p.global_position = b.global_position + Vector3(1.2, 0.05, 0.9); main.net.players[1].pos = p.global_position; await wait(0.5); await snap("greet"); print("рядом ", p.global_position.distance_to(b.global_position)); var d := b.global_position - p.global_position; p.yaw = atan2(-d.x, -d.z) + 1.3; Engine.time_scale = 0.12; main.net.ask("greet", [b.id]); var t := 0.0
+		while (g.shakes.is_empty() or g.shakes[0].stage == 0 or g.shakes[0].t < 0.8) and t < 90: await get_tree().process_frame; t += get_process_delta_time() / Engine.time_scale
+		Engine.time_scale = 0.004; print("момент пожатия ", g.shakes[0].t if g.shakes else -1.0); await snap("shake"); print("кисти: ", p.body.at_bone("R_Finger2").distance_to(b.body.at_bone("R_Finger2"))); Engine.time_scale = 1.0
 	if "car" in want or "inside" in want:
 		var n := 0
 		for i in g.cars.size(): if g.cars[i].kind == "vaz2106": n = i; break
