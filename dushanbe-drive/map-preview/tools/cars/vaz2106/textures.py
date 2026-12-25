@@ -17,9 +17,10 @@ def big(w, h, draw, k=4, bg='#000'): im = Image.new('RGB', (w * k, h * k), bg); 
 
 # обивка сидений: серая клетка с красными строчками (как на фото салона), один лист — вся подушка поперёк
 def fabric():
-    W = 640; y, x = np.mgrid[0:W, 0:W]; c = 10; a, b = (x // c) % 2, (y // c) % 2; base = np.where((a ^ b) == 1, 118., 62.) + np.where(((x // c) % 4 == 0), 14, 0); base = base * (.86 + .28 * rng.random((W, W))) ; base += 10 * np.sin(y * 2 * PI / 3.3) * ((a ^ b) == 0) + 10 * np.sin(x * 2 * PI / 3.3) * ((a ^ b) == 1); r = np.stack([base * 1.02, base, base * .97], -1); h = .5 + .12 * ((a ^ b) - .5) + noise(W, W, .8, .5)
-    for i in range(1, 7):  # вертикальные строчки
-        s = int(W * i / 7); d = np.abs(x - s); q = d < 2; dash = (y // 9) % 2 == 0; r[q & dash] = (150, 40, 38); r[q & ~dash] = r[q & ~dash] * .55; g = np.exp(-(d / 9.0) ** 2); r *= (1 - .38 * g)[..., None]; h -= .5 * g
+    # вытянутые вверх клетки: светлая шире тёмной, ряды сдвинуты; между швами сплошная красная нить — по крупному плану на фото
+    W = 640; y, x = np.mgrid[0:W, 0:W]; row = y // 13; light = (x + 9 * (row % 2)) % 18 < 10; base = np.where(light, 104., 56.) * (.88 + .24 * rng.random((W, W))) + np.where(light, 9 * np.sin(x * 2 * PI / 3.3), 5 * np.sin(y * 2 * PI / 3.3)); r = np.stack([base * 1.0, base, base * .97], -1); h = .5 + .10 * (light - .5) + noise(W, W, .8, .5)
+    for i in range(1, 7): d = np.abs(x - int(W * i / 7)); g = np.exp(-(d / 7.0) ** 2); r *= (1 - .45 * g)[..., None]; h -= .5 * g  # швы
+    for i in range(7): q = np.abs(x - int(W * (i + .5) / 7)) < 2; r[q & light] = (140, 74, 70); r[q & ~light] = (104, 34, 32)
     put('fabric', r, h, 1.6)
 def fabric2():  # кромка сиденья — чёрный кожзам
     grain('vinyl', 256, 256, 52)
