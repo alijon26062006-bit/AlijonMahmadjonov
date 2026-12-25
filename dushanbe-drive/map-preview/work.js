@@ -1,7 +1,7 @@
 // Работа в игре: вакансии, собеседование, смена, шаги задания, карьера, машины по уровню, своё дело, другие игроки.
 // Здесь только показ и управление. Что верно, сколько заплатить и какую должность дать, решает экономика (economy/core.js).
 import { JOBS, LIVE } from './economy/jobs.js';
-import { STEPS, BIZ, CARS, HOMES, PRICE, PARTS, REG, SELL, partCost, SHIFT, TIRED } from './economy/config.js';
+import { STEPS, BIZ, CARS, HOMES, PRICE, PARTS, REG, SELL, partCost, SHIFT, TIRED, PARK } from './economy/config.js';
 import { EVENTS, ACH, store } from './economy/core.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -109,7 +109,7 @@ export function createWork(g, L) { // L: E, hour, toast, show, hide, redraw, tir
   const bar = (n, v, t) => `<div class="m"><span>${n}</span><i><b style="width:${Math.round(clamp(v, 0, 100))}%" class="${v < 25 ? 'low' : ''}"></b></i><span>${t ?? Math.round(v) + '%'}</span></div>`;
   const head = () => { const s = S(), [a, b] = s.need; return `<p class="big">${tj(s.money)} <small>уровень ${s.level}</small></p>` + bar('Опыт', (s.xp - a) / (b - a) * 100, `${s.xp - a}/${b - a}`) + bar('Репутация', s.rep, Math.round(s.rep)) + (s.tired < 1 ? `<p class="note">Сегодня вы много работали: оплата ${Math.round(s.tired * 100)}%. Полная вернётся завтра.</p>` : ''); };
   const lack = j => { const s = S(), l = []; if (s.level < j.level) l.push(`уровень ${j.level}`); if (j.lic && L.learner()) l.push('права'); if (j.rep && s.rep < j.rep) l.push(`репутация ${j.rep}`); if (j.course && !J(j.id).cert) l.push(`курс · ${j.course}`); return l; };
-  const hourly = (j, rank = 0) => Math.round(j.rate * STEPS[rank].pay);
+  const hourly = (j, rank = 0) => Math.round(j.rate * STEPS[rank].pay * (j.id === 'taxi' && !S().use ? 1 - PARK : 1));
   function nextStep(j) { const o = J(j.id), n = STEPS[o.rank + 1]; if (!n) return '<p>Вы на высшей ступени этой профессии.</p>'; const lv = j.level + n.lvl, ok = o.done >= n.done && o.q >= n.q && S().level >= lv; return `<p>Следующая ступень: <b>${j.ranks[o.rank + 1]}</b>, оплата ${hourly(j, o.rank + 1)} в час.</p>` + bar('Задания', o.done / n.done * 100, `${Math.min(o.done, n.done)}/${n.done}`) + bar('Оценка', o.q / n.q * 100, `${(1 + 4 * o.q).toFixed(1)} из ${(1 + 4 * n.q).toFixed(1)}`) + bar('Уровень', S().level / lv * 100, `${S().level}/${lv}`) + (ok && n.exam ? btn('up', 'Экзамен на повышение', 'gold') : ''); }
   const V = {
     work() {

@@ -1,5 +1,7 @@
 # База данных
 
+> **Сделано (декабрь 2026):** `server/schema.sql`. Таблицы: `players`, `sessions`, `ledger` (все операции с деньгами, строки нельзя изменить или удалить), `requests` (защита от повтора), `work_log`, `orders`, `vacancies`, `staff`, `shifts_plan`, `notices`, `reports`, `alarms`, `settings`, `admin_log`, `adjustments`. Ниже — план полной базы; двойной записи со счётом «Эмиссия» пока нет, вместо неё сверка «баланс = сумма журнала».
+
 PostgreSQL. Одна база на мир. Redis не нужен до 300–500 онлайн: очереди, сессии и блокировки PostgreSQL выдержит (обоснование — в `system-architecture.md`).
 
 ## Схемы
