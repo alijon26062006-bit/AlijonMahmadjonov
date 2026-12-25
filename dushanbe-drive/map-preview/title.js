@@ -25,9 +25,10 @@ async function open() {
   if (!getProfile()) setTimeout(() => register(), 1400);
 }
 
+const getMoney = () => { try { return JSON.parse(localStorage.getItem('dd-eco-1'))?.S.money; } catch { return null; } };
 function greet() {
   const p = getProfile(), l = getLife(); if (!p) { $('who').textContent = 'Живи, работай и катайся по настоящему Душанбе'; return; }
-  const a = address(); $('who').innerHTML = `<b>${esc(fullName(p))}</b>${a ? 'Дом: ' + esc(a) : ''}${l && !p.move ? `<br>День ${Math.floor(l.t / 1440) + 1}, ${Math.floor(l.money)} танга` : ''}`;
+  const a = address(); $('who').innerHTML = `<b>${esc(fullName(p))}</b>${a ? 'Дом: ' + esc(a) : ''}${l && !p.move ? `<br>День ${Math.floor(l.t / 1440) + 1}, ${(getMoney() ?? 0).toLocaleString('ru-RU')} сомони` : ''}`;
 }
 
 // ---------- лист сбоку ----------

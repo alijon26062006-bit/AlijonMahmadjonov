@@ -1,4 +1,5 @@
 // Проверка ядра экономики: node tools/economy/test.mjs
+import fs from 'node:fs';
 import { Player, rng, world } from './sim.mjs';
 import { act, fresh, view, FINE, Refuse } from '../../economy/core.js';
 import { JOBS, LIVE } from '../../economy/jobs.js';
@@ -31,4 +32,11 @@ for (const id of LIVE.filter(j => j !== 'owner')) { const p = rich(20 + id.lengt
 // случайные команды: деньги всегда сходятся с журналом
 { const r = rng(99), cmds = ['hello', 'course', 'interview', 'answer', 'quit', 'shift', 'task', 'selfrepair', 'probe', 'step', 'cancel', 'buy', 'ward', 'tow', 'day', 'license', 'unlicense', 'fine', 'payfine', 'home', 'buycar', 'sellcar', 'usecar', 'wear', 'repair', 'openbiz', 'stock', 'price', 'hire', 'wage', 'fire', 'ads', 'gear', 'grow', 'event', 'take', 'put', 'closebiz', 'help']; const p = new Player(77); p.S.xp = 40000; p.S.money = 20000; const start = 20000; p.log = []; const val = () => [undefined, null, -1, 0, 1, 2, 5, 1e9, NaN, 'abc', '', [], {}, [0, 1], true, 'fuel', 'shop', 'courier', 'seller', 'vaz2106', 'brakes', 'all', 'speed1'][Math.floor(r() * 23)]; let crash = null;
   for (let i = 0; i < 6000 && !crash; i++) { p.wait(r() * 40); const a = {}; for (const k of ['id', 'job', 'what', 'n', 'i', 'v', 'part', 'type', 'law', 'no', 'k', 'skill', 'who', 'on', 'd', 'st']) if (r() < 0.5) a[k] = val(); if (r() < 0.8 && p.S.pos) Object.assign(a, p.S.pos); if (p.S.biz[0] && r() < 0.7) a.id = p.S.biz[0].id; try { p.try(cmds[Math.floor(r() * cmds.length)], a); } catch (e) { crash = e.stack.split('\n').slice(0, 3).join(' '); } } ok('случайные команды не ломают ядро', !crash, crash); ok('баланс = сумма журнала', p.S.money === start + p.log.reduce((s, l) => s + l.n, 0), p.S.money); ok('баланс — целое число', Number.isInteger(p.S.money)); ok('долг не бездонный', p.S.money > -1000, p.S.money); }
+{ // штрафы в ядре — те же, что в законах игры
+  const src = fs.readFileSync(new URL('../../life.js', import.meta.url), 'utf8'), from = src.indexOf('export const LAWS = '), LAWS = Function('return ' + src.slice(from + 20, src.indexOf('\n};', from) + 2))();
+  for (const k of new Set([...Object.keys(LAWS), ...Object.keys(FINE)])) ok(`штраф ${k}`, LAWS[k]?.u === FINE[k]);
+}
+{ // подработка в кафе: раз в двадцать минут и только у кафе
+  const c = world.pois.find(p => p.c === 5), at = { x: c.rx, z: c.rz }, p = rich(5); refuse('подработка вдали от кафе', p, 'odd', { x: at.x + 500, z: at.z }); p.wait(600); const m = p.S.money; p.do('odd', at); ok('подработка +30', p.S.money === m + 30); refuse('подработка подряд', p, 'odd', at); p.wait(1300); p.do('odd', at); ok('подработка снова', p.S.money === m + 60);
+}
 console.log(bad ? `ошибок ${bad} из ${n}` : `ВСЁ ПРОШЛО: ${n} проверок`); process.exit(bad ? 1 : 0);

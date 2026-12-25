@@ -93,12 +93,12 @@ export function createVehicle({ ground, rough = () => 0, on = () => {} }) {
       const len = (my - g) / uy, hub = S.r * 2 + mounts - len, was = o.up; o.up = clamp(hub - S.r, -o.sag, 0.16); o.on = hub - S.r > -o.sag && upy > 0.2; o.rate = clamp((o.up - was) / dt, -4, 4); o.mx = mx - upx * (len); o.my = my - upy * len; o.mz = mz - upz * len;
     }
     for (let i = 0; i < 4; i++) {
-      const o = wheels[i], pair = wheels[i ^ 1]; o.brake = brake * S.brake * (o.f ? 0.68 : 0.32) * M * G * 0.5 * S.r * 1.12 + (o.f ? 0 : input.hand * M * G * 0.42 * S.r) + (park && o.drive ? 9000 : 0);
+      const o = wheels[i], pair = wheels[i ^ 1]; o.brake = brake * S.brake * (st.brk ?? 1) * (o.f ? 0.68 : 0.32) * M * G * 0.5 * S.r * 1.12 + (o.f ? 0 : input.hand * M * G * 0.42 * S.r) + (park && o.drive ? 9000 : 0);
       if (!o.on) { o.load = 0; o.slip = o.skid = 0; o.a += o.w * dt; o.w += clamp((o.drive ? wDrv : 0) - o.w, -40 * dt, 40 * dt); if (o.brake > 200) o.w *= 0.9; continue; } grounded++;
       let N = o.k * (o.up + o.sag) + o.c * o.rate * (o.rate > 0 ? 0.8 : 1.15) + o.k * S.bar[o.f ? 0 : 1] * (o.up - pair.up); if (o.up > 0.075) N += (o.up - 0.075) * o.k * 7; N = clamp(N, 0, M * G * 2.2); o.load = N; if (o.up > 0.1 && o.rate > 0.9) st.bumpHit = Math.max(st.bumpHit, o.rate);
       const a = o.f ? steer : 0, c = Math.cos(a), s = Math.sin(a), hx = R[0] * s - R[2] * c, hy = R[3] * s - R[5] * c, hz = R[6] * s - R[8] * c, sx = R[0] * c + R[2] * s, sy = R[3] * c + R[5] * s, sz = R[6] * c + R[8] * s;
       const rx = o.mx - p.x, ry = o.my - p.y, rz = o.mz - p.z, vx = v.x + w.y * rz - w.z * ry, vy = v.y + w.z * rx - w.x * rz, vz = v.z + w.x * ry - w.y * rx, vl = vx * hx + vy * hy + vz * hz, vs = vx * sx + vy * sy + vz * sz;
-      const mu = S.mu * (1 - 0.055 * (N / (M * G / 4) - 1)), max = mu * N, Td = o.drive ? Twheel : 0, Tb = o.brake + 0.013 * N * S.r, roll = vl / S.r;
+      const mu = S.mu * (st.grip ?? 1) * (1 - 0.055 * (N / (M * G / 4) - 1)), max = mu * N, Td = o.drive ? Twheel : 0, Tb = o.brake + 0.013 * N * S.r, roll = vl / S.r;
       const hold = -clamp(vl * Mq / dt * 0.45, -Tb / S.r, Tb / S.r); let want = Td / S.r + (o.w - roll) * Iw / (dt * S.r) * 0.6 + hold, F, slide = false; // сила, при которой колесо катится без проскальзывания
       if (S.abs && Math.abs(hold) > max * 0.93 && speed > 1.5 && !(input.hand > 0.3 && !o.f)) want = clamp(want, -max * 0.93, max * 0.93); if (S.tcs && o.drive && Math.abs(Td / S.r) > max * 0.9 && !(input.hand > 0.3)) want = clamp(want, -max * 0.9, max * 0.9);
       let L; if (Math.abs(want) > max) { // пробуксовка или блокировка: сила направлена против скольжения

@@ -26,6 +26,7 @@ const tired = (S, now) => { const w = worked(S, now); let k = 1; for (const [s, 
 export function act(old, cmd, a = {}, env) {
   let S = structuredClone(old), log = [];
   const { now, r } = env; let out = null;
+  const flag = () => { if (now - (S.flagAt || 0) >= 6e4) { S.flags++; S.flagAt = now; } }; // отметка раз в минуту: повтор из-за плохой связи — не обман
   const cash = (n, kind, note = '') => { n = Math.round(n); if (!n) return; S.money += n; log.push({ n, kind, note }); if (n > 0) S.total.earned += n; else S.total.spent -= n; };
   const pay = (n, kind, note) => { n = Math.ceil(n); if (S.money < n) no(`Не хватает денег: нужно ${n} сомони`); cash(-n, kind, note); };
   const note = t => { S.hist.unshift([now, t]); S.hist.length = Math.min(S.hist.length, 40); }, got = k => { if (!S.ach[k]) { S.ach[k] = now; (out ??= {}).ach = ACH[k]; } };
@@ -41,7 +42,7 @@ export function act(old, cmd, a = {}, env) {
 
   function place(p) { // где игрок: быстрее машины перемещаться нельзя
     if (!p || p.x === undefined) return S.pos || no('Неизвестно, где вы'); const q = { x: fin(+p.x), z: fin(+p.z) };
-    if (S.pos && dist(S.pos, q) > (now - S.posAt) / 1000 * LIMIT.car + 350) { S.flags++; no('Место не совпадает с пройденным путём'); }
+    if (S.pos && dist(S.pos, q) > (now - S.posAt) / 1000 * LIMIT.car + 350) { flag(); no('Место не совпадает с пройденным путём'); }
     S.pos = q; S.posAt = now; return q;
   }
   function endShift() { const s = S.shift; if (!s) return; let bonus = 0; if (s.n >= SHIFT.n) { bonus = Math.round(s.sum * SHIFT.bonus); cash(bonus, 'bonus', 'Премия за полную смену'); got('shift'); } S.shift = null; (out ??= {}).shift = { n: s.n, sum: s.sum, bonus }; note(`Смена окончена: ${s.n} заданий, ${s.sum + bonus} сомони`); }
@@ -55,7 +56,7 @@ export function act(old, cmd, a = {}, env) {
   const next = o => { const s = STEPS[o.rank + 1]; return s && o.done >= s.done && o.q >= s.q ? s : null; };
 
   function make(j, at, client) {
-    const w = env.world, P = w.pois, near = (p, lo, hi, cats) => { const l = P.filter(q => (!cats || cats.includes(q.c)) && (d => d >= lo && d <= hi)(dist(p, q))); return l.length ? { ...one(l, r) } : null; };
+    const w = env.world, P = w.pois.filter(p => /[а-яё]{3}/i.test(p.n)), near = (p, lo, hi, cats) => { const l = P.filter(q => (!cats || cats.includes(q.c)) && (d => d >= lo && d <= hi)(dist(p, q))); return l.length ? { ...one(l, r) } : null; };
     const stop = (p, lo, hi, not, dir) => { const l = w.stops.filter(q => { const d = dist(p, q); return d >= lo && d <= hi && !not.some(n => dist(n, q) < 120) && (!dir || (q.x - p.x) * dir[0] + (q.z - p.z) * dir[1] > 0); }); return l.length ? { ...one(l, r) } : null; };
     const o = J(j.id), has = !!S.use, job = S.shift?.place, by = j.by === 'foot' && has && j.id === 'courier' && a.car ? 'car' : j.by;
     const c = { r, at, near, stop, by, has, rank: o.rank, client, work: job, arrived: p => dist(at, p) < 70 };
@@ -93,7 +94,7 @@ export function act(old, cmd, a = {}, env) {
     selfrepair() { const j = JOBS.mechanic, o = J('mechanic'); if (S.task) no('Сначала закончите задание'); if (!o.cert || o.done < 3) no('Чинить самому можно после трёх ремонтов на работе'); if (!S.use) no('Нет своей машины'); if (!Object.hasOwn(PARTS, a.part)) no('Нет такой детали'); const c = S.cars[S.use]; if (c.parts[a.part] > 95) no('Деталь в порядке'); pay(partCost(S.use, a.part, c.parts[a.part]) * 0.5, 'parts', PARTS[a.part][0]); make(j, place(a), { self: true, n: 'вы', car: CARS[S.use].n, part: a.part }); },
     probe() { const T = S.task || no('Задания нет'), s = T.steps[T.i]; if (s?.k !== 'probe') no('Сейчас нечего проверять'); const i = +a.i; if (!(i in s.key.say)) no('Нет такой проверки'); if (!T.asked.includes(i)) { if (T.asked.length >= s.max) no('Проверок больше нет'); T.asked.push(i); } out = { say: s.key.say[i], left: s.max - T.asked.length }; },
     step() {
-      const T = S.task || no('Задания нет'), s = T.steps[T.i], was = (now - T.t) / 1000, soon = m => { if (was < m) { S.flags++; no('Слишком быстро'); } }; let q = 1, w = s.w ?? 1, right = null, why = s.key?.why || '';
+      const T = S.task || no('Задания нет'), s = T.steps[T.i], was = (now - T.t) / 1000, soon = m => { if (was < m) { flag(); no('Слишком быстро'); } }; let q = 1, w = s.w ?? 1, right = null, why = s.key?.why || '';
       if (a.i !== undefined && +a.i !== T.i) no('Этот шаг уже сдан');
       if (s.k === 'go') {
         soon(s.d / LIMIT[s.by] - 1); const p = place(a); if (dist(p, s.at) > (s.exact || 0) + 45) no('Вы ещё не на месте'); const st = a.st || {};
@@ -109,6 +110,8 @@ export function act(old, cmd, a = {}, env) {
       }
       T.q.push([q, w]); T.i++; T.t = now; T.asked = []; out = { ok: q > 0.99, q, right, why }; if (T.i >= T.steps.length) finish();
     },
+    odd() { const p = place(a), w = env.world.pois.some(q => q.c === 5 && dist(p, q) < 60); if (!w) no('Подработка — только в кафе'); if (S.task) no('Сначала закончите задание'); if (now - (S.oddAt || 0) < 12e5) no('Смены в кафе пока разобраны. Приходите позже'); S.oddAt = now; cash(30, 'wage', 'Подработка в кафе'); S.xp += 40; got('first'); }, // раз в 20 минут, без должности
+    deed() { const n = { yield: 1, aid: 1, help: 3 }[a.kind]; if (!n) no('Нет такого'); S.deeds ??= {}; if (now - (S.deeds[a.kind] || 0) < 12e4) return; S.deeds[a.kind] = now; S.rep = clamp(S.rep + n, 0, 100); }, // доброе дело: немного и не чаще раза в две минуты
     cancel() { if (!S.task) no('Задания нет'); if (S.task.client?.self) { S.task = null; return; } drop('Задание отменено'); },
     // --- покупки ---
     buy() { const p = Object.hasOwn(PRICE, a.what) ? PRICE[a.what] : no('Этого нет в продаже'); const n = a.what === 'fuel' ? clamp(Math.floor(fin(+a.n)), 1, 80) : 1; pay(p * n, a.what === 'fuel' ? 'fuel' : 'life', a.what); if (a.what === 'fuel') S.tank = clamp(S.tank + n, 0, 80); if (a.what === 'exam') S.examAt = now; if (a.what === 'bus' && a.x !== undefined) { S.pos = { x: fin(+a.x), z: fin(+a.z) }; S.posAt = now; } },
@@ -146,7 +149,7 @@ export function act(old, cmd, a = {}, env) {
   for (const b of S.biz) tick(b, now, r);
   // отказ не отменяет того, что случилось само: прошло время, кончилась смена, списана плата за жильё
   const calm = structuredClone(S), done = log.length;
-  try { if (!Object.hasOwn(C, cmd)) no('Нет такой команды'); C[cmd](); } catch (e) { if (!(e instanceof Refuse)) throw e; calm.flags = S.flags; return { S: calm, log: log.slice(0, done), out: null, err: e.message }; }
+  try { if (!Object.hasOwn(C, cmd)) no('Нет такой команды'); C[cmd](); } catch (e) { if (!(e instanceof Refuse)) throw e; calm.flags = S.flags; if (S.flagAt) calm.flagAt = S.flagAt; return { S: calm, log: log.slice(0, done), out: null, err: e.message }; }
   if (S.biz.length) { const o = J('owner'), p = o.sum; o.rank = Math.min(5, (p > 1500) + (p > 6000) + (p > 20000) + (p > 60000) + (p > 150000)); }
   return { S, log, out };
 }

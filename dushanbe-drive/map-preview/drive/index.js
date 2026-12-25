@@ -6,18 +6,17 @@ import { createVehicle } from './vehicle.js';
 import { createCollider } from './collide.js';
 import { createCamera } from './camera.js';
 import { createHud } from './hud.js';
-import { loadKind } from '../cars.js';
+import { loadKind } from '../cars.js'; // какая машина у игрока, решает экономика (work.js)
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), OF = { sedan: 'sedan', hatch: 'hatch', suv: 'suv' };
 const PAINT = { hatch: '#e9ebec', suv: '#1f2a36', vaz2106: '#7a1f1c', vaz2107: '#e8e6df', w124: '#23272c', w210: '#b9bec2', w212: '#0f1113' };
-const KEY = 'dd-car-1';
 
 export function createDriving(g) { // g: st, car, models, keys, sound, toast, MOBILE, el, camera, groundAt, nearTiles, traffic, bounds, on…
   const { st, car, keys, sound, toast, MOBILE } = g, u = car.userData, last = { x: 0, z: 0, yaw: 0, v: 0, ok: false }, O = {}, eye = new THREE.Vector3(), q3 = new THREE.Quaternion();
-  let pick = null, given = null, hitT = 0, clock = 0, sleep = 0, scrape = 0, kSteer = 0, kGas = 0, kBrake = 0, kClutch = 0, turnWas = 0, held = 0, wantD = 0, auto = false; try { pick = localStorage.getItem(KEY); } catch { /* хранилище закрыто */ }
+  let given = null, hitT = 0, clock = 0, sleep = 0, scrape = 0, kSteer = 0, kGas = 0, kBrake = 0, kClutch = 0, turnWas = 0, held = 0, wantD = 0, auto = false;
 
   // мелкие неровности: волна асфальта, стыки и люки; на глаз не видны, но руль и подвеска их чувствуют
-  const rough = (x, z, v) => { const a = Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 2.3 - x * 0.5) * 0.0035 + Math.sin(x * 0.61) * Math.sin(z * 0.53) * 0.006; let h = 0; const cx = Math.round(x / 23) * 23 + 3, cz = Math.round(z / 23) * 23 - 5; if (Math.abs(x - cx) < 0.36 && Math.abs(z - cz) < 0.36) h = -0.014; return (a + h) * Math.min(1, Math.abs(v) / 2); };
+  const rough = (x, z, v) => { const a = Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 2.3 - x * 0.5) * 0.0035 + Math.sin(x * 0.61) * Math.sin(z * 0.53) * 0.006; let h = 0; const cx = Math.round(x / 23) * 23 + 3, cz = Math.round(z / 23) * 23 - 5; if (Math.abs(x - cx) < 0.36 && Math.abs(z - cz) < 0.36) h = -0.014; return (a * (1 + (1 - Math.min(1, g.part('susp') / 60)) * 1.8) + h) * Math.min(1, Math.abs(v) / 2); }; // разбитая подвеска трясёт сильнее
   const V = createVehicle({ ground: g.groundAt, rough, on: (e, t) => { if (e === 'msg') { if (g.active()) toast(t, true); } else if (g.active()) { sound.car?.(e); if (e === 'stall') wantD = 0; } } });
 
   // ---------- что вокруг ----------
@@ -37,7 +36,7 @@ export function createDriving(g) { // g: st, car, models, keys, sound, toast, MO
 
   const cam = createCamera({ camera: g.camera, V, el: g.el, active: g.active, blocked, ground: g.groundAt, box: col.box });
   // ---------- выбор машины ----------
-  const spec = k => { const s = { ...CARS[k] }, i = u.cur.info; s.wb ??= [i.wheels[0][1], i.wheels[1][1]]; return s; };
+  const spec = k => { const s = { ...CARS[k] }, i = u.cur.info; if (k === 'bus') i.eye = [-0.62, 2.02, 4.75]; s.wb ??= [i.wheels[0][1], i.wheels[1][1]]; return s; };
   const auto2 = () => V.st.box === 'auto' || V.st.assist === 'full';
   function mode() { const a = hud.C.assist; V.st.assist = V.spec.box === 'auto' ? 'full' : a === 'car' ? 'none' : a; }
   let kind = 'sedan', loading = null;
@@ -45,7 +44,7 @@ export function createDriving(g) { // g: st, car, models, keys, sound, toast, MO
     loading = k; try { await loadKind(g.models, k); } catch (e) { console.warn('машина', e); toast('Модель машины не загрузилась', true); return false; } if (loading !== k) return false; const on = V.st.on; kind = k;
     u.dress(given2 || (k === 'sedan' ? null : { kind: k, color: PAINT[k] })); V.setCar(k, spec(k)); mode(); V.st.sel = 'P'; V.st.gear = 0; V.st.on = on; if (st.ok) put(); hud.layout(); if (u.dented && g.condition() > 94) u.repair(); return true;
   }
-  const own = c => { given = c; pick = null; try { localStorage.removeItem(KEY); } catch { /* закрыто */ } return choose(c?.kind || 'sedan', c); };
+  const own = c => { given = c; return choose(c?.kind || 'sedan', c); };
   function put(v = 0) { V.place(st.x, st.y, st.z, st.yaw, v); save(); u.pose(V, 0, { brake: false, turn: 0 }); sleep = 0; }
   function save() { V.origin(O); st.x = last.x = O.x; st.y = O.y; st.z = last.z = O.z; st.yaw = last.yaw = V.yaw; st.v = last.v = V.st.speed; last.ok = true; }
   function sync() { // кто-то переставил машину или изменил её скорость (подача машины, наезд, экзамен)
@@ -58,8 +57,7 @@ export function createDriving(g) { // g: st, car, models, keys, sound, toast, MO
   function act(what, arg) {
     if (what === 'out') g.out(); else if (what === 'horn') sound.horn(0); else if (what === 'light') g.light(); else if (what === 'key') V.ignition(); else if (what === 'view') near();
     else if (what === 'gear') { sound.start?.(); V.select(arg); } else if (what === 'config') { mode(); cam.s.back = hud.C.back; }
-    else if (what === 'cars') return Object.entries(CARS).map(([k, c]) => [k, c.name, `${c.years ? c.years + ', ' : ''}${c.hp ? c.hp + ' л. с., ' : ''}${c.box === 'auto' ? 'автомат' : 'механика'}`, k === kind]);
-    else if (what === 'car') { if (Math.abs(V.st.speed) > 0.6) return toast('Сначала остановитесь', true); pick = arg; try { localStorage.setItem(KEY, arg); } catch { /* закрыто */ } choose(arg, given && (given.kind || '') === arg ? given : null).then(ok => { if (!ok) return; V.ignition(true); say(CARS[arg].name + (V.spec.box === 'auto' ? ': автомат. Газ — и едем' : V.st.assist === 'none' ? ': сцепление, первая, плавно отпускайте' : ': механика')); cam.snap(); hud.settings(true); hud.settings(); }); }
+    else if (what === 'cars') return g.garage(); else if (what === 'car') { hud.settings(true); hud.settings(); g.pickCar(arg); }
   }
   const hud = createHud({ MOBILE, V: null ?? V, cam, act });
   function near() { const n = cam.s.view === 'cabin' ? 0.1 : 0.35; if (g.camera.near !== n) { g.camera.near = n; g.camera.updateProjectionMatrix(); } }
@@ -69,11 +67,11 @@ export function createDriving(g) { // g: st, car, models, keys, sound, toast, MO
   addEventListener('keyup', e => { if (e.code === 'Space') keys.hand = false; });
 
   // ---------- кадр ----------
-  function eyes() { const c = u.cur.info.cab, e = c?.eye || [-0.37, u.cur.info.h - 0.3, 0.12]; car.updateMatrixWorld(); return eye.set(e[0], e[1], -e[2]).applyMatrix4(car.matrixWorld); }
+  function eyes() { const c = u.cur.info.cab, e = c?.eye || u.cur.info.eye || [-0.37, u.cur.info.h - 0.3, 0.12]; car.updateMatrixWorld(); return eye.set(e[0], e[1], -e[2]).applyMatrix4(car.matrixWorld); }
   function update(dt) {
     clock += dt; sync(); const h = hud.input(dt), I = V.input, T = V.st, toward = (a, b, up, dn) => a + clamp(b - a, -dt * dn, dt * up), sp = Math.abs(T.speed);
     kSteer = toward(kSteer, (keys.right ? 1 : 0) - (keys.left ? 1 : 0), (keys.left || keys.right ? 2.4 : 4.5), (keys.left || keys.right ? 2.4 : 4.5)); kGas = toward(kGas, keys.up ? 1 : 0, 2.6, 6); kBrake = toward(kBrake, keys.down ? 1 : 0, 3.2, 8); kClutch = toward(kClutch, keys.run ? 1 : 0, 9, 1.35);
-    I.gas = Math.max(kGas, h.gas); I.brake = Math.max(kBrake, h.brake); I.steer = clamp(kSteer + h.steer, -1, 1); I.clutch = Math.max(kClutch, h.clutch); I.hand = Math.max(keys.hand ? 1 : 0, h.hand); T.power = Math.min(1, g.power());
+    I.gas = Math.max(kGas, h.gas); I.brake = Math.max(kBrake, h.brake); I.steer = clamp(kSteer + h.steer, -1, 1); I.clutch = Math.max(kClutch, h.clutch); I.hand = Math.max(keys.hand ? 1 : 0, h.hand); T.power = Math.min(1, g.power()); T.brk = 0.45 + 0.55 * Math.min(1, g.part('brakes') / 45); T.grip = 0.72 + 0.28 * Math.min(1, g.part('tyres') / 40); // износ меняет машину
     if (I.gas > 0.05 && auto2() && T.on) { if (T.sel === 'P' || T.sel === 'N' && wantD) { V.select('D'); h.hand = 0; } } // газ в «P» — поехали: селектор сам встаёт в «D»
     if (T.on && !g.power()) V.ignition(false);
     if (!T.on && T.crank <= 0 && I.gas > 0.3 && !T.stalled && g.power() && (auto2() || T.gear === 0 || I.clutch > 0.6)) { V.ignition(true); wantD = 1; } else if (T.on && T.sel === 'D') wantD = 0;
@@ -98,8 +96,8 @@ export function createDriving(g) { // g: st, car, models, keys, sound, toast, MO
     if (!st.ok) return; if (!last.ok || Math.abs(st.x - last.x) > 0.01 || Math.abs(st.z - last.z) > 0.01) put(); if (sleep > 2) return; Object.assign(V.input, { gas: 0, brake: 0.6, steer: 0, clutch: 0, hand: 1 }); V.update(dt, col.step); save(); sleep = Math.abs(V.st.speed) < 0.05 ? sleep + dt : 0; u.pose(V, dt, { brake: false, turn: 0 });
   }
   return {
-    V, cam, hud, col, u, hits: log, update, idle, choose, own, CARS, get kind() { return kind; }, spec, put, act, get picked() { return pick; },
-    async init(c) { given = c; const k = pick && CARS[pick] ? pick : c ? null : 'w124'; await choose(k || c?.kind || 'sedan', k ? null : c); /* новичку — обычная машина, а не такси */ },
+    V, cam, hud, col, u, hits: log, update, idle, choose, own, CARS, get kind() { return kind; }, spec, put, act,
+    init(c) { return own(c); },
     enter() { hud.show(true); cam.s.back = hud.C.back; cam.snap(); cam.set(cam.s.view); near(); sleep = 0; if (st.ok) { if (!last.ok) put(); if (auto2()) { V.st.sel = V.st.speed > 1 ? 'D' : 'P'; if (V.st.sel === 'P') V.st.gear = 0; } if (g.power()) V.ignition(true); hud.out.hand = 0; } },
     leave() { hud.show(false); hud.out.turn = 0; V.ignition(false); if (auto2()) { V.st.sel = 'P'; V.st.gear = 0; } else V.st.gear = 1; sound.engine?.({ on: false }); sleep = 0; u.park(); g.camera.fov = 50; g.camera.updateProjectionMatrix(); car.children[1].visible = true; },
   };

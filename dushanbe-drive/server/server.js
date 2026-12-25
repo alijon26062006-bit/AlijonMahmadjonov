@@ -138,6 +138,7 @@ export function createServer({ db, botToken = '', admins = '', guests = false, r
       }
       if (u.pathname.startsWith('/admin/api/')) { slowdown('adm' + req.socket.remoteAddress, 60); return send(200, await admin(req, u.pathname.slice(11), await body(req))); }
       const f = u.pathname === '/admin' ? path.join(HERE, 'admin.html') : path.join(ROOT, path.normalize(decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname))); if (f !== path.join(HERE, 'admin.html') && !f.startsWith(ROOT + path.sep)) bad('Не найдено', 404);
+      if (f === path.join(ROOT, 'index.html')) { const h = (await fs.promises.readFile(f, 'utf8')).replace('</title>', '</title>\n<meta name="dd-server" content="1">\n<script src="https://telegram.org/js/telegram-web-app.js"></script>'); res.writeHead(200, { 'content-type': TYPE['.html'], 'cache-control': 'no-cache' }); return res.end(h); } // так игра узнаёт, что счёт ведёт сервер
       const st = await fs.promises.stat(f).catch(() => null); if (!st?.isFile()) bad('Не найдено', 404); res.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); fs.createReadStream(f).pipe(res);
     } catch (e) { if (e instanceof Bad) return res.headersSent ? res.end() : send(e.code, { ok: false, err: e.message }); log.error(u.pathname, e); if (!res.headersSent) send(500, { ok: false, err: 'Ошибка сервера. Деньги не изменились, повторите' }); }
   });

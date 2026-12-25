@@ -16,7 +16,7 @@ import { createTrees } from './trees.js';
 import { createParking } from './parking.js';
 import { createHouses, facade } from './houses.js';
 import { createLandmarks } from './landmarks.js';
-import { loadCars, createPlayerCar, night as carNight } from './cars.js';
+import { loadCars, createPlayerCar, carBatch, eachWheel, night as carNight } from './cars.js';
 import { createDriving } from './drive/index.js';
 import { homePoint, getSettings } from './profile.js';
 
@@ -952,14 +952,14 @@ async function start(saved) {
   let toastTimer = 0;
   function toast(text, bad) { const t = $('toast'); t.textContent = text; t.classList.toggle('bad', !!bad); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3800); }
   function setTarget(p) { job.target = p; beacon.visible = !!p; if (p) beacon.position.set(p.rx, H(p.rx, p.rz) + 45, p.rz); $('dot').hidden = !p; }
-  function setDestination(p) { dropRider(); job.done = null; life.cancelled(); job.stage = 3; setTarget(p); toast('Точка назначения: ' + p.n); }
+  function setDestination(p) { if (life.W.step) return toast('Сначала закончите задание или отмените его', true); dropRider(); job.done = null; life.cancelled(); job.stage = 3; setTarget(p); toast('Точка назначения: ' + p.n); }
   function randomPoi(x, z, dmin, dmax, cats) {
     const c = pois.filter(p => { const d = Math.hypot(p.rx - x, p.rz - z); return d > dmin && d < dmax && (!cats || cats.includes(p.c)); });
     return c.length ? c[(Math.random() * c.length) | 0] : null;
   }
   // пассажир: ждёт на тротуаре, садится, а в конце поездки выходит и уходит
-  const rider = { m: null, s: '', x: 0, z: 0, yaw: 0, t: 0 }; let riderNo = 0;
-  function callRider() { rider.s = 'soon'; const id = ['m2', 'f2', 'm1', 'f4', 'm5', 'f1'][riderNo++ % 6]; rider.m?.dispose(); rider.m = null; createPerson(id).then(m => { m.mesh.visible = false; scene.add(m.mesh); rider.m = m; }).catch(e => console.warn('пассажир', e)); }
+  const rider = { m: null, s: '', x: 0, z: 0, yaw: 0, t: 0 };
+  function callRider(id) { rider.s = 'soon'; rider.m?.dispose(); rider.m = null; createPerson(id).then(m => { m.mesh.visible = false; scene.add(m.mesh); rider.m = m; }).catch(e => console.warn('пассажир', e)); }
   function dropRider() { if (rider.s !== 'ride' && rider.m) rider.m.mesh.visible = false; rider.s = ''; }
   function moveRider(dt) {
     const m = rider.m, r = rider; if (!m || !r.s || r.s === 'ride') return;
@@ -981,41 +981,43 @@ async function start(saved) {
     if (v && r.s === 'leave' && insideBuilding(nx, nz)) r.yaw += 2.2 * dt; else { r.x = nx; r.z = nz; }
     m.mesh.position.set(r.x, groundAt(r.x, r.z, H(r.x, r.z)) + 0.02, r.z); m.mesh.rotation.y = r.yaw; m.update(dt);
   }
-  function boarded() {
-    const t = job.target, dest = randomPoi(t.rx, t.rz, 900, 5500, [1, 3, 6, 10, 4, 12, 0]) || randomPoi(t.rx, t.rz, 300, 12000);
-    if (!dest) { job.stage = 0; setTarget(null); rider.s = ''; return; }
-    job.stage = 2; job.from = t; setTarget(dest); toast('Пассажир сел. Едем: ' + dest.n);
+  const finishStop = () => { const f = job.done; job.stage = 0; job.done = null; setTarget(null); f?.(); };
+  const boarded = finishStop;
+  function pickup(p, id, label, done) { dropRider(); Object.assign(job, { stage: 1, label, done, from: p }); setTarget(p); callRider(id); }
+  function dropoff(p, label, done) { Object.assign(job, { stage: 2, label, done }); setTarget(p); }
+  function alight() { // пассажир выходит справа и идёт по своим делам
+    if (rider.s !== 'ride' || !rider.m) return; const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
+    Object.assign(rider, { s: 'leave', t: 9, x: st.x - fz * 1.7, z: st.z + fx * 1.7, yaw: st.yaw - Math.PI / 2 - 0.4 }); rider.m.mesh.visible = true; rider.m.play('walk', 1.4, 0);
+  }
+  // человек и машина у места работы: клиент, свидетель, покупатель
+  const npc = { m: null, id: '', at: null }, prop = { g: null, on: false };
+  function person(id, p, keep) { if (npc.id === id && npc.at && (keep || npc.at.p === p)) return; npc.id = id; npc.at = null; npc.m?.dispose(); npc.m = null; createPerson(id).then(m => { if (npc.id !== id) return m.dispose(); const me0 = me(), s = keep ? [me0.x - Math.sin(me0.yaw) * 2.4, me0.z - Math.cos(me0.yaw) * 2.4] : crowd.walkSpot(p.rx, p.rz, 18) || [p.rx + 2.5, p.rz + 2.5]; if (insideBuilding(s[0], s[1])) { s[0] = p.rx + 1.5; s[1] = p.rz + 1.5; } npc.at = { x: s[0], z: s[1], p, t: 0 }; m.mesh.position.set(s[0], groundAt(s[0], s[1], H(s[0], s[1])) + 0.02, s[1]); m.play('idle', 0, 0); scene.add(m.mesh); npc.m = m; }).catch(e => console.warn('человек', e)); }
+  function moveNpc(dt) { const m = npc.m; if (!m) return; const p = me(), dx = p.x - m.mesh.position.x, dz = p.z - m.mesh.position.z, d = Math.hypot(dx, dz); m.mesh.visible = mode !== 'orbit' && mode !== 'room' && d < 160; if (d > 160) { if (!life.W.step?.npc) { m.dispose(); npc.m = null; npc.id = ''; } return; } if (d < 25) m.mesh.rotation.y = turn(m.mesh.rotation.y, Math.atan2(-dx, -dz), Math.min(1, dt * 4)); m.update(dt); }
+  function showProp(on, p) { // машина клиента: стоит рядом, пока идёт работа
+    if (!on) { if (prop.g) prop.g.visible = false; prop.on = false; return; } if (prop.on) return; prop.on = true; const kinds = ['classic', 'hatch', 'sedan'], k = kinds[(Math.random() * kinds.length) | 0], K = carModels.kinds[k], w = K.info.wheel, u = new THREE.Group(), body = carBatch(K.body, carModels.mat, 1), wh = carBatch(carModels.wheels[w] || K[w], carModels.mat, K.info.wheels.length * 2); prop.g?.removeFromParent();
+    body.setMatrixAt(0, new THREE.Matrix4()); body.setColorAt(0, new THREE.Color(['#8f1f1c', '#e6e3da', '#2c4a63', '#38533b'][(Math.random() * 4) | 0])); let j = 0; eachWheel(K.info, 0, 0, m => wh.setMatrixAt(j++, m)); for (let i = 0; i < j; i++) wh.setColorAt(i, new THREE.Color('#fff')); u.add(body, wh);
+    const at = me(); let x = p.rx, z = p.rz; for (let i = 0; i < 12; i++) { const a = i * 0.52 + at.yaw, X = at.x - Math.sin(a) * 5.5, Z = at.z - Math.cos(a) * 5.5; if (!insideBuilding(X, Z) && Math.hypot(X - st.x, Z - st.z) > 5) { x = X; z = Z; break; } } u.position.set(x, groundAt(x, z, H(x, z)), z); u.rotation.y = Math.random() * 6.28; scene.add(u); prop.g = u;
   }
   // задание «доехать или дойти»: курьер, экзамен
-  function mission(label, p, done) { dropRider(); Object.assign(job, { stage: 4, label, done }); setTarget(p); }
+  function mission(label, p, done, by = '') { dropRider(); Object.assign(job, { stage: 4, label, done, by }); setTarget(p); }
   function cancelJob() { const was = job.stage === 4; job.stage = 0; job.done = null; setTarget(null); dropRider(); life.cancelled(); return was; }
-  function newOrder() {
-    const at = me(), p = randomPoi(at.x, at.z, 250, 2200) || randomPoi(at.x, at.z, 100, 9000);
-    if (!p) return toast('Рядом нет мест для заказа', true);
-    job.stage = 1; job.from = p; setTarget(p); callRider(); toast('Новый заказ. ' + (mode !== 'drive' ? 'Садитесь в такси и заберите пассажира: ' : 'Заберите пассажира: ') + p.n);
-  }
-  $('btnOrder').onclick = () => { if (job.stage === 0 || job.stage === 3) { if (life.order()) newOrder(); } else toast(cancelJob() ? 'Задание отменено' : 'Заказ отменён'); };
+  $('btnOrder').onclick = async () => { if (!life.W.step && (job.stage === 0 || job.stage === 3)) return life.W.start(); if (life.W.step && !life.W.open && job.stage === 0) return life.W.next(); if (await life.W.cancel()) return; toast(cancelJob() ? 'Задание отменено' : 'Маршрут убран'); };
   function updateJob() {
     document.body.classList.toggle('work', job.stage !== 0);
     const t = job.target, busy = job.stage === 1 || job.stage === 2 || job.stage === 4;
-    $('btnOrder').textContent = busy ? (MOBILE ? '✕' : 'Отменить') : MOBILE ? 'Заказ' : 'Взять заказ'; $('btnOrder').ariaLabel = busy ? 'Отменить заказ' : 'Взять заказ'; $('btnOrder').classList.toggle('x', busy);
-    $('stats').textContent = `${life.S.money} танга` + (MOBILE ? '' : ` · поездок: ${life.S.jobs.taxi} · доставок: ${life.S.jobs.courier}`);
+    $('btnOrder').textContent = busy ? (MOBILE ? '✕' : 'Отменить') : life.W.step ? 'К заданию' : 'Работа'; $('btnOrder').ariaLabel = busy ? 'Отменить задание' : 'Работа'; $('btnOrder').classList.toggle('x', busy);
+    { const e = life.E.S; $('stats').textContent = `${e.money.toLocaleString('ru-RU')} сомони · ур. ${e.level}`; }
     $('taxi').classList.toggle('busy', !!t);
-    if (!t) { $('job').textContent = 'Свободен'; $('jobName').textContent = 'Возьмите заказ или выберите место в списке «Места»'; $('arrow').hidden = true; return; }
+    if (!t) { $('job').textContent = 'Свободен'; $('jobName').textContent = 'Нажмите «Работа» или выберите место'; if (life.W.step) { $('job').textContent = life.E.S.task.title; $('jobName').textContent = life.E.S.task.who; } $('arrow').hidden = true; return; }
     const at = me(), dx = t.rx - at.x, dz = t.rz - at.z, d = Math.hypot(dx, dz);
     $('arrow').hidden = false; $('arrow').style.transform = `rotate(${Math.atan2(dx, -dz) + (mode !== 'drive' ? view.yaw : st.yaw)}rad)`;
-    $('job').textContent = (job.stage === 1 ? 'За пассажиром' : job.stage === 2 ? 'Везём' : job.stage === 4 ? job.label : mode !== 'drive' ? 'Идём' : 'Едем') + ' · ' + fmtDist(d); $('jobName').textContent = t.n;
-    if (job.stage === 4 && (mode !== 'drive' ? d < 16 : d < 18 && Math.abs(st.v) < 1.5)) { const f = job.done; job.stage = 0; job.done = null; setTarget(null); f?.(); return; }
+    $('job').textContent = (job.stage && job.stage !== 3 ? (typeof job.label === 'function' ? job.label() : job.label) : mode !== 'drive' ? 'Идём' : 'Едем') + ' · ' + fmtDist(d); $('jobName').textContent = t.n;
+    if (job.stage === 4 && job.done && (mode !== 'drive' ? d < 16 && job.by !== 'drive' : d < 18 && Math.abs(st.v) < 1.5)) return finishStop();
     if (d < 16 && mode !== 'drive' && job.stage === 3) { job.stage = 0; setTarget(null); toast('Вы на месте: ' + t.n); }
     if (d < 18 && mode === 'drive' && Math.abs(st.v) < 1.5) {
       if (job.stage === 1) { if (rider.s === 'wait') { rider.s = 'board'; toast('Пассажир идёт к машине'); } }
       else if (job.stage === 2) {
-        const km = Math.hypot(t.rx - job.from.rx, t.rz - job.from.rz) / 1000, fare = Math.round(6 + km * 3.5);
-        job.rides++; const got = life.ride(fare); job.stage = 0; setTarget(null); toast(`Приехали! +${got} танга` + (got < fare ? `, таксопарку ${fare - got}` : ''));
-        if (rider.s === 'ride' && rider.m) { // выходит справа и идёт по своим делам
-          const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
-          Object.assign(rider, { s: 'leave', t: 9, x: st.x - fz * 1.7, z: st.z + fx * 1.7, yaw: st.yaw - Math.PI / 2 - 0.4 }); rider.m.mesh.visible = true; rider.m.play('walk', 1.4, 0);
-        }
+        finishStop();
       } else if (job.stage === 3) { job.stage = 0; setTarget(null); toast('Вы на месте: ' + t.n); }
     }
   }
@@ -1040,10 +1042,10 @@ async function start(saved) {
   }
   // --- езда: физика, камера, приборы (drive/) ---
   const driving = createDriving({ st, car, models: carModels, keys, sound, toast, MOBILE, el: renderer.domElement, camera, groundAt, nearTiles, traffic, bounds: [X0, X1, Z0, Z1], active: () => mode === 'drive',
-    power: () => life.power(), fuel: () => life.S.fuel, condition: () => life.S.car, limit: () => +$('limit').textContent || 60, out: () => useCar(), light: () => life.light(), onCar: v => life.bump(v), onWall: v => life.crash(v) });
+    power: () => life.power(), fuel: () => life.fuel, condition: () => life.part('body'), part: k => life.part(k), garage: () => life.W.garage(), pickCar: id => life.W.choose(id), limit: () => +$('limit').textContent || 60, out: () => useCar(), light: () => life.light(), onCar: v => life.bump(v), onWall: v => life.crash(v) });
   let carReady = false, carGiven = '';
   // --- жизнь: время, силы, деньги, права, штрафы (life.js) ---
-  life = createLife({ $, st, walker, pois, crowd, toast, setDestination, mission, cancel: cancelJob, newOrder, randomPoi, nearTiles, signal, pedGreen, streetAt, me, mode: () => mode, time: () => now,
+  life = createLife({ $, st, walker, pois, crowd, toast, setDestination, mission, pickup, dropoff, alight, person, prop: showProp, clear: () => { job.stage = 0; job.done = null; setTarget(null); dropRider(); }, carFar: () => st.ok ? carDist() : 1e9, cancel: cancelJob, randomPoi, nearTiles, signal, pedGreen, streetAt, me, mode: () => mode, time: () => now,
     limits: Promise.resolve(LIMITS), carsNear: (x, z, r) => traffic.moving(x, z, r), sit: () => { if (mode === 'walk') useCar(); }, setLamps: on => { const u = car.userData; u.on = on; },
     bringCar: () => { if (mode === 'drive') return; spawn(walker, true); placeCar(1); }, teleport: p => { if (mode === 'drive') stepOut(); setMode('walk'); Object.assign(walker, { x: p.rx + 2, z: p.rz + 2, y: H(p.rx, p.rz), v: 0 }); crowd.clear(); traffic.clear(); snapCam = true; },
     rooms, enterRoom, leaveRoom: () => { if (mode === 'room') setMode('walk'); },
@@ -1062,7 +1064,7 @@ async function start(saved) {
     if (job.target) { const dx = clamp((job.target.rx - f.x) * MSCALE, -MAP / 2 + 5, MAP / 2 - 5), dz = clamp((job.target.rz - f.z) * MSCALE, -MAP / 2 + 5, MAP / 2 - 5); $('dot').style.transform = `translate(${MAP / 2 + dx - 5}px, ${MAP / 2 + dz - 5}px)`; }
   }
 
-  if (location.search.includes('dbg')) window.__dd = { driving, V: driving.V, camera, controls, st, walker, view, keys, stick, crowd, rider, job, newOrder, setTarget, useCar, tiles, setMode, flyTo, insideBuilding, traffic, car, snap: () => { snapCam = true; } };
+  if (location.search.includes('dbg')) window.__dd = { driving, V: driving.V, camera, controls, st, walker, view, keys, stick, crowd, rider, npc, prop, job, updateJob, setTarget, useCar, tiles, setMode, flyTo, insideBuilding, traffic, car, snap: () => { snapCam = true; } };
   if (saved?.car?.ok && ['drive', 'walk'].includes(saved.mode)) { Object.assign(st, saved.car); if (saved.walker) Object.assign(walker, saved.walker); setMode(saved.mode); }
   window.claude?.hot?.snapshot?.(() => ({ mode: mode === 'room' ? 'walk' : mode, cam: [...camera.position.toArray(), ...controls.target.toArray()], car: { ...st }, walker: { ...walker } }));
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -1124,7 +1126,7 @@ async function start(saved) {
     const p = me();
     crowd.update(dt, { x: p.x, z: p.z, foot: mode === 'walk' }, { on: true, x: st.x, z: st.z, yaw: st.yaw, v: st.v }, camera, 0.3 + 0.7 * busyAt(life.hour()));
     traffic.update(dt, time, { x: p.x, z: p.z, foot: mode === 'walk' }, { on: st.ok, x: st.x, z: st.z, yaw: st.yaw }, camera, busyAt(life.hour()), lampGlow.opacity);
-    moveRider(dt); life.step(dt);
+    moveRider(dt); moveNpc(dt); life.step(dt);
   }
   let warp = 0;
   if (window.__dd) Object.assign(window.__dd, { pois, setDestination, street, trees, rooms, enterRoom, renderer, traffic, sound, busyAt, life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(mode === 'room' ? rooms.scene : scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
