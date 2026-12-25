@@ -28,7 +28,7 @@ export const pedWindow = L => { const p = L.plan, a = p.g + YEL + 2; return [a, 
 export const pedGreen = (L, t) => { const s = cycle(L, t), [a, b] = pedWindow(L); return s >= a && s < b; };
 
 // ---------- картинки ----------
-export const SIGN = { ped: 0, main: 1, yield: 2, noentry: 3, oneway: 4, bus: 5, camera: 6, stop: 7, kids: 8, 5: 15, 10: 16, 20: 17, 30: 18, 40: 19, 50: 20, 60: 21, 70: 22, 90: 23, zone: 24, zoneEnd: 25 }; // zone — 5.38 «Жилая зона», 5.39 — её конец
+export const SIGN = { ped: 0, main: 1, yield: 2, noentry: 3, oneway: 4, bus: 5, camera: 6, stop: 7, kids: 8, 5: 15, 10: 16, 20: 17, 30: 18, 40: 19, 50: 20, 60: 21, 70: 22, 90: 23, zone: 24, zoneEnd: 25, park: 26 }; // zone — 5.38 «Жилая зона», 5.39 — её конец
 function signAtlas() {
   return tex(1024, 512, g => {
     const C = 128, BLUE = '#1553b7', RED = '#d3212b', at = (i, fn) => { g.save(); g.translate((i % 8) * C, Math.floor(i / 8) * C); fn(); g.restore(); };
@@ -41,6 +41,7 @@ function signAtlas() {
     };
     at(SIGN.ped, () => { rr(8, 8, 112, 112, 10, '#fff'); rr(11, 11, 106, 106, 8, BLUE); poly([[64, 22], [108, 104], [20, 104]], '#fff'); g.fillStyle = '#111'; for (let i = 0; i < 4; i++) g.fillRect(40 + i * 13, 93, 8, 8); man(64, 72, 0.82); });
     for (const end of [0, 1]) at(end ? SIGN.zoneEnd : SIGN.zone, () => { rr(4, 20, 120, 88, 9, '#fff'); rr(7, 23, 114, 82, 7, BLUE); g.fillStyle = '#fff'; g.fillRect(74, 52, 36, 34); poly([[70, 54], [92, 34], [114, 54]], '#fff'); g.fillStyle = BLUE; g.fillRect(86, 66, 11, 20); rr(18, 74, 34, 13, 4, '#fff'); rr(25, 65, 20, 12, 4, '#fff'); g.fillStyle = '#fff'; for (const x of [26, 44]) { g.beginPath(); g.arc(x, 88, 4.5, 0, 7); g.fill(); } g.beginPath(); g.arc(61, 58, 4, 0, 7); g.fill(); g.fillRect(58, 63, 6, 14); g.fillRect(58, 76, 2.4, 11); g.fillRect(61.8, 76, 2.4, 11); if (end) { g.beginPath(); g.moveTo(12, 100); g.lineTo(116, 28); g.strokeStyle = RED; g.lineWidth = 9; g.stroke(); } });
+    at(SIGN.park, () => { rr(8, 8, 112, 112, 10, '#fff'); rr(11, 11, 106, 106, 8, BLUE); g.fillStyle = '#fff'; g.font = '700 96px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', 66, 70); }); // 5.15 «Место стоянки»
     at(SIGN.main, () => { poly([[64, 6], [122, 64], [64, 122], [6, 64]], '#fff', '#111', 2); poly([[64, 26], [102, 64], [64, 102], [26, 64]], '#f6c20a'); });
     at(SIGN.yield, () => { poly([[10, 16], [118, 16], [64, 114]], '#fff', RED, 12); poly([[34, 28], [94, 28], [64, 84]], '#fff'); });
     at(SIGN.noentry, () => { g.beginPath(); g.arc(64, 64, 57, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(64, 64, 53, 0, 7); g.fillStyle = RED; g.fill(); g.fillStyle = '#fff'; g.fillRect(24, 52, 80, 24); });
@@ -224,6 +225,7 @@ export function createStreet({ scene, H, MOBILE, limits, pois }) {
     }
     for (const w of tile.ways) if (w.code === 4 && w.w < 5.5 && !w.bridge) { along(w, 0); if (w.L < 40) continue; for (const d of [1, -1]) { const e = d > 0 ? 0 : w.L, n = w.p[d > 0 ? 0 : w.p.length - 1]; // въезд в жилую зону и выезд — там, где улица примыкает к обычной
       if (!tile.ways.some(o => o !== w && o.code <= 4 && o.w > 5.5 && o.p.some(q => Math.hypot(q[0] - n[0], q[1] - n[1]) < 12))) continue; road(w, e + d * 9, d, SIGN.zone, 0.95, 'zn', 40); road(w, e + d * 9, -d, SIGN.zoneEnd, 0.95, 'ze', 40); } }
+    for (const [x, z, r] of tile.psigns || []) sign(x, z, Math.cos(r), Math.sin(r), SIGN.park, 0.75, 0.75);
     for (const p of pois) { // «Дети» у школ
       if (p.c !== 4 || p.x < tile.ox || p.x >= tile.ox + 1000 || p.z < tile.oz || p.z >= tile.oz + 1000) continue;
       const hit = nearest(tile, p.x, p.z, 70); if (!hit || hit.w.L < 60) continue;

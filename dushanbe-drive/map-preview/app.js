@@ -13,6 +13,7 @@ import { createRooms } from './rooms.js';
 import { roadDetail, groundDetail, loadSurfaces, createIron, createCityGrass } from './surface.js';
 import { createStreet, cycle, pedGreen, planOf } from './street.js';
 import { createTrees } from './trees.js';
+import { createParking } from './parking.js';
 import { createHouses, facade } from './houses.js';
 import { createLandmarks } from './landmarks.js';
 import { loadCars, createPlayerCar, night as carNight } from './cars.js';
@@ -534,7 +535,7 @@ async function start(saved) {
 
   // --- дороги квартала ---
   function buildRoads(tile, a, group) {
-    const { ox, oz } = tile, groups = ROAD_MATS.map(() => bucket(true)), concrete = { pos: [], idx: [] };
+    const { ox, oz } = tile, groups = ROAD_MATS.map(() => bucket(true)), concrete = { pos: [], idx: [] }, high = []; tile.railSegs = [];
     for (let i = 0; i < a.r_code.length; i++) {
       const from = a.r_off[i], to = a.r_off[i + 1], p = [], ys = [];
       if (to - from < 2) continue;
@@ -548,23 +549,39 @@ async function start(saved) {
           const c = gx + ',' + gz, l = tile.roadGrid.get(c); l ? l.push(s) : tile.roadGrid.set(c, [s]);
         }
       }
-      const base = ribbon(p, ys, w, mt >= 1 && mt <= 6 ? 12 : 6, out, fl & 2 ? null : (x, z, y) => Math.max(y, H(x, z) + 0.035));
-      if (fl & 2) { // мост: запоминаем настил для машины; добавляем борта, низ и опоры эстакады
+      const fill = fl & 8, base = ribbon(p, ys, w, mt >= 1 && mt <= 6 ? 12 : 6, out, fl & 2 && !fill ? null : (x, z, y) => Math.max(y, H(x, z) + 0.035));
+      if (fl & 2) { // мост или насыпь: борта, стенки, низ и опоры — ниже, когда известны все дороги квартала
         for (let v = 0; v < p.length; v++) tile.deck.push(p[v][0], p[v][1], ys[v], w / 2);
-        if (fl & 4 || w > 6) {
-          const k0 = concrete.pos.length / 3, n = p.length, up = fl & 4 ? 0.9 : 0.5, down = fl & 4 ? 1.1 : 0.6;
-          for (let v = 0; v < n; v++) for (const s of [0, 1]) { const q = (base + v * 2 + s) * 3, x = out.pos[q], y = out.pos[q + 1], z = out.pos[q + 2]; concrete.pos.push(x, y + up, z, x, y - down, z); }
-          for (let v = 0; v < n - 1; v++) { const k = k0 + v * 4; concrete.idx.push(k, k + 1, k + 4, k + 1, k + 5, k + 4, k + 2, k + 6, k + 3, k + 3, k + 6, k + 7, k + 1, k + 3, k + 5, k + 3, k + 7, k + 5); }
-          if (fl & 4) for (let v = 2; v < n - 2; v += 3) {
-            const gy = H(p[v][0], p[v][1]); if (ys[v] - gy < 2.2) continue;
-            const k = concrete.pos.length / 3, s = Math.min(0.8, w / 5), x = p[v][0], z = p[v][1], t = ys[v] - 1;
-            concrete.pos.push(x - s, gy, z - s, x + s, gy, z - s, x + s, gy, z + s, x - s, gy, z + s, x - s, t, z - s, x + s, t, z - s, x + s, t, z + s, x - s, t, z + s);
-            for (let q = 0; q < 4; q++) { const r = (q + 1) % 4; concrete.idx.push(k + q, k + r, k + 4 + r, k + q, k + 4 + r, k + 4 + q); }
-          }
-        }
+        const n = p.length, st = fill ? 3 : 2; high.push({ i, n, fl, w, code, p, ys, side: [0, st - 1].map(s => p.map((_, v) => out.pos.slice((base + v * st + s) * 3, (base + v * st + s) * 3 + 3))) });
       }
       if (code <= 5) { const nm = a.r_nm[i]; for (let v = 0; v < p.length; v++) tile.streets.push(p[v][0], p[v][1], nm, code); }
       if (code <= 4 && !(fl & 2)) tile.walks.push({ p, off: w / 2 + (code === 4 ? 0.8 : 1.9) });
+    }
+    const put = (...v) => { const k = concrete.pos.length / 3; for (const q of v) concrete.pos.push(...q); concrete.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    const joins = (x, z, y, id) => (tile.roadGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []).some(s => { if (s[9] === id) return false; const dx = s[3] - s[0], dz = s[4] - s[1], k = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.abs(s[2] + (s[5] - s[2]) * k - y) < 1.6 && Math.hypot(s[0] + dx * k - x, s[1] + dz * k - z) < s[6] - 0.3; });
+    for (const { i, n, fl, w, code, p, ys, side } of high) {
+      const fill = fl & 8, par = code <= 4 && (code <= 3 || w > 6) ? (fl & 4 ? 0.9 : 0.6) : 0, down = fl & 4 ? 1.1 : 0.6;
+      const low = q => fill ? Math.min(H(q[0], q[2]) - 0.3, q[1] - 0.1) : q[1] - down;
+      for (let v = 0; v < n - 1; v++) {
+        for (const e of side) { // борт прерывается там, где примыкает другая улица
+          const a0 = e[v], b0 = e[v + 1], l0 = Math.hypot(b0[0] - a0[0], b0[2] - a0[2]), parts = par ? Math.max(1, Math.ceil(l0 / 2)) : 1, mid = k => a0.map((q, i) => q + (b0[i] - q) * k), o = side[0] === e ? side[1] : side[0];
+          put(a0, [a0[0], low(a0), a0[2]], [b0[0], low(b0), b0[2]], b0); if (!par || l0 < 0.05) continue;
+          const sx = Math.sign((o[v][0] - a0[0]) * -(b0[2] - a0[2]) + (o[v][2] - a0[2]) * (b0[0] - a0[0])) || 1, tx = -(b0[2] - a0[2]) / l0 * 0.2 * sx, tz = (b0[0] - a0[0]) / l0 * 0.2 * sx; let from = -1; // 0,2 м — толщина борта
+          for (let k = 0; k <= parts; k++) {
+            const free = k < parts && [k, k + 0.5, k + 1].every(q => { const [x, y, z] = mid(q / parts); return !joins(x, z, y, i); }) && (() => { const [x, y, z] = mid((k + 0.5) / parts); return y - H(x, z) > 0.5; })();
+            if (free && from < 0) from = k; if (free || from < 0) continue; const a = mid(from / parts), b = mid(k / parts); from = -1;
+            tile.railSegs.push([a[0], a[2], b[0], b[2], tx * 5, tz * 5, Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, a[1], b[1]]); // те же борта держат машину (drive/index.js)
+            const A = [a[0], a[1] + par, a[2]], B = [b[0], b[1] + par, b[2]], C = [b[0] + tx, b[1] + par, b[2] + tz], D = [a[0] + tx, a[1] + par, a[2] + tz];
+            put(A, a, b, B); put(A, B, C, D); put(D, C, [C[0], b[1], C[2]], [D[0], a[1], D[2]]); put(A, D, [D[0], a[1], D[2]], a); put(B, C, [C[0], b[1], C[2]], b);
+          }
+        }
+        if (!fill) { const [A, B] = side, d = q => [q[0], q[1] - down, q[2]]; put(d(A[v]), d(B[v]), d(B[v + 1]), d(A[v + 1])); }
+      }
+      if (fl & 4) for (let v = 2; v < n - 2; v += 3) {
+        const x = p[v][0], z = p[v][1], gy = H(x, z), s = Math.min(0.8, w / 5), t = ys[v] - 1; if (ys[v] - gy < 2.2) continue;
+        if ((tile.roadGrid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) || []).some(r => { if (r[9] === i) return false; const dx = r[3] - r[0], dz = r[4] - r[1], k = clamp(((x - r[0]) * dx + (z - r[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return r[2] + (r[5] - r[2]) * k < ys[v] - 2 && Math.hypot(r[0] + dx * k - x, r[1] + dz * k - z) < r[6] + s + 0.6; })) continue; // опора не стоит на нижней дороге
+        const c = [[-s, -s], [s, -s], [s, s], [-s, s]]; for (let q = 0; q < 4; q++) { const [ax, az] = c[q], [bx, bz] = c[(q + 1) % 4]; put([x + ax, gy, z + az], [x + bx, gy, z + bz], [x + bx, t, z + bz], [x + ax, t, z + az]); }
+      }
     }
     groups.forEach((gr, i) => { if (gr.idx.length) { const m = toMesh(gr, ROAD_MATS[i]); m.receiveShadow = true; group.add(m); } });
     if (concrete.idx.length) { const m = toMesh(concrete, concreteMat); m.castShadow = m.receiveShadow = true; group.add(m); }
@@ -640,6 +657,7 @@ async function start(saved) {
     });
   }
 
+  let parking = null; // создаётся ниже, вместе с машинами, до загрузки первого квартала
   const trees = createTrees({ MOBILE, H, scene }), iron = createIron({ MOBILE });
 
   function buildTile(tile, data) {
@@ -652,15 +670,15 @@ async function start(saved) {
     if (a.m) buildMarks(tile, a, group);
     if (a.l) buildLights(tile, a, group);
     if (a.p) buildProps(tile, a, group);
-    street.buildSigns(tile, group, tile.stops); street.buildCurbs(tile, group); iron(tile, group);
-    if (a.t_s) trees.build(tile, a, group, (x, z) => street.surface(tile, x, z), landmarks.clear);
+    parking.build(tile, a, group, landmarks.clear); street.buildSigns(tile, group, tile.stops); street.buildCurbs(tile, group); iron(tile, group);
+    if (a.t_s || a.h_s) trees.build(tile, a, group, (x, z) => street.surface(tile, x, z), landmarks.clear);
     tile.group = group; scene.add(group); tile.state = 2; landmarks.build(tile, TILE, H);
   }
   function unloadTile(tile) {
     tile.patch.material = tile.far;
     if (tile.near) { tile.near.map.dispose(); tile.near.dispose(); tile.near = null; }
     if (tile.group) { scene.remove(tile.group); for (const o of [...tile.group.children]) if (o.userData.landmark) tile.group.remove(o); tile.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); }); tile.group = null; }
-    street.drop(tile); trees.drop(tile); houses.drop(tile); tile.foot = tile.grid = tile.deck = tile.deckGrid = tile.streets = tile.walks = tile.roadGrid = tile.lights = null; tile.state = 0;
+    street.drop(tile); trees.drop(tile); houses.drop(tile); tile.foot = tile.grid = tile.deck = tile.deckGrid = tile.streets = tile.walks = tile.roadGrid = tile.railSegs = tile.lights = tile.parked = tile.lots = tile.psigns = null; tile.state = 0;
   }
 
   // --- подгрузка кварталов вокруг точки внимания ---
@@ -802,7 +820,8 @@ async function start(saved) {
   const walksNear = (x, z, r) => { const out = []; nearTiles(x, z, r, t => { for (const w of t.walks) { w.box ??= w.p.reduce((b, q) => [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])], [1e9, -1e9, 1e9, -1e9]); if (w.box[0] < x + r && w.box[1] > x - r && w.box[2] < z + r && w.box[3] > z - r) out.push(w); } }); return out; };
   const crowd = createCrowd({ scene, H: (x, z) => groundAt(x, z, H(x, z)), blocked: insideBuilding, walksNear, max: MOBILE ? 14 : 26, radius: MOBILE ? 75 : 95, events: { scare: o => life?.events.scare(o), hit: o => life?.events.hit(o), crossed: o => life?.events.crossed(o) } });
   let life = null, now = 0;
-  const sound = createSound(), traffic = createTraffic({ scene, models: carModels, nearTiles, signal, crowd, max: MOBILE ? 12 : 26, radius: MOBILE ? 170 : 240, limitAt: (x, z) => life.limitAt(x, z), horn: d => sound.horn(d) });
+  parking = createParking({ H, models: carModels, nearTiles, MOBILE });
+  const sound = createSound(), traffic = createTraffic({ scene, parking, models: carModels, nearTiles, signal, crowd, max: MOBILE ? 12 : 26, radius: MOBILE ? 170 : 240, limitAt: (x, z) => life.limitAt(x, z), horn: d => sound.horn(d) });
   const busyAt = h => h < 5 ? 0.15 : h < 7 ? 0.45 : h < 10 ? 1 : h < 16 ? 0.75 : h < 20 ? 1 : h < 23 ? 0.5 : 0.25; // как заняты улицы по часам
   const rooms = createRooms({ camera, view, keys, stick, mobile: MOBILE, env: scene.environment }), ROOM = { home: 'Дома', cafe: 'Кафе', hospital: 'Больница' };
   function enterRoom(kind, opts) { if (!hero) return; walker.v = 0; walker.ok = true; if (mode !== 'room') setMode('room'); rooms.enter(kind, hero, opts); rooms.light(life.hour()); }

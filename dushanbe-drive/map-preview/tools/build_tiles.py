@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import heapq
 import json
 import math
 import random
@@ -28,11 +29,14 @@ import numpy as np
 import pyarrow.parquet as pq
 import rasterio
 import shapely
+import shapely.ops
 from PIL import Image
 from rasterio import features
 from rasterio.merge import merge
 from rasterio.transform import from_origin
 from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.sparse import coo_matrix, diags
+from scipy.sparse.linalg import factorized
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import substring
 from shapely.strtree import STRtree
@@ -73,6 +77,7 @@ LAND_USE = {"park": PARK, "garden": PARK, "village_green": PARK, "grass": GRASS,
 VEHICLE = {"motorway": 0, "trunk": 0, "primary": 1, "secondary": 2, "tertiary": 3, "residential": 4,
            "unclassified": 4, "living_street": 4, "unknown": 4, "service": 5, "track": 8}
 FOOT = {"footway": 2.5, "path": 2.0, "steps": 2.5, "cycleway": 2.5, "bridleway": 2.0}
+CLEAR = 5.6  # от нижней дороги до верха настила: 4,5 м просвета и 1,1 м балки
 LIFT = [0.30, 0.30, 0.26, 0.24, 0.20, 0.16, 0.14, 0.12, 0.12, 0.12]
 # виды разметки: 0 без линий, 1/2/3 — две стороны по 2/4/6 полос, 4/5/6 — одностороннее 1/2/3 полосы,
 # 7 грунт, 8 плитка (пешеходная улица, надземный переход), 9 рельсы
@@ -298,6 +303,7 @@ class Roads:
         self.seg: list[dict] = []
         self.foot: list[dict] = []
         conn: dict[str, list[tuple[int, float]]] = defaultdict(list)
+        self.links: dict[str, list[tuple[int, float]]] = defaultdict(list)  # то же, но со дворами и грунтовками
         for r in rows:
             g = r["g"]
             if g.geom_type != "LineString" or g.length < 1.0:
@@ -324,8 +330,9 @@ class Roads:
             cs = [(c["connector_id"], float(c["at"]) * g.length) for c in r.get("connectors") or []]
             self.seg.append({"g": g, "code": code, "mt": mt, "w": w, "one": one, "name": r["name"],
                              "bridges": flag_ranges(r, "is_bridge"), "r": r, "conn": cs})
-            if code <= 4:
-                for cid, d in cs:
+            for cid, d in cs:
+                self.links[cid].append((si, d))
+                if code <= 4:
                     conn[cid].append((si, d))
         self.conn = conn
         self.veh_idx = [i for i, s in enumerate(self.seg) if s["code"] <= 4]
@@ -345,43 +352,200 @@ class Roads:
                         wmax = max(wmax, o["w"])
                 if arms >= 3 and wmax > 0:
                     s["junc"].append((d, min(wmax / 2 + 2.0, 14.0), cid))
-        # мосты: над водой чуть выше берега, над дорогами — эстакада
+        # мосты: где настил начинается и кончается
         for si, s in enumerate(self.seg):
             L = s["g"].length
-            s["br"] = []
-            for a, b in s["bridges"]:
-                da, db = a * L, b * L
-                if db - da < 2:
-                    continue
+            s["br"] = [(a * L, b * L) for a, b in s["bridges"] if (b - a) * L >= 2]
+            s["up"], s["deck"] = [], []
+        self.profile(water_tree)
+
+    def profile(self, water_tree) -> None:
+        """Высота мостов и подходов к ним.
+
+        В OpenStreetMap мостом отмечен только сам пролёт, поэтому подъём нужно начинать раньше, на подходах.
+        Дороги вокруг мостов разбиты на точки; у настила есть наименьшая высота (вода, просвет над нижней
+        дорогой), а дальше она спадает вдоль дорог с уклоном не круче GRADE и плавно переходит в землю.
+        """
+        LAW, STEP_M, REACH = {0: 0.05, 1: 0.055, 2: 0.06, 3: 0.065}, 4.0, 190.0
+        segs = [i for i, s in enumerate(self.seg) if s["br"]]
+        # какие дороги рядом: обход по узлам от мостов
+        near, front = dict.fromkeys((i for i in segs), 0.0), list(segs)
+        while front:
+            nxt = []
+            for si in front:
+                for cid, _ in self.seg[si]["conn"]:
+                    for sj, _ in self.links[cid]:
+                        d = near[si] + (0 if self.seg[si]["br"] else self.seg[si]["g"].length)
+                        if d < REACH and d < near.get(sj, 1e9):
+                            near[sj] = d
+                            nxt.append(sj)
+            front = nxt
+        node: dict = {}
+        base, lift, deck, edges, line = [], [], [], [], {}
+        grade = []
+        for si in near:
+            s = self.seg[si]
+            g, L = s["g"], s["g"].length
+            at = {round(min(max(d, 0.0), L), 3): c for c, d in s["conn"]}
+            ds = sorted(set(at) | {0.0, round(L, 3)} | {round(v, 3) for r in s["br"] for v in r} | {round(v, 3) for v in np.arange(0, L, STEP_M)})
+            xy = shapely.get_coordinates(shapely.line_interpolate_point(g, ds))
+            hs = self.terrain.h(xy[:, 0], xy[:, 1])
+            ids = []
+            for d, h in zip(ds, hs):
+                key = at.get(d, (si, d))
+                if key not in node:
+                    node[key] = len(base)
+                    base.append(float(h)); deck.append(True); lift.append(0.0)
+                n = node[key]
+                if not any(a - 1e-3 <= d <= b + 1e-3 for a, b in s["br"]):
+                    deck[n] = False
+                ids.append(n)
+            line[si] = (np.array(ds), ids, xy)
+            for (d0, n0), (d1, n1) in zip(zip(ds, ids), zip(ds[1:], ids[1:])):
+                if n0 != n1:
+                    edges.append((n0, n1, max(d1 - d0, 0.05), LAW.get(s["code"], 0.07)))
+        for cid in {c for si in near for c, _ in self.seg[si]["conn"]}:  # узел, куда подходит и обычная дорога, стоит на земле
+            if cid in node and any(sj not in near for sj, _ in self.links[cid]):
+                deck[node[cid]] = False
+        for si in segs:  # концы настила стоят на берегу, если дальше не продолжается другой мост
+            ds, ids, _ = line[si]
+            for r in self.seg[si]["br"]:
+                for v in r:
+                    n = ids[int(np.argmin(np.abs(ds - v)))]
+                    if 0.01 < v < self.seg[si]["g"].length - 0.01 or all(not self.seg[sj]["br"] or sj == si for c, d in self.seg[si]["conn"] if abs(d - v) < 0.01 for sj, _ in self.links[c]):
+                        deck[n] = False
+        base, deck = np.array(base), np.array(deck)
+        e0, e1 = np.array([e[0] for e in edges]), np.array([e[1] for e in edges])
+        el, eg = np.array([e[2] for e in edges]), np.array([e[3] for e in edges])
+        ground = base.copy()
+
+        def relax(y, n, free, k=1.0):  # усреднение соседей с весом 1/длина
+            w = 1 / np.maximum(el, 1.0)
+            tot = np.bincount(e0, w, len(y)) + np.bincount(e1, w, len(y))
+            for _ in range(n):
+                acc = np.bincount(e0, w * y[e1], len(y)) + np.bincount(e1, w * y[e0], len(y))
+                m = np.where(tot > 0, acc / np.maximum(tot, 1e-9), y)
+                y = np.where(free, y + (m - y) * k, y)
+            return y
+        base = relax(base, 6000, deck)  # между берегами настил прямой
+        need = np.where(deck, np.maximum(base, ground + 0.45), base)
+        order = sorted(segs, key=lambda i: level_at(self.seg[i]["r"], 0.5))
+        everything = [i for i, s in enumerate(self.seg) if s["code"] <= 5 or s.get("rail")]
+        tree = STRtree([self.seg[i]["g"] for i in everything])
+        crossings = []
+        for si in order:
+            ds, ids, xy = line[si]
+            s = self.seg[si]
+            for da, db in s["br"]:
                 part = substring(s["g"], da, db)
-                rise = 0.5
-                if water_tree is not None and len(water_tree.query(part, predicate="intersects")):
-                    rise = 1.0
-                if level_at(s["r"], (a + b) / 2) >= 1 and db - da > 40:
-                    for k in self.veh_tree.query(part, predicate="crosses"):
-                        sj = self.veh_idx[k]
-                        if sj == si or self.seg[sj]["bridges"]:
-                            continue
-                        shared = {c for c, _ in s["conn"]} & {c for c, _ in self.seg[sj]["conn"]}
-                        if not shared:
-                            rise = 5.5
-                            break
-                pa, pb = s["g"].interpolate(da), s["g"].interpolate(db)
-                lift = LIFT[s["code"]]
-                ya = float(terrain.h(pa.x, pa.y)) + lift
-                yb = float(terrain.h(pb.x, pb.y)) + lift
-                s["br"].append((da, db, rise, min(0.45 * (db - da), 80.0), ya, yb))
+                lv = level_at(s["r"], (da + db) / 2 / s["g"].length)
+                for k in tree.query(part, predicate="crosses"):
+                    sj = everything[int(k)]
+                    o = self.seg[sj]
+                    if sj == si or {c for c, _ in s["conn"]} & {c for c, _ in o["conn"]}:
+                        continue
+                    for pt in shapely.get_parts(part.intersection(o["g"])):
+                        pt = pt.centroid
+                        dj, di = o["g"].project(pt), s["g"].project(pt)
+                        if lv > level_at(o["r"], dj / o["g"].length):
+                            crossings.append((si, di, sj, dj, o["w"] / 2 + 1.0))
+        # съезд и улица, полотна которых перекрываются, лежат на одной высоте: иначе вдоль их края выходит ступенька
+        ids_all = sorted(line)
+        ntree = STRtree([self.seg[i]["g"] for i in ids_all])
+        cross = {frozenset((c[0], c[2])) for c in crossings}
+        pairs = []
+        for si in ids_all:
+            ds, ids, xy = line[si]
+            a = self.seg[si]
+            if a.get("rail") or a["code"] > 5:
+                continue
+            for k in ntree.query(a["g"], predicate="dwithin", distance=9.0):
+                sj = ids_all[int(k)]
+                b = self.seg[sj]
+                if sj == si or b.get("rail") or b["code"] > 5 or (b["code"], -b["w"], sj) > (a["code"], -a["w"], si) or frozenset((si, sj)) in cross:
+                    continue
+                far = shapely.distance(shapely.points(xy), b["g"])
+                for q in np.flatnonzero(far < b["w"] / 2 + a["w"] / 2):
+                    d = float(b["g"].project(Point(xy[q])))
+                    if level_at(a["r"], ds[q] / a["g"].length) != level_at(b["r"], d / b["g"].length):
+                        continue
+                    dj, ij = line[sj][0], line[sj][1]
+                    j = int(np.clip(np.searchsorted(dj, d), 1, len(dj) - 1))
+                    f = (d - dj[j - 1]) / max(dj[j] - dj[j - 1], 1e-6)
+                    t = float(np.clip((far[q] - b["w"] / 2) / (a["w"] / 2), 0, 1))
+                    for n1, share, off in ((ij[j - 1], 1 - f, d - dj[j - 1]), (ij[j], f, dj[j] - d)):
+                        if ids[q] != n1 and share > 0.01:
+                            pairs.append((ids[q], n1, t, float(share), float(abs(off))))
+        adj = defaultdict(list)
+        for n0, n1, t, _, off in pairs:
+            if t < 0.5:
+                adj[n0].append((n1, 0.06 * off)); adj[n1].append((n0, 0.06 * off))
+        for n0, n1, l, g in edges:
+            fall = float(base[n0] - base[n1])  # на склоне дорога спускается вместе с землёй, иначе подход повис бы в воздухе
+            adj[n0].append((n1, max(l * g, fall + 0.045 * l))); adj[n1].append((n0, max(l * g, -fall + 0.045 * l)))
+
+        def envelope(v):  # самая низкая линия выше v с уклоном не круче заданного (только вверх от моста)
+            y = v.copy()
+            heap = [(-y[n], n) for n in src]
+            heapq.heapify(heap)
+            while heap:
+                h, n = heapq.heappop(heap)
+                if -h < y[n] - 1e-9:
+                    continue
+                for m, drop in adj[n]:
+                    if y[n] - drop > y[m] + 1e-6:
+                        y[m] = y[n] - drop
+                        heapq.heappush(heap, (-y[m], m))
+            return y
+        # сглаживание вдоль дорог на 10 м в обе стороны: шаг точек неровный, поэтому решаем уравнение теплопроводности
+        m = len(base)
+        mass = np.maximum((np.bincount(e0, el, m) + np.bincount(e1, el, m)) / 2, 0.05)
+
+        def smoother(high):  # high — точки, поднятые над землёй: только там дороги связаны друг с другом
+            on = [q for q in pairs if high[q[0]] or high[q[1]]]
+            s0, s1 = np.r_[e0, [q[0] for q in on]].astype(int), np.r_[e1, [q[1] for q in on]].astype(int)
+            w = np.r_[50.0 / el, [500.0 * (1 - q[2]) ** 2 * q[3] for q in on]]
+            lap = diags(mass + np.bincount(s0, w, m) + np.bincount(s1, w, m)) - coo_matrix((np.r_[w, w], (np.r_[s0, s1], np.r_[s1, s0])), (m, m))
+            return factorized(lap.tocsc())
+        under = need.copy()
+        y = need.copy()
+        for _ in range(4):  # высоты нижних дорог сами могут подняться — несколько проходов
+            src = set(np.flatnonzero(under > base + 0.02).tolist())
+            was, y = y, envelope(under)
+            solve = smoother(np.maximum(was, y) - ground > 0.2)
+            y = np.maximum(solve(mass * y), np.where(deck, ground + 0.2, ground))
+            for si, di, sj, dj, half in crossings:
+                o = self.seg[sj]
+                if sj in line:
+                    low = float(np.interp(dj, line[sj][0], y[line[sj][1]]))
+                else:
+                    q = o["g"].interpolate(dj)
+                    low = float(self.terrain.h(q.x, q.y))
+                ds, ids, _ = line[si]
+                for d, n in zip(ds, ids):
+                    if abs(d - di) <= half + 2:
+                        under[n] = max(under[n], low + CLEAR + 0.25)
+        self.crossings, self.lines = crossings, line
+        for si in near:  # запоминаем только то, что изменилось
+            ds, ids, xy = line[si]
+            v = y[ids]
+            if self.seg[si]["br"] or (v - ground[ids]).max() > 0.02:
+                self.seg[si]["prof"] = (ds, v)
+                over = v - ground[ids] > 0.45
+                start = None
+                for d, o in zip(list(ds) + [ds[-1]], list(over) + [False]):
+                    if o and start is None:
+                        start = d
+                    if not o and start is not None:
+                        if d - start > 6:
+                            self.seg[si]["up"].append((float(start), float(d)))
+                        start = None
 
     def y(self, si: int, dist, xy: np.ndarray) -> np.ndarray:
         s = self.seg[si]
-        dist = np.asarray(dist, float)
-        y = self.terrain.h(xy[:, 0], xy[:, 1]) + LIFT[s["code"]]
-        for da, db, rise, ramp, ya, yb in s["br"]:
-            m = (dist >= da - 0.01) & (dist <= db + 0.01)
-            if m.any():
-                dd = dist[m] - da
-                y[m] = ya + (yb - ya) * dd / (db - da) + rise * smooth(np.minimum(dd, (db - da) - dd) / ramp) + 0.15
-        return y
+        if "prof" in s:
+            return np.interp(np.asarray(dist, float), *s["prof"]) + LIFT[s["code"]]
+        return self.terrain.h(xy[:, 0], xy[:, 1]) + LIFT[s["code"]]
 
     def at(self, si: int, d: float):
         """Точка, направление и высота на дороге на расстоянии d от начала."""
@@ -402,7 +566,11 @@ class Roads:
         return si, self.seg[si]["g"].project(pt)
 
     def on_bridge(self, si: int, d: float) -> bool:
-        return any(da <= d <= db for da, db, *_ in self.seg[si]["br"])
+        return any(da <= d <= db for da, db in self.seg[si]["br"])
+
+    def raised(self, si: int, d: float) -> bool:
+        """Мост или насыпь подхода: рядом нет земли вровень с дорогой."""
+        return self.on_bridge(si, d) or any(da <= d <= db for da, db in self.seg[si]["up"])
 
 
 def build_roads(roads: Roads, tiles: Tiles, infra: list[dict]):
@@ -412,7 +580,7 @@ def build_roads(roads: Roads, tiles: Tiles, infra: list[dict]):
         g = s["g"].simplify(0.3)
         L = s["g"].length
         cuts = {0.0, L}
-        for da, db, *_ in s["br"]:
+        for da, db in s["br"] + s["up"]:
             cuts |= {da, db}
         trims = []
         if s["mt"] in (1, 2, 3, 4, 5, 6):
@@ -427,12 +595,14 @@ def build_roads(roads: Roads, tiles: Tiles, infra: list[dict]):
             mt = s["mt"]
             if any(ta <= mid <= tb for ta, tb in trims) or (mt in (1, 2, 3, 4, 5, 6) and b - a < 6):
                 mt = PLAIN
-            br = [x for x in s["br"] if x[0] <= mid <= x[1]]
             part = substring(s["g"], a, b).segmentize(8.0)
             xy = shapely.get_coordinates(part)
             dist = a + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(xy, axis=0).T))])
             y = roads.y(si, dist, xy)
-            fl = (1 if s["one"] else 0) | (2 if br else 0) | (4 if br and br[0][2] >= 5 else 0)
+            br = roads.on_bridge(si, mid)
+            high = br and float((y - roads.terrain.h(xy[:, 0], xy[:, 1])).max()) > 3.0
+            # 2 — нет земли вровень с дорогой, 4 — эстакада на опорах, 8 — насыпь подхода со стенками до земли
+            fl = (1 if s["one"] else 0) | (2 if roads.raised(si, mid) else 0) | (4 if high else 0) | (8 if not br and roads.raised(si, mid) else 0)
             emit_piece(tiles, xy, y, s["code"], mt, s["w"], fl, s["name"])
             total += 1
     return total
@@ -560,6 +730,7 @@ def prop(tiles: Tiles, x, z, ang, kind):
 def build_props(roads: Roads, tiles: Tiles, infra: list[dict]):
     """Фонари вдоль улиц, остановки, входы в подземные переходы, фонтаны."""
     n = defaultdict(int)
+    decks = STRtree(foot_decks(roads))
     for si in roads.veh_idx:  # фонари: тип 0
         s = roads.seg[si]
         if s["code"] > 3:
@@ -568,12 +739,14 @@ def build_props(roads: Roads, tiles: Tiles, infra: list[dict]):
         k = 0
         d = 12.0
         while d < L - 6:
-            if not roads.on_bridge(si, d) and not any(abs(d - c) < t + 2 for c, t, _ in s.get("junc", [])):
+            if not roads.raised(si, d) and not any(abs(d - c) < t + 2 for c, t, _ in s.get("junc", [])):
                 x, z, tx, tz, _ = roads.at(si, d)
                 side = 1 if (k % 2 == 0 or s["one"]) else -1
                 rx, rz = -tz * side, tx * side
-                prop(tiles, x + rx * (s["w"] / 2 + 1.1), z + rz * (s["w"] / 2 + 1.1), math.atan2(-rz, -rx), 0)
-                n["lamp"] += 1
+                px, pz = x + rx * (s["w"] / 2 + 1.1), z + rz * (s["w"] / 2 + 1.1)
+                if not len(decks.query(Point(px, pz), predicate="within")):
+                    prop(tiles, px, pz, math.atan2(-rz, -rx), 0)
+                    n["lamp"] += 1
             d += 36.0
             k += 1
     for r in infra:
@@ -605,6 +778,18 @@ def build_props(roads: Roads, tiles: Tiles, infra: list[dict]):
     return dict(n)
 
 
+def foot_decks(roads: Roads) -> list:
+    """Полосы под надземными переходами: там не растут деревья и не стоят фонари."""
+    out = []
+    for f in roads.foot:
+        L = f["g"].length
+        for a, b in f["bridges"]:
+            part = substring(f["g"], a * L, b * L)
+            if part.length > 12 and len(roads.veh_tree.query(part, predicate="crosses")):
+                out.append(part.buffer(2.6))
+    return out
+
+
 def build_foot(roads: Roads, tiles: Tiles):
     """Тротуары и дорожки рисуются краской на земле; надземные переходы — настилом."""
     for f in roads.foot:
@@ -628,7 +813,13 @@ def build_foot(roads: Roads, tiles: Tiles):
                 xy = shapely.get_coordinates(part)
                 dd = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(xy, axis=0).T))])
                 span = dd[-1]
-                y = roads.terrain.h(xy[:, 0], xy[:, 1]) + 0.2 + 5.5 * smooth(np.minimum(dd, span - dd) / min(0.3 * span, 10.0))
+                h = roads.terrain.h(xy[:, 0], xy[:, 1])
+                top = h.max() + 5.7
+                for k in roads.veh_tree.query(part, predicate="crosses"):  # выше любой дороги под ним, даже поднятой на насыпь
+                    si = roads.veh_idx[int(k)]
+                    for c in shapely.get_parts(part.intersection(roads.seg[si]["g"])):
+                        top = max(top, roads.at(si, roads.seg[si]["g"].project(c.centroid))[4] + CLEAR - 0.3)
+                y = h + 0.2 + (top - h - 0.2) * smooth(np.minimum(dd, span - dd) / min(0.3 * span, 10.0))
                 emit_piece(tiles, xy, y, 6, PAVING, 3.0, 2 | 4, None)
                 continue
             if f["cls"] == "pedestrian":
@@ -830,7 +1021,186 @@ def build_buildings(rows, parts, land_use, tiles: Tiles, pois: list):
 
 # ---------- деревья ----------
 
-def build_trees(roads: Roads, ground, building_polys, water_polys, tiles: Tiles):
+# ---------- парковки ----------
+
+STALL_W, STALL_L, AISLE = 2.5, 5.2, 6.0
+
+
+def car_parks(roads: Roads, infra: list[dict], building_polys) -> list[Polygon]:
+    """Настоящие контуры парковок из OpenStreetMap без домов и улиц внутри. Крытые и подземные не берём."""
+    btree = STRtree(building_polys)
+    out = []
+    for r in infra:
+        if r["class"] != "parking" or r["g"].geom_type not in ("Polygon", "MultiPolygon"):
+            continue
+        tags = dict(r.get("source_tags") or [])
+        if "building" in tags or tags.get("parking") in ("underground", "multi-storey", "rooftop"):
+            continue
+        g = shapely.make_valid(r["g"])
+        cut = [building_polys[k].buffer(0.6) for k in btree.query(g, predicate="intersects")]
+        cut += [roads.seg[roads.veh_idx[k]]["g"].buffer(roads.seg[roads.veh_idx[k]]["w"] / 2 + 0.3, cap_style="flat")
+                for k in roads.veh_tree.query(g.buffer(9), predicate="intersects")]
+        if cut:
+            g = g.difference(shapely.union_all(cut))
+        out += [p for p in polys_of(g.buffer(-0.4).buffer(0.4)) if p.area > 90]
+    return out
+
+
+def stalls_of(lot: Polygon, inner: list) -> list[tuple[float, float, float]]:
+    """Места 2,5 × 5,2 м рядами с проездом 6 м; из нескольких раскладок берётся та, где мест больше."""
+    ring = shapely.get_coordinates(lot.minimum_rotated_rectangle)
+    e = ring[1:3] - ring[:2]
+    longest = int(np.argmax(np.hypot(e[:, 0], e[:, 1])))
+    keep = lot.buffer(0.1).difference(shapely.union_all(inner)) if inner else lot.buffer(0.1)
+    shapely.prepare(keep)
+    c = lot.centroid
+    best: list = []
+    for turn in (0, 1):
+        ax = e[(longest + turn) % 2]
+        ax = ax / np.hypot(*ax)
+        nx = np.array([-ax[1], ax[0]])
+        xy = shapely.get_coordinates(lot) - (c.x, c.y)
+        u, v = xy @ ax, xy @ nx
+        wide = v.max() - v.min()
+        rows = []  # (середина ряда, куда смотрит нос)
+        module = 2 * STALL_L + AISLE
+        if wide < STALL_L + 3:
+            continue
+        for shift in (0.0, STALL_L, STALL_L + AISLE, module / 2, module * 0.25):
+            rows = []
+            y = v.min() - shift + 0.15
+            while y < v.max():
+                rows += [(y + STALL_L / 2, -1), (y + STALL_L + AISLE + STALL_L / 2, 1)]
+                y += module
+            for du in (0.0, 1.2):
+                us = np.arange(u.min() + STALL_W / 2 + du, u.max(), STALL_W)
+                got = []
+                for mid, side in rows:
+                    p = np.array([ax * a + nx * mid for a in us]) + (c.x, c.y)
+                    if not len(p):
+                        continue
+                    h, w = nx * (STALL_L / 2 - 0.15), ax * (STALL_W / 2 - 0.1)
+                    boxes = shapely.polygons(np.stack([p - h - w, p - h + w, p + h + w, p + h - w], axis=1))
+                    ok = shapely.contains(keep, boxes)
+                    got += [(q[0], q[1], math.atan2(nx[1] * side, nx[0] * side)) for q in p[ok]]
+                if len(got) > len(best):
+                    best = got
+    return best
+
+
+def build_parking(roads: Roads, lots: list[Polygon], tiles: Tiles):
+    service = [i for i, s in enumerate(roads.seg) if s["code"] == 5]
+    tree = STRtree([roads.seg[i]["g"] for i in service])
+    n = signs = 0
+    for lot in lots:
+        near = [roads.seg[service[k]] for k in tree.query(lot, predicate="intersects")]
+        inner = [s["g"].buffer(s["w"] / 2 + 0.2, cap_style="flat") for s in near]
+        for x, z, a in stalls_of(lot, inner):
+            k = Tiles.key(x, z)
+            if k is None:
+                continue
+            ox, oz = Tiles.origin(k)
+            tiles.t[k]["stalls"].append((dm(x - ox), dm(z - oz), int(round(a * 10000))))
+            n += 1
+        # асфальт: треугольники с шагом 10 м, чтобы лежал по рельефу
+        xa, za, xb, zb = lot.bounds
+        for i in range(int(xa // 10), int(xb // 10) + 1):
+            for j in range(int(za // 10), int(zb // 10) + 1):
+                k = Tiles.key(i * 10 + 5, j * 10 + 5)
+                if k is None:
+                    continue
+                for q in polys_of(shapely.clip_by_rect(lot, i * 10, j * 10, i * 10 + 10, j * 10 + 10)):
+                    for t in shapely.get_parts(shapely.constrained_delaunay_triangles(q)):
+                        if t.area > 0.05:
+                            tiles.t[k]["lot"].append(tiles.rel(k, shapely.get_coordinates(t)[:3]))
+        # знак 5.15 «Место стоянки» — у ближайшей к дороге стороны
+        k = roads.veh_tree.query_nearest(lot, max_distance=40)
+        hit = None
+        if near:  # у въезда: где проезд пересекает край
+            p = near[0]["g"].intersection(lot.exterior)
+            hit = shapely.get_parts(p)[0].centroid if not p.is_empty else None
+        if hit is None and len(k):
+            hit = shapely.ops.nearest_points(lot.exterior, roads.seg[roads.veh_idx[int(k[0])]]["g"])[0]
+        if hit is not None and len(k):
+            g = roads.seg[roads.veh_idx[int(k[0])]]["g"]
+            q = g.interpolate(g.project(hit))
+            d = math.hypot(q.x - hit.x, q.y - hit.y)
+            if d > 0.5:
+                tx, tz = (q.x - hit.x) / d, (q.y - hit.y) / d
+                x, z = hit.x - tz * 3.4, hit.y + tx * 3.4
+                key = Tiles.key(x, z)
+                if key is not None:
+                    ox, oz = Tiles.origin(key)
+                    tiles.t[key]["psign"].append((dm(x - ox), dm(z - oz), int(round(math.atan2(tz, tx) * 10000))))
+                    signs += 1
+    return len(lots), n, signs
+
+
+def build_bushes(roads: Roads, ground, building_polys, water_polys, lots, tiles: Tiles):
+    """Кусты: живая изгородь вдоль улиц там, где за тротуаром на карте зелень, и группы в парках и на газонах.
+
+    Сами кусты на карте не отмечены: места рассчитаны по настоящим границам парков и газонов.
+    """
+    rnd = np.random.default_rng(11)
+    green = [(p, t) for p, t in ground if t in (PARK, GRASS, FLOWER)]
+    gtree = STRtree([p for p, _ in green])
+    cx, cz, cs = [], [], []
+    for si in roads.veh_idx:
+        s = roads.seg[si]
+        L = s["g"].length
+        if L < 20:
+            continue
+        ds = np.arange(6.0, L - 6, 1.0)
+        if not len(ds):
+            continue
+        p = shapely.get_coordinates(shapely.line_interpolate_point(s["g"], ds))
+        q = shapely.get_coordinates(shapely.line_interpolate_point(s["g"], ds + 0.5))
+        t = (q - p) * 2
+        n = np.column_stack([-t[:, 1], t[:, 0]])
+        flat = np.array([not roads.raised(si, d) for d in ds])
+        flat &= np.array([(int(d) // 26 + si) % 3 != 0 and d % 26 < 21 for d in ds])  # изгородь с разрывами
+        for side in (-1, 1):
+            w = p + n * side * (s["w"] / 2 + (5.2 if s["code"] <= 3 else 1.9))
+            hit = np.zeros(len(w), bool)
+            hit[gtree.query(shapely.points(w), predicate="within")[0]] = True
+            hit &= flat
+            cx.append(w[hit][:, 0]); cz.append(w[hit][:, 1]); cs.append(rnd.uniform(0.72, 0.88, hit.sum()))
+    hedge = sum(len(v) for v in cx)
+    for poly, t in green:
+        n = int(poly.area / {PARK: 260, GRASS: 420, FLOWER: 60}[t])
+        if not n:
+            continue
+        xa, za, xb, zb = poly.bounds
+        m = min(int(n * (xb - xa) * (zb - za) / max(poly.area, 1.0)) + 2, 60_000)
+        x, z = rnd.uniform(xa, xb, m), rnd.uniform(za, zb, m)
+        for _ in range(3):  # растут группами по три
+            a, r = rnd.uniform(0, math.tau, m), rnd.uniform(0.5, 1.7, m)
+            xx, zz = x + np.cos(a) * r, z + np.sin(a) * r
+            shapely.prepare(poly)
+            ok = shapely.contains_xy(poly, xx, zz)
+            cx.append(xx[ok]); cz.append(zz[ok]); cs.append(rnd.uniform(0.65, 1.25, ok.sum()))
+    x, z, s = np.concatenate(cx), np.concatenate(cz), np.concatenate(cs)
+    pts = shapely.points(x, z)
+    block = [p.buffer(0.9) for p in building_polys] + [p for p, _ in water_polys] + [p.buffer(0.5) for p in lots]
+    block += [r["g"].buffer(r["w"] / 2 + (4.4 if r["code"] <= 3 else 1.0)) for r in roads.seg]
+    block += [f["g"].buffer(f["w"] / 2 + 0.6) for f in roads.foot]
+    block += [p for p, t in ground if t in (PITCH, PAVED)]
+    bad = np.zeros(len(pts), bool)
+    bad[STRtree(block).query(pts, predicate="within")[0]] = True
+    order = np.flatnonzero(~bad)
+    first = order[order < hedge]
+    count: dict = defaultdict(int)
+    for a in list(first) + list(rnd.permutation(order[order >= hedge])):
+        k = Tiles.key(x[a], z[a])
+        if k is None or count[k] >= 1400:
+            continue
+        count[k] += 1
+        ox, oz = Tiles.origin(k)
+        tiles.t[k]["bushes"].append((dm(x[a] - ox), dm(z[a] - oz), int(s[a] * 100)))
+    return sum(count.values()), len(first)
+
+
+def build_trees(roads: Roads, ground, building_polys, water_polys, lots, tiles: Tiles):
     """Чинары вдоль улиц, деревья в парках и там, где спутник видит кроны."""
     rnd = np.random.default_rng(7)
     cand_x, cand_z, cand_s = [], [], []
@@ -848,7 +1218,7 @@ def build_trees(roads: Roads, ground, building_polys, water_polys, tiles: Tiles)
         t = q - p
         t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-6)[:, None]
         nrm = np.column_stack([-t[:, 1], t[:, 0]])
-        ok = np.array([not roads.on_bridge(si, d) for d in ds])
+        ok = np.array([not roads.raised(si, d) for d in ds])
         for side in (-1, 1):
             keep = ok & (rnd.random(len(ds)) < (1.0 if s["code"] <= 3 else 0.5))
             pts = p[keep] + nrm[keep] * side * (s["w"] / 2 + 3.2)
@@ -874,7 +1244,7 @@ def build_trees(roads: Roads, ground, building_polys, water_polys, tiles: Tiles)
     x, z, s = np.concatenate(cand_x), np.concatenate(cand_z), np.concatenate(cand_s)
     pts = shapely.points(x, z)
     bad = np.zeros(len(pts), bool)
-    blockers = [p.buffer(1.0) for p in building_polys] + [p for p, _ in water_polys]
+    blockers = [p.buffer(1.0) for p in building_polys] + [p for p, _ in water_polys] + [p.buffer(0.6) for p in lots] + foot_decks(roads)
     blockers += [roads.seg[i]["g"].buffer(roads.seg[i]["w"] / 2 + 1.2) for i in range(len(roads.seg)) if roads.seg[i]["code"] <= 9]
     hit = STRtree(blockers).query(pts, predicate="within")
     bad[hit[0]] = True
@@ -1034,6 +1404,16 @@ def write_tiles(tiles: Tiles, out: Path) -> dict[str, int]:
             tr = np.array(t["trees"])
             a["t_xz"] = tr[:, :2].astype(np.int16)
             a["t_s"] = tr[:, 2].astype(np.uint8)
+        if t["bushes"]:
+            tr = np.array(t["bushes"])
+            a["h_xz"] = tr[:, :2].astype(np.int16)
+            a["h_s"] = tr[:, 2].astype(np.uint8)
+        if t["lot"]:
+            a["k_xy"] = cat(t["lot"], 2)
+        if t["stalls"]:
+            a["k_s"] = np.array(t["stalls"]).astype(np.int16)
+        if t["psign"]:
+            a["k_p"] = np.array(t["psign"]).astype(np.int16)
         if t["marks"]:
             a["m"] = np.array(t["marks"]).astype(np.int16)
         if t["lights"]:
@@ -1077,7 +1457,10 @@ def main() -> None:
     pois: list[dict] = []
     buildings, flag, n = build_buildings(load(src, "building"), load(src, "building_part"), land_use, tiles, pois)
     print("здания:", n, "флагшток:", flag, flush=True)
-    print("деревья:", build_trees(roads, ground, [b[0] for b in buildings], water_polys, tiles), flush=True)
+    lots = car_parks(roads, infra, [b[0] for b in buildings])
+    print("парковки, места, знаки:", build_parking(roads, lots, tiles), flush=True)
+    print("деревья:", build_trees(roads, ground, [b[0] for b in buildings], water_polys, lots, tiles), flush=True)
+    print("кусты, из них изгородь:", build_bushes(roads, ground, [b[0] for b in buildings], water_polys, lots, tiles), flush=True)
     pois = build_pois(load(src, "place"), land_use, infra, pois)
     drivable = [i for i, s in enumerate(roads.seg) if s["code"] <= 5]
     drive_tree = STRtree([roads.seg[i]["g"] for i in drivable])
