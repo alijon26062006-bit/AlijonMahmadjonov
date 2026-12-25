@@ -15,7 +15,7 @@ func until(f: Callable, t := 8.0) -> bool:
 var mate
 func other():
 	if mate and is_instance_valid(mate): return mate
-	for id in g.others: if id < Net.BOT_ID: mate = g.others[id]; return mate
+	for id in g.others: if not Net.bot(id): mate = g.others[id]; return mate
 	return null
 func go_to(at: Vector3, near := 0.6, t := 25.0) -> bool: # обходит столбы и машины: если упёрся, полсекунды идёт вбок
 	var m := {stuck = 0.0, dodge = 0.0, side = 1.0}
@@ -27,9 +27,13 @@ func tone(k: int) -> PackedFloat32Array:
 	var f := PackedFloat32Array(); f.resize(Voice.FRAME)
 	for i in f.size(): f[i] = 0.3 * sin(TAU * 440 * (k * Voice.FRAME + i) / Voice.RATE)
 	return f
-func hand(b) -> Vector3: return b.body.skel.global_transform * b.body.skel.get_bone_global_pose(b.body.skel.find_bone("R_Finger2")).origin
+func hand(b) -> Vector3: return b.body.skel.get_global_transform_interpolated() * b.body.skel.get_bone_global_pose(b.body.skel.find_bone("R_Finger2")).origin
 
+var gap := 0.0
+func _process(_dt: float) -> void: # после всех анимаций кадра — то, что увидит игрок
+	if g and g.shakes and g.shakes[0].stage == 1 and g.shakes[0].t > 0.66 and g.shakes[0].t < 1.6: gap = maxf(gap, hand(g.player).distance_to(hand(mate)))
 func _ready() -> void:
+	process_priority = 1000
 	var a: bool = main.arg.role == "a"; main.cfg.set_value("me", "name", "Алишер" if a else "Мадина"); main.cfg.set_value("me", "look", "m1" if a else "f1"); main._play("join", main.arg.join); g = main.game
 	check("вошёл на сервер", await until(func(): return g.player != null))
 	if not g.player: get_tree().quit(1); return
@@ -42,7 +46,7 @@ func _ready() -> void:
 	else:
 		check("второй подошёл", await until(func(): return o.global_position.distance_to(g.player.global_position) < 1.7, 30)); var asked := [0]; g.net.greet_asked.connect(func(id): asked[0] = id); check("получил предложение поздороваться", await until(func(): return asked[0] == o.id)); await wait(0.4); g.net.ask("greet_yes")
 	# 2. рукопожатие
-	check("рукопожатие началось", await until(func(): return not g.player.shake.is_empty() and not o.shake.is_empty(), 12)); var best := [9.0]; await until(func(): best[0] = minf(best[0], hand(g.player).distance_to(hand(o))); return g.player.shake.is_empty(), 7); check("кисти встретились", best[0] < 0.03, "ближе всего %.3f м" % best[0]); await wait(0.5); check("оба свободны", g.player.shake.is_empty() and o.shake.is_empty()); check("не вросли друг в друга", g.player.global_position.distance_to(o.global_position) > 0.7, "%.2f м" % g.player.global_position.distance_to(o.global_position))
+	check("рукопожатие началось", await until(func(): return not g.player.shake.is_empty() and not o.shake.is_empty(), 12)); await until(func(): return g.player.shake.is_empty(), 7); check("кисти встретились", gap < 0.03, "самое большое расстояние, пока жмут руки, %.3f м" % gap); await wait(0.5); check("оба свободны", g.player.shake.is_empty() and o.shake.is_empty()); check("не вросли друг в друга", g.player.global_position.distance_to(o.global_position) > 0.7, "%.2f м" % g.player.global_position.distance_to(o.global_position))
 	# 3. голос: a говорит (тон 440 Гц), b слушает; потом наоборот
 	var h: int = 0
 	for turn in 2:

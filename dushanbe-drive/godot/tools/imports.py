@@ -2,12 +2,12 @@
 import sys
 from pathlib import Path
 R = Path(sys.argv[1])
-for f in [*R.rglob("*.webp"), *R.rglob("*.png"), *R.rglob("*.exr")]:
+for f in [*R.rglob("*.webp"), *R.rglob("*.png")]:
     i = f.with_name(f.name + ".import"); n = f.stem
     if "ui" in f.parts or ".godot" in f.parts: continue
-    nm = n.endswith("_n"); raw = n in ("ao", "far_mask"); hq = any(k in n for k in ("head", "body", "atlas")) and not nm; sky = f.suffix == ".exr"
-    mode, high, nr = 0 if raw else 2, "true" if hq or sky else "false", 1 if nm else 2
-    if i.exists() and all(q in i.read_text() for q in (f"compress/mode={mode}\n", f"high_quality={high}\n", f"normal_map={nr}\n")): continue  # уже настроено
+    nm = n.endswith("_n"); raw = n in ("ao", "far_mask"); hq = any(k in n for k in ("head", "body", "atlas")) and not nm; sky = n == "sky"
+    mode, high, nr = 0 if raw else 1 if sky else 2, "true" if hq else "false", 1 if nm else 2
+    if i.exists() and all(q in i.read_text() for q in ("lossy_quality=0.97\n" if sky else "[", f"compress/mode={mode}\n", f"high_quality={high}\n", f"normal_map={nr}\n")): continue  # уже настроено
     i.write_text(f'''[remap]
 
 importer="texture"
@@ -21,10 +21,11 @@ source_file="res://{f.relative_to(R)}"
 
 compress/mode={mode}
 compress/high_quality={high}
+compress/lossy_quality=0.97
 compress/hdr_compression=1
 compress/normal_map={nr}
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate={'false' if sky else 'true'}
 mipmaps/limit=-1
 roughness/mode=0
 process/fix_alpha_border=true

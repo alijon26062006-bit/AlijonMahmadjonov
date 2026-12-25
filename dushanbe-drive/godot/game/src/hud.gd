@@ -86,7 +86,7 @@ func _press(n: String) -> void:
 		"light": player.ride.lights = not player.ride.lights
 func do_act() -> void:
 	if act == "car": game.net.ask("enter", [target])
-	elif act == "greet": game.net.ask("greet", [target]); if target < Net.BOT_ID: say("Вы протянули руку. Ждём ответа…")
+	elif act == "greet": game.net.ask("greet", [target]); if not Net.bot(target): say("Вы протянули руку. Ждём ответа…")
 
 func down(n: String) -> bool: return n in fingers.values()
 func key(k: Key) -> float: return 1.0 if Input.is_physical_key_pressed(k) else 0.0
@@ -135,7 +135,7 @@ func _draw() -> void:
 	if not sitting:
 		var e := safe(); var c := stick if stick != Vector2.ZERO else Vector2(e.x + 220, size.y - 230); draw_circle(c, 120, Color(0.05, 0.07, 0.09, 0.28), true, -1, true); draw_arc(c, 120, 0, TAU, 64, Color(1, 1, 1, 0.3), 2.5, true); draw_circle(c + knob, 50, Color(1, 1, 1, 0.55 if stick != Vector2.ZERO else 0.3), true, -1, true)
 	if player.ride: word(Vector2(size.x / 2, size.y - 60), str(player.ride.kmh()), 96, 800); word(Vector2(size.x / 2, size.y - 26), "км/ч", 26, 600, Style.SOFT); if not driving: word(Vector2(size.x / 2, size.y - 170), "Вы пассажир", 28, 600, Style.SOFT)
-	var people := game.net.players.size() - game.net.players.keys().filter(func(q): return q >= Net.BOT_ID).size(); word(Vector2(size.x / 2, 44), "проспект Рудаки", 30, 700); word(Vector2(size.x / 2, 78), "Игроков: %d" % people + ("   •   %d к/с" % int(fps + 0.5) if show_fps else ""), 24, 500, Style.SOFT); _map()
+	var people := game.net.players.size() - game.net.players.keys().filter(func(q): return Net.bot(q)).size(); word(Vector2(size.x / 2, 44), "проспект Рудаки", 30, 700); word(Vector2(size.x / 2, 78), "Игроков: %d" % people + ("   •   %d к/с" % int(fps + 0.5) if show_fps else ""), 24, 500, Style.SOFT); _map()
 	if asked: var n: String = game.net.players.get(asked.id, {}).get("name", "?"); plate(Rect2(size.x / 2 - 320, 104, 640, 192), Style.INK, 26); word(Vector2(size.x / 2, 160), n + " протягивает вам руку", 32, 700); plate(_ask_rect(0), Style.GOLD); word(_ask_rect(0).get_center() + Vector2(0, 11), "Пожать руку", 30, 700, Color(0.1, 0.08, 0.03)); plate(_ask_rect(1), Color(1, 1, 1, 0.14)); word(_ask_rect(1).get_center() + Vector2(0, 11), "Не сейчас", 30, 600)
 	elif msg_t > 0: var w := Style.font(600).get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 70; plate(Rect2(size.x / 2 - w / 2, 110, w, 70), Style.INK, 22); word(Vector2(size.x / 2, 156), msg, 30, 600)
 
@@ -145,7 +145,7 @@ func _map() -> void: ## карта: дороги участка, игроки, �
 		for i in l.p.size() - 1:
 			var a: Vector2 = to.call(l.p[i][0], l.p[i][1]); var b: Vector2 = to.call(l.p[i + 1][0], l.p[i + 1][1]); var q := _cut(a, b, R - 3); if q: draw_line(c + q[0], c + q[1], Color(0.78, 0.8, 0.82, 0.75), maxf(3, l.w * k), true)
 	for i in game.cars.size(): var g := game.cars[i].global_position; var q: Vector2 = to.call(g.x, g.z); if q.length() < R - 5: draw_circle(c + q, 3.5, Color(0.45, 0.7, 1, 0.9), true, -1, true)
-	for id in game.others: var g: Vector3 = game.others[id].global_position; var q: Vector2 = (to.call(g.x, g.z) as Vector2).limit_length(R - 8); draw_circle(c + q, 6 if id < Net.BOT_ID else 4, Color("5fe08a") if id < Net.BOT_ID else Color(1, 1, 1, 0.6), true, -1, true)
+	for id in game.others: var g: Vector3 = game.others[id].global_position; var q: Vector2 = (to.call(g.x, g.z) as Vector2).limit_length(R - 8); draw_circle(c + q, 6 if not Net.bot(id) else 4, Color("5fe08a") if not Net.bot(id) else Color(1, 1, 1, 0.6), true, -1, true)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(8, 9), c + Vector2(0, 4), c + Vector2(-8, 9)]), Style.GOLD); draw_arc(c, R, 0, TAU, 72, Color(1, 1, 1, 0.45), 3, true); var n := turn * Vector2(0, -(R - 2)); draw_circle(c + n, 14, Style.INK, true, -1, true); word(c + n + Vector2(0, 8), "С", 20, 800)
 func _cut(a: Vector2, b: Vector2, r: float) -> Array:
 	var d := b - a; var A := d.length_squared(); if A < 0.001: return []

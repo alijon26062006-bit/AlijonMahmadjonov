@@ -12,7 +12,8 @@ const ST_TALK := 4
 const CAR_LIGHT := 1
 const CAR_BRAKE := 2
 const CAR_HORN := 4
-const BOT_ID := 2000000000
+const BOT_ID := 100 ## боты 100…199; номера живых игроков движок выбирает случайно до 2^31
+static func bot(id: int) -> bool: return id >= BOT_ID and id < BOT_ID + 100
 
 signal joined_game()
 signal failed(why: String)
@@ -92,7 +93,7 @@ func ask(what: String, args := []) -> void:
 	else: request.rpc_id(1, what, args)
 @rpc("any_peer", "call_remote", "reliable") func request(what: String, args: Array) -> void: if multiplayer.is_server(): _request(multiplayer.get_remote_sender_id(), what, args)
 func tell(id: int, what: String, args := []) -> void:
-	if id >= BOT_ID: return
+	if bot(id): return
 	if id == me: _event(what, args)
 	elif id in multiplayer.get_peers(): event.rpc_id(id, what, args)
 func tell_all(what: String, args := [], except := 0) -> void:
@@ -173,7 +174,7 @@ func _request(id: int, what: String, a: Array) -> void:
 			var o: Dictionary = players[a[0]]
 			if p.car >= 0 or o.car >= 0 or p.pos.distance_to(o.pos) > 4.0 or now() < p.busy or now() < o.busy: return
 			if _greets.has(id) and _greets[id][0] == a[0] and now() < _greets[id][1]: _shake(a[0], id); return
-			if a[0] >= BOT_ID: _shake(id, a[0]); return
+			if bot(a[0]): _shake(id, a[0]); return
 			_greets[a[0]] = [id, now() + 10.0]; tell(a[0], "greet_ask", [id])
 		"greet_yes": if _greets.has(id) and now() < _greets[id][1] and _greets[id][0] in players and players[_greets[id][0]].pos.distance_to(p.pos) < 5.0: _shake(_greets[id][0], id)
 func _shake(a: int, b: int) -> void:
@@ -279,7 +280,7 @@ func _voice(id: int, data: PackedByteArray) -> void:
 	var p: Dictionary = players[id]; var t := now(); p.voice = maxf(p.voice, t - 0.5) + 0.034 # не больше ~30 пакетов в секунду
 	if data.size() > 700 or p.voice > t + 0.5: return
 	for q in players:
-		if q == id or q >= BOT_ID: continue
+		if q == id or bot(q): continue
 		var o: Dictionary = players[q]
 		if o.pos.distance_to(p.pos) > HEAR and (p.car < 0 or p.car != o.car): continue
 		if q == me: voice_in.emit(id, data)

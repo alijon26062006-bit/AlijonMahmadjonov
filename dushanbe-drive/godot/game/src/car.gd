@@ -47,6 +47,11 @@ func _ready() -> void:
 	var m: Node = load("res://cars/%s.glb" % kind).instantiate(); add_child(m); Mat.dress(m, func(n): return glass if n == "glass" else paint)
 	for x: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false): parts[str(x.name)] = x; if str(x.name).begins_with("needle") or x.name == &"steer": x.visibility_range_end = 12
 	for n in ["FL", "FR", "RL", "RR"]: hubs.append(parts["wheel" + n])
+	for x: MeshInstance3D in parts.values(): x.lod_bias = 3.5 if kind == "vaz2106" else 2.5 # иначе упрощение мнёт кузов вблизи
+	if kind == "vaz2106": # подробная вблизи, простая вдали
+		for x: MeshInstance3D in parts.values(): if x.visibility_range_end == 0: x.visibility_range_end = 20
+		var far: Node = load("res://cars/vaz2106_far.glb").instantiate(); add_child(far); Mat.dress(far, func(n): return glass if n == "glass" else paint)
+		for x: MeshInstance3D in far.find_children("*", "MeshInstance3D", true, false): x.visibility_range_begin = 20; x.lod_bias = 1.5
 	for n in ["doorFL", "doorFR", "doorRL", "doorRR"]: if n in parts: doors[n] = 0.0
 	_plates(); engine = _sound("engine", 6.0, 60); beep = _sound("horn", 14.0, 120); skid = _sound("skid", 7.0, 60)
 

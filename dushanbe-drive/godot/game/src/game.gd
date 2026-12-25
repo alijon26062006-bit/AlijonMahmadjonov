@@ -29,7 +29,7 @@ func who(id: int): return player if player and id == net.me else others.get(id)
 func _in(id: int) -> void:
 	if id == net.me or id in others or not player: return
 	var o := Other.new(net, id); others[id] = o; world.add_child(o)
-	if voice and id < Net.BOT_ID: voice.mouth(id, o)
+	if voice and not Net.bot(id): voice.mouth(id, o)
 func _out(id: int) -> void:
 	if id in others: _leave(others[id]); others[id].queue_free(); others.erase(id)
 
@@ -97,6 +97,7 @@ func nearest_person() -> int:
 	var best := 0; var far := 3.0
 	for id in others: var e: float = others[id].global_position.distance_to(player.global_position); if e < far and not others[id].ride and not others[id].shake: far = e; best = id
 	return best
+func _init() -> void: process_priority = 100 # руки подгоняются после анимаций кадра
 func _process(dt: float) -> void:
 	_shakes(dt)
 	if not player or not voice: return

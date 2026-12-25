@@ -1,10 +1,10 @@
 """Машины для Godot: детали со своими осями, свойства поверхности в UV3/UV4 (шероховатость, металл, краска, огонь).
-python cars.py <папка cars> <распакованная vaz2106_mid.glb> <vaz2106_low.glb> <куда>"""
+python cars.py <папка cars> <распакованная vaz2106_mid.glb> <vaz2106_low.glb> <куда> <vaz2106_hi.glb>"""
 import json, sys
 from pathlib import Path
 import numpy as np
 from glb import Glb, read
-SRC, MID, LOW, OUT = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]); info = {}
+SRC, MID, LOW, OUT, HI = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]), sys.argv[5]; info = {}
 def bake(parts, off):  # куски → один на материал
     o = {}
     for n in parts:
@@ -16,7 +16,8 @@ def bake(parts, off):  # куски → один на материал
         pr.append(g.prim(m, P, np.concatenate(I), N, U, color=C, uv3=np.c_[T[:, 0] / 255, T[:, 1] / 255], uv4=np.c_[T[:, 2] / 255, T[:, 3]]))
     return pr
 def part(name, parts, off=(0, 0, 0)): off = np.array(off, float); g.node(name, translation=off.tolist(), mesh=g.mesh(name, bake(parts, off)))
-N, x = read(MID); L, _ = read(LOW); g = Glb(); MOVE = {k: [k] + [w for w, v in N.items() if v["extras"].get("parent") == k] for k in ("doorFL", "doorFR", "doorRL", "doorRR", "hood", "trunk", "steer", "wheelFL", "wheelFR", "wheelRL", "wheelRR", "needleSpeed", "needleTach")}; used = {q for v in MOVE.values() for q in v}
+N, x = read(MID); L, _ = read(LOW); H, _ = read(HI); N.update({k: H[k] for k in ("body", "bodyL", "doorFL", "doorFR", "doorRL", "doorRR", "hood", "trunk")})  # наружные панели — подробные, иначе видны вмятины
+g = Glb(); MOVE = {k: [k] + [w for w, v in N.items() if v["extras"].get("parent") == k] for k in ("doorFL", "doorFR", "doorRL", "doorRR", "hood", "trunk", "steer", "wheelFL", "wheelFR", "wheelRL", "wheelRR", "needleSpeed", "needleTach")}; used = {q for v in MOVE.values() for q in v}
 part("shell", [v for k, v in N.items() if k not in used]); [part(k, [N[q] for q in v], N[k]["at"]) for k, v in MOVE.items()]; g.save(OUT / "vaz2106.glb"); g = Glb(); part("body", [v for k, v in L.items()]); g.save(OUT / "vaz2106_far.glb")
 info["vaz2106"] = dict(L=x["L"], w=x["w"], h=x["h"], r=.2845, wheels=[[.6825, -1.433], [.6605, .991]], seat=[-.335, .5, .02], open={k: N[k]["extras"]["open"] for k in MOVE if "open" in N[k]["extras"]}, axis={k: N[k]["extras"]["axis"] for k in MOVE if "axis" in N[k]["extras"]}, plates=[x["pf"], x["pr"]])
 rims = {k: read(SRC / f"{k}.glb")[0]["wheel"] for k in ("alloy", "steel")}

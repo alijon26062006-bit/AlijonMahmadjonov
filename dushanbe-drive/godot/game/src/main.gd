@@ -17,7 +17,7 @@ func _ready() -> void:
 	cfg.load("user://dushanbe.cfg"); DisplayServer.screen_set_keep_on(true); var cover := ColorRect.new(); cover.color = Color(0.055, 0.07, 0.09); cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var layer := CanvasLayer.new(); layer.layer = 10; add_child(layer); layer.add_child(cover); var l := Style.text("DUSHANBE DRIVE", 72, 800, Style.GOLD); l.set_anchors_and_offsets_preset(Control.PRESET_CENTER); l.grow_horizontal = Control.GROW_DIRECTION_BOTH; cover.add_child(l); var s := Style.text("Загружаем проспект Рудаки…", 30, 500, Style.SOFT); s.set_anchors_and_offsets_preset(Control.PRESET_CENTER); s.position.y += 70; s.grow_horizontal = Control.GROW_DIRECTION_BOTH; cover.add_child(s)
 	await get_tree().process_frame; await get_tree().process_frame
 	world = World.new(); add_child(world); add_child(net); voice = Voice.new(); voice.net = net; add_child(voice); game = Game.new(); game.net = net; game.world = world; game.voice = voice; add_child(game); var city := AudioStreamPlayer.new(); city.stream = load("res://sound/city.wav"); city.volume_db = -20; city.autoplay = true; add_child(city)
-	Quality.apply(cfg.get_value("gfx", "level", -1), world); Quality.sound(cfg)
+	Quality.apply(int(arg.get("gfx", cfg.get_value("gfx", "level", -1))), world); Quality.sound(cfg)
 	net.joined_game.connect(_joined); net.failed.connect(func(w): _home(w)); net.left.connect(func(w): _home(w))
 	if "shot" in arg: var sh = load("res://src/shot.gd").new(); add_child(sh); layer.hide(); sh.run(arg.shot, arg.get("out", "/tmp/")); return
 	_home("")
@@ -49,7 +49,7 @@ func _pause() -> void:
 	if pause: return
 	pause = Control.new(); pause.theme = Style.theme(); pause.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(pause); hud.hide(); var p := PanelContainer.new(); p.set_anchors_and_offsets_preset(Control.PRESET_CENTER); p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH; p.custom_minimum_size.x = 620; pause.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); p.add_child(v); v.add_child(Style.text("Игроки", 40, 800))
 	for id in net.players:
-		if id >= Net.BOT_ID: continue
+		if Net.bot(id): continue
 		var r := HBoxContainer.new(); var n := Style.text(net.players[id].name + (" (вы)" if id == net.me else ""), 28, 600); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(n); v.add_child(r)
 		if id != net.me: var b := Style.button("Включить голос" if voice.muted.get(id, false) else "Заглушить", func(): pass); b.pressed.connect(_mute.bind(id, b)); r.add_child(b)
 	v.add_child(Style.button("Вернуться в игру", func(): pause.queue_free(); pause = null; hud.show(), true)); v.add_child(Style.button("Выйти в меню", func(): net.stop(); _home("")))

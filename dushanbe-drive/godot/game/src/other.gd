@@ -14,7 +14,7 @@ func _init(net_: Net, id_: int) -> void: net = net_; id = id_; p = net.players[i
 func _ready() -> void:
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; collision_layer = 8; collision_mask = 0; global_position = p.pos; body = Person.new(); add_child(body); body.setup(p.look)
 	var s := CollisionShape3D.new(); var c := CapsuleShape3D.new(); c.radius = 0.28; c.height = 1.76; s.shape = c; s.position.y = 0.88; add_child(s)
-	tag = Label3D.new(); tag.text = p.name; tag.font_size = 44; tag.outline_size = 14; tag.pixel_size = 0.0032; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.position.y = 2.02; tag.no_depth_test = false; tag.visibility_range_end = 26; tag.modulate = Color(0.75, 0.8, 0.86) if id >= Net.BOT_ID else Color.WHITE; add_child(tag)
+	tag = Label3D.new(); tag.text = p.name; tag.font_size = 44; tag.outline_size = 14; tag.pixel_size = 0.0032; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.position.y = 2.02; tag.no_depth_test = false; tag.visibility_range_end = 26; tag.modulate = Color(0.75, 0.8, 0.86) if Net.bot(id) else Color.WHITE; add_child(tag)
 	feet = AudioStreamPlayer3D.new(); feet.stream = load("res://sound/step.wav"); feet.unit_size = 2.2; feet.max_distance = 22; add_child(feet)
 func say(on: bool) -> void: tag.text = ("🎤 " if on else "") + p.name
 

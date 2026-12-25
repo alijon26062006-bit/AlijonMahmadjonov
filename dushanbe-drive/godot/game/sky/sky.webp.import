@@ -2,30 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bug83g5i11eqa"
-path.bptc="res://.godot/imported/sky.exr-32c0f300236ee54ac94a47e28a76758e.bptc.ctex"
-path.astc="res://.godot/imported/sky.exr-32c0f300236ee54ac94a47e28a76758e.astc.ctex"
+uid="uid://dy6miixmjmm78"
+path="res://.godot/imported/sky.webp-95ef01202a5adaf9aed313583bcc79bd.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://sky/sky.exr"
-dest_files=["res://.godot/imported/sky.exr-32c0f300236ee54ac94a47e28a76758e.bptc.ctex", "res://.godot/imported/sky.exr-32c0f300236ee54ac94a47e28a76758e.astc.ctex"]
+source_file="res://sky/sky.webp"
+dest_files=["res://.godot/imported/sky.webp-95ef01202a5adaf9aed313583bcc79bd.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
-compress/lossy_quality=0.7
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.97
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=2
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
