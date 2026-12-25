@@ -15,6 +15,20 @@ export const UNIT = 10;              // один показатель для р�
 export const PRICE = {               // что можно купить одной кнопкой
   bus: 3, fuel: 13.5, tow: 60, snack: 12, bread: 4, cook: 10, plov: 28, shurbo: 22, sambusa: 8, tea: 6, medicine: 25, doctor: 45, hotel: 90, gift: 60, lesson: 0, exam: 60, callcar: 15, ward: 80,
 };
+// Вещи в сумке: цена, категория места на карте (6 — магазин, 2 — аптека, 8 — заправка) и что даёт. Действует только один раз.
+export const ITEMS = {
+  water: { n: 'Вода', price: 3, at: 6, food: 5, energy: 4 },
+  bread: { n: 'Лепёшка', price: 4, at: 6, food: 18 },
+  sambusa: { n: 'Самбуса с собой', price: 9, at: 6, food: 25 },
+  tea: { n: 'Чай в термосе', price: 7, at: 6, food: 4, energy: 12 },
+  sweets: { n: 'Сладости', price: 12, at: 6, food: 10, mood: 10 },
+  gift: { n: 'Подарок', price: 60, at: 6, mood: 6 },
+  medicine: { n: 'Лекарство', price: 25, at: 2, health: 25 },
+  aidkit: { n: 'Аптечка', price: 55, at: 2, health: 60 },
+  canister: { n: 'Канистра, 10 л', price: 150, at: 8, fuel: 10 },
+  toolkit: { n: 'Набор деталей', price: 90, at: 8, part: 25 },
+};
+export const BAG = 20;               // сколько вещей помещается в сумку
 export const SELL = 0.7;             // за сколько автосалон берёт машину обратно
 
 export const HOMES = [               // rent — плата за игровые сутки

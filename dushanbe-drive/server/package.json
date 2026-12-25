@@ -3,8 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Сервер экономики DUSHANBE DRIVE: проверяет задания, считает деньги, хранит всё в PostgreSQL",
-  "scripts": { "start": "node server.js", "test": "node test.mjs" },
-  "engines": { "node": ">=20" },
-  "dependencies": { "pg": "^8.13.1" }
+  "description": "Сервер DUSHANBE DRIVE: общий мир, экономика, вход, разрешения на голос; хранит всё в PostgreSQL",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "ws": "^8.23.4"
+  }
 }

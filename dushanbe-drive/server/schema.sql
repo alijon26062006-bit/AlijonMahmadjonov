@@ -34,3 +34,17 @@ do $$ begin
   if not exists (select 1 from pg_trigger where tgname = 'ledger_fixed') then create trigger ledger_fixed before update or delete on ledger for each row execute function no_change(); end if;
   if not exists (select 1 from pg_trigger where tgname = 'admin_log_fixed') then create trigger admin_log_fixed before update or delete on admin_log for each row execute function no_change(); end if;
 end $$;
+
+-- вход по логину (приложение на телефоне). Пароль хранится только как scrypt со своей солью.
+create table if not exists accounts (player_id bigint primary key references players on delete cascade, login text not null unique, salt bytea not null, hash bytea not null, fails integer not null default 0, locked_until timestamptz, created_at timestamptz not null default now());
+-- анкета и внешность героя; возраст не храним — только отметка «18 и старше»
+create table if not exists profiles (player_id bigint primary key references players on delete cascade, first text not null, last text not null, adult boolean not null default false, city text not null default '', area text not null default '', home jsonb, look jsonb not null default '{}', updated_at timestamptz not null default now());
+-- где игрок вышел из игры и его личное состояние (сытость, силы, права). Денег здесь нет.
+create table if not exists saves (player_id bigint primary key references players on delete cascade, x real, z real, yaw real, car jsonb, life jsonb, at timestamptz not null default now());
+create table if not exists blocks (player_id bigint not null references players on delete cascade, other_id bigint not null references players on delete cascade, at timestamptz not null default now(), primary key (player_id, other_id), check (player_id <> other_id));
+-- предложения между игроками: вещь или машина в обмен на игровые деньги. Проводится одной операцией.
+create table if not exists offers (id bigserial primary key, from_id bigint not null references players on delete cascade, to_id bigint not null references players on delete cascade, kind text not null check (kind in ('car','item')), what text not null, n integer not null default 1 check (n > 0), price integer not null check (price >= 0), status text not null default 'wait' check (status in ('wait','done','no','cancel')), at timestamptz not null default now(), check (from_id <> to_id));
+create index if not exists offers_to on offers (to_id) where status = 'wait';
+create index if not exists offers_from on offers (from_id) where status = 'wait';
+create table if not exists chat_log (id bigserial primary key, player_id bigint not null references players on delete cascade, channel text not null, text text not null, at timestamptz not null default now());
+create index if not exists chat_log_at on chat_log (at);

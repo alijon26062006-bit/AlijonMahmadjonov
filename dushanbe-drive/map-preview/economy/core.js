@@ -1,7 +1,7 @@
 // Ядро экономики: принимает команду игрока, проверяет её и сам считает деньги, опыт и должность.
 // Один и тот же код работает на сервере (там он главный) и в браузере, когда сервера нет (одиночный режим).
 // Игрок присылает только намерение и ответ на шаг. Сумму, опыт и должность прислать нельзя: таких полей нет.
-import { DAY, START, DEBT, UNIT, PRICE, SELL, HOMES, CARS, REG, PARTS, partCost, xpFor, levelOf, XP_HOUR, STEPS, LIMIT, SHIFT, TIRED, PARK, MISS, BIZ } from './config.js';
+import { DAY, START, DEBT, UNIT, PRICE, SELL, HOMES, CARS, ITEMS, BAG, REG, PARTS, partCost, xpFor, levelOf, XP_HOUR, STEPS, LIMIT, SHIFT, TIRED, PARK, MISS, BIZ } from './config.js';
 import { JOBS, go, shuffle, one } from './jobs.js';
 
 export class Refuse extends Error {}
@@ -11,6 +11,9 @@ export const FINE = { speed1: 1.5, speed2: 2.5, red: 4, ped: 1, lane: 1, oneway:
 export const ACH = { first: 'Первая зарплата', shift: 'Полная смена', perfect: 'Работа без ошибок', hundred: 'Сто заданий', car: 'Своя машина', benz: 'Первый Mercedes', boss: 'Своё дело', rank3: 'Старший специалист', two: 'Две профессии', saver: 'Тысяча в кошельке' };
 
 export const fresh = (now = 0) => ({ v: 1, money: START, xp: 0, rep: 50, lic: false, home: 0, cars: {}, use: null, tank: 25, cur: null, jobs: {}, shift: null, task: null, quiz: null, fines: [], no: 1, paid: [], live: 0, rentAt: 0, seen: now, pos: null, posAt: 0, miss: 0, flags: 0, biz: [], ach: {}, hist: [], total: { earned: 0, spent: 0 } });
+
+export const bagSize = S => Object.values(S.bag || {}).reduce((s, n) => s + n, 0);
+export function takeItem(S, id, n) { S.bag[id] -= n; if (!(S.bag[id] > 0)) delete S.bag[id]; }
 
 // То, что можно показать игроку: без правильных ответов
 export function view(S) {
@@ -115,6 +118,12 @@ export function act(old, cmd, a = {}, env) {
     cancel() { if (!S.task) no('Задания нет'); if (S.task.client?.self) { S.task = null; return; } drop('Задание отменено'); },
     // --- покупки ---
     buy() { const p = Object.hasOwn(PRICE, a.what) ? PRICE[a.what] : no('Этого нет в продаже'); const n = a.what === 'fuel' ? clamp(Math.floor(fin(+a.n)), 1, 80) : 1; pay(p * n, a.what === 'fuel' ? 'fuel' : 'life', a.what); if (a.what === 'fuel') S.tank = clamp(S.tank + n, 0, 80); if (a.what === 'exam') S.examAt = now; if (a.what === 'bus' && a.x !== undefined) { S.pos = { x: fin(+a.x), z: fin(+a.z) }; S.posAt = now; } },
+    shop() { // купить вещь в сумку: только рядом с нужным местом
+      const it = Object.hasOwn(ITEMS, a.item) ? ITEMS[a.item] : no('Этого нет в продаже'), n = clamp(Math.floor(fin(+(a.n ?? 1))), 1, 10), p = place(a); if (!env.world.pois.some(q => q.c === it.at && dist(p, q) < 70)) no('Подойдите к магазину'); if (bagSize(S) + n > BAG) no(`В сумке место для ${BAG} вещей`);
+      pay(it.price * n, 'shop', it.n); (S.bag ??= {})[a.item] = (S.bag[a.item] || 0) + n; },
+    useitem() { const it = Object.hasOwn(ITEMS, a.item) && S.bag?.[a.item] > 0 ? ITEMS[a.item] : no('Этой вещи нет в сумке'); if (it.fuel) { if (!S.use) no('Нет своей машины'); S.tank = clamp(S.tank + it.fuel, 0, 80); }
+      if (it.part) { const c = S.cars[S.use] || no('Нет своей машины'), k = Object.keys(c.parts).sort((x, y) => c.parts[x] - c.parts[y])[0]; if (c.parts[k] > 95) no('Машина в порядке'); c.parts[k] = clamp(c.parts[k] + it.part, 0, 100); } takeItem(S, a.item, 1); out = { item: a.item, food: it.food || 0, energy: it.energy || 0, mood: it.mood || 0, health: it.health || 0, fuel: it.fuel || 0 }; },
+    dropitem() { if (!(Object.hasOwn(ITEMS, a.item) && S.bag?.[a.item] > 0)) no('Этой вещи нет в сумке'); takeItem(S, a.item, 1); },
     ward() { cash(-Math.min(PRICE.ward, Math.max(0, S.money - DEBT)), 'life', 'Больница'); S.helloAt = 0; },
     tow() { cash(-Math.min(PRICE.tow, Math.max(0, S.money - DEBT)), 'fuel', 'Привезли бензин'); S.tank = Math.max(S.tank, 8); },
     day() { if (S.live - S.rentAt < 60 && S.rentAt) return; out = { rent: rent() }; },
