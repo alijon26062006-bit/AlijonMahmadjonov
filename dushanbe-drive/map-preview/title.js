@@ -22,7 +22,7 @@ async function open() {
     const { createStage } = await import('./title-scene.js'); stage = await createStage($('stage'), { ...settings, step });
     stage.start(); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('live')));
   } catch (e) { console.warn('сцена главного экрана', e); } // без 3D остаётся тот же кадр картинкой
-  root.classList.add('ready');
+  root.classList.add('ready'); server.app?.ready?.();
   if (window.__dd) window.__dd.stage = stage;
   if (link) { const was = await link; greet(); if (was === false) setTimeout(() => sign(), 900); else if (was && !getProfile()) setTimeout(() => register(), 900); } else if (!getProfile()) setTimeout(() => register(), 1400);
 }
@@ -31,7 +31,7 @@ async function open() {
 async function connect() { net = null; if (!await server.ping()) return net; net = await server.resume(); if (net) adopt(); return net; }
 const note = t => { $('tNote').textContent = t; root.classList.toggle('noted', !!t); };
 function noLink(then) { // сервер не отвечает: честно говорим об этом и предлагаем выбор
-  $('sheet').dataset.lock = '0'; stage?.go('form'); const s = sheet(`<h3>Сервер не отвечает</h3><p class="sub">Проверьте интернет. Сетевая игра без связи с сервером не работает. Можно поиграть одному: у этой игры отдельное сохранение, и других игроков в ней нет.</p><div class="body">${server.canSet ? `<label class="field"><span>Адрес сервера</span><input id="srvUrl" inputmode="url" value="${esc(server.url)}" placeholder="http://192.168.0.10:8080"></label>` : ''}</div><div class="foot"><button class="back" type="button">Играть одному</button><button class="go" type="button">Проверить ещё раз</button></div>`);
+  $('sheet').dataset.lock = '0'; stage?.go('form'); const s = sheet(`<h3>${server.known ? 'Сервер не отвечает' : 'Адрес сервера'}</h3><p class="sub">${server.known ? 'Проверьте интернет. ' : ''}Сетевая игра без связи с сервером не работает. Можно поиграть одному: у этой игры отдельное сохранение, и других игроков в ней нет.</p><div class="body">${server.canSet ? `<label class="field"><span>Адрес сервера</span><input id="srvUrl" inputmode="url" value="${esc(server.url)}" placeholder="http://192.168.0.10:8080"></label>` : ''}</div><div class="foot"><button class="back" type="button">Играть одному</button><button class="go" type="button">Проверить ещё раз</button></div>`);
   s.querySelector('.back').onclick = () => { server.solo = true; closeSheet(); if (!getProfile()) register(then); else then?.(); };
   s.querySelector('.go').onclick = async e => { if ($('srvUrl')) server.setUrl($('srvUrl').value); e.target.disabled = true; e.target.textContent = 'Проверяю…'; const r = await connect(); if (r === null) return noLink(then); closeSheet(); if (!r) sign(then); else if (!getProfile()) register(then); else then?.(); };
 }
@@ -170,13 +170,13 @@ $('tSet').onclick = () => {
     <div class="row"><b>Звук</b>${group('sS', [['1', 'Включён'], ['0', 'Выключен']], soundOn ? '1' : '0')}</div>
     <div class="row"><b>Движение камеры</b>${group('sM', [['1', 'Включено'], ['0', 'Выключено']], settings.motion ? '1' : '0')}</div>
     <div class="row"><span><b>Профиль</b><small>${p ? esc(fullName(p)) + (address() ? ', ' + esc(address()) : '') : 'Ещё не создан'}</small></span><button class="back" type="button" id="sP">${p ? 'Изменить' : 'Создать'}</button></div>
-    ${server.known ? `<div class="row"><span><b>Сетевая игра</b><small>${net ? `${esc(server.info?.name || 'Сервер')}, сейчас в игре: ${server.info?.online ?? 0}` : server.solo ? 'Вы играете без сервера' : net === false ? 'Нужно войти' : 'Сервер не отвечает'}</small></span><button class="back" type="button" id="sA">${net ? 'Учётная запись' : 'Войти'}</button></div>` : ''}${server.app ? '<div class="row"><span><b>Файлы игры</b><small id="sF"></small></span><button class="back" type="button" id="sR">Проверить файлы</button></div>' : ''}
+    ${server.app && !server.known ? `<div class="row"><span><b>Сетевая игра</b><small>Сервер игры ещё не запущен. Пока вы играете один, прогресс хранится на телефоне</small></span>${server.canSet ? '<button class="back" type="button" id="sN">Указать сервер</button>' : ''}</div>` : ''}${server.known ? `<div class="row"><span><b>Сетевая игра</b><small>${net ? `${esc(server.info?.name || 'Сервер')}, сейчас в игре: ${server.info?.online ?? 0}` : server.solo ? 'Вы играете без сервера' : net === false ? 'Нужно войти' : 'Сервер не отвечает'}</small></span><button class="back" type="button" id="sA">${net ? 'Учётная запись' : 'Войти'}</button></div>` : ''}${server.app ? '<div class="row"><span><b>Файлы игры</b><small id="sF"></small></span><button class="back" type="button" id="sR">Проверить файлы</button></div>' : ''}
     <p class="thin">${server.on ? 'Профиль и имущество хранятся на сервере игры.' : 'Профиль хранится только на этом устройстве.'}<br>Спорткар: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a>, Eric Chadwick, Darmstadt Graphics Group, лицензия <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; изменён: убраны знаки, поставлен игровой номер, модель упрощена. Герой: Microsoft Rocketbox (MIT). Город за окном: © OpenStreetMap contributors, Overture Maps; горы: Copernicus DEM.</p>
   </div><div class="foot"><button class="go" type="button">Готово</button></div>`);
   const on = (id, fn) => { for (const b of $(id).children) b.onclick = () => { for (const c of $(id).children) c.setAttribute('aria-pressed', c === b); fn(b.dataset.v); saveSettings(settings); }; };
   on('sG', v => { settings.gfx = v; stage?.setGfx(v); }); on('sM', v => { settings.motion = v === '1'; stage?.setMotion(settings.motion); });
   on('sS', v => { soundOn = v === '1'; try { localStorage.setItem('dd-sound', v); } catch { /* хранилище закрыто */ } });
-  if ($('sA')) $('sA').onclick = async () => { server.solo = false; if (net) return account(); if (net === null) await connect(); net === null ? noLink() : net ? (closeSheet(), greet()) : sign(); }; if ($('sR')) { $('sF').textContent = server.app.filesInfo?.() || ''; $('sR').onclick = () => server.app.repair(); }
+  if ($('sA')) $('sA').onclick = async () => { server.solo = false; if (net) return account(); if (net === null) await connect(); net === null ? noLink() : net ? (closeSheet(), greet()) : sign(); }; if ($('sN')) $('sN').onclick = () => noLink(); if ($('sR')) { $('sF').textContent = server.app.filesInfo?.() || ''; $('sR').onclick = () => server.app.repair(); }
   s.querySelector('.go').onclick = closeSheet; $('sP').onclick = () => register(); s.querySelector('.go').focus({ preventScroll: true });
 };
 
@@ -189,7 +189,11 @@ $('byeBack').onclick = () => { $('bye').hidden = true; $('front').inert = false;
 $('tPoly').onclick = poly;
 $('tPlay').onclick = async () => { if (server.on) { if (net === null) { note('Подключаюсь к серверу…'); await connect(); note(''); } if (net === null) return noLink(play); if (!net) return sign(play); } if (!getProfile()) return register(play); play(); };
 }
+window.ddPack = id => { if (id === 'more') poly(); }; // приложение докачало дополнительный пакет
+// кнопка «Назад» на телефоне: закрываем то, что открыто; true — было что закрывать
+window.ddBack = () => { const on = q => { const e = document.querySelector(q); return e && !e.hidden && e.getClientRects().length ? e : null; }, s = $('sheet'); if (s?.classList.contains('open')) { const b = s.querySelector('#sBack,.close,[data-close]'); b ? b.click() : closeSheet(); return true; } const b = on('#bye:not([hidden]) #byeBack') || on('#nsheet [data-a=x]') || on('#btnHang'); if (b) { b.click(); return true; } const t = on('#tools.open'); if (t) { t.classList.remove('open'); return true; } return false; };
 async function poly() { // тестовая сцена: гараж выключаем, чтобы не держать в памяти две сцены
+  if (server.app?.hasPack && !server.app.hasPack('more')) return server.app.getPack('more');
   if (play.on) return; play.on = true; const box = $('poly'); box.hidden = false; stage?.dispose(); stage = null; root.classList.remove('live');
   const back = () => { box.hidden = true; play.on = false; try { history.replaceState(null, '', location.pathname + location.search); } catch { /* адрес менять нельзя */ } root.classList.remove('ready'); open(); };
   try { const { startPoly } = await import('./poly/scene.js'), api = await startPoly(box, { gfx: settings.gfx, onExit: back }); if (window.__dd) window.__dd.poly = api; }

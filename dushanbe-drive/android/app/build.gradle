@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+// Ключ подписи — вне репозитория: android/keystore.properties (storeFile, storePassword, keyAlias, keyPassword)
+def ks = new Properties(), kf = rootProject.file(findProperty('ddKeys') ?: 'keystore.properties')
+if (kf.exists()) kf.withInputStream { ks.load(it) }
+def text = { String v -> '"' + (v ?: '').replace('"', '') + '"' }
+def MANIFEST = findProperty('ddManifest') ?: 'https://raw.githubusercontent.com/alijon26062006-bit/AlijonMahmadjonov/claude/exciting-lovelace-nv3k7j/dushanbe-drive/cdn/manifest.json'
+
+android {
+    namespace 'tj.dushanbedrive.game'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'tj.dushanbedrive.game'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'MANIFEST', text(MANIFEST)        // откуда приложение берёт список файлов
+        buildConfigField 'String', 'SERVER', text(findProperty('ddServer')) // запасной адрес игрового сервера; главный — в подписанном манифесте
+        buildConfigField 'String', 'KEY', text('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIDFelbiO1ghuxaL1/5RldZDZq6QduRwB7cDhiftQRvxLzRn0basfVA0CkC+N0t2K7GDzm0iU3qYiEXwKZhJhCA==') // открытый ключ: чужой манифест приложение не примет
+        buildConfigField 'boolean', 'TEST', 'false'
+        manifestPlaceholders = [http: 'false', label: 'DUSHANBE DRIVE']
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs { if (kf.exists()) release { storeFile file(ks.storeFile); storePassword ks.storePassword; keyAlias ks.keyAlias; keyPassword ks.keyPassword } }
+    buildTypes {
+        release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.txt'; if (kf.exists()) signingConfig signingConfigs.release }
+        // проверочная сборка: ставится рядом с настоящей, разрешает адрес сервера в домашней сети
+        check { initWith release; applicationIdSuffix '.test'; versionNameSuffix '-проверка'; buildConfigField 'boolean', 'TEST', 'true'; manifestPlaceholders = [http: 'true', label: 'DUSHANBE DRIVE (тест)'] }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError true; checkReleaseBuilds true }
+    bundle { language { enableSplit false } }
+}

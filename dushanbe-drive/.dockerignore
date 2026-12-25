@@ -1,0 +1,8 @@
+**/node_modules
+android
+originals
+DUSHANBE-DRIVE-DOCS
+cdn
+deploy/backups
+deploy/.env
+map-preview/tools/**/*.py

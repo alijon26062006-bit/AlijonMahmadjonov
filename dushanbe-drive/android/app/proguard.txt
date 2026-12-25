@@ -1,0 +1,2 @@
+-keepclassmembers class tj.dushanbedrive.game.MainActivity$Bridge { @android.webkit.JavascriptInterface <methods>; }
+-keepattributes JavascriptInterface
