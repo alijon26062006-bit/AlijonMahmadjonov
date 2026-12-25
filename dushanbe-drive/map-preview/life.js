@@ -1,12 +1,12 @@
 // Жизнь и законы в игре: время суток, силы, деньги, работа, права, штрафы.
 // Нормы и размеры взысканий — из Кодекса РТ об административных правонарушениях (текст Национального центра
 // законодательства, ncz.tj, поправки до 2025 года; закон № 2237 от 16.02.2026 ещё не учтён). Деньги, баллы и документы — игровые, юридической силы не имеют.
-import { getProfile, saveProfile, fullName } from './profile.js';
+import { getProfile, saveProfile, fullName, lifeKey } from './profile.js';
+import { server } from './net/server.js';
 import { createEconomy } from './economy/client.js';
 import { createWork } from './work.js';
-import { UNIT, HOMES, CARS, PRICE, PARTS } from './economy/config.js';
+import { UNIT, HOMES, CARS, PRICE, PARTS, ITEMS, BAG } from './economy/config.js';
 
-const KEY = 'dd-life-1';
 const RATE = 0.5; // сколько игровых минут проходит за секунду: сутки — 48 минут
 const OPEN = { 2: [8, 22], 5: [8, 23], 6: [7, 22], 12: [7, 23], 0: [7, 23] }; // часы работы
 
@@ -61,11 +61,15 @@ const fresh = () => ({ v: 1, mood: 70, nextCall: 0, lastCall: -1, name: '', no: 
 
 export function createLife(g) { // g — то, что даёт игра: $, st, walker, pois, crowd, toast…
   const { $, st, walker, toast } = g, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  let S = fresh(), before = null;
+  const KEY = lifeKey(), net = server.on, EPOCH = Date.UTC(2026, 0, 1), cityT = () => (g.serverNow() - EPOCH) / 1000 * RATE; // в сетевой игре время города одно на всех
+  let S = fresh(), before = null, sentAt = performance.now();
   try { const old = JSON.parse(localStorage.getItem(KEY)); before = old?.v === 1 ? old : null; if (before) S = { ...S, ...old, lic: { ...S.lic, ...old.lic }, jobs: { ...S.jobs, ...old.jobs } }; } catch { /* нет сохранения */ }
   const who = getProfile(); if (who) { S.name = fullName(who); if (who.move) S.home = null; } // новый дом герой займёт, когда выйдет на улицу
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* хранилище закрыто */ } };
-  addEventListener('pagehide', save);
+  if (net) { S.d0 ??= Math.floor(cityT() / 1440); S.t = cityT() - S.d0 * 1440; }
+  const pass = m => { if (!net) S.t += m; }; // «прошло время»: в общем городе оно идёт само
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* хранилище закрыто */ } if (net && performance.now() - sentAt > 20000) push(); };
+  const push = keep => { sentAt = performance.now(); return server.call('save', { life: S }, { keep }); };
+  addEventListener('pagehide', () => { save(); if (net) push(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden && net) push(true); });
   // деньги, опыт, должность, машины и бизнес — в экономике; здесь только силы, время и дорога
   const E = createEconomy({ pois: g.pois, old: before && 'money' in before ? before : null, name: fullName(who || {}) || S.name || 'Житель', changed: () => { if (open) later(); } }), buy = async (what, more = {}) => { const o = await E.run('buy', { what, ...more }); if (!o.ok) toast(o.err, true); return o.ok; };
   for (const k of ['money', 'place', 'own', 'useOwn', 'car']) delete S[k]; if (!E.online) S.lic.ok = S.lic.ok && E.S.lic; const deed = kind => E.run('deed', { kind });
@@ -196,20 +200,20 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     prev = l ? l.side : null; if (l) feet = clock;
   }
   function step(dt) {
-    clock += dt; const mins = dt * RATE; S.t += mins; dt = mins; // дальше dt — игровые минуты
+    clock += dt; const mins = dt * RATE; S.t += mins; if (net) { const d = cityT() - S.d0 * 1440 - S.t; S.t += Math.abs(d) > 5 ? d : d * Math.min(1, dt); } dt = mins; // дальше dt — игровые минуты
     const drive = g.mode() === 'drive', v = drive ? Math.abs(st.v) : walker.v, real = dt / RATE;
     S.mood = clamp(S.mood - dt * 0.03, 0, 100);
     S.food = clamp(S.food - dt * (v > 2.6 && !drive ? 0.17 : 0.1), 0, 100);
     S.energy = clamp(S.energy - dt * (v > 2.6 && !drive ? 0.16 : 0.085) * (S.mood < 25 ? 1.4 : 1), 0, 100);
     S.health = clamp(S.health + dt * (!S.food ? -0.12 : S.food > 50 && S.energy > 30 ? 0.03 : 0), 0, 100);
-    W.track(real); if (drive) { const k = tank(); S[k] = Math.max(0, S[k] - v * real * (k === 'fuel' ? CARS[E.S.use].use / 1000 : 0.0003)); road(real); } else if (g.mode() === 'walk') { onFoot(); if (scene && Math.hypot(scene.x - walker.x, scene.z - walker.z) > 70) { leaveScene(); } }
+    W.track(real); if (drive) { const k = tank(); S[k] = Math.max(0, S[k] - v * real * (k === 'fuel' ? CARS[E.S.use].use / 1000 : 0.0003)); road(real); } else if (g.mode() === 'walk' && !g.riding()) { onFoot(); if (scene && Math.hypot(scene.x - walker.x, scene.z - walker.z) > 70) { leaveScene(); } }
     if (Math.floor(S.t / 1440) > Math.floor((S.t - dt) / 1440)) midnight();
     if ((saveIn -= real) < 0) { saveIn = 5; save(); }
     if (S.health <= 0) faint();
   }
   function midnight() { E.run('day').then(o => { if (o.out) toast(`Новый день. ${HOMES[E.S.home].n}: −${o.out.rent} сомони`); }); if (S.lastBad !== day() - 1 && S.lic.pts) S.lic.pts--; }
   function faint() {
-    const p = near(1); S.health = 60; S.food = Math.max(S.food, 60); S.energy = Math.max(S.energy, 60); E.run('ward').then(() => E.run('hello', me())); S.t += 180;
+    const p = near(1); S.health = 60; S.food = Math.max(S.food, 60); S.energy = Math.max(S.energy, 60); E.run('ward').then(() => E.run('hello', me())); pass(180);
     if (p) { g.teleport(p); g.enterRoom('hospital', { ward: true }); } toast('Вам стало плохо от голода. Больница вас подлечила', true); save();
   }
   const near = c => { const m = g.me(); let b = 1e9, r = null; for (const p of g.pois) if (p.c === c) { const d = Math.hypot(p.rx - m.x, p.rz - m.z); if (d < b) { b = d; r = p; } } return r; };
@@ -218,16 +222,16 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   let fading = false;
   function skip(text, mins, fn) { // затемнение: прошло время
     if (fading) return; fading = true; $('fade').textContent = text; $('fade').hidden = false; requestAnimationFrame(() => $('fade').classList.add('on'));
-    setTimeout(() => { const d0 = day(); S.t += mins; for (let d = d0; d < day(); d++) midnight(); fn(); g.crowd.clear(); save(); tick(); }, 450);
+    setTimeout(() => { const d0 = day(); pass(mins); for (let d = d0; d < day(); d++) midnight(); fn(); g.crowd.clear(); save(); tick(); }, 450);
     setTimeout(() => { $('fade').classList.remove('on'); setTimeout(() => { $('fade').hidden = true; fading = false; }, 450); }, 1500);
   }
-  const sleep = () => skip('Вы спите…', until7(), wake);
+  const sleep = () => skip('Вы спите…', until7(), wake), fill = o => { for (const k of ['food', 'energy', 'mood', 'health']) if (o[k]) S[k] = clamp(S[k] + o[k], 0, 100); if (o.fuel) S.fuel = clamp(S.fuel + o.fuel, 0, 80); };
   const wake = () => { S.energy = 100; S.mood = clamp(S.mood + 5 + E.S.home * 8, 0, 100); S.food = clamp(S.food - 20, 10, 100); S.health = clamp(S.health + 15, 0, 100); toast(`Вы выспались. ${hhmm()}, день ${day()}`); save(); };
 
   function findAct() { // что можно сделать прямо здесь — одна кнопка
     if (g.mode() === 'room') return roomAct();
     const m = g.me(), drive = g.mode() === 'drive', at = (p, r) => Math.min(Math.hypot(p.rx - m.x, p.rz - m.z), Math.hypot(p.x - m.x, p.z - m.z)) < r;
-    if (scene?.kind === 'car' && Math.abs(st.v) < 1) return ['Оформить аварию', () => { scene = null; S.t += 20; toast('Дорожная служба оформила аварию. Можно ехать'); }];
+    if (scene?.kind === 'car' && Math.abs(st.v) < 1) return ['Оформить аварию', () => { scene = null; pass(20); toast('Дорожная служба оформила аварию. Можно ехать'); }];
     if (scene && Math.abs(st.v) < 1) return ['Вызвать скорую', () => { scene = null; deed('aid'); toast('Скорая едет. Вы поступили правильно'); }];
     if (drive && Math.abs(st.v) > 1) return null;
     if (drive && S[tank()] <= 0) return [gotOwn() ? `Привезти бензин · ${PRICE.tow}` : 'Попросить бензин у парка', async () => { if (gotOwn()) await E.run('tow'); S[tank()] = 8; }];
@@ -268,7 +272,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     const drive = g.mode() === 'drive', m = g.me();
     if (!S.home && g.mode() === 'walk') {
       S.home = { n: 'Дом: комната в общежитии', x: Math.round(walker.x), z: Math.round(walker.z) }; const p = getProfile();
-      if (p?.move) { S.addr = [p.home.label, p.home.no].filter(Boolean).join(', '); saveProfile({ ...p, move: false }); save(); }
+      if (p?.move && p.home) { S.home = { n: 'Дом: комната в общежитии', x: p.home.x, z: p.home.z }; S.addr = [p.home.label, p.home.no].filter(Boolean).join(', '); saveProfile({ ...p, move: false }); save(); }
     }
     limit = drive ? limitAt(st.x, st.z) : limit;
     $('limit').hidden = !drive; $('limit').textContent = limit; $('limit').classList.toggle('over', drive && Math.abs(st.v) * 3.6 > limit + 1);
@@ -326,7 +330,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   async function dine([name, what, food, kind]) {
     if (busyRoom) return; const r = g.rooms, s = r.me.seat; if (!s) return; busyRoom = true; if (!await buy(what)) { busyRoom = false; return; } choose(); r.me.lock = true;
     const take = r.dish(kind, s), at = r.room; toast(name + '. Приятного аппетита!'); r.stand(); r.sit(s, 'eat');
-    setTimeout(() => { busyRoom = false; r.me.lock = false; if (r.room !== at) return; take(); S.t += 15; S.food = clamp(S.food + food, 0, 100); S.energy = clamp(S.energy + 5, 0, 100); S.mood = clamp(S.mood + 6, 0, 100); r.stand(); r.sit(s); toast('Вкусно!'); if (g.mode() === 'room') menu(); save(); }, 5000);
+    setTimeout(() => { busyRoom = false; r.me.lock = false; if (r.room !== at) return; take(); pass(15); S.food = clamp(S.food + food, 0, 100); S.energy = clamp(S.energy + 5, 0, 100); S.mood = clamp(S.mood + 6, 0, 100); r.stand(); r.sit(s); toast('Вкусно!'); if (g.mode() === 'room') menu(); save(); }, 5000);
   }
   function startShift() {
     const h = hour(); if (h < 8 || h >= 18.5) return toast('Смены в кафе — с 8:00 до 18:00', true); if (S.energy < 40) return toast('Вы слишком устали для смены', true);
@@ -345,7 +349,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   function doctor(s) {
     const r = g.rooms, at = r.room, why = S.food < 40 ? 'Вы мало едите. Ешьте вовремя' : S.energy < 40 ? 'Вам нужен сон' : S.mood < 30 ? 'Больше отдыхайте и гуляйте' : 'Всё заживёт. Берегите себя';
     booked = false; busyRoom = true; r.mark(null); r.sit(s); r.me.lock = true; toast('Врач осматривает вас…');
-    setTimeout(() => { busyRoom = false; r.me.lock = false; if (r.room !== at) return; S.health = 100; S.t += 20; toast(`Врач: «${why}». Вы здоровы`); save(); }, 4000);
+    setTimeout(() => { busyRoom = false; r.me.lock = false; if (r.room !== at) return; S.health = 100; pass(20); toast(`Врач: «${why}». Вы здоровы`); save(); }, 4000);
   }
   function lieDown(s, then) { // сначала видно, как герой лёг, потом темнеет
     const r = g.rooms, at = r.room; busyRoom = true; r.lie(s.lie, true); r.me.lock = true;
@@ -401,7 +405,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     life: () => `<div id="meters">${meters()}</div><div class="row">${btn('home', 'Домой')}${btn('go5', 'Где поесть')}${btn('go8', 'Заправка')}${btn('go1', 'Больница')}${btn('go12', 'Парк')}${btn('car', `Подать машину · ${PRICE.callcar}`)}</div>
       <article><b>Дом: ${HOMES[E.S.home].n.toLowerCase()}</b><p>Плата ${HOMES[E.S.home].rent} в день. ${E.S.home < 2 ? 'Чем лучше дом, тем лучше отдых. Новое жильё будет там, где вы сейчас стоите.' : 'Это ваш собственный дом.'}</p>${[1, 2].filter(k => k > E.S.home).map(k => btn('home' + k, `${k === 1 ? 'Снять' : 'Купить'} квартиру здесь · ${HOMES[k].first.toLocaleString('ru-RU')}` + (E.S.level < HOMES[k].level ? `, уровень ${HOMES[k].level}` : ''))).join('')}</article>
       <div class="row">${btn('sound', g.sound.on ? 'Звук: включён' : 'Звук: выключен')}</div>`,
-    work: () => W.views.work(), cars: () => W.views.cars(), biz: () => W.views.biz(), people: () => W.views.people(),
+    work: () => W.views.work(), cars: () => W.views.cars(), biz: () => W.views.biz(), people: () => W.views.people(), bag: () => bagView(), bank: () => W.views.bank(),
     docs: () => quiz ? quizView() : `${S.lic.ok && !S.lic.stop ? `<article class="doc"><small>Игровые водительские права</small><p><b>${esc(S.name || 'Житель города')}</b><br>№ ${S.lic.no} · категория B · выданы в день ${S.lic.day}<br>Баллы за нарушения: ${S.lic.pts} из 10</p></article>`
     : `<article><b>Автошкола «Старт»</b><p>${S.lic.stop ? 'Права приостановлены. Нужно сдать экзамен заново.' : 'Прав пока нет. За езду без них закон назначает 250 показателей (ст. 336), поэтому за руль — с инструктором.'}</p>
         <ol><li class="${learn ? 'ok' : ''}">Учёба: ездите с инструктором, он подскажет ошибки ${btn('learn', 'Учебная езда')}</li><li class="${S.lic.theory ? 'ok' : ''}">Тест: 8 вопросов, нужно 7 верных ${S.lic.theory ? 'Сдан' : btn('quiz', 'Сдать тест', 'gold')}</li><li>Экзамен в городе: 3 точки, одна ошибка допустима ${S.lic.theory ? btn('exam', `Экзамен в городе · ${PRICE.exam}`, 'gold') : ''}</li></ol></article>`}
@@ -411,16 +415,22 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
       return (u.length ? `<div class="row">${btn('payall', `Оплатить всё · ${all}`, 'gold')}</div>` : '') + (u.length || S.fines.length ? u.map(f => art(info(f), f)).join('') + S.fines.filter(f => !seen.has(f.no)).slice(0, 15).map(f => art(f)).join('') : '<p>Штрафов нет. Так держать!</p>') + '<p class="note">Штрафы игровые: настоящих денег и последствий нет.</p>'; },
     laws: () => `<p>Правила в игре взяты из Кодекса Республики Таджикистан об административных правонарушениях. Один «показатель для расчётов» здесь равен ${UNIT} сомони (в жизни — 78 в 2026 году: игра сжимает штрафы так же, как доход), игра берёт середину вилки.</p>` + [...Object.values(LAWS).map(L => ({ ...L, game: `${Math.max(1, Math.round(L.u * UNIT))} сомони` + (L.p ? `, баллы: ${L.p}` : '') })), ...MORE_LAWS].map(L => `<article><b>${esc(L.n)}</b><p>${esc(L.art)}: ${esc(L.law)}.</p><small>В игре: ${esc(L.game)}</small></article>`).join('') + '<p class="note">Источник: текст кодекса на сайте Национального центра законодательства, ncz.tj, с поправками до 2025 года. В феврале 2026 года часть дорожных статей изменил закон № 2237: его полный текст мы пока не получили, поэтому сегодняшние штрафы могут отличаться, прежде всего за красный свет. Ограничения скорости — с карты OpenStreetMap; на участках без отметки игра берёт 60 км/ч. Баллы придуманы для игры, в кодексе их нет. Это игра, а не юридическая консультация.</p>',
   };
+  function bagView() { // вещи: лежат на сервере вместе с деньгами, купить можно только у нужного места
+    const have = Object.entries(E.S.bag || {}), n = have.reduce((a, [, k]) => a + k, 0), m = g.me(), what = it => [it.food && `сытость +${it.food}`, it.energy && `силы +${it.energy}`, it.mood && `настроение +${it.mood}`, it.health && `здоровье +${it.health}`, it.fuel && `бензин +${it.fuel} л`, it.part && `худшая деталь +${it.part}%`].filter(Boolean).join(', '), is = k => g.pois.some(p => p.c === k && Math.hypot(p.rx - m.x, p.rz - m.z) < 65);
+    const shops = [[6, 'Магазин'], [2, 'Аптека'], [8, 'Заправка']]; return `<p class="big">Сумка <small>${n} из ${BAG}</small></p>${have.length ? have.map(([k, c]) => `<article><b>${ITEMS[k].n}${c > 1 ? ' × ' + c : ''}</b><p>${what(ITEMS[k])}</p><div class="row">${btn('use:' + k, 'Использовать', 'gold')}${btn('drop:' + k, 'Выбросить')}</div></article>`).join('') : '<p>Пока пусто. Вещи продаются в магазинах, аптеках и на заправках.</p>'}
+      ${shops.filter(([c]) => is(c) && g.mode() !== 'room').map(([c, t]) => `<h4>${t}: можно купить здесь</h4>${Object.entries(ITEMS).filter(([, i]) => i.at === c).map(([k, i]) => `<article><b>${i.n}</b><p>${what(i)}</p>${btn('shop:' + k, `Купить · ${i.price}`)}</article>`).join('')}`).join('')}<h4>Показать дорогу</h4><div class="row">${shops.map(([c, t]) => btn('go' + c, t)).join('')}</div>${E.online ? '<p class="note">Подарить или продать вещь другому игроку можно в списке игроков.</p>' : ''}`;
+  }
   function quizView() {
     if (quiz.i >= quiz.list.length) { const ok = quiz.good >= 7; return `<article><b>${ok ? 'Тест сдан' : 'Тест не сдан'}</b><p>Верных ответов: ${quiz.good} из ${quiz.list.length}.${ok ? ' Остался экзамен в городе.' : ' Нужно 7. Прочитайте вкладку «Законы» и попробуйте снова.'}</p>${ok ? btn('exam', 'Экзамен в городе', 'gold') : btn('quiz', 'Попробовать снова', 'gold')}${btn('quit', 'Закрыть')}</article>`; }
     const q = quiz.list[quiz.i];
     return `<article class="quiz"><small>Вопрос ${quiz.i + 1} из ${quiz.list.length}</small><b>${esc(q[0])}</b>` + quiz.opts.map((o, i) => `<button data-a="ans${i}" ${quiz.said !== null ? 'disabled' : ''} class="${quiz.said === null ? '' : o === q[1][0] ? 'right' : i === quiz.said ? 'wrong' : ''}">${esc(o)}</button>`).join('') + (quiz.said !== null ? `<p>${esc(q[2])}</p>${btn('next', 'Дальше', 'gold')}` : '') + '</article>';
   }
   function show(t = tab) {
+    if (t === 'bank' && net) E.refresh().then(() => { if (open && tab === 'bank' && document.activeElement?.tagName !== 'INPUT') show(); });
     if (g.mode() === 'drive' && Math.abs(st.v) > 1.5) return toast('За рулём телефон нельзя. Сначала остановитесь', true);
     tab = t; open = true; $('phone').hidden = false; $('btnPhone').setAttribute('aria-expanded', true); document.body.classList.add('phone');
     for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === t);
-    $('screen').innerHTML = VIEWS[t](); const i = $('heroName'); if (i) i.oninput = () => { S.name = i.value.trim(); save(); const p = getProfile(), [first, ...last] = S.name.split(' '); if (p && first) saveProfile({ ...p, first, last: last.join(' ') }); };
+    $('screen').innerHTML = VIEWS[t](); const i = $('heroName'); if (i && net) { i.readOnly = true; i.title = 'Имя меняется в профиле на главном экране'; } else if (i) i.oninput = () => { S.name = i.value.trim(); save(); const p = getProfile(), [first, ...last] = S.name.split(' '); if (p && first) saveProfile({ ...p, first, last: last.join(' ') }); };
   }
   let soon = 0; const later = () => { cancelAnimationFrame(soon); soon = requestAnimationFrame(() => { if (open && ['work', 'cars', 'biz', 'people'].includes(tab) && document.activeElement?.tagName !== 'INPUT') { const y = $('screen').scrollTop; show(); $('screen').scrollTop = y; } }); };
   function hide() { open = false; quiz = null; $('phone').hidden = true; $('btnPhone').setAttribute('aria-expanded', false); document.body.classList.remove('phone'); }
@@ -439,6 +449,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
     if (a === 'home') { hide(); return S.home && g.setDestination(homePlace()); }
     if (a === 'home1' || a === 'home2') { const k = +a[4]; if (g.mode() !== 'walk') return toast('Выйдите на улицу и встаньте у нужного дома', true); return E.run('home', { k }).then(o => { if (!o.ok) return toast(o.err, true); S.home = { x: Math.round(walker.x), z: Math.round(walker.z) }; S.addr = g.streetAt(S.home.x, S.home.z) || ''; S.mood = clamp(S.mood + 25, 0, 100); toast(k === 2 ? 'Поздравляем! Это ваша квартира' : 'Квартира снята. Теперь ваш дом здесь'); save(); show(); }); }
     if (a === 'sound') { g.sound.toggle(); return show(); }
+    if (/^(shop|use|drop):/.test(a)) { const [k, item] = a.split(':'); return E.run({ shop: 'shop', use: 'useitem', drop: 'dropitem' }[k], { item, ...me() }).then(o => { if (!o.ok) toast(o.err, true); else if (k === 'use') { fill(o.out); toast(ITEMS[item].n + ': использовано'); } save(); show(); }); }
     if (a.startsWith('go')) { const p = near(+a.slice(2)); hide(); return p && g.setDestination(p); }
     if (a === 'car') return buy('callcar').then(ok => { if (ok) { hide(); g.bringCar(); toast('Машину подали'); } });
     if (a === 'payall' || a.startsWith('pay')) return (async () => { for (const f of a === 'payall' ? [...unpaid()] : unpaid().filter(f => 'pay' + f.no === a)) { const o = await E.run('payfine', { no: f.no }); if (!o.ok) { toast(o.err, true); break; } } badge(); show(); })();
@@ -450,7 +461,7 @@ export function createLife(g) { // g — то, что даёт игра: $, st, 
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.repeat || g.mode() === 'orbit') return; if (e.code === 'KeyL' && g.mode() === 'drive') light(); else if (e.code === 'KeyP') open ? hide() : show(); else if (e.code === (g.mode() === 'drive' ? 'KeyG' : 'KeyE')) press(); else if (e.code === 'Escape' && open) hide(); });
 
   return {
-    get S() { return S; }, step, tick, leftRoom, radar, violate, crash, bump, answer, get call() { return call; }, homePlace, shift, events, E, W, show, hide, hour, save, limitAt, lane, light, get exam() { return exam; }, get clock() { return clock; },
+    get S() { return S; }, step, tick, leftRoom, radar, violate, crash, bump, answer, get call() { return call; }, homePlace, shift, events, E, W, show, hide, hour, save, push, limitAt, lane, light, get exam() { return exam; }, get clock() { return clock; },
     maySit() { if (!learner() || learn) return true; show('docs'); toast('Прав пока нет: начните с учебной езды'); return false; },
     left() { if (zebras(st.x, st.z, 12).some(q => Math.abs((st.x - q.x) * q.dz - (st.z - q.z) * q.dx) < 3.4 && Math.abs((st.x - q.x) * q.dx + (st.z - q.z) * q.dz) < q.len / 2)) violate('park'); },
     cancelled() { exam = null; }, get fuel() { return S[tank()]; }, get car() { return worst(); }, part: k => W.part(k),

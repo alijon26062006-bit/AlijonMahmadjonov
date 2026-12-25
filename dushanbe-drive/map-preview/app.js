@@ -19,7 +19,11 @@ import { createLandmarks } from './landmarks.js';
 import { loadCars, createPlayerCar, carBatch, eachWheel, night as carNight } from './cars.js';
 import { createDriving } from './drive/index.js';
 import { createInspect } from './inspect.js';
-import { homePoint, getSettings } from './profile.js';
+import { homePoint, getSettings, getProfile } from './profile.js';
+import { server } from './net/server.js';
+import { createNet } from './net/world.js';
+import { createVoice } from './net/voice.js';
+import { createPanel } from './net/panel.js';
 
 const $ = id => document.getElementById(id);
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
@@ -785,7 +789,8 @@ async function start(saved) {
   const fp = IDX.flag || { x: 0, z: 0 };
   controls.target.set(fp.x - 150, H(fp.x - 150, fp.z + 150), fp.z + 150);
   camera.position.set(fp.x + 650, H(fp.x, fp.z) + 520, fp.z + 1050);
-  const home = homePoint(); // город открывается там, где герой живёт
+  let place = server.me?.save?.x != null ? server.me.save : null, net = null, voice = null, panel = null; // place — где игрок был на сервере в прошлый раз
+  const home = place || homePoint(); // город открывается там, где герой живёт
   if (home) { controls.target.set(home.x, H(home.x, home.z), home.z); camera.position.set(home.x + 160, H(home.x, home.z) + 190, home.z + 260); }
   if (saved?.cam?.length === 6) { camera.position.fromArray(saved.cam, 0); controls.target.fromArray(saved.cam, 3); }
   controls.update();
@@ -803,13 +808,14 @@ async function start(saved) {
   const st = { x: 0, z: 0, yaw: 0, v: 0, y: 0, ok: false };
   const keys = { up: false, down: false, left: false, right: false };
   function spawn(at, any) { // на ближайшую улицу к точке, на которую смотрим
-    let bd = Infinity, bx = at.x, bz = at.z, yaw = 0;
+    let bd = Infinity, bx = at.x, bz = at.z, yaw = 0; const all = [], solid = net ? net.solids() : []; // в сетевой игре рядом появляются разные люди: каждому своё место у дороги
     for (const t of tiles.values()) if (t.state === 2) { const s = t.streets; for (let i = 0; i + 4 < s.length; i += 4) {
       if (s[i + 3] > (any ? 5 : 4)) continue;
       const d = Math.hypot(s[i] - at.x, s[i + 1] - at.z) + (s[i + 3] > 3 && !any ? 40 : 0); // при прочих равных — на улицу покрупнее
       const dx = s[i + 4] - s[i], dz = s[i + 5] - s[i + 1], l = Math.hypot(dx, dz);
-      if (d < bd && l > 0.5 && l < 12) { bd = d; bx = s[i]; bz = s[i + 1]; yaw = Math.atan2(-dx, -dz); }
+      if (net && d < 160 && l > 0.5 && l < 12) all.push([d, s[i], s[i + 1], Math.atan2(-dx, -dz)]); if (d < bd && l > 0.5 && l < 12) { bd = d; bx = s[i]; bz = s[i + 1]; yaw = Math.atan2(-dx, -dz); }
     } }
+    if (net) { const free = []; for (const c of all.sort((a, b) => a[0] - b[0])) if (free.length < 8 && !free.some(f => Math.hypot(f[1] - c[1], f[2] - c[2]) < 9) && !solid.some(o => Math.hypot(o.x - c[1], o.z - c[2]) < 7)) free.push(c); const c = free[any && st.ok ? 0 : net.id % Math.max(1, free.length)]; if (c) [, bx, bz, yaw] = c; }
     { // машина ждёт у правого края дороги, а не посреди неё
       let half = 0, y = H(bx, bz); nearTiles(bx, bz, 4, t => { for (const s of t.roadGrid?.get(Math.floor(bx / 16) + ',' + Math.floor(bz / 16)) || []) { const dx = s[3] - s[0], dz = s[4] - s[1], l = Math.hypot(dx, dz) || 1, k = clamp(((bx - s[0]) * dx + (bz - s[1]) * dz) / (l * l), 0, 1); if (Math.hypot(s[0] + dx * k - bx, s[1] + dz * k - bz) < 0.6 && Math.abs(-dx / l * Math.sin(yaw) - dz / l * Math.cos(yaw)) > 0.9 && s[6] > half) half = s[6]; } });
       const side = Math.max(0, half - 1.3), nx = bx + Math.cos(yaw) * side, nz = bz - Math.sin(yaw) * side; if (side && !insideBuilding(nx, nz)) { bx = nx; bz = nz; } Object.assign(st, { x: bx, z: bz, v: 0, yaw, ok: true, y }); }
@@ -817,12 +823,12 @@ async function start(saved) {
   // --- герой пешком и прохожие ---
   const walker = { x: 0, z: 0, y: 0, yaw: 0, v: 0, ok: false }, view = { yaw: 0, pitch: 0.16, dist: 4.4, idle: 0 }, stick = { x: 0, y: 0 };
   let hero = null, heroDone = false;
-  createPerson('hero').then(h => { hero = h; h.mesh.visible = mode === 'walk'; scene.add(h.mesh); h.play('idle'); }).catch(e => console.warn('герой', e)).finally(() => { heroDone = true; });
+  createPerson(getProfile()?.look || 'hero').catch(() => createPerson('hero')).then(h => { hero = h; h.mesh.visible = mode === 'walk'; scene.add(h.mesh); h.play('idle'); }).catch(e => console.warn('герой', e)).finally(() => { heroDone = true; });
   const walksNear = (x, z, r) => { const out = []; nearTiles(x, z, r, t => { for (const w of t.walks) { w.box ??= w.p.reduce((b, q) => [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])], [1e9, -1e9, 1e9, -1e9]); if (w.box[0] < x + r && w.box[1] > x - r && w.box[2] < z + r && w.box[3] > z - r) out.push(w); } }); return out; };
   const crowd = createCrowd({ scene, H: (x, z) => groundAt(x, z, H(x, z)), blocked: insideBuilding, walksNear, max: MOBILE ? 14 : 26, radius: MOBILE ? 75 : 95, events: { scare: o => life?.events.scare(o), hit: o => life?.events.hit(o), crossed: o => life?.events.crossed(o) } });
   let life = null, now = 0;
   parking = createParking({ H, models: carModels, nearTiles, MOBILE });
-  const sound = createSound(), traffic = createTraffic({ scene, parking, models: carModels, nearTiles, signal, crowd, max: MOBILE ? 12 : 26, radius: MOBILE ? 170 : 240, limitAt: (x, z) => life.limitAt(x, z), horn: d => sound.horn(d) });
+  const sound = createSound(), traffic = createTraffic({ scene, parking, models: carModels, nearTiles, signal, crowd, others: () => net ? net.solids() : [], max: MOBILE ? 12 : 26, radius: MOBILE ? 170 : 240, limitAt: (x, z) => life.limitAt(x, z), horn: d => sound.horn(d) });
   const busyAt = h => h < 5 ? 0.15 : h < 7 ? 0.45 : h < 10 ? 1 : h < 16 ? 0.75 : h < 20 ? 1 : h < 23 ? 0.5 : 0.25; // как заняты улицы по часам
   const rooms = createRooms({ camera, view, keys, stick, mobile: MOBILE, env: scene.environment }), ROOM = { home: 'Дома', cafe: 'Кафе', hospital: 'Больница' };
   function enterRoom(kind, opts) { if (!hero) return; walker.v = 0; walker.ok = true; if (mode !== 'room') setMode('room'); rooms.enter(kind, hero, opts); rooms.light(life.hour()); }
@@ -835,13 +841,14 @@ async function start(saved) {
     view.yaw = st.yaw - side * 0.6; view.pitch = 0.16; view.idle = 0; // чтобы машина не закрывала героя
   }
   function useCar() {
+    if (net?.ride) return net.leaveSeat();
     if (mode === 'drive') { if (Math.abs(st.v) > 2) return toast('Сначала остановитесь', true); stepOut(); setMode('walk'); }
-    else if (mode === 'walk') { if (carDist() < 4.5) { if (life.maySit()) setMode('drive'); } else toast('Машина далеко: ' + fmtDist(carDist()), true); }
+    else if (mode === 'walk') { if (carDist() < 4.5) { if (life.maySit()) setMode('drive'); } else if (net?.nearCar(walker.x, walker.z, 4)) { net.tx({ t: 'ask', id: net.nearCar(walker.x, walker.z, 4).id }); toast('Спросили водителя. Ждём ответа'); } else toast('Машина далеко: ' + fmtDist(carDist()), true); }
   }
   const keyMap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   addEventListener('keydown', e => { if (mode === 'orbit' || e.target.tagName === 'INPUT') return;
     if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
-    else if (e.code === 'KeyF' && !e.repeat) useCar();
+    else if (e.code === 'KeyF' && !e.repeat) useCar(); else if (e.code === 'Space' && mode === 'walk') { e.preventDefault(); jump(); }
     keys.run = e.shiftKey;
   });
   addEventListener('keyup', e => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; keys.run = e.shiftKey; });
@@ -853,6 +860,8 @@ async function start(saved) {
   }
   if (MOBILE) document.body.classList.add('touch');
 
+  function jump() { if (mode === 'walk' && !net?.ride && !walker.jy && life.canRun()) { walker.vy = 3.3; walker.jy = 0.001; life.S.energy = Math.max(0, life.S.energy - 0.3); } }
+  $('btnJump').addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
   $('btnCar').onclick = useCar;
   $('btnHorn').onclick = () => sound.horn(0);
   { // джойстик: слегка — шаг, до края — бег
@@ -876,7 +885,8 @@ async function start(saved) {
   function setMode(m) { // orbit — карта, drive — за рулём, walk — пешком, room — в помещении, play — вернуться в игру
     if (m === 'play') {
       const at = lastPlay === 'walk' && walker.ok ? walker : st;
-      if (!st.ok || Math.hypot(at.x - controls.target.x, at.z - controls.target.z) > 500) { spawn(controls.target, home && Math.hypot(home.x - controls.target.x, home.z - controls.target.z) < 30); stepOut(); m = 'walk'; crowd.clear(); } else m = lastPlay;
+      // в сетевой игре карта не переносит героя
+      if (!st.ok || !net && Math.hypot(at.x - controls.target.x, at.z - controls.target.z) > 500) { spawn(controls.target, home && Math.hypot(home.x - controls.target.x, home.z - controls.target.z) < 30); stepOut(); if (place) { const p = place; place = null; if (p.car && !insideBuilding(p.car.x, p.car.z)) Object.assign(st, { x: p.car.x, y: p.car.y, z: p.car.z, yaw: p.car.yaw, v: 0 }); if (!insideBuilding(p.x, p.z)) Object.assign(walker, { x: p.x, z: p.z, y: groundAt(p.x, p.z, H(p.x, p.z)), yaw: p.yaw }); view.yaw = walker.yaw; } m = 'walk'; crowd.clear(); } else m = lastPlay;
       if (!hero) m = 'drive';
     }
     const from = mode; mode = m; if (m !== 'orbit') lastPlay = m === 'room' ? 'walk' : m;
@@ -1050,12 +1060,31 @@ async function start(saved) {
   $('btnInspect').onclick = () => openInspect();
   let carReady = false, carGiven = '';
   // --- жизнь: время, силы, деньги, права, штрафы (life.js) ---
-  life = createLife({ $, st, walker, pois, crowd, toast, setDestination, mission, pickup, dropoff, alight, person, prop: showProp, clear: () => { job.stage = 0; job.done = null; setTarget(null); dropRider(); }, carFar: () => st.ok ? carDist() : 1e9, cancel: cancelJob, randomPoi, nearTiles, signal, pedGreen, streetAt, me, mode: () => mode, time: () => now,
+  life = createLife({ $, st, walker, pois, crowd, toast, setDestination, mission, pickup, dropoff, alight, person, prop: showProp, clear: () => { job.stage = 0; job.done = null; setTarget(null); dropRider(); }, carFar: () => st.ok ? carDist() : 1e9, cancel: cancelJob, randomPoi, nearTiles, signal, pedGreen, streetAt, me, mode: () => mode, time: () => now, riding: () => !!net?.ride, serverNow: () => net?.state === 'on' ? net.now() : Date.now() + server.skew,
     limits: Promise.resolve(LIMITS), carsNear: (x, z, r) => traffic.moving(x, z, r), sit: () => { if (mode === 'walk') useCar(); }, setLamps: on => { const u = car.userData; u.on = on; },
     bringCar: () => { if (mode === 'drive') return; spawn(walker, true); placeCar(1); }, teleport: p => { if (mode === 'drive') stepOut(); setMode('walk'); Object.assign(walker, { x: p.rx + 2, z: p.rz + 2, y: H(p.rx, p.rz), v: 0 }); crowd.clear(); traffic.clear(); snapCam = true; },
     rooms, enterRoom, leaveRoom: () => { if (mode === 'room') setMode('walk'); },
     sound, setCar: c => { if (!carReady) { carReady = true; driving.init(c); } else if (JSON.stringify(c) !== carGiven) driving.own(c); carGiven = JSON.stringify(c); }, busy: () => job.stage !== 0 || mode === 'orbit', target: () => job.target, stage: () => job.stage,
     stopNear: (x, z, r) => { let hit = false; nearTiles(x, z, r, t => { for (const s of t.stops) if (Math.hypot(s[0] - x, s[1] - z) < r) hit = true; }); return hit; } });
+
+  // --- другие игроки: связь, голос, кнопки (net/) ---
+  const honk = sound.horn; sound.horn = d => { honk(d); if (!d) net?.horn(); };
+  if (server.on) {
+    const u = car.userData, look = new THREE.Vector3(), hush = () => mode === 'orbit' || inspect.open || !!$('intro');
+    net = createNet({ scene, camera, models: carModels, plate: PLATE, plateMat: u.plateSet.plateMat, walker, st, toast, mode: () => mode, hidden: hush, ready: () => started && mode !== 'orbit', ground: (x, z, y) => groundAt(x, z, y || H(x, z)), hour: () => life.hour(), dark: () => lampGlow.opacity, horn: honk,
+      land(p) { if (p.x !== undefined) Object.assign(walker, { x: p.x, z: p.z, y: groundAt(p.x, p.z, H(p.x, p.z)), v: 0 }); if (hero) hero.mesh.visible = mode === 'walk'; snapCam = true; },
+      carRow() { if (!st.ok) return null; const T = driving.V.st, t = driving.hud.out.turn, r2 = v => Math.round(v * 100) / 100, at = mode === 'drive', c = u.cur, bits = (...n) => n.reduce((a, k, i) => a | (c.hero && c.get(k) > 0.3 ? 1 << i : 0), 0);
+        return [driving.kind, u.taxi ? '' : life.W.vehicle()?.color || (c.hero ? c.paint : '#8a8f94'), u.plateSet.plateNo, r2(st.x), r2(st.y), r2(st.z), Math.round(Math.atan2(Math.sin(st.yaw), Math.cos(st.yaw)) * 1000) / 1000, at ? r2(st.v) : 0, at ? r2(T.steer) : 0, (u.on ? 1 : 0) | (u.on && u.high ? 2 : 0) | (at && driving.V.input.brake > 0.05 ? 4 : 0) | (at && t < 0 ? 8 : 0) | (at && t > 0 ? 16 : 0) | (at && T.on && T.gear < 0 ? 64 : 0), (net.windows ? 3 : 0) | bits('winFL', 'winFR', 'winRL', 'winRR'), bits('doorFL', 'doorFR', 'doorRL', 'doorRR')]; },
+      on(k, d) { voice?.on[k]?.(d); panel?.on[k]?.(d); if (k === 'ride') { document.body.classList.toggle('ride', !!d); if (d && mode === 'room') setMode('walk'); if (hero) hero.mesh.visible = !d && mode === 'walk'; view.dist = d ? 6.5 : 4.4; snapCam = true; } } });
+    voice = createVoice({ N: net, toast, me: () => { const r = net.ride && net.carOf(net.ride.car); return { ...(r || (mode === 'drive' ? st : walker)), car: mode === 'drive' || !!r, win: r ? !!r.info?.w : net.windows }; }, look: () => camera.getWorldDirection(look), changed: () => panel?.draw() });
+    panel = createPanel({ N: net, V: voice, E: life.E, toast, mode: () => mode, sound, hidden: hush, windows: v => { const c = u.cur; if (c.hero) { c.set('winFL', v ? 1 : 0); c.set('winFR', v ? 1 : 0); } } });
+    net.open();
+  }
+  function ridePass(dt) { // пассажир: камера следует за чужой машиной
+    const c = net.carOf(net.ride.car); if (hero) hero.mesh.visible = false; if (!c) return; Object.assign(walker, { x: c.x, z: c.z, y: c.y, yaw: c.yaw, v: 0, jy: 0 }); view.idle += dt; if (Math.abs(c.v) > 1 && view.idle > 1.6) view.yaw = turn(view.yaw, c.yaw, Math.min(1, dt * 2));
+    const cp = Math.cos(view.pitch), d = view.dist, bx = Math.sin(view.yaw), bz = Math.cos(view.yaw); camGoal.set(c.x + bx * cp * d, c.y + 1.5 + Math.sin(view.pitch) * d, c.z + bz * cp * d); camGoal.y = Math.max(camGoal.y, H(camGoal.x, camGoal.z) + 0.35); look.set(c.x, c.y + 1.1, c.z); if (snapCam) { camera.position.copy(camGoal); snapCam = false; } else camera.position.lerp(camGoal, 1 - Math.exp(-dt * 12)); camera.lookAt(look);
+    $('btnCar').hidden = Math.abs(c.v) > 1.5; $('btnCar').textContent = MOBILE ? 'Выйти' : 'Выйти из машины · F';
+  }
 
   // --- мини-карта ---
   const MAP = MOBILE ? 84 : 168, MSCALE = MAP / 2600; // в окне 2,6 км
@@ -1069,7 +1098,7 @@ async function start(saved) {
     if (job.target) { const dx = clamp((job.target.rx - f.x) * MSCALE, -MAP / 2 + 5, MAP / 2 - 5), dz = clamp((job.target.rz - f.z) * MSCALE, -MAP / 2 + 5, MAP / 2 - 5); $('dot').style.transform = `translate(${MAP / 2 + dx - 5}px, ${MAP / 2 + dz - 5}px)`; }
   }
 
-  if (location.search.includes('dbg')) window.__dd = { driving, V: driving.V, camera, controls, st, walker, view, keys, stick, crowd, rider, npc, prop, job, updateJob, setTarget, useCar, tiles, setMode, flyTo, insideBuilding, traffic, car, snap: () => { snapCam = true; } };
+  if (location.search.includes('dbg')) window.__dd = { driving, get net() { return net; }, get voice() { return voice; }, server, jump, V: driving.V, camera, controls, st, walker, view, keys, stick, crowd, rider, npc, prop, job, updateJob, setTarget, useCar, tiles, setMode, flyTo, insideBuilding, traffic, car, snap: () => { snapCam = true; } };
   if (saved?.car?.ok && ['drive', 'walk'].includes(saved.mode)) { Object.assign(st, saved.car); if (saved.walker) Object.assign(walker, saved.walker); setMode(saved.mode); }
   window.claude?.hot?.snapshot?.(() => ({ mode: mode === 'room' ? 'walk' : mode, cam: [...camera.position.toArray(), ...controls.target.toArray()], car: { ...st }, walker: { ...walker } }));
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -1077,6 +1106,7 @@ async function start(saved) {
   const clock = new THREE.Clock(), v3 = new THREE.Vector3(), camGoal = new THREE.Vector3(), look = new THREE.Vector3();
   function placeCar() { if (st.ok && mode !== 'drive') driving.idle(0); }
   function walk(dt) {
+    if (net?.ride) return ridePass(dt);
     const w = walker, sx = clamp((keys.right ? 1 : 0) - (keys.left ? 1 : 0) + stick.x, -1, 1), sy = clamp((keys.up ? 1 : 0) - (keys.down ? 1 : 0) - stick.y, -1, 1), len = Math.hypot(sx, sy);
     const want = len < 0.15 ? 0 : life.canRun() && (keys.run || Math.hypot(stick.x, stick.y) > 0.92) ? 4.4 : 1.7;
     w.v += (want - w.v) * Math.min(1, dt * 9); if (!want && w.v < 0.1) w.v = 0;
@@ -1089,8 +1119,10 @@ async function start(saved) {
     const hit = (x, z) => (traffic.hit(x, z, 0.25) && !traffic.hit(w.x, w.z, 0.25)) || insideBuilding(x + 0.35, z) || insideBuilding(x - 0.35, z) || insideBuilding(x, z + 0.35) || insideBuilding(x, z - 0.35);
     if (!hit(nx, nz)) { w.x = nx; w.z = nz; } else if (!hit(nx, w.z)) w.x = nx; else if (!hit(w.x, nz)) w.z = nz; else if (hit(w.x, w.z)) { w.x = nx; w.z = nz; } // последнее — чтобы не застрять внутри
     w.y += (groundAt(w.x, w.z, w.y) - w.y) * Math.min(1, dt * 14);
-    hero.play(w.v < 0.25 ? 'idle' : w.v > 2.6 ? 'run' : 'walk', w.v); hero.update(dt);
-    hero.mesh.position.set(w.x, w.y + 0.02, w.z); hero.mesh.rotation.y = w.yaw;
+    if (w.jy) { w.vy -= 9.8 * dt; w.jy = Math.max(0, w.jy + w.vy * dt); if (!w.jy) w.vy = 0; } // прыжок: полметра вверх, ноги в воздухе почти не шагают
+    const say = net && w.v < 0.25 && !w.jy ? net.call?.s === 'on' ? 4 : voice.talking ? 3 : 0 : 0; if (net) net.anim = say;
+    hero.play(w.jy ? 'run' : w.v < 0.25 ? say === 4 ? 'phone' : say ? 'talk' : 'idle' : w.v > 2.6 ? 'run' : 'walk', w.jy ? 3 : w.v); hero.update(w.jy ? dt * 0.25 : dt);
+    hero.mesh.position.set(w.x, w.y + 0.02 + (w.jy || 0), w.z); hero.mesh.rotation.y = w.yaw;
     // камера за спиной; сама доворачивается, если её давно не трогали
     view.idle += dt; if (w.v > 0.5 && view.idle > 1.6 && sy > -0.3) view.yaw = turn(view.yaw, w.yaw, Math.min(1, dt * 1.1));
     const cp = Math.cos(view.pitch), bx = Math.sin(view.yaw), bz = Math.cos(view.yaw), rx = bz * 0.45, rz = -bx * 0.45; // чуть из-за правого плеча
@@ -1100,7 +1132,7 @@ async function start(saved) {
     look.set(w.x + rx, w.y + 1.5, w.z + rz);
     if (snapCam) { camera.position.copy(camGoal); snapCam = false; } else camera.position.lerp(camGoal, 1 - Math.exp(-dt * 14));
     camera.lookAt(look);
-    $('btnCar').hidden = carDist() > 4.5; $('btnCar').textContent = MOBILE ? 'Сесть' : 'Сесть в машину · F';
+    const lift = carDist() > 4.5 && net?.nearCar(w.x, w.z, 4); $('btnCar').hidden = carDist() > 4.5 && !lift; $('btnCar').textContent = lift ? 'Подвезёте?' : MOBILE ? 'Сесть' : 'Сесть в машину · F';
   }
   function drive(dt, time) {
     driving.update(dt); const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw), kmh = Math.abs(st.v) * 3.6; $('speed').textContent = Math.round(kmh);
@@ -1117,7 +1149,7 @@ async function start(saved) {
   $('btnPlay').onclick = async () => {
     sound.start();
     setMode('play'); closeIntro();
-    toast(MOBILE ? 'Круг слева — ходьба, до края — бег. Ведите пальцем по экрану, чтобы осмотреться' : 'WASD — ходьба, Shift — бег, мышь — осмотреться, F — сесть в машину');
+    toast(MOBILE ? 'Круг слева — ходьба, до края — бег. Ведите пальцем по экрану, чтобы осмотреться' : 'WASD — ходьба, Shift — бег, мышь — осмотреться, пробел — прыжок, F — сесть в машину');
     if (MOBILE && !window.__ddEnter) try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { /* где нельзя — просим повернуть вручную */ }
     checkTurn();
   };
@@ -1137,19 +1169,20 @@ async function start(saved) {
   if (window.__dd) Object.assign(window.__dd, { inspect, openInspect, pois, setDestination, street, trees, rooms, enterRoom, renderer, traffic, sound, busyAt, life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(mode === 'room' ? rooms.scene : scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
 
   // --- плавность: игра сама снижает нагрузку, если телефон не успевает; «Низкая» начинает с облегчённой картинки, «Высокая» не трогает ничего ---
-  const quality = (() => {
-    const base = renderer.getPixelRatio(), gfx = getSettings().gfx, win = [], bad = new Set(), LV = [[1, 1, 1000], [0.8, 0.72, 850], [0.67, 0.5, 700], [0.55, 0, 600]]; let last = 0, hold = 0, sum = 0;
+  let started = false; const quality = (() => {
+    const base = renderer.getPixelRatio(), gfx = getSettings().gfx, win = [], bad = new Set(), LV = [[1, 1, 1000], [0.8, 0.72, 850], [0.67, 0.5, 700], [0.55, 0, 600]], cores = navigator.hardwareConcurrency || 8, ram = navigator.deviceMemory || 8, start = { high: 0, mid: 1, low: 2 }[gfx] ?? (!MOBILE || /[?&]dbg/.test(location.search) ? 0 : ram <= 3 || cores <= 4 ? 2 : ram <= 4 || cores <= 6 ? 1 : 0); let last = 0, hold = 0, sum = 0;
     const q = { level: -1, on: gfx !== 'high' && !/[?&]dbg/.test(location.search), radius: 1000, span: 1, grass: true, ms: 0, set(l) {
       if (l === q.level) return; const [r, span, radius] = LV[q.level = l], size = (MOBILE ? 2048 : 4096) >> (l ? 1 : 0); renderer.setPixelRatio(Math.max(0.7, base * r)); q.span = span || 1; q.radius = radius; q.grass = l < 2;
       sun.castShadow = span > 0; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; } },
       tick(now, live) { const d = now - last; last = now; if (!q.on || !live || d > 600) { win.length = sum = 0; return; } win.push(d); sum += d; if (win.length < 90 && (sum < 4000 || win.length < 8)) return; q.ms = win.sort((a, b) => a - b)[win.length >> 1]; sum = 0; win.length = 0; if (hold-- > 0) return; // середина окна: подгрузка кварталов не считается
-        if (q.ms > 30 && q.level < 3) { bad.add(q.level); q.set(q.level + 1); hold = 1; } else if (q.ms < 17.6 && q.level > 0 && !bad.has(q.level - 1) && gfx !== 'low') { q.set(q.level - 1); hold = 1; } } };
-    q.set(gfx === 'low' ? 2 : 0); return q;
+        if (q.ms > 30 && q.level < 3) { bad.add(q.level); q.set(q.level + 1); hold = 1; } else if (q.ms < 17.6 && q.level > (gfx === 'auto' ? 0 : start) && !bad.has(q.level - 1)) { q.set(q.level - 1); hold = 1; } } };
+    q.set(start); return q;
   })(); if (window.__dd) window.__dd.quality = quality;
-  let slow = -1, started = false, total = 0; const camYaw = () => Math.atan2(-(car.position.x - camera.position.x), -(car.position.z - camera.position.z)); // тени нужны там, куда смотрит камера
+  let shift = 0; const sync = t => { if (net) { const w = (net.state === 'on' ? net.now() : Date.now() + server.skew) / 1000 % 86400 - t, d = w - shift; shift = Math.abs(d) > 1 ? w : shift + d * 0.05; } return shift; }; // светофоры у всех игроков горят одинаково
+  let slow = -1, total = 0; const camYaw = () => Math.atan2(-(car.position.x - camera.position.x), -(car.position.z - camera.position.z)); // тени нужны там, куда смотрит камера
   function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime; if (inspect.open) { inspect.step(dt); renderer.clippingPlanes = []; renderer.render(inspect.scene, inspect.camera); return void requestAnimationFrame(frame); } quality.tick(performance.now(), started && playing() && !document.hidden);
-    if (playing()) simulate(dt, time);
+    const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime, T = time + sync(time); if (net) { net.mine(dt); net.draw(dt); voice.update(performance.now()); } if (inspect.open) { inspect.step(dt); renderer.clippingPlanes = []; renderer.render(inspect.scene, inspect.camera); return void requestAnimationFrame(frame); } quality.tick(performance.now(), started && playing() && !document.hidden);
+    if (playing()) simulate(dt, T);
     else {
       if (fly) { fly.t = Math.min(1, fly.t + dt / 1.6); const e = fly.t * fly.t * (3 - 2 * fly.t); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.t >= 1) fly = null; }
       controls.update();
@@ -1169,7 +1202,7 @@ async function start(saved) {
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.copy(sf); sun.position.copy(sf).addScaledVector(sunDir, 3000);
     if (flag) flag.userData.wave(time);
-    street.updateLights(time); street.night(lampGlow.opacity); landmarks.night(lampGlow.opacity); carNight.value = lampGlow.opacity; street.update(dt); camera.getWorldDirection(v3); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time, dt, v3.x, v3.z); greenery(dt); houses.update(camera.position.x, camera.position.z, mode !== 'orbit'); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
+    street.updateLights(T); street.night(lampGlow.opacity); landmarks.night(lampGlow.opacity); carNight.value = lampGlow.opacity; street.update(dt); camera.getWorldDirection(v3); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time, dt, v3.x, v3.z); greenery(dt); houses.update(camera.position.x, camera.position.z, mode !== 'orbit'); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
     sound.update(dt, mode === 'drive', Math.abs(st.v), driving.V.input.gas > 0.1, mode === 'walk' ? walker.v : 0, playing() ? busyAt(life.hour()) : 0);
     if (time - slow > 0.4) { slow = time; pickLabels(); if (playing()) { $('street').textContent = streetAt(f.x, f.z) || '—'; updateJob(); life.tick(); } setDaylight(playing() ? life.hour() : 12); }
     for (const L of labelEls) {

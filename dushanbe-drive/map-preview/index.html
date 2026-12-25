@@ -75,6 +75,7 @@ body.play #btnCar:not([hidden]){display:block}
 #stick{position:fixed;z-index:3;left:24px;bottom:44px;width:128px;height:128px;border-radius:50%;background:#16222880;border:1px solid #ffffff40;display:none;place-items:center;touch-action:none}
 #stick i{width:54px;height:54px;border-radius:50%;background:#ffffffc0;pointer-events:none}
 body.walk.touch #stick{display:grid}
+#btnJump{position:fixed;z-index:3;right:20px;bottom:44px;width:60px;height:60px;min-height:0;padding:0;border-radius:50%;display:none;place-items:center;background:#10191d80;backdrop-filter:none;-webkit-backdrop-filter:none;touch-action:none}#btnJump svg{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}body.walk.touch #btnJump{display:grid}body.phone #btnJump,body.task #btnJump{display:none}
 body.touch #btnCar{left:auto;right:20px;bottom:206px;transform:none;min-width:88px;min-height:52px}body.walk.touch #btnCar{bottom:80px;min-height:72px}
 body.drive.touch .pad{display:flex}
 #intro{position:fixed;inset:0;z-index:9;overflow:hidden;background:#1b2430;transition:opacity .5s}
@@ -227,6 +228,7 @@ body.task #btnAct,body.task #minimap,body.phone #task,body.task #ticket{display:
 <link rel="stylesheet" href="poly/poly.css">
 <link rel="stylesheet" href="drive/drive.css">
 <link rel="stylesheet" href="inspect.css">
+<link rel="stylesheet" href="net/net.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}
 </script>
@@ -304,7 +306,7 @@ body.task #btnAct,body.task #minimap,body.phone #task,body.task #ticket{display:
 <div id="fade" hidden></div>
 <section id="task" class="panel" aria-label="Рабочее задание" aria-live="polite" hidden></section>
 <section id="phone" class="panel" aria-label="Телефон героя" hidden>
-  <nav><div id="tabs" role="tablist"><button data-t="life" role="tab">Жизнь</button><button data-t="work" role="tab">Работа</button><button data-t="cars" role="tab">Машины</button><button data-t="biz" role="tab">Дело</button><button data-t="people" role="tab">Люди</button><button data-t="docs" role="tab">Документы</button><button data-t="fines" role="tab">Штрафы</button><button data-t="laws" role="tab">Законы</button></div><button id="btnHang" aria-label="Закрыть телефон">✕</button></nav>
+  <nav><div id="tabs" role="tablist"><button data-t="life" role="tab">Жизнь</button><button data-t="work" role="tab">Работа</button><button data-t="bag" role="tab">Сумка</button><button data-t="bank" role="tab">Банк</button><button data-t="cars" role="tab">Машины</button><button data-t="biz" role="tab">Дело</button><button data-t="people" role="tab">Люди</button><button data-t="docs" role="tab">Документы</button><button data-t="fines" role="tab">Штрафы</button><button data-t="laws" role="tab">Законы</button></div><button id="btnHang" aria-label="Закрыть телефон">✕</button></nav>
   <div id="screen"></div>
 </section>
 <div id="minimap" aria-hidden="true"><img id="mapImg" alt=""><i id="dot" hidden></i><i id="me"></i></div>
@@ -317,6 +319,7 @@ body.task #btnAct,body.task #minimap,body.phone #task,body.task #ticket{display:
   <button data-k="down" aria-label="Тормоз и назад"><svg viewBox="0 0 32 22"><rect x="3" y="3" width="26" height="14" rx="4"/><path d="M9 7v6M13.7 7v6M18.3 7v6M23 7v6"/></svg><small>ТОРМОЗ</small></button>
 </div>
 <div id="stick" aria-label="Ходьба"><i></i></div>
+<button id="btnJump" aria-label="Прыжок"><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg></button>
 <button id="btnCar" hidden>Сесть в машину</button>
 <div id="credits"></div>
 <script type="module" src="title.js"></script>

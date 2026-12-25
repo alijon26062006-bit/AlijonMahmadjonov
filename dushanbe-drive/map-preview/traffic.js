@@ -31,7 +31,7 @@ export function plateMaterial(n = 32) { // картинка номера выб�
 }
 export const PLATE = new THREE.PlaneGeometry(0.52, 0.13);
 
-export function createTraffic({ scene, models, nearTiles, signal, crowd, max, radius, limitAt, horn, parking }) {
+export function createTraffic({ scene, models, nearTiles, signal, crowd, max, radius, limitAt, horn, parking, others = () => [] }) {
   // машины собирательные, без марок: новый седан, седан девяностых, хэтчбек, внедорожник, маршрутка, грузовичок, автобус
   const KINDS = ['sedan', 'classic', 'hatch', 'suv', 'van', 'truck', 'bus'], share = [0.3, 0.46, 0.64, 0.8, 0.9, 0.95, 1], some = { bus: 0.2, truck: 0.2, van: 0.3, classic: 0.4 };
   const M = {}, add = o => { o.count = 0; scene.add(o); return o; };
@@ -97,6 +97,7 @@ export function createTraffic({ scene, models, nearTiles, signal, crowd, max, ra
     const m = M[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw); let free = 99, by = '';
     const see = (x, z, r, len, who) => { const a = (x - c.x) * fx + (z - c.z) * fz, b = Math.abs(-(x - c.x) * fz + (z - c.z) * fx); if (a > 0 && a < 45 && b < r + m.w / 2 && a - len - m.L < free) { free = a - len - m.L; by = who; } };
     if (c.ghost > 0) c.ghost -= dt; for (const o of cars) if (o !== c && !(c.ghost > 0 && Math.cos(o.yaw - c.yaw) < 0.85)) see(o.x, o.z, 0.75, Math.abs(Math.cos(o.yaw - c.yaw)) > 0.7 ? M[o.kind].L : 1.2, 'car');
+    for (const o of others()) see(o.x, o.z, 0.95, Math.abs(Math.cos(o.yaw - c.yaw)) > 0.7 ? o.hl + 2 : 2.5, 'me');
     if (car.on) see(car.x, car.z, 0.95, Math.abs(Math.cos(car.yaw - c.yaw)) > 0.7 ? 5 : 2.5, 'me');
     if (me.foot) see(me.x, me.z, 0.7, 1, 'me');
     for (const o of crowd.pool) if (o.on && o.s === 'cross') { const q = o.cz, a = (q.x - c.x) * fx + (q.z - c.z) * fz; if (a > 2 && a < 45 && Math.abs(-(q.x - c.x) * fz + (q.z - c.z) * fx) < q.len / 2 && a - m.L - 3.5 < free) { free = Math.max(0, a - m.L - 3.5); by = 'ped'; } } else if (o.on && (o.s === 'flee' || o.s === 'walk')) see(o.x, o.z, 0.1, 0.6, 'ped');
@@ -156,8 +157,8 @@ export function createTraffic({ scene, models, nearTiles, signal, crowd, max, ra
       plates.count = pn; plates.instanceMatrix.needsUpdate = true; if (plates.instanceColor) plates.instanceColor.needsUpdate = true;
     },
     // машина в этой точке
-    solid: () => parking ? cars.concat(parking.near) : cars,
-    hit(x, z, r = 0) { for (const c of parking ? cars.concat(parking.near) : cars) { const m = M[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; if (Math.abs(dx * fx + dz * fz) < m.L + r && Math.abs(-dx * fz + dz * fx) < m.w / 2 + r) return c; } return null; },
+    solid: () => (parking ? cars.concat(parking.near) : cars).concat(others()),
+    hit(x, z, r = 0) { for (const c of others()) { const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; if (Math.abs(dx * fx + dz * fz) < c.hl + r && Math.abs(-dx * fz + dz * fx) < c.hw + r) return c; } for (const c of parking ? cars.concat(parking.near) : cars) { const m = M[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; if (Math.abs(dx * fx + dz * fz) < m.L + r && Math.abs(-dx * fz + dz * fx) < m.w / 2 + r) return c; } return null; },
     clear() { cars.length = 0; plates.count = under.count = beams.count = W.alloy.count = W.steel.count = signs.count = words.count = 0; for (const k of KINDS) M[k].mesh.count = 0; },
   };
 }

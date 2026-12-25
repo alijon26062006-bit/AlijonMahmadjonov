@@ -4,7 +4,7 @@ import crypto from 'node:crypto'; import { WebSocketServer } from 'ws';
 
 const TICK = 50, NEAR = 60, MID = 150, FAR = 300, WALK = 7, DRIVE = 85, SEE = 330; // метры и метры в секунду
 export const HEAR = [3, 15, 30]; // шёпот, речь, крик — на сколько метров слышно
-const MAX_NEAR = 8, MAX_PEERS = 12, GROUP = 8, KINDS = /^(sedan|hatch|suv|classic|vaz2106|vaz2107|w124|w210|w212)$/;
+const MAX_NEAR = 8, MAX_PEERS = 12, GROUP = 8, KINDS = /^(sedan|hatch|suv|classic|vaz2106|vaz2107|w124|w210|w212|van|truck|bus)$/;
 export const CH = { near: 1, car: 2, call: 4, group: 8, radio: 16 };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), fin = Number.isFinite, r2 = v => Math.round(v * 100) / 100, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -52,7 +52,8 @@ export function createWorld({ pool, one, log, byToken, radioOf, extra, str, alar
       if (p.seat) { const c = P.get(p.seat.car)?.car; if (c) Object.assign(p, { x: c.x, y: c.y, z: c.z, yaw: c.yaw, v: c.v, m: 'r', a: 0 }); return; } if (m.m === 'r') return;
       const d = Math.hypot(m.x - p.x, m.z - p.z), free = now < p.free || !p.placed; if (d > p.budget && !free) return fix(p, 'скорость'); if (d > p.budget + 30) { p.free = Math.min(p.free, now + 3000); p.budget = 6; } else p.budget = Math.max(0, p.budget - d); // одно перемещение по билету
       const car = m.car === null ? null : m.car ? moveCar(p, m.car) : undefined; if (m.m === 'd' && !(car || p.car)) return;
-      if (car) { const far = p.car && Math.hypot(car.x - p.car.x, car.z - p.car.z), mine = m.m === 'd' ? Math.hypot(car.x - m.x, car.z - m.z) < 6 : far < 3 || free || !p.car; if (!mine) return fix(p, 'машина'); if (m.m !== 'd') car.v = 0; p.car = car; p.carN = (p.carN || 0) + 1; } else if (car === null && m.m !== 'd') { p.car = null; empty(p); }
+      // пешком машину можно подать рядом, но не часто
+      if (car) { const far = p.car && Math.hypot(car.x - p.car.x, car.z - p.car.z), mine = m.m === 'd' ? Math.hypot(car.x - m.x, car.z - m.z) < 6 : far < 3 || free || !p.car || Math.hypot(car.x - m.x, car.z - m.z) < 200 && limit(p, 'carput', 3, 30); if (!mine) return fix(p, 'машина'); if (m.m !== 'd') car.v = 0; p.car = car; p.carN = (p.carN || 0) + 1; } else if (car === null && m.m !== 'd') { p.car = null; empty(p); }
       Object.assign(p, { x: m.x, y: clamp(m.y, -50, 4000), z: m.z, yaw: m.yaw, v: clamp(m.v, -90, 90), a: m.a & 7, m: m.m, room: m.m === 'i' ? str(m.room, 40) : '', placed: true, dirty: true, n: (p.n || 0) + 1 });
     },
     p(p, m) { send(p, { t: 'q', c: m.c, now: Date.now() }); },
@@ -132,6 +133,6 @@ export function createWorld({ pool, one, log, byToken, radioOf, extra, str, alar
     if (what === 'acc.logout' || what === 'acc.erase') { p.ws?.close(4001, 'Вы вышли'); if (what === 'acc.erase') { p.placed = false; remove(p); } }
     if (['answer', 'quit', 'interview', 'social.join', 'social.leave', 'step', 'cancel'].includes(what)) radioOf(id).then(r => { if (r?.key !== p.radio?.key) { p.radio = r; send(p, { t: 'radio', radio: r }); } }).catch(e => log.error('рация', e.message));
   }
-  async function stop() { for (const t of timers) clearInterval(t); await Promise.all([...P.values()].map(store)); for (const p of P.values()) p.ws?.close(1012, 'Сервер перезапускается'); P.clear(); wss.close(); }
+  async function stop() { for (const t of timers) clearInterval(t); await Promise.all([...P.values()].map(store)); for (const p of P.values()) p.ws?.close(1012, 'Сервер перезапускается'); const L = [...wss.clients]; P.clear(); wss.close(); setTimeout(() => { for (const w of L) w.terminate(); }, 400); }
   return { attach, event, stop, count, max, players: P, metrics: () => ({ dd_ws_messages_total: S.msgs, dd_ws_sent_bytes_total: S.sent, dd_moves_rejected_total: S.fixed, dd_voice_pairs: S.pairs, dd_players_kept: P.size }) };
 }

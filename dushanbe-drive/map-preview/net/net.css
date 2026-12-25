@@ -1,0 +1,30 @@
+/* Сетевая игра: микрофон, чат, игроки. Место — под мини-картой, чтобы не мешать рулю и кнопкам */
+#ntags{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.ntag{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:2px;max-width:220px;text-align:center;font:600 12px Manrope,sans-serif;color:#fff;text-shadow:0 1px 3px #000c}
+.ntag b{font-weight:700}.ntag.talk b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#7ddc8a;box-shadow:0 0 0 3px #7ddc8a55}
+.ntag span{background:#101a1ed9;border-radius:9px;padding:3px 8px;overflow-wrap:anywhere;text-shadow:none}
+#net[hidden]{display:none}
+#nbar{position:fixed;z-index:4;left:max(10px,env(safe-area-inset-left));top:104px;display:flex;gap:8px}
+#nbar button{position:relative;width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;background:#10191d99;border:1px solid #ffffff38;backdrop-filter:none;-webkit-backdrop-filter:none;touch-action:none}
+#nbar svg{width:23px;height:23px;fill:none;stroke:#f3efe6;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#nMic{padding-bottom:9px!important}#nMic svg{width:20px!important;height:20px!important}#nMic small{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:700 8.5px/1 Manrope,sans-serif;color:#e4ded1}
+#nMic.on{border-color:#7ddc8a}#nMic.live{background:#2f8f4e;border-color:#b6f3c1}#nMic.down{transform:scale(1.08)}
+#nWin[aria-pressed=true]{background:#f2c230;border-color:#f2c230}#nWin[aria-pressed=true] svg{stroke:#1b1406}
+#nMen i{position:absolute;right:-3px;top:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--red);font:700 11px/18px Manrope,sans-serif;text-align:center}#nMen i[hidden]{display:none}
+#nlog{position:fixed;z-index:3;left:max(10px,env(safe-area-inset-left));top:158px;width:min(300px,42vw);pointer-events:none}#nlog p{margin:0 0 3px;font-size:13px;line-height:1.3;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;overflow-wrap:anywhere}#nlog b{color:#ffdf8a}
+#nstate{position:fixed;z-index:9;left:50%;top:8px;transform:translateX(-50%);margin:0;padding:6px 14px;border-radius:10px;background:#7a1710f2;font-size:13px;font-weight:600;max-width:calc(100vw - 24px);text-align:center}
+#ncall{position:fixed;z-index:9;left:50%;top:52px;transform:translateX(-50%);display:grid;grid-template-columns:auto auto;gap:4px 10px;align-items:center;padding:10px 14px;background:#101a1ef5;min-width:240px}#ncall[hidden]{display:none}#ncall p{margin:0;color:var(--muted);font-size:13px}#ncall b,#ncall p{grid-column:1/-1}
+#net .gold{background:var(--gold);color:#1b1406;border-color:var(--gold)}
+#nsheet{position:fixed;z-index:8;left:max(10px,env(safe-area-inset-left));top:10px;bottom:10px;width:min(370px,calc(100vw - 20px));display:flex;flex-direction:column;background:#101a1ef5;overflow:hidden}#nsheet[hidden]{display:none}
+#nsheet nav{display:flex;border-bottom:1px solid #ffffff20}#nsheet nav button{flex:1;background:none;border:0;border-radius:0;min-height:46px;padding:0 8px;font-size:14px;color:var(--muted);backdrop-filter:none;-webkit-backdrop-filter:none}#nsheet nav button:last-child{flex:none;width:48px}#nsheet nav [aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px var(--gold)}
+.nbody{flex:1;overflow:auto;padding:12px 14px}.nbody h4{margin:16px 0 6px;font-size:14px}.nbody p{margin:4px 0 8px}.nbody button{background:#ffffff14;backdrop-filter:none;-webkit-backdrop-filter:none;padding:6px 14px}.nbody article{padding:8px 0 12px;border-bottom:1px solid #ffffff1a}.nbody article button{margin-right:8px}
+.nbig{font:700 18px/1.25 Unbounded,Manrope,sans-serif}.nbig small{display:block;font:600 12.5px Manrope,sans-serif;color:var(--muted);margin-top:3px}
+.nman{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px;text-align:left}.nman span{color:var(--muted);font-size:13px;font-weight:400;flex:none}.nman b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow,.nline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nseg{display:flex;flex-wrap:wrap;gap:6px}.nseg [aria-checked=true]{background:var(--gold);color:#1b1406;border-color:var(--gold)}
+.nbody form{display:flex;flex-wrap:wrap;gap:8px}.nbody input:not([type=range]),.nbody select{flex:1 1 130px;min-height:44px;padding:0 12px;font:16px Manrope,sans-serif;color:#1b1406;background:#fff;border:0;border-radius:10px;-webkit-user-select:text;user-select:text}.nbody label{display:block;font-size:13px;margin-top:10px}.nbody input[type=range]{display:block;width:100%;height:36px;accent-color:var(--gold)}
+.nmeter{height:8px;margin:10px 0;border-radius:4px;background:#ffffff1f;overflow:hidden}.nmeter i{display:block;height:100%;width:0;background:#7ddc8a;transition:width .15s}
+body.nopen #nbar,body.nopen #nlog,body.phone #net #nbar,body.phone #nlog,body.task #nlog{display:none}
+body:not(.touch) #nbar{top:auto;bottom:24px;left:12px}body:not(.touch) #nlog{top:auto;bottom:78px}
+body:has(#ncall:not([hidden])) #call{display:none}
+body.walk.touch:has(#btnCar:not([hidden])) #btnJump{right:142px}body.nopen #stick,body.nopen #hud{display:none!important}
+body.ride #stick,body.ride #btnJump{display:none!important}

@@ -8,6 +8,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { getProfile } from './profile.js';
 import { createPerson } from './people.js';
 
 const DIR = 'data/title/', rad = THREE.MathUtils.degToRad, clamp = THREE.MathUtils.clamp;
@@ -74,10 +75,10 @@ export async function createStage(box, { gfx = 'auto', motion = true, step = () 
   const phone = matchMedia('(pointer: coarse)').matches, renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const el = renderer.domElement, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
-  let dead = false, composer = null, bloom = null, level = 0, px = 1;
+  let dead = false, composer = null, bloom = null, level = 0, px = 1, who = getProfile()?.look || 'hero'; // в гараже стоит тот, кого выбрал игрок
   const glb = async f => (await new GLTFLoader().parseAsync(await (await fetch(DIR + f)).arrayBuffer(), DIR)).scene;
   const [scales, env, room, car, floorT, roomT, panelT, cityT, hero, skin, skinN] = await Promise.all([fetch(DIR + 'scales.json').then(r => r.json()), unpackEnv(), glb('room.glb'), glb('car.glb'),
-    texture('floor.webp', aniso), texture('room.webp', aniso), texture('panel.webp', 4), texture('city.webp', 4, true), createPerson('hero'), texture('hero.webp', aniso, true), texture('hero_n.webp', aniso, true)].map(p => p.then(v => { step(); return v; })));
+    texture('floor.webp', aniso), texture('room.webp', aniso), texture('panel.webp', 4), texture('city.webp', 4, true), createPerson(who).catch(() => createPerson(who = 'hero')), texture('hero.webp', aniso, true), texture('hero_n.webp', aniso, true)].map(p => p.then(v => { step(); return v; })));
   { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(env).texture; pm.dispose(); env.dispose(); }
 
   // --- комната ---
@@ -106,7 +107,7 @@ export async function createStage(box, { gfx = 'auto', motion = true, step = () 
 
   // --- герой ---
   const h = hero.mesh; h.position.set(HERO.x, 0, HERO.z); h.rotation.y = HERO.yaw; scene.add(h); hero.play('idle');
-  h.material = h.material.clone(); h.material.map = skin; h.material.normalMap = skinN; skinN.colorSpace = THREE.NoColorSpace; h.material.envMapIntensity = 1.1; h.material.roughness = 0.72;
+  h.material = h.material.clone(); if (who === 'hero') { h.material.map = skin; h.material.normalMap = skinN; } skinN.colorSpace = THREE.NoColorSpace; h.material.envMapIntensity = 1.1; h.material.roughness = 0.72;
   const key = new THREE.SpotLight('#eef3ff', 26, 9, 0.5, 0.8, 2); key.position.set(0.7, 3.25, 4.6); key.target.position.set(HERO.x, 0.9, HERO.z); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012; Object.assign(key.shadow.camera, { near: 1, far: 8 });
   const rim = new THREE.SpotLight('#ffb48a', 22, 8, 0.6, 0.9, 2); rim.position.set(3.6, 2.6, -2.4); rim.target = key.target; scene.add(key, key.target, rim);
   const up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(1, 0, 0), q = new THREE.Quaternion(), aim = { yaw: 0, pitch: 0, t: 0, was: [] }, v = new THREE.Vector3();
