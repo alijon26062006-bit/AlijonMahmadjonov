@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;overflow:hidden}</style><script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script><script type="module">
+import * as T from 'three'; import { loadMap, loadKit, World } from './src/world.js';
+const q = new URLSearchParams(location.search), Q = +(q.get('q') || 2), r = new T.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.ACESFilmicToneMapping;
+const sc = new T.Scene(), cam = new T.PerspectiveCamera(+(q.get('fov') || 62), innerWidth / innerHeight, .2, 40000); let t = performance.now(); const el = s => { console.log(s, Math.round(performance.now() - t)); t = performance.now(); };
+const [map, kit] = await Promise.all([loadMap('data/', q.get('map') || 'city'), loadKit(Q)]); el('загрузка'); const w = new World(r, sc, kit, Q); w.use(map); window.W = w;
+window.shot = (x, y, z, yaw, pitch, time, wt, ms) => { w.light(time || 'day', wt || 'clear'); cam.position.set(x, w.h(x, z) + y, z); cam.rotation.set(pitch, yaw, 0, 'YXZ'); cam.updateMatrixWorld(); const t0 = performance.now(); while (w.update(cam, .016, null, 200)); const b = performance.now() - t0; w.placeTrees(x, z); if (w.time.night) w.lampMap(x, z); r.info.reset(); r.info.autoReset = false; r.render(sc, cam); const i = r.info.render; return `строил ${b | 0} мс, вызовов ${i.calls}, треугольников ${i.triangles}`; }; window.ready = 1;
+</script>

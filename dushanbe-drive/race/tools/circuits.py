@@ -1,0 +1,41 @@
+"""Круги уличных гонок: настоящие улицы, путь по графу через точки. python circuits.py ../web/data/city.json"""
+import json, sys, heapq, math
+from collections import defaultdict
+f = sys.argv[1]; d = json.load(open(f)); N, E = d["nodes"], d["edges"]; adj = defaultdict(list)
+for i, (a, b, c, w, one, nm, p) in enumerate(E):
+    L = sum(math.dist(p[k:k + 2], p[k + 2:k + 4]) for k in range(0, len(p) - 2, 2)); q = {0: 1, 1: 1, 2: 1, 3: 1.1, 4: 1.7}[c]
+    adj[a].append((b, i, 1, L * q)); adj[b].append((a, i, -1, L * q * (2.2 if one else 1)))
+def path(a, b, ban):
+    D, prev, h = {a: 0}, {}, [(0, a)]
+    while h:
+        x, u = heapq.heappop(h)
+        if u == b: break
+        if x > D[u]: continue
+        for v, i, s, l in adj[u]:
+            y = x + l + (4000 if i in ban else 0)
+            if y < D.get(v, 1e18): D[v] = y; prev[v] = (u, i, s); heapq.heappush(h, (y, v))
+    out = []
+    while b != a: u, i, s = prev[b]; out.append((i, s)); b = u
+    return out[::-1]
+good = {n for e in E if e[2] <= 3 for n in e[:2]}
+C = [("rudaki", "Проспект Рудаки", "Вниз по Рудаки к Айни и обратно через старые улицы", 1, [(790, 60), (1300, 700), (1770, 1295), (1200, 1310), (790, 1290), (540, 780), (480, 540)]),
+     ("dvorets", "Дворец нации", "Сомони, Рудаки и парк вокруг дворца", 2, [(780, -900), (780, -400), (780, 30), (420, 30), (410, -500), (410, -890)]),
+     ("tursunzoda", "Кварталы Турсунзода", "Длинные прямые и четыре прямых угла", 1, [(790, -430), (790, -1200), (795, -1980), (1410, -1980), (1410, -1000), (1400, -440)]),
+     ("mosty", "Два моста", "Набережная Варзоба, мост Саади и мост Сомони", 1, [(-60, -500), (-200, 0), (-560, 800), (-480, 1550), (-800, 1660), (-670, 1450), (-1050, 760), (-800, 300), (-380, -650), (-200, -950)]),
+     ("aini", "Круг Айни", "Короткий и быстрый, в центре", 2, [(1020, 360), (1390, 90), (1940, 620), (1940, 1290), (1770, 1295), (1420, 860)])]
+out = []
+for key, name, text, laps, pts in C:
+    ns = [min(good, key=lambda n: math.dist(N[n], p)) for p in pts]; pl, used = [], set()
+    for a, b in zip(ns, ns[1:] + ns[:1]):
+        for i, s in path(a, b, used):
+            used.add(i); q = E[i][6]; q = list(zip(q[::2], q[1::2]))[::s]; pl += [(x, z, E[i][3]) for x, z in q[(1 if pl else 0):]]
+    # ровный шаг 6 м и сглаживание углов
+    P = [pl[0]]; carry = 0
+    for a, b in zip(pl, pl[1:] + pl[:1]):
+        L = math.dist(a[:2], b[:2]); t = 6 - carry
+        while t < L: P.append((a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L, a[2])); t += 6
+        carry = L - (t - 6)
+    P = P[:-1] if math.dist(P[0][:2], P[-1][:2]) < 3 else P
+    for _ in range(3): P = [((P[i - 1][0] + 2 * p[0] + P[(i + 1) % len(P)][0]) / 4, (P[i - 1][1] + 2 * p[1] + P[(i + 1) % len(P)][1]) / 4, p[2]) for i, p in enumerate(P)]
+    L = sum(math.dist(P[i - 1][:2], P[i][:2]) for i in range(len(P))); out.append(dict(key=key, name=name, text=text, laps=laps, len=round(L), pts=[round(v, 1) for p in P for v in p])); print(name, round(L), "м, кругов", laps)
+d["circuits"] = out; json.dump(d, open(f, "w"), ensure_ascii=False, separators=(",", ":"))
