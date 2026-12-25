@@ -9,7 +9,10 @@ export function accounts({ tx, one, pool, bad, str, int, createPlayer, session }
   const clean = v => { const o = JSON.parse(JSON.stringify(v ?? null)); return o && typeof o === 'object' ? o : null; };
 
   async function register(b) {
-    const login = word(b.login), pass = secret(b.pass), salt = crypto.randomBytes(16), hash = await hashOf(pass, salt);
+    const login = word(b.login), pass = secret(b.pass);
+    // ответ мог потеряться по дороге: тот же логин с тем же паролем в первые 10 минут — это повтор, а не чужой логин
+    const a = await one(pool, "select player_id,salt,hash from accounts where login=$1 and created_at>now()-interval '10 minutes'", [login]); if (a && crypto.timingSafeEqual(await hashOf(pass, a.salt), a.hash)) return session(a.player_id);
+    const salt = crypto.randomBytes(16), hash = await hashOf(pass, salt);
     const id = await tx(async c => { const p = await createPlayer(c, str(b.name, 24) || 'Житель', null); const r = await c.query('insert into accounts(player_id,login,salt,hash) values($1,$2,$3,$4) on conflict (login) do nothing', [p.id, login, salt, hash]); if (!r.rowCount) bad('Такой логин уже занят', 409); return p.id; });
     return session(id);
   }

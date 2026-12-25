@@ -22,6 +22,6 @@ export const server = {
     if (!server.token && window.Telegram?.WebApp?.initData) { const r = await server.call('login', { initData: window.Telegram.WebApp.initData }); if (r.token) server.token = r.token; }
     if (!server.token) return false; const r = await server.call('me'); if (r.code === 200) { server.me = r; return true; } if (r.code === 401) { server.token = null; server.me = null; return false; } return null;
   },
-  async enter(kind, b) { const r = await server.call(kind, b); if (!r.token) return r; server.token = r.token; const m = await server.call('me'); server.me = m.code === 200 ? m : null; return { ok: true }; },
+  async enter(kind, b) { const r = await server.call(kind, b, { timeout: 30000 }); if (!r.token) return r; server.token = r.token; const m = await server.call('me', {}, { timeout: 30000 }); if (m.code !== 200) return { ok: false, err: m.err }; server.me = m; return { ok: true }; }, // вход важнее скорости: на слабой сети ждём дольше
   async logout() { await server.call('logout'); server.token = null; server.me = null; },
 };
