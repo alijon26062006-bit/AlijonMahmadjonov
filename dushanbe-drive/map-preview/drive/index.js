@@ -9,7 +9,7 @@ import { createHud } from './hud.js';
 import { loadKind } from '../cars.js'; // какая машина у игрока, решает экономика (work.js)
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), OF = { sedan: 'sedan', hatch: 'hatch', suv: 'suv' };
-const PAINT = { hatch: '#e9ebec', suv: '#1f2a36', vaz2106: '#7a1f1c', vaz2107: '#e8e6df', w124: '#23272c', w210: '#b9bec2', w212: '#0f1113' };
+const PAINT = { hatch: '#e9ebec', suv: '#1f2a36', vaz2106: '#ece6d3', vaz2107: '#e8e6df', w124: '#23272c', w210: '#b9bec2', w212: '#0f1113' };
 
 export function createDriving(g) { // g: st, car, models, keys, sound, toast, MOBILE, el, camera, groundAt, nearTiles, traffic, bounds, on…
   const { st, car, keys, sound, toast, MOBILE } = g, u = car.userData, last = { x: 0, z: 0, yaw: 0, v: 0, ok: false }, O = {}, eye = new THREE.Vector3(), q3 = new THREE.Quaternion();
@@ -57,12 +57,13 @@ export function createDriving(g) { // g: st, car, models, keys, sound, toast, MO
   function act(what, arg) {
     if (what === 'out') g.out(); else if (what === 'horn') sound.horn(0); else if (what === 'light') g.light(); else if (what === 'key') V.ignition(); else if (what === 'view') near();
     else if (what === 'gear') { sound.start?.(); V.select(arg); } else if (what === 'config') { mode(); cam.s.back = hud.C.back; }
+    else if (what === 'inspect') { if (Math.abs(V.st.speed) > 0.6) say('Сначала остановитесь'); else { hud.settings(true); hud.views(true); g.inspect(); } } else if (what === 'wipe') { const s = u.cur.S; if (s) { s.wipe = (s.wipe + 1) % 3; return s.wipe; } } else if (what === 'extra') return u.cur.hero ? u.cur.S.wipe : null;
     else if (what === 'cars') return g.garage(); else if (what === 'car') { hud.settings(true); hud.settings(); g.pickCar(arg); }
   }
   const hud = createHud({ MOBILE, V: null ?? V, cam, act });
   function near() { const n = cam.s.view === 'cabin' ? 0.1 : 0.35; if (g.camera.near !== n) { g.camera.near = n; g.camera.updateProjectionMatrix(); } }
   addEventListener('keydown', e => { if (!g.active() || e.repeat || e.target.tagName === 'INPUT') return; const c = e.code, o = hud.out;
-    if (c === 'KeyQ') V.shiftDown(); else if (c === 'KeyE') V.shiftUp(); else if (c === 'KeyZ') o.turn = o.turn < 0 ? 0 : -1; else if (c === 'KeyX') o.turn = o.turn > 0 ? 0 : 1; else if (c === 'KeyH') act('horn'); else if (c === 'KeyI') act('key'); else if (c === 'Space') { keys.hand = true; e.preventDefault(); } else if (/^Digit[0-6]$/.test(c) && V.st.box === 'manual' && V.st.assist !== 'full') V.select(c === 'Digit0' ? 'N' : c === 'Digit6' ? 'R' : c.slice(5));
+    if (c === 'KeyQ') V.shiftDown(); else if (c === 'KeyE') V.shiftUp(); else if (c === 'KeyZ') o.turn = o.turn < 0 ? 0 : -1; else if (c === 'KeyX') o.turn = o.turn > 0 ? 0 : 1; else if (c === 'KeyH') act('horn'); else if (c === 'KeyI') act('key'); else if (c === 'KeyV') act('wipe'); else if (c === 'KeyO') act('inspect'); else if (c === 'Space') { keys.hand = true; e.preventDefault(); } else if (/^Digit[0-6]$/.test(c) && V.st.box === 'manual' && V.st.assist !== 'full') V.select(c === 'Digit0' ? 'N' : c === 'Digit6' ? 'R' : c.slice(5));
     else if (c === 'KeyC') { const l = ['third', 'rear', 'side', 'top', 'cabin', 'free']; cam.set(l[(l.indexOf(cam.s.view) + 1) % l.length]); near(); hud.mark(); } });
   addEventListener('keyup', e => { if (e.code === 'Space') keys.hand = false; });
 
@@ -84,8 +85,8 @@ export function createDriving(g) { // g: st, car, models, keys, sound, toast, MO
   }
   const hood = () => { const c = cam.s.view === 'cabin'; if (u.cur.helm) u.cur.helm.visible = true; car.children[1].visible = !c; };
   function show(dt) { // свет, приборы, звук
-    const T = V.st, I = V.input, S = V.spec, h = hud.out, braking = I.brake > 0.04 && T.on || I.brake > 0.04; u.pose(V, dt, { brake: braking, turn: h.turn });
-    const blink = u.blinkOn, fuel = clamp(g.fuel() / 40, 0, 1), rpm = T.on || T.crank > 0 ? T.rpm : 0, stopped = Math.abs(T.speed) < 0.6, D = { kmh: Math.abs(T.speed) * 3.6, rpm, red: S.red, max: (S.tach || 7) * 1000, fuel, gear: V.label(), sel: auto2() ? T.sel : V.label(), limit: g.limit(), left: h.turn < 0 && blink, right: h.turn > 0 && blink, light: u.on, on: T.on, stopped, wheel: I.steer, gas: I.gas, brake: I.brake, clutch: T.box === 'manual' && T.assist === 'none' ? I.clutch : T.clutch,
+    const T = V.st, I = V.input, S = V.spec, h = hud.out, braking = I.brake > 0.04 && T.on || I.brake > 0.04; const fuel = clamp(g.fuel() / 40, 0, 1), rpm = T.on || T.crank > 0 ? T.rpm : 0; u.cur.range?.(g.camera.position.distanceTo(car.position), cam.s.view === 'cabin', false); u.pose(V, dt, { brake: braking, turn: h.turn, dash: { rpm, fuel, hour: g.hour?.() } });
+    const blink = u.blinkOn, stopped = Math.abs(T.speed) < 0.6, D = { kmh: Math.abs(T.speed) * 3.6, rpm, red: S.red, max: (S.tach || 7) * 1000, fuel, gear: V.label(), sel: auto2() ? T.sel : V.label(), limit: g.limit(), left: h.turn < 0 && blink, right: h.turn > 0 && blink, light: u.on, on: T.on, stopped, wheel: I.steer, gas: I.gas, brake: I.brake, clutch: T.box === 'manual' && T.assist === 'none' ? I.clutch : T.clutch,
       warn: !g.power() ? 'Кончился бензин' : T.stalled && !T.on ? 'Заглохла: сцепление и ключ' : T.crank > 0 ? 'Заводится…' : !T.on ? 'Мотор заглушен' : I.hand > 0.5 && Math.abs(T.speed) > 1 ? 'Ручник затянут' : '' };
     const job = u.taxi && document.body.classList.contains('work'); for (const t of u.cur.taxi) t.visible = job; // шашечки и фонарь — только на заказе
     hud.update(D); if (cam.s.view === 'cabin') u.gauges({ ...D, max: CARS[kind].hp > 180 ? 260 : CARS[kind].hp > 100 || !CARS[kind].hp ? 220 : 180, tach: S.tach || 7 });
@@ -93,12 +94,13 @@ export function createDriving(g) { // g: st, car, models, keys, sound, toast, MO
     sound.engine?.({ on: T.on, rpm: T.rpm, load: Math.max(I.gas * 0.9, T.load), cyl: /w210/.test(kind) ? 6 : 4, skid: T.slip, v: T.speed, inside: cam.s.view === 'cabin', scrape: scrape > 0 ? 1 : 0, low: S.mass / 1500 });
   }
   function idle(dt) { // без водителя: докатывается и засыпает
-    if (!st.ok) return; if (!last.ok || Math.abs(st.x - last.x) > 0.01 || Math.abs(st.z - last.z) > 0.01) put(); if (sleep > 2) return; Object.assign(V.input, { gas: 0, brake: 0.6, steer: 0, clutch: 0, hand: 1 }); V.update(dt, col.step); save(); sleep = Math.abs(V.st.speed) < 0.05 ? sleep + dt : 0; u.pose(V, dt, { brake: false, turn: 0 });
+    if (!st.ok) return; if (u.cur.hero) { u.cur.range(g.camera.position.distanceTo(car.position), false, false); u.cur.tick(dt); } if (!last.ok || Math.abs(st.x - last.x) > 0.01 || Math.abs(st.z - last.z) > 0.01) put(); if (sleep > 2) return; Object.assign(V.input, { gas: 0, brake: 0.6, steer: 0, clutch: 0, hand: 1 }); V.update(dt, col.step); save(); sleep = Math.abs(V.st.speed) < 0.05 ? sleep + dt : 0; u.pose(V, dt, { brake: false, turn: 0 });
   }
+  let shutT = 0; const swing = () => { const c = u.cur; if (!c?.hero || !st.ok || Math.abs(V.st.speed) > 1) return; c.set('doorFL', 1); sound.car?.('door', true); clearTimeout(shutT); shutT = setTimeout(() => { c.set('doorFL', 0); setTimeout(() => sound.car?.('door', false), 600); }, 1000); }; // дверь водителя: открыл и захлопнул
   return {
     V, cam, hud, col, u, hits: log, update, idle, choose, own, CARS, get kind() { return kind; }, spec, put, act,
     init(c) { return own(c); },
-    enter() { hud.show(true); cam.s.back = hud.C.back; cam.snap(); cam.set(cam.s.view); near(); sleep = 0; if (st.ok) { if (!last.ok) put(); if (auto2()) { V.st.sel = V.st.speed > 1 ? 'D' : 'P'; if (V.st.sel === 'P') V.st.gear = 0; } if (g.power()) V.ignition(true); hud.out.hand = 0; } },
-    leave() { hud.show(false); hud.out.turn = 0; V.ignition(false); if (auto2()) { V.st.sel = 'P'; V.st.gear = 0; } else V.st.gear = 1; sound.engine?.({ on: false }); sleep = 0; u.park(); g.camera.fov = 50; g.camera.updateProjectionMatrix(); car.children[1].visible = true; },
+    enter() { hud.show(true); swing(); cam.s.back = hud.C.back; cam.snap(); cam.set(cam.s.view); near(); sleep = 0; if (st.ok) { if (!last.ok) put(); if (auto2()) { V.st.sel = V.st.speed > 1 ? 'D' : 'P'; if (V.st.sel === 'P') V.st.gear = 0; } if (g.power()) V.ignition(true); hud.out.hand = 0; } },
+    leave() { hud.show(false); swing(); hud.out.turn = 0; V.ignition(false); if (auto2()) { V.st.sel = 'P'; V.st.gear = 0; } else V.st.gear = 1; sound.engine?.({ on: false }); sleep = 0; u.park(); g.camera.fov = 50; g.camera.updateProjectionMatrix(); car.children[1].visible = true; },
   };
 }

@@ -25,7 +25,7 @@ export const HOMES = [               // rent — плата за игровые 
 
 // Машины: уровень, цена, содержание в сутки (страховка и налог). Оформление — 3 % цены. Расход — литров на км.
 export const CARS = {
-  vaz2106: { n: 'ВАЗ-2106', level: 3, price: 1200, day: 4, use: 0.095, color: '#d9d3c0', power: 1 },
+  vaz2106: { n: 'ВАЗ-2106', level: 3, price: 1200, day: 4, use: 0.095, color: '#ece6d3', power: 1 },
   vaz2107: { n: 'ВАЗ-2107', level: 4, price: 1800, day: 5, use: 0.09, color: '#7d1f22', power: 1 },
   hatch: { n: '«Варзоб»', level: 6, price: 3000, day: 7, use: 0.075, color: '#e9ebec', power: 1 },
   w124: { n: 'Mercedes-Benz W124', level: 9, price: 4800, day: 11, use: 0.11, color: '#20262b', power: 1 },

@@ -1,6 +1,7 @@
 // Модели машин: загрузка data/cars/*.glb и один материал на всё — краска, стекло, хром, резина и огни различаются атрибутом _mat.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HEROES, loadHero, buildHero } from './hero.js';
 
 export const CAR_KINDS = ['sedan', 'classic', 'hatch', 'suv', 'van', 'truck', 'bus'];
 export const night = { value: 0 }; // 0 — день, 1 — ночь: габариты и вывески светятся сильнее
@@ -67,16 +68,17 @@ function splitGlass(geo) { // стёкла кузова — отдельным �
   const I = geo.index.array, m = geo.attributes._mat, a = [], b = []; for (let i = 0; i < I.length; i += 3) (isGlass(m, I[i]) ? b : a).push(I[i], I[i + 1], I[i + 2]);
   const make = list => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(list); g.boundingSphere = geo.boundingSphere; return g; }; return [make(a), make(b)];
 }
-const loadedKinds = new Map();
+const loadedKinds = new Map(), REST = { steer: 0, gas: 0, brake: 0, clutch: 0, hand: 1, gear: 0, rpm: 0, on: false, key: false, kmh: 0, fuel: 0 };
 export async function loadKind(models, k, base = 'data/cars/') { // новые машины загружаются, когда их выбрали
-  if (models.kinds[k]) return models.kinds[k]; if (!loadedKinds.has(k)) loadedKinds.set(k, new GLTFLoader().parseAsync(await (await fetch(base + k + '.glb')).arrayBuffer(), '').then(g => { const o = { info: g.parser.json.scenes[0].extras || {} }; g.scene.traverse(m => { if (m.isMesh) o[m.name] = m.geometry; }); return models.kinds[k] = o; }));
+  if (models.kinds[k]) return models.kinds[k]; if (HEROES.includes(k)) return models.kinds[k] = await loadHero(k, base); if (!loadedKinds.has(k)) loadedKinds.set(k, new GLTFLoader().parseAsync(await (await fetch(base + k + '.glb')).arrayBuffer(), '').then(g => { const o = { info: g.parser.json.scenes[0].extras || {} }; g.scene.traverse(m => { if (m.isMesh) o[m.name] = m.geometry; }); return models.kinds[k] = o; }));
   return loadedKinds.get(k);
 }
 export function createPlayerCar(models, { sign, plate, plateMat, plateNo }) {
   const car = new THREE.Group(), kinds = {}, glassMat = new THREE.MeshPhysicalMaterial({ color: '#1d2a2c', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.34, envMapIntensity: 1.5, depthWrite: false }); let cur = null, blink = 0, stop = 0, wash = 0;
   const beam = headBeam(1), under = underShadow(1), eul = new THREE.Euler(0, 0, 0, 'YXZ'), qu = new THREE.Quaternion(), M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), O = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
   function make(k) {
-    if (kinds[k]) return kinds[k]; const m = models.kinds[k], i = m.info, g = new THREE.Group(), tilt = new THREE.Group(), [solid, glass] = splitGlass(m.body), body = carBatch(solid, models.mat, 1), wheels = carBatch(models.wheels[i.wheel] || m[i.wheel], models.mat, i.wheels.length * 2), taxi = [];
+    if (kinds[k]) return kinds[k]; if (models.kinds[k].hero) { const h = buildHero(models.kinds[k], { plate, plateMat, plateNo }); h.g.visible = false; car.add(h.g); return kinds[k] = h; }
+    const m = models.kinds[k], i = m.info, g = new THREE.Group(), tilt = new THREE.Group(), [solid, glass] = splitGlass(m.body), body = carBatch(solid, models.mat, 1), wheels = carBatch(models.wheels[i.wheel] || m[i.wheel], models.mat, i.wheels.length * 2), taxi = [];
     body.setMatrixAt(0, M.identity()); const inner = new THREE.Mesh(body.geometry, INNER), panes = new THREE.Mesh(glass, glassMat); panes.renderOrder = 3; tilt.add(body, inner, panes); g.add(tilt, wheels); for (let j = 0; j < wheels.count; j++) wheels.setColorAt(j, new THREE.Color('#fff'));
     if (m.taxi) { const t = carBatch(m.taxi, models.mat, 1); t.setMatrixAt(0, M.identity()); taxi.push(t, new THREE.Mesh(...signText(sign))); tilt.add(...taxi); }
     const im = new THREE.InstancedMesh(plate, plateMat, 2); im.setMatrixAt(0, new THREE.Matrix4().makeRotationY(PI).setPosition(0, i.pf[0], -i.pf[1])); im.setMatrixAt(1, new THREE.Matrix4().setPosition(0, i.pr[0], -i.pr[1])); for (const j of [0, 1]) im.setColorAt(j, new THREE.Color().setRGB((plateNo + 0.5) / 32, 0, 0)); im.frustumCulled = false; tilt.add(im);
@@ -87,21 +89,26 @@ export function createPlayerCar(models, { sign, plate, plateMat, plateNo }) {
     const posA = body.geometry.attributes.position; g.visible = false; car.add(g); return kinds[k] = { g, tilt, body, wheels, taxi, info: i, cabin, helm, lever, dial, posA, rest: null, k };
   }
   beam.setMatrixAt(0, M.identity()); beam.visible = false; car.add(beam, under);
-  const lamps = (head, brake, l, r) => { const a = cur.body.lamp; a.array[0] = head; a.array[1] = brake; a.array[2] = l; a.array[3] = r; a.needsUpdate = true; };
-  const u = car.userData = { beam, on: false, blinkOn: false, make, get cur() { return cur; }, get kind() { return cur.k; },
-    dress(c) { cur = make(c?.kind || 'sedan'); for (const k in kinds) kinds[k].g.visible = kinds[k] === cur; cur.body.setColorAt(0, new THREE.Color(c ? c.color : '#f4b90d')); cur.body.instanceColor.needsUpdate = true; for (const t of cur.taxi) t.visible = !c; u.taxi = !c; under.setMatrixAt(0, new THREE.Matrix4().makeScale(cur.info.w, 1, cur.info.L * 2)); under.instanceMatrix.needsUpdate = true; },
-    park() { stop = 0; lamps(u.on ? 1 : 0, 0, 0, 0); },
+  const lamps = (head, brake, l, r) => { if (cur.hero) return; const a = cur.body.lamp; a.array[0] = head; a.array[1] = brake; a.array[2] = l; a.array[3] = r; a.needsUpdate = true; };
+  const W4 = [0, 1, 2, 3].map(() => ({ a: 0, up: 0 }));
+  function poseHero(V, dt, s, W) { // подробная машина: те же физика и мигание, но всё движется своими деталями
+    blink = (blink + dt * 1.45) % 1; const on = blink < 0.55, T = V.st, I = V.input, k = cur, d = s.dash || {}; u.blinkOn = on; for (let n = 0; n < 4; n++) { W4[n].a = W[n].a; W4[n].up = W[n].up; } k.tick(dt); k.wheels(W4, T.steer);
+    k.drive({ steer: T.steer, gas: I.gas, brake: I.brake, clutch: T.box === 'manual' && T.assist === 'none' ? I.clutch : T.clutch || 0, hand: I.hand, gear: T.gear, rpm: d.rpm ?? (T.on ? T.rpm : 0), on: T.on, key: !!s.dash, kmh: Math.abs(T.speed) * 3.6, fuel: d.fuel ?? 0, left: on && (s.turn < 0 || s.hazard), right: on && (s.turn > 0 || s.hazard), light: u.on, high: u.on && u.high, stop: s.brake, rear: T.gear < 0 && T.on, hour: d.hour }, dt);
+  }
+  const u = car.userData = { beam, on: false, high: false, plateSet: { plate, plateMat, plateNo }, blinkOn: false, make, get cur() { return cur; }, get kind() { return cur.k; },
+    dress(c) { cur = make(c?.kind || 'sedan'); for (const k in kinds) kinds[k].g.visible = kinds[k] === cur; if (cur.hero) cur.color(c ? c.color : '#ece6d3'); else { cur.body.setColorAt(0, new THREE.Color(c ? c.color : '#f4b90d')); cur.body.instanceColor.needsUpdate = true; } for (const t of cur.taxi) t.visible = !c; u.taxi = !c; under.setMatrixAt(0, new THREE.Matrix4().makeScale(cur.info.w, 1, cur.info.L * 2)); under.instanceMatrix.needsUpdate = true; },
+    park() { stop = 0; lamps(u.on ? 1 : 0, 0, 0, 0); if (cur.hero) cur.drive({ ...REST, light: u.on }, 1); },
     // V — физика; s: { brake, turn: −1/0/1, hazard }
     pose(V, dt, s) {
-      V.origin(O); car.position.copy(O); car.quaternion.set(V.q.x, V.q.y, V.q.z, V.q.w); const W = V.wheels, i = cur.info; let j = 0;
+      V.origin(O); car.position.copy(O); car.quaternion.set(V.q.x, V.q.y, V.q.z, V.q.w); const W = V.wheels, i = cur.info; let j = 0; if (cur.hero) return poseHero(V, dt, s, W);
       i.wheels.forEach(([x, uu, r = i.r], a) => { for (const sx of [1, -1]) { const o = W[a * 2 + (sx > 0 ? 1 : 0)]; eul.set(sx * -o.a, (sx < 0 ? PI : 0) - (a === 0 ? V.st.steer : 0), 0); cur.wheels.setMatrixAt(j++, M.compose(P.set(sx * x, r + o.up, -uu), qu.setFromEuler(eul), S.setScalar(r))); } }); cur.wheels.instanceMatrix.needsUpdate = true;
       blink = (blink + dt * 1.45) % 1; const on = blink < 0.55; u.blinkOn = on; stop += ((s.brake ? 1 : 0) - stop) * Math.min(1, dt * 18); lamps(u.on ? 1 : 0, stop, on && (s.turn < 0 || s.hazard) ? 1 : 0, on && (s.turn > 0 || s.hazard) ? 1 : 0);
       if (cur.helm) cur.helm.spin.rotation.z = -V.st.steer * 13.5; if (cur.lever && V.st.box === 'manual') { const g = V.st.gear, col = g < 0 ? 1 : g ? Math.floor((g - 1) / 2) - 1 : 0, row = g === 0 ? 0 : g < 0 ? 1 : g % 2 ? -1 : 1; cur.lever.rotation.x += (row * 0.2 - cur.lever.rotation.x) * Math.min(1, dt * 14); cur.lever.rotation.z += (-col * 0.16 - cur.lever.rotation.z) * Math.min(1, dt * 14); }
     },
-    gauges(d) { const D = cur.dial; if (!D) return; const key = [Math.round(d.kmh), Math.round(d.rpm / 60), Math.round(d.fuel * 40), d.left, d.right, d.gear, d.light].join(); if (key === D.key) return; D.key = key; drawGauges(D.canvas, d); D.tex.needsUpdate = true; },
+    gauges(d) { if (cur.hero) return; const D = cur.dial; if (!D) return; const key = [Math.round(d.kmh), Math.round(d.rpm / 60), Math.round(d.fuel * 40), d.left, d.right, d.gear, d.light].join(); if (key === D.key) return; D.key = key; drawGauges(D.canvas, d); D.tex.needsUpdate = true; },
     // вмятина: вершины кузова у места удара уходят внутрь; x, z — в осях машины
-    dent(x, y, z, nx, nz, h) { const A = cur.posA; cur.rest ??= A.array.slice(); const a = A.array, r = 0.32 + Math.min(0.5, h * 0.045), depth = Math.min(0.2, h * 0.014); for (let i = 0; i < a.length; i += 3) { const d = Math.hypot(a[i] - x, (a[i + 1] - y) * 0.8, a[i + 2] - z); if (d > r) continue; const k = (1 - d / r) ** 2 * depth * (0.75 + 0.5 * Math.abs(Math.sin(a[i] * 23 + a[i + 1] * 31 + a[i + 2] * 17))); const have = Math.hypot(a[i] - cur.rest[i], a[i + 2] - cur.rest[i + 2]); if (have > 0.24) continue; a[i] += nx * k; a[i + 2] += nz * k; a[i + 1] -= k * 0.12; } A.needsUpdate = true; },
-    repair() { if (cur.rest) { cur.posA.array.set(cur.rest); cur.posA.needsUpdate = true; cur.rest = null; } }, get dented() { return !!cur.rest; },
+    dent(x, y, z, nx, nz, h) { if (cur.hero) return cur.dent(x, y, z, nx, nz, h); const A = cur.posA; cur.rest ??= A.array.slice(); const a = A.array, r = 0.32 + Math.min(0.5, h * 0.045), depth = Math.min(0.2, h * 0.014); for (let i = 0; i < a.length; i += 3) { const d = Math.hypot(a[i] - x, (a[i + 1] - y) * 0.8, a[i + 2] - z); if (d > r) continue; const k = (1 - d / r) ** 2 * depth * (0.75 + 0.5 * Math.abs(Math.sin(a[i] * 23 + a[i + 1] * 31 + a[i + 2] * 17))); const have = Math.hypot(a[i] - cur.rest[i], a[i + 2] - cur.rest[i + 2]); if (have > 0.24) continue; a[i] += nx * k; a[i + 2] += nz * k; a[i + 1] -= k * 0.12; } A.needsUpdate = true; },
+    repair() { if (cur.hero) return cur.repair(); if (cur.rest) { cur.posA.array.set(cur.rest); cur.posA.needsUpdate = true; cur.rest = null; } }, get dented() { return cur.hero ? cur.dented : !!cur.rest; },
   };
   u.dress(null); return car;
 }

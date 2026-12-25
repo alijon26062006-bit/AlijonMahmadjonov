@@ -18,6 +18,7 @@ import { createHouses, facade } from './houses.js';
 import { createLandmarks } from './landmarks.js';
 import { loadCars, createPlayerCar, carBatch, eachWheel, night as carNight } from './cars.js';
 import { createDriving } from './drive/index.js';
+import { createInspect } from './inspect.js';
 import { homePoint, getSettings } from './profile.js';
 
 const $ = id => document.getElementById(id);
@@ -1042,7 +1043,11 @@ async function start(saved) {
   }
   // --- езда: физика, камера, приборы (drive/) ---
   const driving = createDriving({ st, car, models: carModels, keys, sound, toast, MOBILE, el: renderer.domElement, camera, groundAt, nearTiles, traffic, bounds: [X0, X1, Z0, Z1], active: () => mode === 'drive',
-    power: () => life.power(), fuel: () => life.fuel, condition: () => life.part('body'), part: k => life.part(k), garage: () => life.W.garage(), pickCar: id => life.W.choose(id), limit: () => +$('limit').textContent || 60, out: () => useCar(), light: () => life.light(), onCar: v => life.bump(v), onWall: v => life.crash(v) });
+    power: () => life.power(), fuel: () => life.fuel, condition: () => life.part('body'), part: k => life.part(k), garage: () => life.W.garage(), pickCar: id => life.W.choose(id), hour: () => life.hour(), limit: () => +$('limit').textContent || 60, out: () => useCar(), light: () => { const u = car.userData; if (u.cur.hero && u.on && !u.high) { u.high = true; return; } u.high = false; life.light(); }, inspect: openInspect, onCar: v => life.bump(v), onWall: v => life.crash(v) });
+  // --- осмотр машины: своя студия, город в это время стоит ---
+  const inspect = createInspect({ renderer, models: carModels, sound, mobile: MOBILE, toast, ...car.userData.plateSet });
+  function openInspect(m) { const u = car.userData, mine = u.kind === 'vaz2106'; inspect.start('vaz2106', mine ? u.cur.paint : undefined, m); $('tools').classList.remove('open'); } inspect.onClose = () => clock.getDelta();
+  $('btnInspect').onclick = () => openInspect();
   let carReady = false, carGiven = '';
   // --- жизнь: время, силы, деньги, права, штрафы (life.js) ---
   life = createLife({ $, st, walker, pois, crowd, toast, setDestination, mission, pickup, dropoff, alight, person, prop: showProp, clear: () => { job.stage = 0; job.done = null; setTarget(null); dropRider(); }, carFar: () => st.ok ? carDist() : 1e9, cancel: cancelJob, randomPoi, nearTiles, signal, pedGreen, streetAt, me, mode: () => mode, time: () => now,
@@ -1129,7 +1134,7 @@ async function start(saved) {
     moveRider(dt); moveNpc(dt); life.step(dt);
   }
   let warp = 0;
-  if (window.__dd) Object.assign(window.__dd, { pois, setDestination, street, trees, rooms, enterRoom, renderer, traffic, sound, busyAt, life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(mode === 'room' ? rooms.scene : scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
+  if (window.__dd) Object.assign(window.__dd, { inspect, openInspect, pois, setDestination, street, trees, rooms, enterRoom, renderer, traffic, sound, busyAt, life, signal, now: () => warp, setDaylight, groundAt, streetAt, render: () => renderer.render(mode === 'room' ? rooms.scene : scene, camera) }).simulate = (sec, each) => { for (let t = 0, i = 0; t < sec; t += 1 / 30, i++) { simulate(1 / 30, warp += 1 / 30); if (i % 12 === 0) { updateJob(); life.tick(); } if (each?.() === false) break; } };
 
   // --- плавность: игра сама снижает нагрузку, если телефон не успевает; «Низкая» начинает с облегчённой картинки, «Высокая» не трогает ничего ---
   const quality = (() => {
@@ -1143,7 +1148,7 @@ async function start(saved) {
   })(); if (window.__dd) window.__dd.quality = quality;
   let slow = -1, started = false, total = 0; const camYaw = () => Math.atan2(-(car.position.x - camera.position.x), -(car.position.z - camera.position.z)); // тени нужны там, куда смотрит камера
   function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime; quality.tick(performance.now(), started && playing() && !document.hidden);
+    const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime; if (inspect.open) { inspect.step(dt); renderer.clippingPlanes = []; renderer.render(inspect.scene, inspect.camera); return void requestAnimationFrame(frame); } quality.tick(performance.now(), started && playing() && !document.hidden);
     if (playing()) simulate(dt, time);
     else {
       if (fly) { fly.t = Math.min(1, fly.t + dt / 1.6); const e = fly.t * fly.t * (3 - 2 * fly.t); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.t >= 1) fly = null; }
