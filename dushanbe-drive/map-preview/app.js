@@ -815,7 +815,7 @@ async function start(saved) {
       const dx = s[i + 4] - s[i], dz = s[i + 5] - s[i + 1], l = Math.hypot(dx, dz);
       if (net && d < 160 && l > 0.5 && l < 12) all.push([d, s[i], s[i + 1], Math.atan2(-dx, -dz)]); if (d < bd && l > 0.5 && l < 12) { bd = d; bx = s[i]; bz = s[i + 1]; yaw = Math.atan2(-dx, -dz); }
     } }
-    if (net) { const free = []; for (const c of all.sort((a, b) => a[0] - b[0])) if (free.length < 8 && !free.some(f => Math.hypot(f[1] - c[1], f[2] - c[2]) < 9) && !solid.some(o => Math.hypot(o.x - c[1], o.z - c[2]) < 7)) free.push(c); const c = free[any && st.ok ? 0 : net.id % Math.max(1, free.length)]; if (c) [, bx, bz, yaw] = c; }
+    if (net) { const free = []; for (const c of all.sort((a, b) => a[0] - b[0])) if (free.length < 8 && !free.some(f => Math.hypot(f[1] - c[1], f[2] - c[2]) < 9) && !solid.some(o => Math.hypot(o.x - c[1], o.z - c[2]) < 10)) free.push(c); const c = free[any === true && st.ok ? 0 : net.id % Math.max(1, free.length)]; if (c) [, bx, bz, yaw] = c; }
     { // машина ждёт у правого края дороги, а не посреди неё
       let half = 0, y = H(bx, bz); nearTiles(bx, bz, 4, t => { for (const s of t.roadGrid?.get(Math.floor(bx / 16) + ',' + Math.floor(bz / 16)) || []) { const dx = s[3] - s[0], dz = s[4] - s[1], l = Math.hypot(dx, dz) || 1, k = clamp(((bx - s[0]) * dx + (bz - s[1]) * dz) / (l * l), 0, 1); if (Math.hypot(s[0] + dx * k - bx, s[1] + dz * k - bz) < 0.6 && Math.abs(-dx / l * Math.sin(yaw) - dz / l * Math.cos(yaw)) > 0.9 && s[6] > half) half = s[6]; } });
       const side = Math.max(0, half - 1.3), nx = bx + Math.cos(yaw) * side, nz = bz - Math.sin(yaw) * side; if (side && !insideBuilding(nx, nz)) { bx = nx; bz = nz; } Object.assign(st, { x: bx, z: bz, v: 0, yaw, ok: true, y }); }
@@ -1104,6 +1104,11 @@ async function start(saved) {
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   const clock = new THREE.Clock(), v3 = new THREE.Vector3(), camGoal = new THREE.Vector3(), look = new THREE.Vector3();
+  let netAt = 0; // вошли вдвоём в одном месте — машины не должны стоять одна в другой: первые секунды лишняя переезжает на свободное место у дороги
+  function untangle(time) {
+    if (net?.state !== 'on') { netAt = 0; return; } netAt ||= time; if (time - netAt > 6 || !st.ok || mode === 'drive' || time - netAt < 0.8) return; const s = Math.sin(st.yaw), c = Math.cos(st.yaw);
+    if (net.solids().some(o => { const dx = o.x - st.x, dz = o.z - st.z; return Math.abs(dx * s + dz * c) < 5 && Math.abs(dx * c - dz * s) < 2.3; })) { spawn(st, 2); placeCar(); netAt = time - 7; }
+  }
   function placeCar() { if (st.ok && mode !== 'drive') driving.idle(0); }
   function walk(dt) {
     if (net?.ride) return ridePass(dt);
@@ -1204,7 +1209,7 @@ async function start(saved) {
     if (flag) flag.userData.wave(time);
     street.updateLights(T); street.night(lampGlow.opacity); landmarks.night(lampGlow.opacity); carNight.value = lampGlow.opacity; street.update(dt); camera.getWorldDirection(v3); trees.update(camera.position.x, camera.position.z, mode !== 'orbit', time, dt, v3.x, v3.z); greenery(dt); houses.update(camera.position.x, camera.position.z, mode !== 'orbit'); car.userData.beam.visible = !!car.userData.on && lampGlow.opacity > 0.25;
     sound.update(dt, mode === 'drive', Math.abs(st.v), driving.V.input.gas > 0.1, mode === 'walk' ? walker.v : 0, playing() ? busyAt(life.hour()) : 0);
-    if (time - slow > 0.4) { slow = time; pickLabels(); if (playing()) { $('street').textContent = streetAt(f.x, f.z) || '—'; updateJob(); life.tick(); } setDaylight(playing() ? life.hour() : 12); }
+    if (time - slow > 0.4) { slow = time; pickLabels(); if (playing()) { untangle(time); $('street').textContent = streetAt(f.x, f.z) || '—'; updateJob(); life.tick(); } setDaylight(playing() ? life.hour() : 12); }
     for (const L of labelEls) {
       if (!L.p) continue;
       v3.set(L.p.x, L.y, L.p.z).project(camera);
