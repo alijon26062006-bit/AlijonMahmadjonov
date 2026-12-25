@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Душанбе 3D — весь город</title>
+<meta name="claude:search" content="Трёхмерная карта всего Душанбе по открытым данным OpenStreetMap: здания, проспекты с разметкой, пешеходные и подземные переходы, светофоры, остановки, реки, парки, деревья и горы вокруг. Можно облетать город, искать больницы, гостиницы и рынки, ездить по улицам на такси и возить пассажиров. Открывается главным экраном с картинкой, загрузкой и кнопкой «Играть»; на телефоне играют боком. Есть жизнь и законы: права через тест и экзамен, штрафы по статьям кодекса Таджикистана, пешеходы на «зебрах», работа курьером и таксистом, еда, сон, бензин, день и ночь. Прототип игры с открытым миром.">
+<link href="lib/fonts/fonts.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--panel:#0f1a1dd9;--ink:#f3efe6;--muted:#b9b3a4;--gold:#f2c230;--red:#d52b1e;--green:#1f7a3a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#a9c3d8;overflow:hidden}
+body{font:15px/1.45 Manrope,system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;touch-action:none}
+#view canvas{display:block;width:100%;height:100%}
+.panel{background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px}
+header{position:fixed;z-index:3;left:12px;top:12px;padding:10px 14px;max-width:calc(100vw - 24px)}
+h1{margin:0;font:700 19px/1.1 Unbounded,Manrope,sans-serif;letter-spacing:.02em}
+h1 b{color:var(--gold)}
+header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+#tools{position:fixed;z-index:3;right:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button{font:600 14px Manrope,sans-serif;color:var(--ink);background:var(--panel);border:1px solid #ffffff26;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:var(--gold);color:#1b1406;border-color:var(--gold)}
+#places{position:fixed;right:12px;top:66px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 150px);padding:10px;display:none;flex-direction:column;gap:8px;z-index:5}
+#places.open{display:flex}
+#search{font:15px Manrope,sans-serif;color:var(--ink);background:#ffffff14;border:1px solid #ffffff2e;border-radius:10px;min-height:44px;padding:0 12px;width:100%;-webkit-user-select:text;user-select:text}
+#search::placeholder{color:var(--muted)}
+#chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;flex:none}
+#chips button{flex:none;min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap;background:#ffffff12;backdrop-filter:none}
+#chips button[aria-pressed=true]{background:var(--gold)}
+#placeList{overflow:auto;display:flex;flex-direction:column;gap:6px}
+#placeList button{display:block;width:100%;text-align:left;background:#ffffff0d;padding:8px 12px;backdrop-filter:none}
+#placeList button:hover{background:#ffffff1f}
+#placeList span{display:block;overflow-wrap:anywhere}
+#placeList small,.empty{color:var(--muted);font-size:12px;font-weight:400}
+.empty{margin:8px 4px}
+#credits{position:fixed;z-index:3;left:12px;bottom:10px;max-width:min(720px,calc(100vw - 210px));font-size:10.5px;color:#2a2a2a;background:#ffffffb8;border-radius:8px;padding:4px 8px}
+#hint{position:fixed;z-index:3;left:50%;bottom:78px;transform:translateX(-50%);padding:8px 14px;font-size:13px;color:var(--muted);white-space:nowrap}
+.label{position:fixed;left:0;top:0;z-index:1;transform:translate(-50%,-100%);cursor:pointer;font:600 12px Manrope,sans-serif;color:#1b1406;background:#fffaf0e6;border-radius:8px;padding:3px 8px;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px #0004}
+.label[data-c="0"]{background:#f2c230;font-size:13px}
+.label[data-c="1"],.label[data-c="2"]{background:#fff;border-left:4px solid var(--red)}
+#hud{position:fixed;z-index:3;left:50%;bottom:78px;transform:translateX(-50%);padding:6px 16px;text-align:center;display:none;max-width:min(360px,calc(100vw - 24px))}
+#speed{font:700 30px/1 Unbounded,Manrope,sans-serif}
+#hud small{color:var(--muted);font-size:12px;margin-left:4px}
+#street{display:block;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#taxi{position:fixed;z-index:3;left:50%;top:76px;transform:translateX(-50%);padding:10px 12px;display:none;gap:10px;align-items:center;width:min(560px,calc(100vw - 24px))}
+#arrow{flex:none;width:34px;height:34px;border-radius:50%;background:var(--gold);display:grid;place-items:center}
+#arrow svg{width:20px;height:20px;fill:#1b1406}
+#taxi div{flex:1}
+#taxi div span{display:block}#job{font-weight:600;font-size:14px}#jobName{font-size:13px;overflow-wrap:anywhere}
+#btnMenu{display:none;padding:0;width:44px;place-items:center}#btnMenu svg{width:24px;height:24px;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;fill:none}#credits b{display:none;font-weight:600}
+#stats{color:var(--muted);font-size:12px}
+#btnOrder{flex:none;background:var(--gold);color:#1b1406;border-color:var(--gold)}
+#minimap{position:fixed;z-index:3;right:12px;bottom:12px;border-radius:14px;overflow:hidden;border:2px solid #ffffffb0;box-shadow:0 4px 14px #0006;background:#b7ae9d}
+#mapImg{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}
+#me{position:absolute;left:50%;top:50%;width:0;height:0;border:7px solid transparent;border-bottom:16px solid var(--red);border-top:0;filter:drop-shadow(0 0 2px #fff)}
+#dot{position:absolute;left:0;top:0;width:10px;height:10px;border-radius:50%;background:var(--gold);border:2px solid #1b1406}
+#toast{position:fixed;left:50%;top:150px;transform:translateX(-50%);padding:10px 16px;font-weight:600;max-width:calc(100vw - 24px);text-align:center;background:#143d22f0;z-index:6}
+#toast.bad{background:#7a1710f0}
+#busy{position:fixed;left:12px;top:76px;padding:4px 10px;font-size:12px;color:var(--muted)}
+.pad{position:fixed;z-index:3;bottom:84px;display:none;gap:10px}
+.pad button{width:72px;height:72px;border-radius:50%;padding:0;display:grid;place-items:center}
+.pad button.on{background:#ffffff40}
+.pad svg{width:30px;height:30px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#padL{left:16px}#padR{right:16px;flex-direction:column}
+body.play #hud{display:block}body.play #hint{display:none}body.play #taxi{display:flex}
+body.play header p{display:none}body.drive #btnCar{bottom:152px}
+body.walk #speed,body.walk #hud small{display:none}
+#btnCar{position:fixed;z-index:3;left:50%;bottom:122px;transform:translateX(-50%);display:none;background:var(--gold);color:#1b1406;border-color:var(--gold);font-weight:700}
+body.play #btnCar:not([hidden]){display:block}
+#stick{position:fixed;z-index:3;left:24px;bottom:44px;width:128px;height:128px;border-radius:50%;background:#16222880;border:1px solid #ffffff40;display:none;place-items:center;touch-action:none}
+#stick i{width:54px;height:54px;border-radius:50%;background:#ffffffc0;pointer-events:none}
+body.walk.touch #stick{display:grid}
+#btnJump{position:fixed;z-index:3;right:20px;bottom:44px;width:60px;height:60px;min-height:0;padding:0;border-radius:50%;display:none;place-items:center;background:#10191d80;backdrop-filter:none;-webkit-backdrop-filter:none;touch-action:none}#btnJump svg{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}body.walk.touch #btnJump{display:grid}body.phone #btnJump,body.task #btnJump{display:none}
+body.touch #btnCar{left:auto;right:20px;bottom:206px;transform:none;min-width:88px;min-height:52px}body.walk.touch #btnCar{bottom:80px;min-height:72px}
+body.drive.touch .pad{display:flex}
+#intro{position:fixed;inset:0;z-index:9;overflow:hidden;background:#1b2430;transition:opacity .5s}
+#intro.out{opacity:0;pointer-events:none}
+#cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 50%;opacity:0;transition:opacity .6s;animation:drift 24s ease-out both}
+#cover.on{opacity:1}
+@keyframes drift{from{transform:scale(1.07)}to{transform:none}}
+#shade{position:absolute;inset:0;background:linear-gradient(#0b1218a6,#0b121800 38%),linear-gradient(0deg,#0b1218e6,#0b121800 46%)}
+#intro section{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,5vh,48px) clamp(20px,5vw,64px)}
+#intro h2{margin:0;font:700 clamp(30px,6vw,64px)/1.02 Unbounded,Manrope,sans-serif;text-shadow:0 2px 18px #0009}
+#intro h2+p{margin:10px 0 0;font-size:clamp(15px,1.6vw,19px);text-shadow:0 1px 8px #000a}
+#load{max-width:560px}
+#load p{display:flex;justify-content:space-between;gap:12px;margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+#bar{height:8px;background:#ffffff33;border-radius:4px;margin-top:10px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--gold);border-radius:4px;transition:width .3s}
+#start{display:none;gap:12px;flex-wrap:wrap}
+#intro.ready #load{display:none}#intro.ready #start{display:flex}
+#start button{min-height:54px;padding:0 28px;font-size:17px}
+#btnPlay{background:var(--gold);color:#1b1406;border-color:var(--gold);min-width:190px}
+#rotate{position:fixed;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#10191df5}
+#rotate svg{width:84px;height:84px;fill:none;stroke:var(--gold);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#rotate strong{font:700 22px/1.2 Unbounded,Manrope,sans-serif}#rotate p{margin:0;color:var(--muted);max-width:32ch}
+@media(prefers-reduced-motion:reduce){#cover{animation:none}}
+@media(max-width:700px){header p{display:none}h1{font-size:15px}#hint{display:none}button{padding:0 12px}
+#tools{top:62px;left:12px;justify-content:flex-start}#places{top:114px;left:12px;max-height:calc(100vh - 200px)}
+#credits{font-size:9px;line-height:1.3;max-width:calc(100vw - 24px)}body.play #credits{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#minimap{top:12px;bottom:auto}#busy{top:118px}
+#taxi{top:124px;left:12px;transform:none;width:calc(100vw - 24px);padding:8px}#btnOrder{padding:0 10px;font-size:13px}
+#toast{top:200px}.label{font-size:11px;max-width:160px}
+.pad{bottom:44px}.pad button{width:64px;height:64px}
+#hud{bottom:48px;padding:4px 10px;max-width:calc(100vw - 260px)}#speed{font-size:22px}#street{font-size:11px}}
+@media(max-width:700px) and (orientation:portrait){#tools{right:128px}}
+@media(max-height:500px) and (min-width:560px){header{display:none}#hint{display:none}
+#minimap{top:10px;left:10px;right:auto;bottom:auto}#busy{left:124px;top:10px}
+#tools{top:10px;right:10px}#places{top:62px;right:10px;max-height:calc(100vh - 72px)}
+#taxi{top:10px;left:126px;transform:none;width:min(360px,calc(100vw - 440px));min-width:230px;padding:6px 8px;gap:8px}#job{font-size:12.5px;line-height:1.25;display:block}#stats{font-size:11px}#btnOrder{padding:0 10px;font-size:12.5px}
+body.play #hud{display:flex;align-items:baseline;gap:4px}#hud{bottom:24px;padding:3px 12px;max-width:calc(100vw - 380px)}#hud small{margin:0}#speed{font-size:19px}#street{font-size:12px;margin-left:8px}
+#credits{font-size:9px;line-height:1.3;bottom:4px;left:50%;transform:translateX(-50%);max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 6px}
+#toast{top:84px}.pad{bottom:22px}.pad button{width:68px;height:68px}#padL{left:22px}#padR{right:22px;flex-direction:row-reverse}#stick{bottom:22px}body.touch #btnCar{bottom:102px;right:22px}body.walk.touch #btnCar{bottom:40px}}
+/* Игра на телефоне: дорога важнее надписей */
+body.touch.play header{display:none}
+body.touch.play #btnMenu{display:grid}body.touch.play #tools{flex-wrap:nowrap;top:10px;right:10px;left:auto}
+body.touch.play #tools:not(.open) button:not(#btnMenu):not(#btnPhone),body.touch.play #btnDrive{display:none}
+body.touch.play #btnMenu,body.touch.play .pad button{background:#10191d80;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:#ffffff30}
+body.touch.play .pad button.on{background:#ffffff40}
+body.touch.play #minimap{top:10px;left:10px;right:auto;bottom:auto;opacity:.9}
+body.touch.play #taxi{top:10px;left:106px;right:auto;transform:none;width:auto;min-width:0;max-width:min(310px,calc(100vw - 172px));padding:3px 3px 3px 10px;gap:8px;background:#10191dA6;backdrop-filter:none;-webkit-backdrop-filter:none}
+body.touch.play #arrow{width:26px;height:26px;margin-left:-4px}body.touch.play #arrow svg{width:16px;height:16px}
+body.touch.play #taxi div{min-width:0;line-height:1.25}body.touch.play #taxi div span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.touch.play #job{font-size:13px}body.touch.play #jobName,body.touch.play #stats{font-size:11px;color:#d5dcdc}
+body.touch.play #taxi:not(.busy) #jobName,body.touch.play #taxi.busy #stats{display:none}
+body.touch.play #btnOrder{min-height:44px;padding:0 14px;font-size:13px}body.touch.play #btnOrder.x{width:44px;padding:0;background:none;border:0;color:var(--ink);font-size:16px}
+body.touch.play #busy{display:none}body.touch.play #places{top:62px;right:10px;left:auto;max-height:calc(100vh - 72px)}
+body.touch.play #toast{top:66px;font-size:13px;padding:7px 12px}body.touch.play #hud{background:#10191d80;backdrop-filter:none;-webkit-backdrop-filter:none}
+body.touch.play #credits{left:50%;right:auto;bottom:3px;transform:translateX(-50%);padding:1px 6px;font-size:9px;background:#ffffff80;max-width:92vw}
+body.touch.play #credits b{display:inline}body.touch.play #credits:not(.open) span{display:none}body.touch.play #credits.open{white-space:normal;background:#fffffff0;z-index:7}body.touch.play #credits.open b{display:none}
+/* жизнь и законы */
+#choice{position:fixed;z-index:6;right:12px;top:66px;width:min(230px,calc(100vw - 24px));padding:10px 12px 12px;background:#101a1ef0}#choiceList{display:grid;gap:6px;margin-top:8px}#choiceList button{text-align:left}body.phone #choice,body:has(#call:not([hidden])) #choice{display:none}@media(max-height:480px){#choiceList button{min-height:40px;padding:4px 12px}}
+body.room #minimap,body.room #btnCar,body.room #speed,body.room #limit,body.room #hud small,body.room .label{display:none!important}body.room.touch #stick{display:grid}
+#call{position:fixed;z-index:7;right:12px;top:66px;width:min(300px,calc(100vw - 24px));padding:10px 14px 12px;border-left:5px solid #5fbf7a;background:#101a1ef0}#call p{margin:2px 0 8px;font-size:14px;line-height:1.35}#call div{display:flex;gap:8px}#call button{flex:1;padding:0 8px}#callYes{background:var(--gold);color:#1b1406}body.phone #call{display:none}
+#fade{position:fixed;inset:0;z-index:8;background:#0a1014;opacity:0;transition:opacity .4s;display:grid;place-items:center;font:700 22px Unbounded,Manrope,sans-serif}#fade.on{opacity:1}
+body.phone #toast{left:calc((100vw - 452px)/2);max-width:calc(100vw - 480px)}@media(max-width:700px){body.phone #toast{left:50%;max-width:calc(100vw - 24px);z-index:9}}
+#limit{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;color:#111;border:4px solid #d52b1e;font:700 13px/1 Manrope,sans-serif;margin-left:6px;vertical-align:middle}
+#limit.over{background:#d52b1e;color:#fff;border-color:#fff}
+#clock{font-weight:700;font-variant-numeric:tabular-nums;font-size:13px;margin-left:8px}
+#btnPhone{position:relative;display:none}body.play #btnPhone{display:block}#btnPhone svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;fill:none;vertical-align:middle}
+#badge{font-style:normal;position:absolute;right:-5px;top:-5px;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;padding:0 5px}
+#btnAct,#btnLight{position:fixed;z-index:3;display:none}body.play #btnAct:not([hidden]),body.play #btnLight:not([hidden]){display:block}
+#btnAct{left:50%;bottom:196px;transform:translateX(-50%);background:#1f7a3a;border-color:#ffffff40;font-weight:700}
+#btnLight{left:12px;bottom:60px}
+#ticket{position:fixed;z-index:6;left:50%;top:164px;transform:translateX(-50%);width:min(380px,calc(100vw - 24px));padding:10px 14px;border-left:5px solid var(--red);cursor:pointer;background:#1a1012f2}
+#ticket b,#ticket span,#ticket small{display:block}#ticket b{font-size:15px}#ticket span{font-size:14px}#ticket small{color:var(--muted);font-size:12px;margin-top:2px}
+#phone{position:fixed;z-index:8;right:12px;top:12px;bottom:12px;width:min(440px,calc(100vw - 24px));display:flex;flex-direction:column;background:#101a1ef5;overflow:hidden}
+#phone nav{display:flex;align-items:stretch;border-bottom:1px solid #ffffff20;flex:none}#tabs{display:flex;flex:1;overflow-x:auto}
+#phone nav button{background:none;border:0;border-radius:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0 11px;font-size:13px;min-height:46px;color:var(--muted);flex:none}
+#tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px var(--gold)}
+#btnHang{width:46px;font-size:17px!important;color:var(--ink)!important}
+#screen{overflow:auto;padding:12px 14px;flex:1;-webkit-overflow-scrolling:touch}#screen p{margin:4px 0 8px}#screen .big{font:700 24px/1.2 Unbounded,Manrope,sans-serif;margin:0 0 10px}#screen .big small{font:600 13px Manrope,sans-serif;color:var(--muted);margin-left:6px}
+#screen button{background:#ffffff14;backdrop-filter:none;-webkit-backdrop-filter:none;padding:6px 14px}#screen button.gold{background:var(--gold);color:#1b1406}
+#screen .row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#screen .m{display:grid;grid-template-columns:86px 1fr 44px;align-items:center;gap:10px;font-size:13px;margin:7px 0}.m i{height:8px;border-radius:4px;background:#ffffff1f;overflow:hidden}.m i b{display:block;height:100%;background:#5fbf7a;border-radius:4px}.m i b.low{background:#e4523f}.m span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#screen article{padding:10px 0 12px;border-bottom:1px solid #ffffff1a}#screen article small,.note{color:var(--muted);font-size:12px}#screen article.paid{opacity:.6}
+#screen .doc{background:#f3ead2;color:#21301f;border:0;border-radius:10px;padding:10px 14px;margin-bottom:10px}#screen .doc small{color:#5c6a4b;font-weight:600}
+#screen label{display:block;font-size:13px}#screen input{display:block;width:100%;font:600 16px Manrope,sans-serif;min-height:42px;border-radius:8px;border:1px solid #0003;background:#fff;color:#1b1406;padding:0 10px;margin-top:3px;-webkit-user-select:text;user-select:text}
+#screen ol{padding-left:20px;margin:6px 0}#screen li{margin:10px 0}#screen li button{display:block;margin-top:6px}#screen li.ok::marker{color:#5fbf7a}
+#screen .quiz b{display:block;font-size:17px;line-height:1.3;margin:4px 0 10px}#screen .quiz button{display:block;width:100%;text-align:left;margin:7px 0}#screen .quiz .right{background:#1f7a3a;opacity:1}#screen .quiz .wrong{background:#8d2218}
+body.phone #btnAct,body.phone #btnCar,body.phone .pad,body.phone #tools,body.phone #ticket,body.phone.touch #stick{display:none!important}
+body.touch.play #btnPhone{width:44px;padding:0;background:#10191d80;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:#ffffff30}body.touch.play #btnPhone span.t{display:none}
+body.touch.play #ticket{top:64px;padding:7px 12px}body.touch.play #ticket b{font-size:13.5px}body.touch.play #ticket span{font-size:12.5px}body.touch.play #ticket small{font-size:11px}
+body.touch.play #btnAct{bottom:62px;min-height:48px}body.touch.drive #btnLight{left:auto;right:126px;bottom:102px;min-height:52px}
+body.touch.play #limit{width:28px;height:28px;border-width:3px;font-size:11px;align-self:center}
+/* Умная панель: на экране только то, что нужно сейчас */
+#dial{display:inline}#fuel,#btnHorn,#needs{display:none}#where{display:inline}#btnLight svg,#btnHorn svg{display:none}.pad small{display:none}
+#needs{position:fixed;z-index:3;top:118px;left:12px;gap:6px}body.play #needs:not([hidden]){display:flex}
+.need{display:flex;align-items:center;gap:4px;height:30px;padding:0 9px 0 7px;border-radius:15px;background:#10191dc8;border:1px solid #ffb02e;color:#ffd58a;font:700 12px/1 Manrope,sans-serif;font-variant-numeric:tabular-nums}
+.need svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.need.bad{border-color:#ff5a4d;color:#ffb1a9;animation:needPulse 1s ease-in-out infinite alternate}@keyframes needPulse{to{background:#7a1a14d8}}
+@media(prefers-reduced-motion:reduce){.need.bad{animation:none;background:#7a1a14d8}}
+body.touch.play #needs{top:62px;left:106px}body.phone #needs{display:none!important}
+body.touch.play #hud{display:flex;align-items:center;gap:8px}
+body.touch.drive #hud{background:none;border:0;box-shadow:none;padding:0;bottom:12px;max-width:calc(100vw - 340px)}
+body.touch.drive #dial{--p:0;--c:#f3f6f6;flex:none;display:grid;place-items:center;align-content:center;width:68px;height:68px;border-radius:50%;background:radial-gradient(closest-side,#10191dea 79%,transparent 81%),conic-gradient(from 225deg,var(--c) calc(var(--p)*270deg),#ffffff3d 0 270deg,transparent 0)}
+body.touch.drive #dial.warn{--c:#ffc233}body.touch.drive #dial.over{--c:#ff4a3d}
+body.touch.drive #speed{font-size:23px;line-height:1}body.touch.drive #hud small{font-size:9px;line-height:1.2;margin:0}
+body.touch.drive #fuel{display:block;width:26px;height:4px;margin-top:3px;border-radius:2px;background:#ffffff38;overflow:hidden}#fuel i{display:block;height:100%;width:var(--f,100%);background:#7ddc8a}#fuel.low i{background:#ff5a4d}
+body.touch.drive #limit{width:34px;height:34px;border-width:4px;font-size:13px;margin:0 0 30px -18px;box-shadow:0 2px 6px #0008}
+body.touch.play #where{display:flex;align-items:baseline;gap:8px;min-width:0}body.touch.drive #where{padding:4px 12px;border-radius:14px;background:#10191d80;align-self:flex-end;margin-bottom:6px}
+body.touch.drive #where #clock,body.touch.drive #where #street{margin:0}
+body.walk #dial{display:none}
+/* педали и руль */
+body.touch.play #padR{align-items:flex-end;gap:12px}
+body.touch.play .pad button{position:relative}
+body.touch.play #padR button{border-radius:16px}
+body.touch.play #padR button[data-k=up]{width:66px;height:108px;border-radius:14px 14px 22px 22px}
+body.touch.play #padR button[data-k=down]{width:86px;height:72px}
+body.touch.play #padR svg{width:34px;height:auto;max-height:72%;stroke-width:2.4}
+body.touch.play .pad small{display:block;position:absolute;left:0;right:0;bottom:5px;text-align:center;font:700 8.5px/1 Manrope,sans-serif;letter-spacing:.06em;color:#ffffffb0;pointer-events:none}
+body.touch.play #padL button{width:74px;height:74px}
+/* кнопки действия — под правым пальцем, а не посреди экрана */
+body.touch.play #btnAct{left:auto;right:22px;bottom:124px;transform:none;min-height:50px;max-width:230px;padding:0 16px;box-shadow:0 4px 14px #0007}
+body.touch.drive #btnAct{right:124px;bottom:200px}
+body.touch.drive #btnCar{bottom:200px;right:22px;min-height:48px}
+body.touch.drive #btnHorn,body.touch.drive #btnLight:not([hidden]){display:grid;place-items:center;position:fixed;z-index:3;left:auto;bottom:140px;width:52px;height:52px;min-height:0;padding:0;border-radius:50%;background:#10191d80;border-color:#ffffff30}
+body.touch.drive #btnHorn{right:22px}body.touch.drive #btnLight{right:84px}
+body.touch.drive #btnHorn svg,body.touch.drive #btnLight svg{display:block;width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.touch.drive #btnLight .t{display:none}body.touch.drive #btnLight[aria-pressed=true]{background:#ffd76a;border-color:#ffd76a}body.touch.drive #btnLight[aria-pressed=true] svg{stroke:#1b1406}
+body.touch.drive #btnHorn:active{background:#ffffff50}
+body.phone #btnHorn,body.phone #btnLight{display:none!important}
+/* рабочее задание: лист справа, карточки как бумажные наряды */
+#task{position:fixed;z-index:7;right:12px;top:12px;bottom:12px;width:min(400px,calc(100vw - 24px));padding:12px 14px;overflow:auto;-webkit-overflow-scrolling:touch;background:#101a1ef5;height:max-content;max-height:calc(100dvh - 24px)}
+#task.small{width:min(300px,calc(100vw - 24px));top:66px}#task h3{margin:8px 0 10px;font:700 17px/1.3 Manrope,sans-serif}#task .dots{display:flex;gap:4px}#task .dots i{flex:1;height:4px;border-radius:2px;background:#ffffff26}#task .dots .ok{background:#5fbf7a}#task .dots .on{background:var(--gold)}
+#task button{background:#ffffff14;min-height:46px;padding:8px 14px;backdrop-filter:none;-webkit-backdrop-filter:none}#task button.gold{background:var(--gold);color:#1b1406;width:100%;margin-top:10px}#task button:disabled{opacity:.62}#task .opts{display:grid;gap:7px}#task .opts button{text-align:left;line-height:1.25}#task .opts.two{grid-template-columns:1fr 1fr}
+#task [aria-pressed=true]{background:#2d5c48;border-color:#7fd3a0}#task .order i{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#ffffff1f;margin-right:10px;font:700 13px Manrope,sans-serif;vertical-align:middle}#task .right{background:#1f7a3a;opacity:1}#task .wrong{background:#8d2218;opacity:1}#task .how{color:var(--muted);font-size:13px;margin:0 0 8px}#task .say{margin:-2px 0 4px;padding:2px 0 2px 12px;border-left:3px solid var(--gold);font-size:14px}#task .fake{margin:12px 0 0;color:var(--muted);font-size:11.5px}
+.paper{background:#f3ead2;color:#21301f;border-radius:8px;padding:8px 12px 10px;margin:0 0 10px;font-size:14px}.paper small{display:block;color:#5c6a4b;font-weight:700;margin-bottom:3px}.paper div{display:flex;justify-content:space-between;gap:14px;padding:3px 0;border-top:1px dashed #0000001f}.paper div b{text-align:right;font-variant-numeric:tabular-nums}.paper p{margin:0 0 6px}#screen .paper small{color:#5c6a4b}#screen .paper button{background:#21301f;color:#f3ead2;display:block;width:100%;text-align:left;margin-top:6px}
+#task .num{display:block;font-size:16px;margin:4px 0 8px;text-align:right}#task .num b{font:700 30px/1 Unbounded,Manrope,sans-serif;font-variant-numeric:tabular-nums}#task .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#task .keys button{font-size:19px;font-weight:700;margin:0;width:auto;text-align:center;padding:0}
+#task .aim{position:relative;height:52px;margin:6px 14px 12px;border-radius:26px;background:#ffffff14;border:2px solid #ffffff30}#task .aim i{position:absolute;top:50%;transform:translate(-50%,-50%)}#task .zone{width:19%;height:100%;background:#1f7a3a99;border-inline:2px solid #7fd3a0}#task .mark{width:8px;height:120%;border-radius:4px;background:var(--gold)}#task .level{background:linear-gradient(#b9d64a55,#dbe98a66)}#task .level .mark{width:46px;height:30px;border-radius:50%;background:radial-gradient(#f8ffd9,#d7ec7d)}#task .pulse .mark{width:26px;height:26px;border-radius:50%}#task .aim.good{animation:hit .35s}#task .aim.bad{animation:miss .35s}@keyframes hit{50%{background:#1f7a3a}}@keyframes miss{25%{translate:-5px}75%{translate:5px}}
+#task .verdict{margin-top:12px;padding:10px 12px 12px;border-radius:10px;background:#1f7a3a59}#task .verdict.half{background:#7a5a1659}#task .verdict.bad{background:#8d221859}#task .verdict p{margin:2px 0 0;font-size:14px}#task .stars{font-size:26px;letter-spacing:4px;color:var(--gold);margin:0 0 8px}#task .stars span{color:#ffffff26}#task .hold .bar{height:10px;border-radius:5px;background:#ffffff1f;overflow:hidden;margin:10px 0 6px}#task .hold .bar i{display:block;height:100%;width:0;background:var(--gold)}#task .hold small{color:var(--muted)}#task.wait{opacity:.85}
+#task.said .keys,#task.said [data-ok],#task.said .hit{display:none}
+body.task #toast{left:calc((100vw - 400px)/2);max-width:calc(100vw - 430px)}@media(max-width:700px){body.task #toast{left:50%;max-width:calc(100vw - 24px);z-index:9}}
+body.task #btnAct,body.task #minimap,body.phone #task,body.task #ticket{display:none!important}
+#screen article>small+button{display:block;margin-top:8px}
+#screen h4{margin:18px 0 6px;font-size:14px}#screen .job{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;margin:6px 0;gap:0 10px;align-items:baseline}#screen .job span{font-size:13px;font-variant-numeric:tabular-nums}#screen .job small{grid-column:1/-1;color:var(--muted);font-weight:500}#screen .now{border:0;background:#ffffff0d;border-radius:12px;padding:12px 14px;margin:12px 0}#screen .now>b,#screen .t{display:block;font-size:17px;margin:2px 0 4px}#screen ul{padding-left:18px;margin:6px 0}#screen .soon{opacity:.72}
+#screen .ranks{list-style:none;padding:0}#screen .ranks li{display:grid;grid-template-columns:1fr auto;margin:0;padding:7px 0;border-top:1px solid #ffffff1a}#screen .ranks small{grid-column:1/-1}#screen .ranks .on span{color:var(--gold);font-weight:700}#screen .ranks .ok span::after{content:' ✓';color:#5fbf7a}#screen .chips button{font-size:12.5px;min-height:38px;padding:2px 12px}
+#screen .log div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #ffffff1a;font-size:14px}#screen .log small{display:block;color:var(--muted);font-size:12px}#screen .log b{font-variant-numeric:tabular-nums}#screen .plus{color:#7fd3a0}#screen .ach{display:inline-block;padding:3px 10px;margin:3px 0;border-radius:12px;background:#ffffff12;color:var(--muted);font-size:12.5px}#screen .ach.on{background:#2d5c48;color:var(--ink)}#screen .fix{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px 96px}#screen .fix button{font-size:12.5px;min-height:38px;padding:2px 12px}
+#screen .man{display:grid;grid-template-columns:1fr auto 34px auto auto;gap:6px;align-items:center;padding:5px 0;border-top:1px solid #ffffff1a;font-size:14px}#screen .man small{display:block}#screen .man b{text-align:center;font-variant-numeric:tabular-nums}#screen .man button{padding:4px 10px;min-height:40px}#screen .bad{color:#ff9d8c}
+@media(max-height:480px){#task{top:8px;bottom:8px;right:8px;max-height:calc(100dvh - 16px);width:min(380px,56vw)}#task button{min-height:44px;padding:5px 12px}#task .order button{min-height:40px;padding:3px 12px}#task .keys{grid-template-columns:repeat(6,1fr)}#task .keys button{min-height:44px}#task h3{margin:6px 0 8px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){#task .aim.good,#task .aim.bad{animation:none}}
+</style>
+<link rel="stylesheet" href="title.css">
+<link rel="stylesheet" href="poly/poly.css">
+<link rel="stylesheet" href="drive/drive.css">
+<link rel="stylesheet" href="inspect.css">
+<link rel="stylesheet" href="net/net.css">
+<script type="importmap">
+{"imports":{"three":"./lib/three/build/three.module.js","three/addons/":"./lib/three/examples/jsm/","cannon-es":"./lib/cannon-es.js"}}
+</script>
+</head>
+<body>
+<div id="poly" hidden></div>
+<main id="title" aria-label="Главный экран">
+  <picture><source media="(max-aspect-ratio: 17/20)" srcset="data/title/poster_port.webp"><img id="poster" alt="" src="data/title/poster_land.webp"></picture>
+  <div id="stage" aria-hidden="true"></div>
+  <div id="shadeL"></div>
+  <div id="front">
+    <div><h2>DUSHANBE<br>DRIVE</h2><p id="who"></p></div>
+    <nav id="menu" aria-label="Меню"><button id="tPlay">Играть</button><button id="tPoly">Испытательная площадка</button><button id="tSet">Настройки</button><button id="tExit">Выход</button></nav>
+  </div>
+  <p id="tNote" role="status">Открываю гараж…</p>
+  <div id="tLoad"><i></i></div>
+  <section id="sheet" class="sheet" inert></section>
+  <div id="bye" role="dialog" aria-labelledby="byeT" hidden><h3 id="byeT">До встречи в Душанбе</h3><p>Всё сохранено. Теперь эту вкладку можно закрыть.</p><button id="byeBack">Вернуться в игру</button></div>
+</main>
+<div id="intro">
+  <img id="cover" alt="">
+  <div id="shade"></div>
+  <section>
+    <div><h2>DUSHANBE<br>DRIVE</h2><p>Живи, работай и катайся по настоящему Душанбе</p></div>
+    <div>
+      <div id="load" role="status"><p><span id="loadText">Загружаю карту…</span><span id="pct">0%</span></p><div id="bar"><i></i></div></div>
+      <div id="start"><button id="btnPlay">Играть</button><button id="btnMap">Карта города</button></div>
+    </div>
+  </section>
+</div>
+<div id="rotate" role="dialog" aria-label="Поверните телефон" hidden>
+  <svg viewBox="0 0 64 64"><rect x="8" y="30" width="48" height="26" rx="5"/><path d="M14 22C18 10 32 6 42 12M42 4v9h-9"/></svg>
+  <strong>Поверните телефон боком</strong><p>Так лучше видно дорогу. Если экран не поворачивается, включите автоповорот.</p>
+  <button id="btnUpright">Играть так</button>
+</div>
+<script>
+{ // случайная картинка, но не та же, что в прошлый раз; ставим до загрузки игры
+  let last = 0; try { last = +localStorage.getItem('cover') || 0; } catch {}
+  let n = 1 + Math.floor(Math.random() * 5); if (n === last) n = n % 5 + 1;
+  try { localStorage.setItem('cover', n); } catch {}
+  const c = document.getElementById('cover'); c.onload = () => c.classList.add('on'); c.src = 'img/cover' + n + '.jpg';
+}
+</script>
+<div id="view"></div>
+<header class="panel"><h1>DUSHANBE <b>DRIVE</b></h1><p>Весь Душанбе по данным OpenStreetMap · прототип карты</p></header>
+<div id="tools">
+  <button id="btnPhone" aria-label="Телефон" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span class="t"> Телефон</span><i id="badge" hidden></i></button>
+  <button id="btnMenu" aria-label="Меню" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="btnInspect">Машина 360°</button>
+  <button id="btnPlaces" aria-expanded="false">Места</button>
+  <button id="btnOrbit" aria-pressed="true">Обзор</button>
+  <button id="btnDrive" aria-pressed="false">Игра</button>
+</div>
+<nav id="places" class="panel" aria-label="Места города">
+  <input id="search" type="search" placeholder="Больница, гостиница, рынок…" aria-label="Поиск места" autocomplete="off">
+  <div id="chips"></div>
+  <div id="placeList"></div>
+</nav>
+<div id="busy" class="panel" hidden>Подгружаю кварталы…</div>
+<div id="hint" class="panel">Мышь: левая кнопка — двигать, правая — вращать, колесо — ближе и дальше</div>
+<div id="taxi" class="panel">
+  <span id="arrow" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 16-7-4-7 4z"/></svg></span>
+  <div><span id="job">Свободен</span><span id="jobName"></span><span id="stats"></span></div>
+  <button id="btnOrder">Взять заказ</button>
+</div>
+<div id="hud" class="panel"><span id="dial"><span id="speed">0</span><small>км/ч</small><i id="fuel" aria-label="Бензин"><i></i></i></span><b id="limit" aria-label="Ограничение скорости" hidden>60</b><span id="where"><b id="clock"></b><span id="street">—</span></span></div>
+<div id="needs" aria-label="Что нужно герою" hidden></div>
+<div id="toast" class="panel" role="status" hidden></div>
+<div id="ticket" class="panel" role="alert" hidden></div>
+<button id="btnAct" hidden></button>
+<button id="btnLight" aria-pressed="false" aria-label="Фары" hidden><svg viewBox="0 0 24 24"><path d="M10 5c-4 0-6 3-6 7s2 7 6 7c2 0 3-3 3-7s-1-7-3-7zM16 7l5-1.5M16.5 12H22M16 17l5 1.5"/></svg><span class="t">Фары</span></button>
+<button id="btnHorn" aria-label="Сигнал"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6l-6 4zM17 9c1.2 1.6 1.2 4.4 0 6M19.8 6.5c2.6 3 2.6 8 0 11"/></svg></button>
+<div id="call" class="panel" role="alertdialog" aria-label="Звонок" hidden><b id="callWho"></b><p id="callText"></p><div><button id="callYes">Помогу</button><button id="callNo">Не могу</button></div></div>
+<div id="choice" class="panel" role="dialog" aria-labelledby="choiceTitle" hidden><b id="choiceTitle"></b><div id="choiceList"></div></div>
+<div id="fade" hidden></div>
+<section id="task" class="panel" aria-label="Рабочее задание" aria-live="polite" hidden></section>
+<section id="phone" class="panel" aria-label="Телефон героя" hidden>
+  <nav><div id="tabs" role="tablist"><button data-t="life" role="tab">Жизнь</button><button data-t="work" role="tab">Работа</button><button data-t="bag" role="tab">Сумка</button><button data-t="bank" role="tab">Банк</button><button data-t="cars" role="tab">Машины</button><button data-t="biz" role="tab">Дело</button><button data-t="people" role="tab">Люди</button><button data-t="docs" role="tab">Документы</button><button data-t="fines" role="tab">Штрафы</button><button data-t="laws" role="tab">Законы</button></div><button id="btnHang" aria-label="Закрыть телефон">✕</button></nav>
+  <div id="screen"></div>
+</section>
+<div id="minimap" aria-hidden="true"><img id="mapImg" alt=""><i id="dot" hidden></i><i id="me"></i></div>
+<div id="padL" class="pad">
+  <button data-k="left" aria-label="Влево"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button data-k="right" aria-label="Вправо"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<div id="padR" class="pad">
+  <button data-k="up" aria-label="Газ"><svg viewBox="0 0 24 40"><rect x="4" y="3" width="16" height="30" rx="4"/><path d="M8 10h8M8 15h8M8 20h8M8 25h8"/></svg><small>ГАЗ</small></button>
+  <button data-k="down" aria-label="Тормоз и назад"><svg viewBox="0 0 32 22"><rect x="3" y="3" width="26" height="14" rx="4"/><path d="M9 7v6M13.7 7v6M18.3 7v6M23 7v6"/></svg><small>ТОРМОЗ</small></button>
+</div>
+<div id="stick" aria-label="Ходьба"><i></i></div>
+<button id="btnJump" aria-label="Прыжок"><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg></button>
+<button id="btnCar" hidden>Сесть в машину</button>
+<div id="credits"></div>
+<script type="module" src="title.js"></script>
+</body>
+</html>
