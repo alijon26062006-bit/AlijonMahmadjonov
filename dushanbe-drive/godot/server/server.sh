@@ -24,15 +24,17 @@ if [ ! -x "$DIR/godot-$V" ]; then
 fi
 echo "Скачиваю сервер игры…"; curl -fsSL --retry 3 -o "$T/s.pck" "$FROM/dushanbe-server.pck"; install -m 644 "$T/s.pck" "$DIR/dushanbe-server.pck"
 CMD=("$DIR/godot-$V" --headless --main-pack "$DIR/dushanbe-server.pck" -- --server "--port=$PORT" "--bots=$BOTS" "--name=$NAME")
-if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw allow "$PORT/udp" >/dev/null; fi
+if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw allow "$PORT/udp" >/dev/null; ufw allow "$PORT/tcp" >/dev/null; fi
 if [ -d /run/systemd/system ]; then
   id dushanbe >/dev/null 2>&1 || useradd --system --home-dir "$DIR/data" --shell /usr/sbin/nologin dushanbe
   install -d -o dushanbe -g dushanbe "$DIR/data"
   # Свой firewall сервера: ufw (выше), firewalld или iptables. Правило iptables живёт, пока работает сервер, и заодно считает пакеты игроков.
-  if command -v firewall-cmd >/dev/null && firewall-cmd -q --state 2>/dev/null; then firewall-cmd -q --add-port="$PORT/udp"; firewall-cmd -q --permanent --add-port="$PORT/udp"; fi
+  if command -v firewall-cmd >/dev/null && firewall-cmd -q --state 2>/dev/null; then for t in udp tcp; do firewall-cmd -q --add-port="$PORT/$t"; firewall-cmd -q --permanent --add-port="$PORT/$t"; done; fi
   IPT=$(command -v iptables || true); FW=""
-  [ -z "$IPT" ] || FW="ExecStartPre=+-/bin/sh -c '$IPT -w -C INPUT -p udp --dport $PORT -j ACCEPT 2>/dev/null || $IPT -w -I INPUT -p udp --dport $PORT -j ACCEPT'
-ExecStopPost=+-/bin/sh -c '$IPT -w -D INPUT -p udp --dport $PORT -j ACCEPT 2>/dev/null'"
+  if [ -n "$IPT" ]; then for t in "INPUT -p udp --dport" "INPUT -p tcp --dport" "OUTPUT -p udp --sport"; do
+    FW+="ExecStartPre=+-/bin/sh -c '$IPT -w -C $t $PORT -j ACCEPT 2>/dev/null || $IPT -w -I $t $PORT -j ACCEPT'"$'\n'
+    FW+="ExecStopPost=+-/bin/sh -c '$IPT -w -D $t $PORT -j ACCEPT 2>/dev/null'"$'\n'
+  done; fi
   cat > /etc/systemd/system/dushanbe-drive.service <<S
 [Unit]
 Description=DUSHANBE DRIVE server
@@ -60,17 +62,20 @@ S
   IP=$(curl -4 -fsS --max-time 5 https://api.ipify.org || hostname -I | cut -d' ' -f1)
   echo; echo "СЕРВЕР РАБОТАЕТ. Адрес для игры:  $IP$([ "$PORT" = 7788 ] || echo ":$PORT")"
   # Проверка с телефона: видно ли пакеты снаружи (не с самого сервера) и вошёл ли игрок.
-  WAIT=${WAIT:-120}; packets() { "$IPT" -w -nvxL INPUT 2>/dev/null | awk -v p="dpt:$PORT" '$0 ~ p {print $1}'; }
-  if [ "$WAIT" -gt 0 ] && [ -n "$IPT" ] && [ -n "$(packets)" ]; then
-    N=$(packets); SINCE=$(date '+%F %T')
+  WAIT=${WAIT:-120}; packets() { "$IPT" -w -nvxL "$1" 2>/dev/null | awk -v t="$2" -v p="[ds]pt:$PORT( |\$)" '$0 ~ p && $0 ~ t {n += $1} END {print n + 0}'; }
+  if [ "$WAIT" -gt 0 ] && [ -n "$IPT" ] && "$IPT" -w -nL INPUT >/dev/null 2>&1; then
+    U=$(packets INPUT udp); T1=$(packets INPUT tcp); O=$(packets OUTPUT udp); SINCE=$(date '+%F %T')
     echo; echo "Проверка: в течение $WAIT секунд введите этот адрес в игре на телефоне и нажмите «Войти»."; echo "Телефон лучше на мобильном интернете. Пропустить проверку: Ctrl+C, сервер останется включён."
     for ((i = 0; i < WAIT; i += 2)); do
       sleep 2
       if journalctl -u dushanbe-drive --since "$SINCE" -o cat --no-pager | grep "^вошёл " >/dev/null; then echo; echo "ВСЁ РАБОТАЕТ: игрок вошёл на сервер."; exit 0; fi
     done
     echo
-    if [ "$(packets)" -gt "$N" ]; then echo "Телефон до сервера ДОХОДИТ, но вход не завершился. Проверьте, что в игре версия 2.0.0, и пришлите строки ниже:"; journalctl -u dushanbe-drive -n 15 --no-pager
-    else echo "От телефона НИЧЕГО НЕ ПРИШЛО. Если вы нажимали «Войти» с адресом $IP, порт закрыт у хостинга:"; echo "в панели хостинга (Firewall / Security Group) разрешите входящие UDP, порт $PORT, источник 0.0.0.0/0."; fi
+    U=$(($(packets INPUT udp) - U)); T1=$(($(packets INPUT tcp) - T1)); O=$(($(packets OUTPUT udp) - O))
+    echo "Никто не вошёл. Пакетов: пришло UDP $U, ушло UDP $O, пришло TCP $T1."
+    if [ "$T1" -gt 0 ]; then echo "Телефон доходит, но вход не завершился. Пришлите эти строки:"; journalctl -u dushanbe-drive -n 15 --no-pager
+    elif [ "$U" -gt 0 ]; then echo "Прямые ответы (UDP) до телефона не доходят. Их режет оператор, VPN или хостинг: попробуйте другую сеть и выключите VPN."
+    else echo "От телефона ничего не пришло. Если вы нажимали «Войти» с адресом $IP, порт закрыт у хостинга:"; echo "в панели хостинга (Firewall / Security Group) разрешите входящие UDP и TCP, порт $PORT, источник 0.0.0.0/0."; fi
   fi
   echo "Журнал: journalctl -u dushanbe-drive -f"
 else

@@ -27,6 +27,7 @@ signal waved(id: int)
 signal voice_in(id: int, data: PackedByteArray)
 signal moved_back(at: Vector3)
 signal note(text: String)
+signal progress(text: String)
 
 var players := {} ## id → {name, look, pos, yaw, v, st, car, seat, buf}
 var cars: Array[Dictionary] = []
@@ -44,6 +45,10 @@ var _acc := 0.0
 var _greets := {}
 var _full := 0
 var _answer: PacketPeerUDP
+var _tunnel: Node ## запасная дорога по TCP
+var _try := {} ## куда сейчас подключаемся: address, port, till
+var by_tcp := false
+var udp_off := false ## для проверки: сразу по TCP
 var _bots: Array[Dictionary] = []
 
 func now() -> float: return Time.get_ticks_usec() / 1e6
@@ -63,28 +68,55 @@ func host(alone_server: bool, port := PORT) -> String:
 	p.host.compress(ENetConnection.COMPRESS_NONE); multiplayer.multiplayer_peer = p; dedicated = alone_server; running = true; fresh_cars(); _wire()
 	_answer = PacketPeerUDP.new()
 	if _answer.bind(port + 1) != OK: push_warning("поиск по Wi-Fi недоступен: занят порт %d" % (port + 1)); _answer = null
+	if dedicated:
+		var t := _pipe().serve(port) as Error
+		if t != OK: push_warning("запасная дорога TCP %d недоступна (ошибка %d)" % [port, t])
 	if not dedicated: me = 1; _enter(1, my_name, my_look); joined_game.emit()
 	for i in bots: _bot(i)
 	return ""
 
+func _pipe() -> Node:
+	if not _tunnel:
+		_tunnel = preload("res://src/tunnel.gd").new(); add_child(_tunnel)
+		_tunnel.ready_to_use.connect(func(local: int): if _try: _connect("127.0.0.1", local))
+		_tunnel.broken.connect(_no_answer)
+	return _tunnel
+
+## сначала напрямую по UDP; если за 5 секунд ответа нет — те же пакеты через TCP
 func join(address: String, port := PORT) -> String:
+	stop(); _try = {address = address, port = port, till = now() + 5.0}
+	if udp_off: _detour(); return ""
+	var e := _connect(address, port)
+	if e: _try = {}
+	return e
+func _connect(address: String, port: int) -> String:
 	var p := ENetMultiplayerPeer.new(); var e := p.create_client(address, port)
 	if e != OK: return "Неверный адрес (ошибка %d)" % e
 	multiplayer.multiplayer_peer = p; dedicated = false; running = true; fresh_cars(); _wire(); return ""
+func _detour() -> void:
+	by_tcp = true; _try.till = INF; _drop(); progress.emit("Прямая связь не проходит, пробуем запасную…"); _pipe().dial(_try.address, _try.port)
+func _no_answer() -> void:
+	if _try and not by_tcp: _detour(); return
+	stop(); failed.emit("Сервер не отвечает. Проверьте адрес, интернет и что сервер запущен.")
+func _drop() -> void:
+	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+func _process(_dt: float) -> void:
+	if _try and now() > _try.till: _detour()
 
 var _wired := false
 func _wire() -> void:
 	if _wired: return
 	_wired = true
-	multiplayer.connected_to_server.connect(func(): me = multiplayer.get_unique_id(); hello.rpc_id(1, VERSION, my_name, my_look))
-	multiplayer.connection_failed.connect(func(): stop(); failed.emit("Сервер не отвечает. Проверьте адрес и что он запущен."))
+	multiplayer.connected_to_server.connect(func(): _try = {}; me = multiplayer.get_unique_id(); hello.rpc_id(1, VERSION, my_name, my_look))
+	multiplayer.connection_failed.connect(_no_answer)
 	multiplayer.server_disconnected.connect(func(): stop(); left.emit("Связь с сервером потеряна."))
 	multiplayer.peer_disconnected.connect(func(id: int): if multiplayer.is_server(): _gone(id))
 
 func stop() -> void:
-	running = false; players.clear(); _bots.clear(); _greets.clear(); _offset = INF; me = 0
+	running = false; players.clear(); _bots.clear(); _greets.clear(); _offset = INF; me = 0; _try = {}; by_tcp = false
 	if _answer: _answer.close(); _answer = null
-	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close(); multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	_drop()
+	if _tunnel and not dedicated: _tunnel.close()
 
 # ---------- разговор клиента с сервером ----------
 func ask(what: String, args := []) -> void:

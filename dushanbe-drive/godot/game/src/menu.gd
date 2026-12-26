@@ -41,11 +41,13 @@ func _games(g: Dictionary) -> void:
 
 func _look(k: int) -> void: pick = posmod(pick + k, Person.LOOKS.size()); doll.setup(Person.LOOKS[pick]); save()
 func save() -> void: cfg.set_value("me", "name", nick.text); cfg.set_value("me", "look", Person.LOOKS[pick]); cfg.set_value("net", "address", addr.text if addr else ""); cfg.save("user://dushanbe.cfg")
-func say(s: String) -> void: if is_instance_valid(info): info.text = s
+func say(s: String) -> void:
+	finder.paused = false
+	if is_instance_valid(info): info.text = s
 func _go(how: String, a: String) -> void:
 	save()
 	if how == "join" and a == "": say("Введите адрес сервера"); return
-	say("Подключаемся…"); play.emit(how, a)
+	say("Подключаемся…"); finder.paused = how == "join"; play.emit(how, a)
 
 func _settings() -> void:
 	var v := _panel(); v.add_child(Style.text("Настройки", 44, 800)); v.add_child(Style.text("Графика", 24, 600, Style.SOFT)); var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); v.add_child(r); var now_: int = cfg.get_value("gfx", "level", -1)

@@ -18,7 +18,7 @@ func _ready() -> void:
 	await get_tree().process_frame; await get_tree().process_frame
 	world = World.new(); add_child(world); add_child(net); voice = Voice.new(); voice.net = net; add_child(voice); game = Game.new(); game.net = net; game.world = world; game.voice = voice; add_child(game); var city := AudioStreamPlayer.new(); city.stream = load("res://sound/city.wav"); city.volume_db = -20; city.autoplay = true; add_child(city)
 	Quality.apply(int(arg.get("gfx", cfg.get_value("gfx", "level", -1))), world); Quality.sound(cfg)
-	net.joined_game.connect(_joined); net.failed.connect(func(w): _home(w)); net.left.connect(func(w): _home(w))
+	net.joined_game.connect(_joined); net.failed.connect(func(w): _home(w)); net.left.connect(func(w): _home(w)); net.progress.connect(func(w): if menu: menu.say(w); menu.finder.paused = true); net.udp_off = "tcp" in arg
 	if "shot" in arg: var sh = load("res://src/shot.gd").new(); add_child(sh); layer.hide(); sh.run(arg.shot, arg.get("out", "/tmp/")); return
 	_home("")
 	if "test" in arg: var t = load("res://test/%s.gd" % arg.test).new(); t.main = self; add_child(t)
