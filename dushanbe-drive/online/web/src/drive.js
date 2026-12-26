@@ -14,7 +14,7 @@ export class Drive {
     // руль: чем быстрее, тем меньше угол; помощник сам доворачивает в занос
     const lim = mix(.62, .062, Math.pow(clamp(a / 42, 0, 1), .55)) * (inp.sharp || 1), tgt = inp.steer * lim, rate = (Math.abs(tgt) < Math.abs(this.steer) || tgt * this.steer < 0 ? 5.2 : 3.1) * (lim + .1); this.steer += clamp(tgt - this.steer, -rate * dt, rate * dt); let st = this.steer; if (assist && v > 6) st += clamp(Math.atan2(u, v) * -.5, -.32, .32);
     // мотор и тормоз
-    let gas = inp.gas, br = inp.brake, dr = 0; if (v < 1.2 && br > .1 && gas < .1 && !inp.lock) { this.rev = v < .6; } else if (gas > .05) this.rev = false; if (inp.lock) { gas = 0; br = 1; }
+    let gas = inp.gas, br = inp.brake, dr = 0; if (v < 1.2 && br > .1 && gas < .1 && !inp.lock) { this.rev = v < .6; } else if (gas > .05) this.rev = false; if (inp.lock) { gas = 0; br = 1; this.rev = false; } else if (a < .7 && gas < .05 && br < .05 && Math.abs(u) < .7) { br = .6; this.rev = false; } // стоящая машина не катится сама
     const force = Math.min(s.power * 1000 * .86 / Math.max(a, 5), s.mass * mu * (s.rear === 2 ? 8.2 : 5.6) * (s.power / s.mass > .15 ? 1 : .86)) * clamp((top - v) / 6, 0, 1); if (this.rev) { dr = -br * s.mass * 3.4 * clamp((11 + v) / 3, 0, 1); br = gas; if (gas > .05 && v > -.3) this.rev = false; } else dr = gas * force * (this.shift > 0 ? .35 : 1);
     const wb = s.wf + s.wb, hc = .5, la = clamp(this.acc / G, -1, 1), Nf = s.mass * G * clamp(s.wb / wb - la * hc / wb, .2, .8), Nr = s.mass * G - Nf, hb = inp.hand ? 1 : 0;
     const vf = u + this.r * -s.wf * -1 * -1, k = Math.max(a, 2.2); // боковые скорости осей: r>0 — налево
