@@ -64,4 +64,4 @@ if [ "$HTTPS" = 1 ]; then # микрофон в браузере разрешё�
   systemctl enable -q caddy; systemctl restart caddy; echo "Получаю сертификат…"; ok=0; for _ in $(seq 20); do curl -fsS --max-time 4 "https://$H/net.json" >/dev/null 2>&1 && { ok=1; break; }; sleep 3; done
   URL="https://$H"; [ $ok = 1 ] || { URL="$URL (сертификат пока не получен)"; echo "Откройте порты 80 и 443 в панели хостинга. Журнал: journalctl -u caddy -n 30"; }
 fi
-echo; echo "Игра работает. Адрес для всех игроков:  $URL"; echo "Журнал: journalctl -u $NAME -f"
+echo; echo "Игра работает. Адрес для всех игроков:  $URL"; echo "Журнал: journalctl -u $NAME -f"; echo "Выдача машин из магазина: $URL/shop/   Ключ показать: sudo cat /var/lib/$NAME/shop.key (никому не отправляйте)"

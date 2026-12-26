@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a0f16">
+<title>Выдача машин</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="shop.css">
+</head>
+<body>
+<main>
+  <header><h1>Выдача машин</h1><button id="out" class="txt" hidden>Закрыть доступ</button></header>
+
+  <section id="gate">
+    <label for="key">Ключ магазина</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" maxlength="100">
+    <p class="hint">Ключ лежит на сервере в файле shop.key. Никому его не давайте: с ним можно выдать любую машину.</p>
+    <button id="enter" class="main">Войти</button>
+  </section>
+
+  <div id="desk" hidden>
+    <section>
+      <label for="id">ID игрока</label>
+      <div class="row"><input id="id" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="0000 0000"><button id="find">Найти</button></div>
+      <div id="who" hidden></div>
+      <div id="give" hidden>
+        <p class="lab">Машина</p>
+        <div id="goods" role="radiogroup" aria-label="Машина"></div>
+        <label for="order">Номер заказа или чека</label>
+        <input id="order" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+        <p class="hint">Один номер — одна выдача. Если нажать дважды, вторая машина не уйдёт.</p>
+        <button id="send" class="main" disabled>Выберите машину</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Последние выдачи</h2>
+      <div id="log"></div>
+    </section>
+
+    <section>
+      <label for="url">Адрес вашего магазина</label>
+      <div class="row"><input id="url" type="url" autocomplete="off" maxlength="200" placeholder="https://t.me/…"><button id="link">Сохранить</button></div>
+      <p class="hint">Пока адрес пустой, кнопки магазина в игре нет. Если вставить в адрес {id}, игра подставит номер игрока.</p>
+    </section>
+  </div>
+  <p id="msg" role="status" aria-live="polite" hidden></p>
+</main>
+<script type="module" src="shop.js"></script>
+</body>
+</html>
