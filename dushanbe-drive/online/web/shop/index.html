@@ -6,13 +6,13 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0f16">
-<title>Выдача машин</title>
+<title>Магазин: управление</title>
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="shop.css">
 </head>
 <body>
 <main>
-  <header><h1>Выдача машин</h1><button id="out" class="txt" hidden>Закрыть доступ</button></header>
+  <header><h1>Магазин</h1><button id="out" class="txt" hidden>Закрыть доступ</button></header>
 
   <section id="gate">
     <label for="key">Ключ магазина</label>
@@ -22,30 +22,64 @@
   </section>
 
   <div id="desk" hidden>
-    <section>
-      <label for="id">ID игрока</label>
-      <div class="row"><input id="id" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="0000 0000"><button id="find">Найти</button></div>
-      <div id="who" hidden></div>
-      <div id="give" hidden>
-        <p class="lab">Машина</p>
-        <div id="goods" role="radiogroup" aria-label="Машина"></div>
-        <label for="order">Номер заказа или чека</label>
-        <input id="order" type="text" autocomplete="off" spellcheck="false" maxlength="64">
-        <p class="hint">Один номер — одна выдача. Если нажать дважды, вторая машина не уйдёт.</p>
-        <button id="send" class="main" disabled>Выберите машину</button>
-      </div>
-    </section>
+    <nav id="tabs">
+      <button data-tab="orders" class="on">Заказы<i id="wait" hidden></i></button>
+      <button data-tab="money">Выручка</button>
+      <button data-tab="setup">Настройки</button>
+      <button data-tab="manual">Вручную</button>
+    </nav>
 
-    <section>
-      <h2>Последние выдачи</h2>
-      <div id="log"></div>
-    </section>
+    <div data-page="orders">
+      <section class="warn">Подтверждайте заказ, только когда видите эти деньги в приложении своего банка. Картинку чека легко подделать.</section>
+      <section>
+        <div class="row"><input id="q" type="search" autocomplete="off" maxlength="40" placeholder="Номер заказа, ID или операции"><select id="status" aria-label="Статус"><option value="">Все</option><option value="check">Ждут проверки</option><option value="wait">Ожидают оплаты</option><option value="done">Выданы</option><option value="reject">Отклонены</option><option value="cancel">Отменены</option><option value="refund">Возвраты</option></select></div>
+        <div id="orders"></div>
+      </section>
+    </div>
 
-    <section>
-      <label for="url">Адрес вашего магазина</label>
-      <div class="row"><input id="url" type="url" autocomplete="off" maxlength="200" placeholder="https://t.me/…"><button id="link">Сохранить</button></div>
-      <p class="hint">Пока адрес пустой, кнопки магазина в игре нет. Если вставить в адрес {id}, игра подставит номер игрока.</p>
-    </section>
+    <div data-page="money" hidden>
+      <section><h2>Итого</h2><div id="total"></div></section>
+      <section><h2>Продажи по машинам</h2><div id="models"></div></section>
+    </div>
+
+    <div data-page="setup" hidden>
+      <section>
+        <h2>Куда платить</h2>
+        <label for="card">Номер карты</label><input id="card" type="text" inputmode="numeric" autocomplete="off" maxlength="30">
+        <label for="holder">Получатель</label><input id="holder" type="text" autocomplete="off" maxlength="40" placeholder="Имя, как на карте">
+        <label for="bank">Банк</label><input id="bank" type="text" autocomplete="off" maxlength="30">
+        <label for="support">Связь для игроков</label><input id="support" type="text" autocomplete="off" maxlength="80" placeholder="Telegram или телефон">
+        <p class="hint">Пока номер карты пустой, кнопки покупки за настоящие деньги в игре нет. Эти данные хранятся только на вашем сервере.</p>
+        <button id="save" class="main">Сохранить</button>
+      </section>
+      <section><h2>Цены</h2><p class="hint">Меняются только у новых заказов. В уже созданном заказе цена остаётся прежней.</p><div id="prices"></div></section>
+      <section><h2>История цен</h2><div id="history"></div></section>
+      <section>
+        <label for="url">Адрес вашего магазина</label>
+        <div class="row"><input id="url" type="url" autocomplete="off" maxlength="200" placeholder="https://t.me/…"><button id="link">Сохранить</button></div>
+        <p class="hint">Не обязательно: для отдельного сайта или бота. Если вставить в адрес {id}, игра подставит номер игрока.</p>
+      </section>
+    </div>
+
+    <div data-page="manual" hidden>
+      <section>
+        <label for="id">ID игрока</label>
+        <div class="row"><input id="id" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="0000 0000"><button id="find">Найти</button></div>
+        <div id="who" hidden></div>
+        <div id="give" hidden>
+          <p class="lab">Машина</p>
+          <div id="goods" role="radiogroup" aria-label="Машина"></div>
+          <label for="order">Номер заказа или чека</label>
+          <input id="order" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+          <p class="hint">Один номер — одна выдача. Если нажать дважды, вторая машина не уйдёт.</p>
+          <button id="send" class="main" disabled>Выберите машину</button>
+        </div>
+      </section>
+      <section>
+        <h2>Ручные выдачи</h2>
+        <div id="log"></div>
+      </section>
+    </div>
   </div>
   <p id="msg" role="status" aria-live="polite" hidden></p>
 </main>
