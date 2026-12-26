@@ -1,6 +1,6 @@
 #!/bin/bash
 # DUSHANBE DRIVE на сервере, где уже работает Averix: игра открывается по адресу https://averix.dev/dcdriver
-# Сначала показывает, что занято на сервере. Если веб-сервер Averix обслуживает ещё чей-то сайт, ничего не меняет.
+# Другие сайты в том же веб-сервере (Донат Хаб) сохраняются; за всеми следит хранитель sites.py, раз в полминуты.
 # Только посмотреть: … | sudo LOOK=1 bash
 #   curl -fsSL https://raw.githubusercontent.com/alijon26062006-bit/AlijonMahmadjonov/claude/exciting-lovelace-nv3k7j/dushanbe-drive/online/server/averix.sh | sudo bash
 # Повторный запуск обновляет игру. Убрать: … | sudo REMOVE=1 bash     Другой путь: … | sudo GAME_PATH=game bash
@@ -10,7 +10,7 @@ set -euo pipefail; export LC_ALL=C.UTF-8
 main() {
 WEB=averix-web-1; lab() { docker inspect -f "{{index .Config.Labels \"com.docker.compose.project.$1\"}}" $WEB 2>/dev/null || true; }
 # Averix могли восстановить в другую папку: берём ту, из которой запущен сайт
-AV=${AVERIX_DIR:-$(lab working_dir)}; [ -f "$AV/docker-compose.yml" ] || AV=/opt/averix/src/deploy; ENVF=${AVERIX_ENV:-/opt/averix/.env}; GAME_PATH=${GAME_PATH:-dcdriver}; DIR=${DIR:-/opt/dushanbe-city}
+AV=${AVERIX_DIR:-$(lab working_dir)}; [ -f "$AV/docker-compose.yml" ] || AV=/opt/averix/src/deploy; ENVF=${AVERIX_ENV:-/opt/averix/.env}; GAME_PATH=${GAME_PATH:-dcdriver}; DIR=${DIR:-/opt/dushanbe-city}; export SITES=${SITES:-/opt/averix-sites}
 REPO=${REPO:-https://github.com/alijon26062006-bit/AlijonMahmadjonov}; BRANCH=${BRANCH:-claude/exciting-lovelace-nv3k7j}; SUB=dushanbe-drive/online; OV=$AV/docker-compose.override.yml; MARK='# dushanbe-drive: создано установщиком игры'
 hosts() { docker exec $WEB wget -qO- http://127.0.0.1:2019/config/ 2>/dev/null | grep -o '"host":\[[^]]*\]' | grep -o '[a-z0-9.*-]*\.[a-z0-9-]*' | sort -u || true; }
 nets() { docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{println $k}}{{end}}' $WEB 2>/dev/null | grep . | sort || true; }
@@ -32,29 +32,29 @@ look() { ( set +e +o pipefail; exec 2>/dev/null
   echo "-- папки донат"; find /opt /root /srv /var/www /home -maxdepth 3 -iname '*donat*' -not -path '*/node_modules/*' | head -20
   echo "-- память, МБ"; free -m | awk 'NR>1{print $1,"всего",$2,"занято",$3,"доступно",$7}'; df -h / | awk 'NR==2{print "диск свободно",$4,"из",$2}'; echo "нехватка памяти за 7 дней: $(journalctl -k --since -7d | grep -c 'Out of memory\|oom-kill')"
   echo "===== КОНЕЦ ====="; echo ); true; }
+keep() { python3 "$SITES/sites.py" "$@"; }
+code() { curl -ksS -o /dev/null --max-time 10 --resolve "$1:443:127.0.0.1" -w '%{http_code}' "https://$1/" 2>/dev/null || true; }
 die() { echo; echo "ОШИБКА: $*"; exit 1; }
 dc() { (cd "$AV" && docker compose --env-file "$ENVF" "$@") </dev/null; }
 [ "$(id -u)" = 0 ] || die "запустите через sudo"
-look; [ "${LOOK:-0}" = 1 ] && return
+[ "${LOOK:-0}" = 1 ] && look; [ "${LOOK:-0}" = 1 ] && return
 [[ $GAME_PATH =~ ^[a-z0-9-]{2,30}$ ]] || die "GAME_PATH: только латинские буквы, цифры и дефис"
 [ -f "$AV/docker-compose.yml" ] && [ -f "$ENVF" ] || die "на этом сервере нет Averix ($AV). Запустите команду на том сервере, где работает сайт. Ничего не изменено."
 command -v docker >/dev/null && docker compose version >/dev/null 2>&1 || die "не найден docker compose. Ничего не изменено."
 [ ! -e "$OV" ] || head -1 "$OV" | grep -qF "$MARK" || die "файл $OV уже есть и создан не игрой. Ничего не изменено, пришлите эту строку."
 HOST_=$(sed -n 's/^SITE_HOST=//p' "$ENVF" | tail -1 | tr -d "\"' \r"); [[ $HOST_ =~ ^[a-z0-9.-]+$ ]] || die "в $ENVF не найден SITE_HOST"
 get() { curl -fsS --max-time 6 --resolve "$HOST_:443:127.0.0.1" "https://$HOST_$1" -o /dev/null 2>/dev/null; }
+game() { curl -fsS --max-time 6 --resolve "$HOST_:443:127.0.0.1" "https://$HOST_/$GAME_PATH/net.json" 2>/dev/null | grep -q '"players"'; } # сайт биржи на любой адрес отвечает своей страницей, поэтому смотрим, что именно пришло
 wait_() { for _ in $(seq "$2"); do get "$1" && return 0; sleep 2; done; return 1; }
 off() { rm -f "$OV"; dc up -d --no-build --no-deps web; docker rm -f averix-dushanbe-1 >/dev/null 2>&1 || true; docker network rm averix_dushanbe >/dev/null 2>&1 || true; }
-if [ "${REMOVE:-0}" = 1 ]; then [ -e "$OV" ] || die "игра к Averix не подключена"; off; wait_ / 20 && echo "Игра убрана, сайт Averix работает. Файлы игры и счета игроков остались в $DIR." || die "сайт не отвечает, посмотрите: cd $AV && docker compose --env-file $ENVF logs --tail=50 web"; return; fi
-alien() { # чужие сайты, живущие в том же веб-сервере: перезапуск Averix их бы оборвал
-  hosts | grep -vxF -e "$HOST_" -e "$(sed -n 's/^ADMIN_HOST=//p' "$ENVF" | tail -1 | tr -d "\"' \r")" -e "$(sed -n 's/^API_HOST=//p' "$ENVF" | tail -1 | tr -d "\"' \r")"; nets | grep -vxF -e averix_default -e averix_dushanbe; }
-A=$(alien || true); [ -z "$A" ] || die "к веб-серверу Averix подключено ещё: $(echo $A). Установка игры могла бы это выключить, поэтому ничего не изменено. Пришлите весь текст выше."
+if [ "${REMOVE:-0}" = 1 ]; then [ -e "$OV" ] || die "игра к Averix не подключена"; rm -f "$SITES/game.json"; off; [ ! -f "$SITES/sites.py" ] || keep; wait_ / 20 && echo "Игра убрана, сайт Averix работает. Файлы игры и счета игроков остались в $DIR." || die "сайт не отвечает, посмотрите: cd $AV && docker compose --env-file $ENVF logs --tail=50 web"; return; fi
 WAS=$(up)
 get / || die "сайт https://$HOST_ сейчас сам не отвечает, сначала нужно починить его. Ничего не изменено."
 
-for c in git curl; do command -v $c >/dev/null || die "не найдена программа $c: apt-get install -y $c"; done
+for c in git curl python3; do command -v $c >/dev/null || die "не найдена программа $c: apt-get install -y $c"; done
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; echo "Скачиваю игру (около 35 МБ)…"
 git clone -q --depth 1 --filter=blob:none --sparse --branch "$BRANCH" "$REPO" "$T/r"; git -C "$T/r" sparse-checkout set "$SUB/web" "$SUB/server" >/dev/null
-for f in server/server.js web/index.html web/map/city.json web/data/cars/vaz2106.glb web/data/places.json; do [ -f "$T/r/$SUB/$f" ] || die "не удалось скачать файлы игры. Ничего не изменено."; done
+for f in server/server.js server/sites.py web/index.html web/map/city.json web/data/cars/vaz2106.glb web/data/places.json; do [ -f "$T/r/$SUB/$f" ] || die "не удалось скачать файлы игры. Ничего не изменено."; done
 mkdir -p "$DIR"; rm -rf "$DIR/new"; mkdir "$DIR/new"; cp -r "$T/r/$SUB/web" "$T/r/$SUB/server" "$DIR/new/"; rm -rf "$DIR/app"; mv "$DIR/new" "$DIR/app"
 
 cat > "$DIR/route.caddy" <<C
@@ -105,16 +105,32 @@ services:
 networks:
   dushanbe:
 C
-undo() { echo; echo "Последние строки журнала:"; docker logs --tail 8 averix-dushanbe-1 2>&1 || true; dc logs --tail 8 web 2>&1 || true; echo; echo "Возвращаю сайт как был…"; off; wait_ / 20 && die "$1. Сайт Averix возвращён и работает." || die "$1. Сайт пока не отвечает: cd $AV && docker compose --env-file $ENVF logs --tail=50 web"; }
+undo() { echo; echo "Последние строки журнала:"; docker logs --tail 8 averix-dushanbe-1 2>&1 || true; dc logs --tail 8 web 2>&1 || true; echo; echo "Возвращаю сайт как был…"; rm -f "$SITES/game.json"; off; keep || true; wait_ / 20 && die "$1. Сайт Averix возвращён и работает." || die "$1. Сайт пока не отвечает: cd $AV && docker compose --env-file $ENVF logs --tail=50 web"; }
 dc config -q || { rm -f "$OV"; die "настройки не подошли к этой версии Docker. Ничего не изменено."; }
-echo "Запускаю игру (сайт перезапустится, это несколько секунд)…"
+# запоминаем соседние сайты до любых перемен
+mkdir -p "$SITES"; chmod 700 "$SITES"; cp "$DIR/app/server/sites.py" "$SITES/sites.py"; keep || die "не удалось запомнить соседние сайты. Сайты не тронуты."
+cp "$OV" "$SITES/override.yml"; printf '{"host":"%s","path":"%s","dir":"%s","env":"%s"}\n' "$HOST_" "$GAME_PATH" "$AV" "$ENVF" > "$SITES/game.json"
+NEAR=$(keep list | grep -v '(игра)' | tr ' ' '\n' | grep . || true); BEFORE=$(for h in $NEAR; do echo "$h $(code "$h")"; done); [ -z "$NEAR" ] || echo "Рядом живут и останутся: $(echo $NEAR)"
+echo "Запускаю игру…"
 dc up -d --no-build --no-deps --force-recreate dushanbe || undo "контейнер игры не запустился"
 dc up -d --no-build --no-deps web || undo "веб-сервер не перезапустился"
+for _ in 1 2 3 4 5 6; do keep && break; sleep 3; done
 wait_ / 30 || undo "после подключения игры сайт не ответил"
-wait_ "/$GAME_PATH/net.json" 15 || undo "игра не ответила"
+for _ in $(seq 15); do game && break; sleep 2; done; game || undo "игра не ответила"
 LOST=$(comm -23 <(echo "$WAS") <(up)); [ -z "$LOST" ] || undo "после подключения игры остановилось: $(echo $LOST)"
+while read -r h c; do [ -n "$h" ] || continue; for _ in 1 2 3 4 5 6; do n=$(code "$h"); [ "$n" = "$c" ] && break; sleep 3; done; [ "$n" = "$c" ] || undo "сайт $h отвечал $c, а теперь $n"; echo "Проверено: $h отвечает как раньше ($c)"; done <<< "$BEFORE"
+if [ -z "${NOUNIT:-}" ]; then
+  printf '[Unit]\nDescription=Хранитель сайтов в веб-сервере Averix\nAfter=docker.service\n[Service]\nType=oneshot\nExecStart=/usr/bin/env python3 %s/sites.py\nEnvironment=SITES=%s\n' "$SITES" "$SITES" > /etc/systemd/system/averix-sites.service
+  printf '[Unit]\nDescription=Хранитель сайтов, раз в полминуты\n[Timer]\nOnBootSec=20\nOnUnitActiveSec=30\nAccuracySec=2\n[Install]\nWantedBy=timers.target\n' > /etc/systemd/system/averix-sites.timer
+  systemctl daemon-reload; systemctl enable -q averix-sites.timer; systemctl restart averix-sites.timer
+  # старый caddy самого сервера спорит с Averix за порты 80 и 443; если он не работает, а его сайты уже здесь, автозапуск не нужен
+  if systemctl is-enabled -q caddy 2>/dev/null && ! systemctl is-active -q caddy; then
+    M=$(grep -oE '^[a-z0-9.-]+\.[a-z]+' /etc/caddy/Caddyfile 2>/dev/null | sort -u | grep -vxF "$(printf '%s\n' "$NEAR" "$HOST_" -)" || true)
+    [ -n "$M" ] || { systemctl disable -q caddy; systemctl reset-failed caddy 2>/dev/null || true; echo "Автозапуск неработающего caddy выключен (вернуть: systemctl enable caddy)."; }
+  fi
+fi
 if systemctl is-active -q dushanbe-city 2>/dev/null; then systemctl disable -q --now dushanbe-city; echo "Прежний отдельный запуск игры (dushanbe-city) остановлен, чтобы все игроки были в одном городе."; fi
-echo; echo "Сайт Averix работает. Игра для всех:  https://$HOST_/$GAME_PATH"; echo "Журнал игры: docker logs -f averix-dushanbe-1"; echo "Счета игроков: $DIR/data (копии за 14 дней в папке backup). Эту папку не удаляйте."
+echo; echo "Проверено: сайт Averix работает, игра отвечает. Игра для всех:  https://$HOST_/$GAME_PATH"; echo "Журнал игры: docker logs -f averix-dushanbe-1"; echo "Счета игроков: $DIR/data (копии за 14 дней в папке backup). Эту папку не удаляйте."
 echo "Выдача машин из магазина:  https://$HOST_/$GAME_PATH/shop/"; echo "Ключ магазина показать: sudo cat $DIR/data/shop.key   (никому не отправляйте)"
 }
 main "$@"
