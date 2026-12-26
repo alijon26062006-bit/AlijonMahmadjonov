@@ -26,6 +26,9 @@ from .webhooks import send_due
 from .supplier import SupplierError, get_supplier
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# httpx logs every request URL at INFO, and Telegram puts the bot token in the URL: keep it out of the logs
+for _noisy in ("httpx", "httpcore"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 
 log = logging.getLogger("worker")

@@ -123,3 +123,12 @@ def test_outage_keeps_the_last_known_rate(client, monkeypatch):
     monkeypatch.setattr(fx, "fetch_nbt", down)
     again = client.post("/api/admin/settings/fx/refresh").json()
     assert again["refreshed"] is False and again["rate"] == "9.2683"  # yesterday's rate is still used
+
+
+def test_http_client_logs_do_not_carry_urls():
+    import logging
+
+    import app.main  # noqa: F401  (sets the log levels)
+
+    # Telegram puts the bot token in the request URL; httpx writes URLs only at INFO
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
