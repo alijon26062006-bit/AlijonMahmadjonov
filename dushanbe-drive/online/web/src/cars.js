@@ -61,6 +61,8 @@ export class CarView { // подробная машина
     const b = new T.Mesh(new T.PlaneGeometry(s.w * 1.5, s.L * 1.28), blobMat()); b.rotation.x = -Math.PI / 2; b.position.y = .03; b.renderOrder = 1; this.root.add(b); this.blob = b;
     const f = s.fl || [s.w * .36, .62 * s.h / 1.45, -s.L / 2], r = s.bl || [s.w * .38, .66 * s.h / 1.45, s.L / 2]; this.fl = [-1, 1].flatMap(k => [[k * f[0], f[1], f[2] - .05, '#fff0d6', .9], [k * r[0], r[1], r[2] + .04, '#ff2414', .5]]).map(([x, y, z, c, k]) => { const m = new T.SpriteMaterial({ map: flare(), color: c, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), o = new T.Sprite(m); o.position.set(x, y, z); o.userData.k = k; o.visible = false; this.body.add(o); return o; }); this.paint(color); }
   pane(p, par) { const g = new T.Mesh(p.g, this.gm); g.matrixAutoUpdate = false; g.matrix.copy(p.m); g.renderOrder = 2; par.add(g); return g; }
+  // стекло двери: 0 поднято, 1 опущено в дверь
+  win(k, v) { const p = this.part[k], g = p && p.g.children.find(o => o.material === this.gm); if (!g) return; g.userData.y0 ??= g.matrix.elements[13]; g.matrix.elements[13] = g.userData.y0 - v * .4; g.visible = v < .97; }
   has(k) { return !!this.part[k]; }
   open(k, v) { const p = this.part[k]; if (p) p.to = v; } // 0 закрыто, 1 открыто
   turn(a) { const p = this.part.steer; if (p) p.g.quaternion.setFromAxisAngle(this.ax, a); this.sa = a; } // руль, радианы: плюс — влево
