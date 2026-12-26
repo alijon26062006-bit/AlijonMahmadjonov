@@ -28,6 +28,11 @@ if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw 
 if [ -d /run/systemd/system ]; then
   id dushanbe >/dev/null 2>&1 || useradd --system --home-dir "$DIR/data" --shell /usr/sbin/nologin dushanbe
   install -d -o dushanbe -g dushanbe "$DIR/data"
+  # Свой firewall сервера: ufw (выше), firewalld или iptables. Правило iptables живёт, пока работает сервер, и заодно считает пакеты игроков.
+  if command -v firewall-cmd >/dev/null && firewall-cmd -q --state 2>/dev/null; then firewall-cmd -q --add-port="$PORT/udp"; firewall-cmd -q --permanent --add-port="$PORT/udp"; fi
+  IPT=$(command -v iptables || true); FW=""
+  [ -z "$IPT" ] || FW="ExecStartPre=+-/bin/sh -c '$IPT -w -C INPUT -p udp --dport $PORT -j ACCEPT 2>/dev/null || $IPT -w -I INPUT -p udp --dport $PORT -j ACCEPT'
+ExecStopPost=+-/bin/sh -c '$IPT -w -D INPUT -p udp --dport $PORT -j ACCEPT 2>/dev/null'"
   cat > /etc/systemd/system/dushanbe-drive.service <<S
 [Unit]
 Description=DUSHANBE DRIVE server
@@ -37,6 +42,7 @@ Wants=network-online.target
 User=dushanbe
 Environment=HOME=$DIR/data
 WorkingDirectory=$DIR/data
+$FW
 ExecStart=$DIR/godot-$V --headless --main-pack $DIR/dushanbe-server.pck -- --server --port=$PORT --bots=$BOTS "--name=$NAME"
 Restart=always
 RestartSec=2
@@ -47,11 +53,26 @@ PrivateTmp=yes
 [Install]
 WantedBy=multi-user.target
 S
-  systemctl daemon-reload; systemctl enable -q dushanbe-drive; systemctl restart dushanbe-drive; sleep 4
-  if ! systemctl is-active -q dushanbe-drive; then echo "Сервер не запустился:"; journalctl -u dushanbe-drive -n 20 --no-pager; exit 1; fi
+  systemctl daemon-reload; systemctl enable -q dushanbe-drive; systemctl restart dushanbe-drive
+  listening() { grep -qiE "^ *[0-9]+: [0-9A-F]+:$(printf %04X "$PORT") " /proc/net/udp /proc/net/udp6 2>/dev/null; }
+  for _ in $(seq 20); do sleep 1; ! listening || break; done; sleep 1
+  if ! systemctl is-active -q dushanbe-drive || ! listening; then echo; echo "СЕРВЕР НЕ ЗАПУСТИЛСЯ. Пришлите эти строки:"; journalctl -u dushanbe-drive -n 25 --no-pager; exit 1; fi
   IP=$(curl -4 -fsS --max-time 5 https://api.ipify.org || hostname -I | cut -d' ' -f1)
-  echo; echo "Сервер работает. В игре введите адрес:  $IP$([ "$PORT" = 7788 ] || echo ":$PORT")"
-  echo "Если не заходит: откройте порт UDP $PORT в панели хостинга. Журнал: journalctl -u dushanbe-drive -f"
+  echo; echo "СЕРВЕР РАБОТАЕТ. Адрес для игры:  $IP$([ "$PORT" = 7788 ] || echo ":$PORT")"
+  # Проверка с телефона: видно ли пакеты снаружи (не с самого сервера) и вошёл ли игрок.
+  WAIT=${WAIT:-120}; packets() { "$IPT" -w -nvxL INPUT 2>/dev/null | awk -v p="dpt:$PORT" '$0 ~ p {print $1}'; }
+  if [ "$WAIT" -gt 0 ] && [ -n "$IPT" ] && [ -n "$(packets)" ]; then
+    N=$(packets); SINCE=$(date '+%F %T')
+    echo; echo "Проверка: в течение $WAIT секунд введите этот адрес в игре на телефоне и нажмите «Войти»."; echo "Телефон лучше на мобильном интернете. Пропустить проверку: Ctrl+C, сервер останется включён."
+    for ((i = 0; i < WAIT; i += 2)); do
+      sleep 2
+      if journalctl -u dushanbe-drive --since "$SINCE" -o cat --no-pager | grep "^вошёл " >/dev/null; then echo; echo "ВСЁ РАБОТАЕТ: игрок вошёл на сервер."; exit 0; fi
+    done
+    echo
+    if [ "$(packets)" -gt "$N" ]; then echo "Телефон до сервера ДОХОДИТ, но вход не завершился. Проверьте, что в игре версия 2.0.0, и пришлите строки ниже:"; journalctl -u dushanbe-drive -n 15 --no-pager
+    else echo "От телефона НИЧЕГО НЕ ПРИШЛО. Если вы нажимали «Войти» с адресом $IP, порт закрыт у хостинга:"; echo "в панели хостинга (Firewall / Security Group) разрешите входящие UDP, порт $PORT, источник 0.0.0.0/0."; fi
+  fi
+  echo "Журнал: journalctl -u dushanbe-drive -f"
 else
   echo "systemd нет — запускаю прямо здесь (Ctrl+C — остановить)"; exec "${CMD[@]}"
 fi

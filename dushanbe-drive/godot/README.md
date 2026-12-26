@@ -6,7 +6,7 @@
 
     curl -fsSL https://raw.githubusercontent.com/alijon26062006-bit/AlijonMahmadjonov/claude/exciting-lovelace-nv3k7j/dushanbe-drive/godot/server/server.sh | sudo bash
 
-В конце команда печатает адрес: его вводят в игре в поле «Сервер в интернете». Нужен открытый порт **UDP 7788**.
+В конце команда печатает адрес: его вводят в игре в поле «Сервер в интернете». Свой firewall сервера (ufw, firewalld, iptables) она открывает сама, потом 2 минуты ждёт вход с телефона и говорит, доходят ли пакеты. Firewall в панели хостинга открывают вручную: входящие **UDP 7788**.
 Повторный запуск обновляет сервер. Журнал: `journalctl -u dushanbe-drive -f`. Удалить: `systemctl disable --now dushanbe-drive; rm -rf /opt/dushanbe-drive /etc/systemd/system/dushanbe-drive.service`.
 
 Без сервера: оба телефона в одном Wi-Fi, первый нажимает «Создать игру на этом телефоне», у второго она появляется в списке.
