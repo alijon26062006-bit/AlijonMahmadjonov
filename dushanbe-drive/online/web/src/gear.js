@@ -13,7 +13,7 @@ const curve = x => clamp(.62 + 1.5 * x - 1.28 * x * x, .2, 1.06); // момен�
 export class Box {
   constructor(spec) { this.set(spec); }
   set(spec) { const G = this.G = GEAR[spec.id] || DEF; this.s = spec; let p = 0; for (let x = .2; x <= 1; x += .02) p = Math.max(p, curve(x) * x); this.Tm = spec.power * 1000 * .92 / (p * G.red * Math.PI / 30); this.reset(); }
-  reset() { this.n = this.G.idle; this.gear = 1; this.sh = 0; this.on = true; this.stall = 0; this.ev = []; this.wait = 0; this.c = 1; }
+  reset(mode) { this.n = this.G.idle; this.gear = mode === 2 ? 0 : 1; this.sh = 0; this.on = true; this.stall = 0; this.ev = []; this.wait = 0; this.c = 1; }
   get frac() { return this.n / this.G.red; }
   ratio(g = this.gear) { return g > 0 ? this.G.g[g - 1] * this.G.f : g < 0 ? -this.G.r * this.G.f : 0; }
   // переключение рукой: d = +1 / −1; с педалью сцепления — только с выжатой

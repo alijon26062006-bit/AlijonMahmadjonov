@@ -4,7 +4,7 @@ const G = 9.81, STEP = 1 / 120;
 export class Drive {
   constructor(spec, world) { this.w = world; this.q = new T.Quaternion(); this.up = new T.Vector3(0, 1, 0); this.p = new T.Vector3(); this.spec = spec; this.hits = []; this.box = new Box(spec); this.gm = 0; this.reset(0, 0, 0); }
   setSpec(s) { this.spec = s; this.box.set(s); }
-  reset(x, z, yaw) { Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, gear: 1, rpm: .15, slipR: 0, slipF: 0, roll: 0, pitch: 0, vr: 0, vp: 0, y: this.w.map ? this.w.ground(x, z) : 0, vy: 0, air: 0, spin: 0, fwd: 0, lat: 0, acc: 0, hit: 0, shift: 0, rev: false, dmg: 0, travel: 0, surf: 0, sv: 0, bz: 0, bv: 0, wt: [0, 0, 0, 0] }); this.box.reset(); this.hurt = null; this.px = x; this.pz = z; this.pyaw = yaw; this.py = this.y; }
+  reset(x, z, yaw) { Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, gear: 1, rpm: .15, slipR: 0, slipF: 0, roll: 0, pitch: 0, vr: 0, vp: 0, y: this.w.map ? this.w.ground(x, z) : 0, vy: 0, air: 0, spin: 0, fwd: 0, lat: 0, acc: 0, hit: 0, shift: 0, rev: false, dmg: 0, travel: 0, surf: 0, sv: 0, bz: 0, bv: 0, wt: [0, 0, 0, 0] }); this.box.reset(this.gm); this.hurt = null; this.px = x; this.pz = z; this.pyaw = yaw; this.py = this.y; }
   // yaw: 0 — на север (−z), положительный — налево
   get speed() { return Math.hypot(this.vx, this.vz); } get kmh() { return Math.abs(this.fwd) * 3.6; }
   update(dt, inp, assist = true) { this.rem = Math.min(.1, (this.rem || 0) + dt); let n = 0; while (this.rem >= STEP) { this.px = this.x; this.pz = this.z; this.pyaw = this.yaw; this.py = this.y; this.step(STEP, inp, assist); this.rem -= STEP; n++; } this.k = this.rem / STEP; }
