@@ -1,0 +1,2 @@
+// микрофон: звук 16 кГц кусками, отдельным потоком браузера (подключает net.js)
+class M extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.o=new Float32Array(640);this.n=0;this.a=0;this.s=0;this.k=0}process(i){const c=i[0][0];if(!c)return true;for(let j=0;j<c.length;j++){this.s+=c[j];this.k++;this.a++;if(this.a>=this.r){this.a-=this.r;this.o[this.n++]=this.s/this.k;this.s=0;this.k=0;if(this.n===640){this.port.postMessage(this.o.slice());this.n=0}}}return true}}registerProcessor('mic',M)
