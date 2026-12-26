@@ -19,7 +19,7 @@ HOST_=$(sed -n 's/^SITE_HOST=//p' "$ENVF" | tail -1 | tr -d "\"' \r"); [[ $HOST_
 get() { curl -fsS --max-time 6 --resolve "$HOST_:443:127.0.0.1" "https://$HOST_$1" -o /dev/null 2>/dev/null; }
 wait_() { for _ in $(seq "$2"); do get "$1" && return 0; sleep 2; done; return 1; }
 off() { rm -f "$OV"; dc up -d --no-build --no-deps web; docker rm -f averix-dushanbe-1 >/dev/null 2>&1 || true; docker network rm averix_dushanbe >/dev/null 2>&1 || true; }
-if [ "${REMOVE:-0}" = 1 ]; then [ -e "$OV" ] || die "игра к Averix не подключена"; off; wait_ / 20 && echo "Игра убрана, сайт Averix работает. Файлы игры остались в $DIR." || die "сайт не отвечает, посмотрите: cd $AV && docker compose --env-file $ENVF logs --tail=50 web"; return; fi
+if [ "${REMOVE:-0}" = 1 ]; then [ -e "$OV" ] || die "игра к Averix не подключена"; off; wait_ / 20 && echo "Игра убрана, сайт Averix работает. Файлы игры и счета игроков остались в $DIR." || die "сайт не отвечает, посмотрите: cd $AV && docker compose --env-file $ENVF logs --tail=50 web"; return; fi
 get / || die "сайт https://$HOST_ сейчас сам не отвечает, сначала нужно починить его. Ничего не изменено."
 
 for c in git curl; do command -v $c >/dev/null || die "не найдена программа $c: apt-get install -y $c"; done
@@ -39,7 +39,11 @@ cat > "$DIR/route.caddy" <<C
 	}
 }
 C
-chmod -R a+rX "$DIR"
+chmod 755 "$DIR"; chmod -R a+rX "$DIR/app"; chmod 644 "$DIR/route.caddy"
+# счета игроков (деньги, машины, логины) лежат отдельно от игры: обновление и REMOVE=1 их не трогают
+OLD=/var/lib/private/dushanbe-city; mkdir -p "$DIR/data"
+if [ ! -e "$DIR/data/snap.jsonl" ] && [ -e "$OLD/snap.jsonl" ]; then systemctl stop dushanbe-city 2>/dev/null || true; cp -a "$OLD/." "$DIR/data/"; echo "Счета игроков перенесены из прежнего запуска."; fi
+chown -R 1000:1000 "$DIR/data"; chmod 700 "$DIR/data"
 cat > "$OV" <<C
 $MARK. Убрать: averix.sh с REMOVE=1
 services:
@@ -67,6 +71,8 @@ services:
     networks: [dushanbe]
     volumes:
       - $DIR/app:/game:ro
+      - $DIR/data:/data
+    environment: [DATA=/data]
 networks:
   dushanbe:
 C
@@ -78,6 +84,6 @@ dc up -d --no-build --no-deps web || undo "веб-сервер не переза
 wait_ / 30 || undo "после подключения игры сайт не ответил"
 wait_ "/$GAME_PATH/net.json" 15 || undo "игра не ответила"
 if systemctl is-active -q dushanbe-city 2>/dev/null; then systemctl disable -q --now dushanbe-city; echo "Прежний отдельный запуск игры (dushanbe-city) остановлен, чтобы все игроки были в одном городе."; fi
-echo; echo "Сайт Averix работает. Игра для всех:  https://$HOST_/$GAME_PATH"; echo "Журнал игры: docker logs -f averix-dushanbe-1"
+echo; echo "Сайт Averix работает. Игра для всех:  https://$HOST_/$GAME_PATH"; echo "Журнал игры: docker logs -f averix-dushanbe-1"; echo "Счета игроков: $DIR/data (копии за 14 дней в папке backup). Эту папку не удаляйте."
 }
 main "$@"

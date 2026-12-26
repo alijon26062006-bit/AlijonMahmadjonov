@@ -22,8 +22,8 @@ node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; echo "Скачиваю игру (около 35 МБ)…"
 git clone -q --depth 1 --filter=blob:none --sparse --branch "$BRANCH" "$REPO" "$T/r"; git -C "$T/r" sparse-checkout set "$SUB/web" "$SUB/server" >/dev/null
 [ -f "$T/r/$SUB/server/server.js" ] && [ -f "$T/r/$SUB/web/map/city.json" ] && [ -f "$T/r/$SUB/web/data/cars/vaz2106.glb" ] && [ -f "$T/r/$SUB/web/data/places.json" ] || die "не удалось скачать файлы игры"
-mkdir -p "$DIR"; rm -rf "$DIR/new"; mkdir "$DIR/new"; cp -r "$T/r/$SUB/web" "$T/r/$SUB/server" "$DIR/new/"; chmod -R a+rX "$DIR"; rm -rf "$DIR/app"; mv "$DIR/new" "$DIR/app"
-if [ ! -d /run/systemd/system ]; then echo "systemd нет, запускаю прямо здесь (Ctrl+C — остановить)"; exec node "$DIR/app/server/server.js" "$PORT"; fi
+mkdir -p "$DIR"; rm -rf "$DIR/new"; mkdir "$DIR/new"; cp -r "$T/r/$SUB/web" "$T/r/$SUB/server" "$DIR/new/"; chmod -R a+rX "$DIR/new"; rm -rf "$DIR/app"; mv "$DIR/new" "$DIR/app"
+if [ ! -d /run/systemd/system ]; then echo "systemd нет, запускаю прямо здесь (Ctrl+C — остановить)"; mkdir -p "$DIR/data"; chmod 700 "$DIR/data"; DATA="$DIR/data" exec node "$DIR/app/server/server.js" "$PORT"; fi
 IP=$(curl -4 -fsS --max-time 6 https://api.ipify.org || hostname -I | cut -d' ' -f1); BIND=127.0.0.1; [ "$HTTPS" = 1 ] || BIND=0.0.0.0
 cat > /etc/systemd/system/$NAME.service <<S
 [Unit]
@@ -32,7 +32,10 @@ After=network-online.target
 Wants=network-online.target
 [Service]
 DynamicUser=yes
-Environment=HOST=$BIND
+# счета игроков: /var/lib/dushanbe-city, обновление игры их не трогает
+StateDirectory=dushanbe-city
+StateDirectoryMode=0700
+Environment=HOST=$BIND DATA=/var/lib/dushanbe-city
 ExecStart=$(command -v node) $DIR/app/server/server.js $PORT
 Restart=always
 RestartSec=2
