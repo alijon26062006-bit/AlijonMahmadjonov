@@ -10,6 +10,7 @@ die() { echo; echo "ОШИБКА: $*"; exit 1; }
 [[ $PORT =~ ^[0-9]{2,5}$ ]] || die "PORT должен быть числом"
 [[ -z $DOMAIN || $DOMAIN =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "DOMAIN: только имя, например game.example.tj"
 busy() { ss -Hltnp "sport = :$1" 2>/dev/null | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | sort -u | head -1 || true; } # кто занял порт
+[ "$HTTPS" != 1 ] || [ -n "$DOMAIN" ] || [ ! -f /opt/averix/src/deploy/docker-compose.yml ] || die "на этом сервере работает Averix. Для него есть своя команда, вместо install.sh в конце адреса напишите averix.sh. Ничего не изменено."
 # чужие программы не трогаем: если нужный порт занят, останавливаемся до каких-либо изменений
 if command -v ss >/dev/null; then
   systemctl is-active -q $NAME 2>/dev/null || { b=$(busy "$PORT"); [ -z "$b" ] || die "порт $PORT уже занят программой «$b». Запустите с другим: … | sudo PORT=8095 bash"; }
