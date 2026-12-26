@@ -21,7 +21,7 @@ Ubuntu 22 или Debian 12 и новее, открытые порты 80 и 443:
 
 ## Что есть
 
-- Поездка на восьми машинах: передачи, ручник, занос, поворотники, аварийка, фары, сигнал, вид из салона, бензин и заправки.
+- Поездка на одиннадцати машинах, от «шестёрки» до W212: передачи, ручник, занос, поворотники, аварийка, фары, сигнал, вид из салона, бензин и заправки.
 - Пешком: ходьба, бег, прыжок, разговор с прохожими, рукопожатие, можно попроситься в машину к другому игроку.
 - Голос через микрофон слышен игрокам ближе 45 м.
 - Такси с заказами и навигатором, карта с поиском, гараж, уровни.
@@ -40,3 +40,25 @@ Ubuntu 22 или Debian 12 и новее, открытые порты 80 и 443:
 `web/` — игра (Three.js, без сборки), `server/` — сервер без сторонних пакетов (Node 12.20 и новее) и установка, `tools/` — подготовка карты.
 
 Карта: © участники OpenStreetMap (ODbL), Overture Maps Foundation; высоты Copernicus DEM. Погода: METAR UTDD, Aviation Weather Center, NOAA. Люди: Microsoft Rocketbox (MIT). Движок: Three.js (MIT).
+
+### Модели машин
+
+Все модели взяты с Sketchfab (через набор Objaverse), лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Они изменены: упрощены, очищены от грязи и надписей, перекрашены, у ВАЗ-2107 и W124 салон взят от соседних моделей. Готовые файлы собирает `tools/car.mjs` по настройкам `tools/cars.cfg.mjs`. Названия марок принадлежат владельцам, игра с ними не связана. Тот же список есть в игре, в окне «Об игре».
+
+| Файл | Машина | Модель | Автор |
+| --- | --- | --- | --- |
+| `vaz2106` | ВАЗ-2106 | [VAZ-2106](https://sketchfab.com/3d-models/a73b3cdeddd846209bf7c73d5f04d20f) | domhathair |
+| `vaz2107` | ВАЗ-2107 | [Old Car - VAZ 2107](https://sketchfab.com/3d-models/91270dab9d1a47c7ba7ffaaf8c8b0beb) | prephonat |
+| `nexia` | Daewoo Nexia | [Daewoo - Nexia/Cielo](https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1) | SevKa |
+| `volga` | ГАЗ-24 | [(Low-poly) GAZ-24 Volga (free download)](https://sketchfab.com/3d-models/784ffea507354f70adf94d7fe0fd4b2a) | KrStolorz |
+| `corolla` | Toyota Corolla | [Toyota Corolla (KE80)](https://sketchfab.com/3d-models/2b30faa611e64177a94a69098d27d1fb) | remtromol |
+| `w124` | Mercedes W124 | [Mercedes-Benz E-class W124 (unfinished)](https://sketchfab.com/3d-models/4b468dbe4b6d4ca994bc7066b90781e2) | San.Dro |
+| `tucson` | Hyundai Tucson | [2015 Hyundai Tucson](https://sketchfab.com/3d-models/7674a3bd168a451daf73fc0a33d39589) | razor24 |
+| `e34` | BMW E34 | [(Low-poly) BMW E34 (free download)](https://sketchfab.com/3d-models/1baa016f2c814cd7ace8ea86a927fa4a) | KrStolorz |
+| `amarok` | Volkswagen Amarok | [(Low-poly) Volkswagen Amarok (free download)](https://sketchfab.com/3d-models/7d4c472ba3244d5a8f99cf72f83ae9e8) | KrStolorz |
+| `tesla` | Tesla Model 3 | [Tesla M3 model](https://sketchfab.com/3d-models/3a602469d7874d1397efa67182198705) | wintrez |
+| `w212` | Mercedes W212 | [Mercedes E Class W212](https://sketchfab.com/3d-models/119c5e10733142b197aa53b86f6aeb04) | better_peter |
+| `sedan` | Седан в потоке | [Generic sedan 2010 - Low poly model](https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6) | DanielZhabotinsky |
+| `truck` | Фургон | [Light Commercial Truck '07- Low poly model](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052) | DanielZhabotinsky |
+| `bus` | Автобус ПАЗ | [Bus PAZ](https://sketchfab.com/3d-models/e36f7c642f344eaa849db4c0312ef7e2) | slavashatrovoy |
+| `amb` | Скорая | [Rettungswagen / Krankenwagen /  Ambulance](https://sketchfab.com/3d-models/e6c4858d34f0440394c2aa772ebaca38) | GRIP420 |

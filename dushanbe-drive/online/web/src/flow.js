@@ -1,6 +1,6 @@
 // Поток машин: улицы, полосы, светофоры, водители. Без графики: тот же файл считает движение на сервере, чтобы у всех на дороге было одно и то же.
-export const DIM = { vaz2106: [4.15, 1.61], vaz2107: [4.15, 1.62], hatch: [4.13, 1.78], w124: [4.79, 1.77], suv: [4.74, 1.92], w210: [4.9, 1.82], sedan: [4.75, 1.86], w212: [4.95, 1.88], van: [5, 1.9], bus: [10.4, 2.5] };
-export const KIND = Object.keys(DIM), MIX = ['hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'w124', 'w210', 'suv', 'suv', 'vaz2107', 'vaz2106', 'w212', 'van', 'bus'];
+import { FLEET } from './fleet.js'; export const KIND = ['nexia', 'corolla', 'sedan', 'tucson', 'vaz2107', 'vaz2106', 'w124', 'volga', 'e34', 'w212', 'amarok', 'truck', 'bus'], DIM = Object.fromEntries(KIND.map(k => [k, [FLEET[k].L, FLEET[k].w]]));
+export const HEAVY = { bus: 6500, truck: 4200, amarok: 2000 }, MIX = ['nexia', 'nexia', 'nexia', 'corolla', 'corolla', 'sedan', 'sedan', 'sedan', 'tucson', 'tucson', 'vaz2107', 'vaz2107', 'vaz2106', 'w124', 'volga', 'e34', 'w212', 'amarok', 'truck', 'bus'];
 export const LIMIT = [60, 60, 60, 40, 20], CYCLE = 50, clamp = (v, a, b) => v < a ? a : v > b ? b : v; // км/ч по виду улицы
 const HALF = CYCLE / 2, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // светофор: 0 красный, 1 жёлтый, 2 зелёный; ax — ось улицы. Отсчёт одинаков у всех: он идёт от времени сервера
@@ -38,7 +38,7 @@ export class Flow {
 
   spawn(f, far, close) {
     const r = this.r; for (let k = 0; k < 6; k++) { const a = r() * 6.283, d = close + r() * (far - close), l = this.grid.get(this.key(f.x + Math.cos(a) * d, f.z + Math.sin(a) * d)); if (!l) continue; const [e, s, x, z] = l[r() * l.length | 0]; if (r() > [1, 1, .8, .45][e.code]) continue; if (this.busy && this.busy(x, z, close)) continue; const lane = r() * e.off.length | 0, p = this.at(e, s, e.off[lane]); if (this.cars.some(c => Math.abs(c.x - p[0]) < 14 && Math.abs(c.z - p[1]) < 14)) continue;
-      const kind = MIX[r() * MIX.length | 0], S = DIM[kind]; this.cars.push({ n: this.id = this.id % 65000 + 1, id: kind, x: p[0], z: p[1], yaw: Math.atan2(-p[2], -p[3]), e, s, lane, off: e.off[lane], v: e.lim / 3.6 * .7, k: .78 + r() * .32, tint: r() * 11 | 0, hl: S[0] / 2, hw: S[1] / 2, mass: kind === 'bus' ? 9000 : kind === 'van' ? 2100 : 1250, vx: 0, vz: 0, r: 0, loose: 0, brake: 0, next: this.turn(e), wait: 0, free: 0 }); return true; } return false; }
+      const kind = MIX[r() * MIX.length | 0], S = DIM[kind]; this.cars.push({ n: this.id = this.id % 65000 + 1, id: kind, x: p[0], z: p[1], yaw: Math.atan2(-p[2], -p[3]), e, s, lane, off: e.off[lane], v: e.lim / 3.6 * .7, k: .78 + r() * .32, tint: r() * 11 | 0, hl: S[0] / 2, hw: S[1] / 2, mass: HEAVY[kind] || 1250, vx: 0, vz: 0, r: 0, loose: 0, brake: 0, next: this.turn(e), wait: 0, free: 0 }); return true; } return false; }
   turn(e) { const l = this.out[e.b].filter(n => n.b !== e.a || this.out[e.b].length === 1); if (!l.length) return null; const p = this.at(e, e.len, 0), w = l.map(n => { const q = this.at(n, 0, 0); return Math.max(.05, p[2] * q[2] + p[3] * q[3] + .35) * (n.code <= 3 ? 1 : .06); }); let k = this.r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < l.length; i++) if ((k -= w[i]) <= 0) return l[i]; return l[0]; }
 
   // шаг времени: players — кто в городе ({x, z}), bodies — все, кого надо объезжать (машины игроков и пешеходы)
