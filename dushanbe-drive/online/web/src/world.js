@@ -1,12 +1,13 @@
 // Мир: земля, дома, деревья, фонари, вода, небо. Одна карта = один файл данных (tools/city.py, tools/varzob.py).
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ver } from './cache.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const UP = .15, FLOOR = 3.2, TILE = 12.8;
-const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder);
+T.DefaultLoadingManager.setURLModifier(ver); const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder);
 export const loadGLB = url => gltf.loadAsync(url);
 
 // ---- общие числа для всех материалов
@@ -35,7 +36,7 @@ export function patch(mat, o = {}) {
   mat.customProgramCacheKey = () => o.key || 'p'; return mat;
 }
 
-async function bitmap(url, k) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const b = await createImageBitmap(await r.blob()); const c = document.createElement('canvas'); c.width = c.height = k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, k, k); b.close(); return g.getImageData(0, 0, k, k).data; }
+async function bitmap(url, k) { const r = await fetch(ver(url)); if (!r.ok) throw new Error(url + ' ' + r.status); const b = await createImageBitmap(await r.blob()); const c = document.createElement('canvas'); c.width = c.height = k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, k, k); b.close(); return g.getImageData(0, 0, k, k).data; }
 async function layers(list, k, masks) { // картинки -> слои одной текстуры; маска стекла уходит в прозрачность
   const out = new Uint8Array(k * k * 4 * list.length);
   await Promise.all(list.map(async (u, i) => { const d = await bitmap(u, k), m = masks && masks[i] ? await bitmap(masks[i], k) : null; if (m) for (let q = 3; q < d.length; q += 4) d[q] = m[q - 3]; else if (masks) for (let q = 3; q < d.length; q += 4) d[q] = 0; out.set(d, i * k * k * 4); }));
@@ -49,7 +50,7 @@ function noiseTexture() { // бесшовный шум: 4 разных кана�
 }
 
 export async function loadMap(tick) { // карта одним файлом; считаем пришедшие байты
-  const get = async (u, f) => { for (let k = 0; ; k++) try { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return await f(r); } catch (e) { if (k > 3) throw new Error('не загрузился файл ' + u + ' (' + e.message + ')'); await new Promise(q => setTimeout(q, 700 * (k + 1))); } };
+  const get = async (u, f) => { for (let k = 0; ; k++) try { const r = await fetch(ver(u)); if (!r.ok) throw new Error(r.status); return await f(r); } catch (e) { if (k > 3) throw new Error('не загрузился файл ' + u + ' (' + e.message + ')'); await new Promise(q => setTimeout(q, 700 * (k + 1))); } };
   const head = await get('map/city.json', r => r.json()), buf = new Uint8Array(head.bytes); await get('map/city.bin', async r => { const rd = r.body.getReader(); let o = 0, first = await rd.read(), d = rd, v = first.value; if (v && v[0] === 31 && v[1] === 139) { d = new ReadableStream({ start(c) { c.enqueue(v); }, async pull(c) { const q = await rd.read(); q.done ? c.close() : c.enqueue(q.value); } }).pipeThrough(new DecompressionStream('gzip')).getReader(); v = (await d.read()).value; } while (v) { buf.set(v, o); o += v.length; tick && tick(o / head.bytes); v = (await d.read()).value; } if (o !== head.bytes) throw new Error('файл карты пришёл не целиком'); });
   return { ...head, V: (K, [at, n], bytes) => new K(buf.buffer, at, n * (bytes || 1)) }; }
 
