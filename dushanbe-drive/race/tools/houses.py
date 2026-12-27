@@ -207,6 +207,7 @@ def fences(B, A, WW, V, stop):
     U = unary_union([p.buffer(5 if p.area > 45 else 2.2, join_style="mitre", mitre_limit=1.6) for p in H]).buffer(-1.2, join_style="mitre").buffer(1.2, join_style="mitre", mitre_limit=1.6)
     other = unary_union([b["p"].buffer(2.4, join_style="mitre") for b in B if b["st"] not in PRIV or b["park"]]); no = unary_union([A.buffer(1.3), WW.buffer(.5), V.buffer(1.5), other, stop])
     U = unary_union([p for p in polys(U.difference(no)) if p.area > 60]).simplify(1.5); U = unary_union([Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 90]) for p in polys(U)])
+    fences.U = U  # общие дворы: внутри них land.py делает сады
     near = np.array([p.buffer(.55, join_style="mitre") for p in H], object); nt = STRtree(near); wp = tiles(unary_union([A, WW])); wt = STRtree(wp); out = []
     ht = STRtree(H); need = defaultdict(list); seg = []
     for l in lines(U.boundary):

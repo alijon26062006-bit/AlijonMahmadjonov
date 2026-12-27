@@ -42,7 +42,7 @@ holes = [Polygon(h) for p in polys(A) for h in p.interiors if Polygon(h).area < 
 WW = unary_union([s["g"].buffer(s["w"] / 2 + (4.2 if s["code"] <= 2 else 3.2 if s["code"] == 3 else 1.9), cap_style="flat") for s in main] + [g.buffer(w / 2 + .3, cap_style="flat") for g, w in foot]).simplify(.35)
 print('дороги'); infra = bt.load(SRC, "infrastructure"); land = bt.load(SRC, "land_use"); cover = bt.load(SRC, "land_cover")
 water = unary_union([w["g"].buffer(0 if "Polygon" in w["g"].geom_type else 2.2) for w in bt.load(SRC, "water") if w["g"].intersects(AREA) and w["g"].geom_type != "Point" and not (w["g"].geom_type.endswith("LineString") and (w.get("subtype") not in ("river", "canal")))]).simplify(.6)
-deck = unary_union([A, WW.intersection(A.buffer(5))]); V = water.difference(deck.buffer(.05)).buffer(-.3).buffer(.3)
+deck = unary_union([A, WW.intersection(A.buffer(5)), unary_union(rail).buffer(2.4, cap_style="flat").intersection(water.buffer(3))]); V = water.difference(deck.buffer(.05)).buffer(-.3).buffer(.3)
 lm = json.loads((Path(__file__).resolve().parents[2] / "map-preview/data/landmarks/index.json").read_text()) if bt.REG["marks"] else {}
 plaza = unary_union([Point(l["x"], l["z"]).buffer(l.get("clear", 0) + (14 if l.get("clear") else 0.1)) for l in lm.values()])
 W = unary_union([WW, plaza]).difference(unary_union([A, V])); K = A.buffer(.28, quad_segs=2).difference(unary_union([A, V, water]))
@@ -124,7 +124,7 @@ for s in main:
             x, z = p.x - math.sin(a) * side * (s["w"] / 2 + .8), p.y + math.cos(a) * side * (s["w"] / 2 + .8); c = (int(x // 14), int(z // 14))
             if AREA.contains(Point(x, z)) and c not in lseen and not A.contains(Point(x, z)): lseen.add(c); lamps.append((x, z, math.atan2(p.y - z, p.x - x), 1 if s["code"] <= 3 else 0))
         d += gap; k += 1
-print("фонарей", len(lamps))
+lamps = [l for l in lamps if not near(l[0], l[1], .75)]; print("фонарей", len(lamps))
 # ---- граф улиц
 names, nid, nodes, edges = [], {}, [], []; node = lambda c, p: nid.setdefault(c, len(nid))
 npos = {}
@@ -137,31 +137,67 @@ for s in main:
         npos[node(a, 0)] = g.coords[0]; npos[node(b, 0)] = g.coords[-1]
         if s["name"] not in names: names.append(s["name"])
         edges.append([nid[a], nid[b], s["code"], round(s["w"], 1), int(s["one"]), names.index(s["name"]), [round(v, 1) for p in g.coords for v in p]])
-nodes = [[round(v, 1) for v in npos.get(i, (0, 0))] for i in range(len(nid))]; print("узлов", len(nodes), "отрезков", len(edges))
+nodes = [[round(v, 1) for v in npos.get(i, (0, 0))] for i in range(len(nid))]; print("узлов", len(nodes), "отрезков", len(edges)); BASE = [len(nodes), len(edges)]
+# улицы, что уходят за край карты: обрезаны в 9 м от границы и дописаны В КОНЕЦ списков, прежние номера не меняются
+INN = AREA.buffer(-9, join_style="mitre")
+def nd(key, p): nid[key] = len(nid); nodes.append([round(v, 1) for v in p]); return nid[key]
+for si, s in enumerate(main):
+    cs = sorted((d, c) for c, d in s["conn"] if c in arms)
+    for (d0, a), (d1, b) in zip(cs, cs[1:]):
+        if d1 - d0 < .5: continue
+        g = shapely.ops.substring(s["g"], d0, d1).simplify(.25)
+        if AREA.contains(g): continue
+        for k, q in enumerate(l for l in lines(g.intersection(INN)) if l.length > 12):
+            e0, e1 = Point(q.coords[0]).distance(Point(g.coords[0])) < .2, Point(q.coords[-1]).distance(Point(g.coords[-1])) < .2
+            na = (nid[a] if a in nid else nd(a, q.coords[0])) if e0 else nd((si, d0, k, 0), q.coords[0]); nb = (nid[b] if b in nid else nd(b, q.coords[-1])) if e1 else nd((si, d0, k, 1), q.coords[-1])
+            if s["name"] not in names: names.append(s["name"])
+            edges.append([na, nb, s["code"], round(s["w"], 1), int(s["one"]), names.index(s["name"]), [round(v, 1) for p in q.coords for v in p]])
+print("дописано узлов", len(nodes) - BASE[0], "отрезков", len(edges) - BASE[1])
+# ---- земля по назначению, заборы, предметы, деревья (land.py)
+from land import Land, STEEL, VOID, BALLAST, FLOWER, CONC
+yel, stops = [], [(p["x"], p["z"]) for p in json.loads((Path(__file__).resolve().parents[2] / bt.REG["stops"]).read_text())] if "stops" in bt.REG else [(r["g"].centroid.x, r["g"].centroid.y) for r in infra if r.get("class") == "bus_stop"]
+fuel = [(p[2], p[3]) for p in json.loads((Path(__file__).resolve().parents[2] / bt.REG["places"]).read_text()) if p[1] == 8]
+LD = Land(X0, Z0, X1, Z1, C, A=A, W=W, K=K, V=V, water=water, deck=deck, plaza=plaza, green=green, B=B, main=main, foot=foot, rail=rail, junc=junc, infra=infra, land=land, cover=cover, old=trees, lamps=lamps, stops=stops, fuel=fuel, yellow=yel, FE=FE, yards=houses.fences.U)
+trees = LD.trees; lamps = LD.lamps; YE = unary_union([YE, unary_union(yel).intersection(A.buffer(-.05))])
+for k, v in LD.stat.items(): print("  ", k, v)
 # ---- поверхность по метрам: 0 дорога, 1 за бордюром, 2 трава, 3 вода
 from rasterio import features; from rasterio.transform import from_origin
 T = from_origin(X0, -Z0, 1, 1); fl = lambda g: shapely.transform(g, lambda c: c * [1, -1]); shp = (Z1 - Z0, X1 - X0)
-sf = features.rasterize([(fl(green), 2), (fl(W), 1), (fl(V), 3), (fl(A), 0)], shp, fill=1, transform=T, dtype=np.uint8)
+sf = features.rasterize([(fl(g), v) for g, v in ((green, 2), (LD.park, 2), (LD.alley, 2), (W, 1), (V, 3), (LD.fp, 3), (A, 0)) if not g.is_empty], shp, fill=1, transform=T, dtype=np.uint8)
 S = (sf[:, 0::4] | sf[:, 1::4] << 2 | sf[:, 2::4] << 4 | sf[:, 3::4] << 6).astype(np.uint8)
 # ---- запись
-P = Pack(); head = dict(name="city", x0=X0, z0=Z0, x1=X1, z1=Z1, chunk=C, grid=dict(step=STEP, nx=G.nx, nz=G.nz, at=P.add(np.round(G.g * 20).astype("<i2"))), far=dict(x0=ox, z0=oz, step=250, n=on, at=P.add(np.round(far * 2).astype("<i2"))), surf=dict(at=P.add(S), w=(X1 - X0) // 4), chunks=[], names=names, nodes=nodes, edges=edges, signals=[[round(p.x, 1), round(p.y, 1)] for p in sig], marks=[[k, v["x"], v["z"], v.get("solid", [])] for k, v in lm.items()])
-green_ = green.difference(unary_union([A, W, K, V])); land_ = AREA.difference(unary_union([A, W, K, V, green]))
-bridge = deck.boundary.intersection(water.buffer(-.5)); bank = shapely.geometry.polygon.orient(AREA).intersection(V)
-rails = unary_union([V.boundary]) if not V.is_empty else V; nt = 0; par = V.buffer(.35, join_style="mitre").difference(unary_union([V, A]))
+P = Pack(); head = dict(name="city", x0=X0, z0=Z0, x1=X1, z1=Z1, chunk=C, grid=dict(step=STEP, nx=G.nx, nz=G.nz, at=P.add(np.round(G.g * 20).astype("<i2"))), far=dict(x0=ox, z0=oz, step=250, n=on, at=P.add(np.round(far * 2).astype("<i2"))), surf=dict(at=P.add(S), w=(X1 - X0) // 4), chunks=[], names=names, nodes=nodes, edges=edges, signals=[[round(p.x, 1), round(p.y, 1)] for p in sig], base=BASE, signs=[[round(v, 2) for v in q] for q in LD.signs], marks=[[k, v["x"], v["z"], v.get("solid", [])] for k, v in lm.items()])
+W = W.difference(LD.fp); land_ = AREA.difference(unary_union([A, W, K, V, LD.fp])); print("  земля без дорог")
+ZN = []  # слои земли по порядку, каждый порезан на кварталы
+from land import tiles; from shapely.geometry import MultiPolygon
+for layer, dy, g in LD.layers() + [(12, UP, AREA)]: t = {}; tiles(g.intersection(AREA), (X0, Z0, X1, Z1), C, t); ZN.append((layer, dy, t))
+PRIM = unary_union([LD.Vp.buffer(.4, join_style="mitre").difference(unary_union([LD.Vp, A]))]); # бока мостов: тёмные пролёты между опорами
+SPAN = MultiLineString([q for l in lines(shapely.ops.linemerge(LD.Vr.buffer(-.05).boundary.intersection(water.buffer(-1.2)))) if l.length > 7 for q in [shapely.ops.substring(l, d + .8, min(d + 11.4, l.length - .8)) for d in np.arange(0, l.length - 3, 12.2)] if q.length > 2])
+nt = 0; Vr = LD.Vr; par = Vr.buffer(.35, join_style="mitre").difference(unary_union([Vr, A]))
 AB = unary_union([LineString(r.coords) for p in polys(A) for r in (shapely.geometry.polygon.orient(p).exterior, *shapely.geometry.polygon.orient(p).interiors)]).difference(water.buffer(.2)) if 0 else MultiLineString([LineString(r.coords) for p in polys(A) for r in [shapely.geometry.polygon.orient(p).exterior, *shapely.geometry.polygon.orient(p).interiors]])
-VB = MultiLineString([LineString(r.coords) for p in polys(V) for r in [shapely.geometry.polygon.orient(p).exterior, *shapely.geometry.polygon.orient(p).interiors]]) if not V.is_empty else V
+VB = MultiLineString([LineString(r.coords) for p in polys(Vr) for r in [shapely.geometry.polygon.orient(p).exterior, *shapely.geometry.polygon.orient(p).interiors]])
 def rev(m): return MultiLineString([LineString(list(l.coords)[::-1]) for l in lines(m)]) if not m.is_empty else m
 PO = [LineString(r.coords) for p in polys(par) for r in [shapely.geometry.polygon.orient(p).exterior, *shapely.geometry.polygon.orient(p).interiors]]; PB = MultiLineString(PO) if PO else V
 order = defaultdict(list); chunk_of = lambda x, z: (int((x - X0) // C), int((z - Z0) // C))
 for b in B: c = b["p"].centroid; order[chunk_of(c.x, c.y)].append(b)
 tc, lc, fc = defaultdict(list), defaultdict(list), defaultdict(list)
-for f in FE: fc[chunk_of(min(max((f[0] + f[2]) / 2, X0), X1 - 1), min(max((f[1] + f[3]) / 2, Z0), Z1 - 1))].append(f)
+for f in LD.FE: fc[chunk_of(min(max((f[0] + f[2]) / 2, X0), X1 - 1), min(max((f[1] + f[3]) / 2, Z0), Z1 - 1))].append(f)
 for t in trees: tc[chunk_of(t[0], t[1])].append(t)
 for t in lamps: lc[chunk_of(t[0], t[1])].append(t)
 AB, PB = rev(AB), rev(PB)
 def job(ij):
-    x, z = X0 + ij[0] * C, Z0 + ij[1] * C; bx = box(x - 1, z - 1, x + C + 1, z + C + 1); cl = lambda g: shapely.intersection(g, bx)
-    return cut_chunk(G, x, z, C, [(ASPHALT, 0, cl(A)), (WALK, UP, cl(W)), (GRANITE, UP, cl(K)), (GRASS, UP, cl(green_)), (YARD, UP, cl(land_)), (WATER, -3, cl(V)), (STONE, .95, cl(par)), (PAINT, 0, cl(WH)), (YELLOW, 0, cl(YE))], [(GRANITE, 0, UP, cl(AB)), (STONE, -3.2, .95, cl(VB)), (STONE, 0, .95, cl(PB))])
+    x, z = X0 + ij[0] * C, Z0 + ij[1] * C; bx = box(x - 1, z - 1, x + C + 1, z + C + 1); cl = lambda g: shapely.intersection(g, bx); po = lambda g: MultiPolygon(polys(g)); rest, L = po(shapely.intersection(land_, box(x, z, x + C, z + C))), []
+    for layer, dy, t in ZN:  # остаток земли достаётся первому подходящему назначению
+        if (x, z) not in t: continue
+        g = po(t[(x, z)]); q = po(shapely.intersection(rest, g, grid_size=.02))
+        if not q.is_empty: L.append((layer, dy, q)); rest = po(shapely.difference(rest, g, grid_size=.02))
+    ln = lambda g: MultiLineString(lines(g.boundary)) if not g.is_empty else MultiLineString()
+    return cut_chunk(G, x, z, C, [(ASPHALT, 0, cl(A)), (WALK, UP, cl(W)), (GRANITE, UP, cl(K)), *L, (WATER, -3, cl(Vr)), (BALLAST, -2.45, cl(LD.BANK)), (STONE, .95, cl(par)), (WATER, .3, cl(LD.Vp)), (STONE, .5, cl(PRIM)), (PAINT, 0, cl(WH)), (YELLOW, 0, cl(YE)), (PAINT, UP, cl(PT)), (STEEL, UP + .1, cl(LD.steel)), (STEEL, 0, cl(LD.steel_road))],
+        [(GRANITE, 0, UP, cl(AB)), (STONE, -3.2, .95, cl(VB)), (STONE, 0, .95, cl(PB)), (CONC, -.15, UP, cl(ln(LD.ARIK))), (STONE, 0, .5, cl(ln(unary_union([PRIM, LD.Vp])))), (STONE, -3.2, -2.45, cl(ln(LD.BANK))), (VOID, -3, -.75, cl(SPAN))])
+PT = unary_union(LD.paint); wc, pc, kc = defaultdict(list), defaultdict(list), defaultdict(list)
+for t in LD.fences: wc[chunk_of((t[0] + t[2]) / 2, (t[1] + t[3]) / 2)].append(t)
+for t in LD.props: pc[chunk_of(t[0], t[1])].append(t)
+for t in LD.cars: kc[chunk_of(t[0], t[1])].append(t)
 print('режу кварталы'); IJ = [(i, j) for j in range((Z1 - Z0) // C) for i in range((X1 - X0) // C)]
 with mp.get_context("fork").Pool(4) as pool: GOT = dict(zip(IJ, pool.imap(job, IJ)))
 print('нарезано')
@@ -175,6 +211,10 @@ for j in range((Z1 - Z0) // C):
         if fc[(i, j)]: c["fe"] = P.add(np.array([[round((f[0] - x) * 32), round((f[1] - z) * 32), round((f[2] - x) * 32), round((f[3] - z) * 32), f[4]] for f in fc[(i, j)]], "<i2"))
         if tc[(i, j)]: c["t"] = P.add(np.array([[round((t[0] - x) * 32), round((t[1] - z) * 32), t[2], round(t[3] * 100)] for t in tc[(i, j)]], "<i2"))
         if lc[(i, j)]: c["l"] = P.add(np.array([[round((t[0] - x) * 32), round((t[1] - z) * 32), round(t[2] * 1000), t[3]] for t in lc[(i, j)]], "<i2"))
+        i2 = lambda l: P.add(np.array(l, "<i2"))
+        if wc[(i, j)]: c["f"] = i2([[*(round((v - o) * 32) for v, o in zip(t[:4], (x, z, x, z))), t[4] | round(t[5]) << 3 | t[6] << 8] for t in wc[(i, j)]])  # заборы: два конца, вид, высота дм, оттенок
+        if pc[(i, j)]: c["p"] = i2([[round((t[0] - x) * 32), round((t[1] - z) * 32), round(t[2] * 1000), t[3] | t[4] << 6] for t in sorted(pc[(i, j)], key=lambda t: t[3])])  # предметы: место, поворот, вид, параметр
+        if kc[(i, j)]: c["k"] = i2([[round((t[0] - x) * 32), round((t[1] - z) * 32), round(math.atan2(math.sin(t[2]), math.cos(t[2])) * 1000)] for t in kc[(i, j)]])
         head["chunks"].append(c)
 print("треугольников земли", nt, "домов", len(B), "точек", sum(len(b["p"].exterior.coords) for b in B)); P.write(OUT, "city", head)
-import pickle; pickle.dump(dict(A=A, W=W, WW=WW, green=green, V=V, B=B, segs=segs, edges=edges, nodes=nodes, names=names), open(OUT / "city.pkl", "wb"))
+import pickle; pickle.dump(dict(LD={k: getattr(LD, k) for k in ('trees', 'props', 'fences', 'cars', 'lamps', 'PR', 'court', 'parkall', 'ARIK', 'RB', 'Vp', 'stat', 'FE', 'lane', 'lots', 'steel')}, A=A, W=W, WW=WW, green=green, V=V, B=B, segs=segs, edges=edges, nodes=nodes, names=names), open(OUT / "city.pkl", "wb"))

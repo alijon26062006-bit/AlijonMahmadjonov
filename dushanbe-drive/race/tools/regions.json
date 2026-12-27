@@ -1,2 +1,2 @@
-{"dushanbe": {"name": "Душанбе", "lon0": 68.7775, "lat0": 38.575, "alt": 800, "bbox": [68.69, 38.49, 68.88, 38.65], "box": [-2000, -3200, 2400, 2400], "marks": true, "keep": [[-1559, 560, -1389, 620]]},
- "khujand": {"name": "Худжанд", "lon0": 69.622, "lat0": 40.286, "alt": 330, "bbox": [69.54, 40.22, 69.74, 40.34], "box": [-2000, -2400, 2400, 2000], "marks": false, "keep": []}}
+{"dushanbe": {"name": "Душанбе", "lon0": 68.7775, "lat0": 38.575, "alt": 800, "bbox": [68.69, 38.49, 68.88, 38.65], "box": [-2000, -3200, 2400, 2400], "marks": true, "keep": [[-1559, 560, -1389, 620]], "places": "online/web/data/places.json", "stops": "map-preview/data/stops.json", "yard": [-1474, 590], "plaza": [624.5, -1960.8, 95]},
+ "khujand": {"name": "Худжанд", "lon0": 69.622, "lat0": 40.286, "alt": 330, "bbox": [69.54, 40.22, 69.74, 40.34], "box": [-2000, -2400, 2400, 2000], "marks": false, "keep": [], "places": "online/web/data/places_khujand.json"}}
