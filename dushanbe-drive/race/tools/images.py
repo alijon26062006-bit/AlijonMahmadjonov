@@ -25,3 +25,16 @@ for i, (t, bg, fg, f) in enumerate(S):
         s -= 2
     D.rectangle([x + 3, y + 3, x + w - 4, y + h - 4], outline=fg, width=2); D.text((x + w / 2, y + h / 2), t, font=ft, fill=fg, anchor="mm")
 im.save(O / "signs.webp", quality=88, method=6)
+# 8 сухая трава пустырей: земля и стебли, рисунок свой, края сходятся
+def drygrass(n=1024):
+    r = np.random.default_rng(8); f = np.hypot(np.fft.rfftfreq(n)[None, :], np.fft.fftfreq(n)[:, None]); f[0, 0] = 1
+    def noise(p): w = np.fft.irfft2(np.fft.rfft2(r.standard_normal((n, n))) / f ** p); return (w - w.mean()) / w.std()
+    a, b = noise(1.4), noise(.5); im = Image.fromarray((np.clip(np.array([.47, .39, .28]) * (1 + .10 * a + .10 * b)[..., None], 0, 1) * 255).astype(np.uint8)); D = ImageDraw.Draw(im); rd = random.Random(8); d = noise(1.7)
+    for k in range(52000):
+        x, y = rd.randrange(n), rd.randrange(n)
+        if d[y, x] + rd.gauss(0, .7) < -.55: continue
+        t = k / 52000; an = rd.gauss(-math.pi / 2, .75); L = rd.uniform(9, 30); g = rd.random(); c = (rd.uniform(.60, .80), rd.uniform(.52, .66), rd.uniform(.30, .40)) if g < .62 else (rd.uniform(.40, .52), rd.uniform(.44, .54), rd.uniform(.20, .27)) if g < .9 else (.30, .24, .16); c = tuple(int(255 * v * (.62 + .42 * t)) for v in c); u, v = math.cos(an) * L, math.sin(an) * L
+        for ox in ((0, n, -n) if x < 32 or x > n - 32 else (0,)):
+            for oy in ((0, n, -n) if y < 32 or y > n - 32 else (0,)): D.line([(x + ox, y + oy), (x + ox + u * .55, y + oy + v * .55), (x + ox + u + rd.uniform(-3, 3), y + oy + v)], fill=c, width=1 if t < .7 else 2)
+    im.save(O / "g8.webp", quality=66, method=6)
+if __name__ == "__main__": drygrass()

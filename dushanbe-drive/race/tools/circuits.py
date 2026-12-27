@@ -1,7 +1,7 @@
 """Круги уличных гонок: настоящие улицы, путь по графу через точки. python circuits.py ../web/data/city.json"""
 import json, sys, heapq, math
 from collections import defaultdict
-f = sys.argv[1]; d = json.load(open(f)); N, E = d["nodes"], d["edges"]; adj = defaultdict(list)
+f = sys.argv[1]; d = json.load(open(f)); N, E = d["nodes"][:d.get("base", [None, None])[0]], d["edges"][:d.get("base", [None, None])[1]]; adj = defaultdict(list)
 for i, (a, b, c, w, one, nm, p) in enumerate(E):
     L = sum(math.dist(p[k:k + 2], p[k + 2:k + 4]) for k in range(0, len(p) - 2, 2)); q = {0: 1, 1: 1, 2: 1, 3: 1.1, 4: 1.7}[c]
     adj[a].append((b, i, 1, L * q)); adj[b].append((a, i, -1, L * q * (2.2 if one else 1)))
