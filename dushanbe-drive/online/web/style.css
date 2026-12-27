@@ -85,3 +85,5 @@ button.lim { padding: 0; cursor: pointer; } .lim.no { opacity: .45; text-decorat
 .med { text-align: center; } .eyec { background: #fff; border-radius: 11px; height: 118px; display: grid; place-items: center; margin-bottom: 10px; } .arr { display: flex; justify-content: center; gap: 8px; margin-top: 10px; } .arr .btn { width: 62px; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .rec i, .rc i, .blt { animation: none; } }
 .tr .btn:not(.blt) { background: var(--p); }
+.hot { font-style: normal; color: var(--o); font-weight: 700; } .hot.cold { color: #ff8b81; }
+.rpl .bl, .rpl .br, .rpl .ex, .rpl .rpm, .rpl .tr, .rpl .ot, .rpl .keys, .rpl .tags { display: none !important; }

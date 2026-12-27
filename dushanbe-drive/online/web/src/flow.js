@@ -44,7 +44,7 @@ export class Flow {
   // шаг времени: players — кто в городе ({x, z}), bodies — все, кого надо объезжать (машины игроков и пешеходы)
   tick(dt, players, bodies, o = {}) {
     this.t += dt; const far = o.far || 260, close = o.near || 95, max = o.max || 28, C = this.cars, B = this.B = new Map(), put = c => { const k = Math.floor(c.x / 50) * 4096 + Math.floor(c.z / 50); let l = B.get(k); l || B.set(k, l = []); l.push(c); };
-    this.busy = (x, z, d) => players.some(p => Math.hypot(p.x - x, p.z - z) < d); if (C.length < (o.cap || 600)) for (const p of players) { let n = 0; for (const c of C) if (Math.abs(c.x - p.x) < far && Math.abs(c.z - p.z) < far) n++; if (n < max) { this.spawn(p, far, close); if (n < max * .6) this.spawn(p, far, close); } }
+    this.busy = (x, z, d) => players.some(p => Math.hypot(p.x - x, p.z - z) < d); if (C.length < (o.cap || 600)) for (const p of players) { let n = 0; for (const c of C) if (Math.abs(c.x - p.x) < far && Math.abs(c.z - p.z) < far) n++; const top = p.max || max; if (n < top) { this.spawn(p, far, close); if (n < top * .6) this.spawn(p, far, close); } }
     for (const c of C) put(c); for (const b of bodies) put(b);
     for (let i = C.length - 1; i >= 0; i--) { const c = C[i]; let D = 1e9; for (const p of players) D = Math.min(D, Math.hypot(p.x - c.x, p.z - c.z)); if (D > far + 60 || c.dead) { C.splice(i, 1); continue; } this.move(c, dt, D); }
   }

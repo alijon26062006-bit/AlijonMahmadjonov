@@ -13,7 +13,8 @@ export const over = v => v <= 20 ? 'sp1' : v <= 40 ? 'sp2' : v <= 60 ? 'sp3' : '
 // сколько платить сейчас: первые сутки половина, вторые 70 %; за то же нарушение в течение недели скидки нет
 export const due = (f, now = Date.now()) => f.r ? f.c : Math.ceil(f.c * (now - f.t < 864e5 ? .5 : now - f.t < 1728e5 ? .7 : 1)), again = (L, k, now = Date.now()) => L.some(f => f.k === k && now - f.t < 6048e5);
 export const TANK = 90, CAN = 30, REPAIR = 220; // полный бак, канистра, полный ремонт
-export const ride = m => Math.round(30 + m / 1000 * 28), call = m => Math.round(8 + m / 1000 * 6), TIP = .15, RIDE_XP = 12; // поездка с жителем; поездка с игроком (платит он сам)
+export const ride = m => Math.round(30 + m / 1000 * 28), call = m => Math.round(8 + m / 1000 * 6), TIP = .15, HOT = .25, hot = m => Math.round(75 + m / 6.5), // доставка: чаевые за горячее и сколько секунд оно не остывает
+   RIDE_XP = 12; // поездка с жителем; поездка с игроком (платит он сам)
 export const PLACE = [1, .7, .5, .35, .25, .2], prize = (m, pos, alone) => alone ? 40 : Math.round((60 + m / 1000 * 45) * PLACE[Math.min(pos, 6) - 1] / 5) * 5, raceXp = pos => Math.max(6, 26 - pos * 4), RACES = 10; // после десятой гонки за день приз втрое меньше
 export const EXAM = [150, 20], YARD = [200, 30], YARD2 = [40, 8], LESSON = [20, 8], YARDS = 5; // [деньги, опыт]; площадку повторно — пять раз в день
 export const LEVEL = xp => { let l = 1, need = 50; while (xp >= need) { xp -= need; l++; need = Math.round(need * 1.35); } return [l, Math.floor(xp), need]; };
