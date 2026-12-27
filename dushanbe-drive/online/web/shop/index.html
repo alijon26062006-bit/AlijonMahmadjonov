@@ -6,13 +6,13 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0f16">
-<title>Магазин: управление</title>
+<title>Управление игрой</title>
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="shop.css">
 </head>
 <body>
 <main>
-  <header><h1>Магазин</h1><button id="out" class="txt" hidden>Закрыть доступ</button></header>
+  <header><h1>Управление игрой</h1><button id="out" class="txt" hidden>Закрыть доступ</button></header>
 
   <section id="gate">
     <label for="key">Ключ магазина</label>
@@ -25,8 +25,12 @@
     <nav id="tabs">
       <button data-tab="orders" class="on">Заказы<i id="wait" hidden></i></button>
       <button data-tab="money">Выручка</button>
-      <button data-tab="setup">Настройки</button>
+      <button data-tab="people">Игроки</button>
+      <button data-tab="tickets">Обращения<i id="asks" hidden></i></button>
+      <button data-tab="posts">Новости</button>
+      <button data-tab="logs">Журналы</button>
       <button data-tab="manual">Вручную</button>
+      <button data-tab="setup">Настройки</button>
     </nav>
 
     <div data-page="orders">
@@ -42,6 +46,37 @@
       <section><h2>Продажи</h2><div id="models"></div></section>
     </div>
 
+    <div data-page="people" hidden>
+      <section>
+        <div id="cnt"></div>
+        <div class="row"><input id="pq" type="search" autocomplete="off" maxlength="40" placeholder="Имя, ID или логин"><select id="pf" aria-label="Какие аккаунты"><option value="">Все</option><option value="guest">Гости</option><option value="google">С Google</option><option value="login">С логином</option><option value="ban">Заблокированы</option></select></div>
+        <div id="men"></div>
+      </section>
+    </div>
+
+    <div data-page="tickets" hidden>
+      <section>
+        <div class="row"><h2>Обращения и жалобы</h2><select id="tf" aria-label="Какие обращения"><option value="open">Открытые</option><option value="all">Все</option></select></div>
+        <div id="tks"></div>
+      </section>
+    </div>
+
+    <div data-page="posts" hidden>
+      <section>
+        <h2>Новая запись</h2>
+        <label for="pt">Заголовок</label><input id="pt" type="text" maxlength="80" autocomplete="off">
+        <label for="px">Текст</label><textarea id="px" rows="5" maxlength="1000"></textarea>
+        <p class="hint">Игроки увидят её в лобби, в разделе «Новости».</p>
+        <button id="post" class="main">Показать игрокам</button>
+      </section>
+      <section><h2>Сейчас в игре</h2><div id="plist"></div></section>
+    </div>
+
+    <div data-page="logs" hidden>
+      <section><h2>Действия администратора</h2><p class="hint">Последние 200. Удалить запись отсюда нельзя.</p><div id="journal"></div></section>
+      <section><h2>Деньги игроков</h2><p class="hint">Последние 200 операций этого месяца с игровыми сомони.</p><div id="ledger"></div></section>
+    </div>
+
     <div data-page="setup" hidden>
       <section>
         <h2>Куда платить</h2>
@@ -49,6 +84,8 @@
         <label for="holder">Получатель</label><input id="holder" type="text" autocomplete="off" maxlength="40" placeholder="Имя, как на карте">
         <label for="bank">Банк</label><input id="bank" type="text" autocomplete="off" maxlength="30">
         <label for="support">Связь для игроков</label><input id="support" type="text" autocomplete="off" maxlength="80" placeholder="Telegram или телефон">
+        <label for="google">Google Client ID для входа</label><input id="google" type="text" autocomplete="off" spellcheck="false" maxlength="120" placeholder="….apps.googleusercontent.com">
+        <p class="hint">Пока поле пустое, кнопки Google в игре нет. Client ID создаётся в Google Cloud Console, секрет сюда вводить не нужно.</p>
         <p class="hint">Пока номер карты пустой, кнопки покупки за настоящие деньги в игре нет. Эти данные хранятся только на вашем сервере.</p>
         <button id="save" class="main">Сохранить</button>
       </section>

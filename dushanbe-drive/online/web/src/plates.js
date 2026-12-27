@@ -27,12 +27,11 @@ export function install(UI, { I, $, esc, tjs, money }) {
   P.plateSet = async function (t, b) { b.disabled = true; const r = await this.a.ask('plate', { do: 'set', t }); if (r) { this.toast('Номер на машине', t); this.plates(t); } else b.disabled = false; };
   P.plateBuy = function (t) {
     const a = this.a, S = a.save, p = S.pl[plateLevel(t)][1], less = p - S.money, back = () => this.plates(t, String(plateLevel(t)));
-    if (less > 0) { const w = this.win('Не хватает игровых денег', `<div class="bd"><p class="note">Номер ${esc(t)} стоит ${num(p)}, у вас ${num(S.money)}. Не хватает ${num(less)}.</p><p class="note" style="margin:10px 0 14px">Заработать можно в такси, гонках, истории и на площадке.</p><button class="btn" data-k="no" style="width:100%">Назад</button></div>`, 'n'); return this.tap(w, { '[data-k]': back }); }
+    if (less > 0) { const w = this.win('Не хватает игровых денег', `<div class="bd"><p class="note">Номер ${esc(t)} стоит ${num(p)}, у вас ${num(S.money)}. Не хватает ${num(less)}.</p><p class="note" style="margin:10px 0 14px">Заработать можно в такси, гонках и истории.</p><button class="btn" data-k="no" style="width:100%">Назад</button></div>`, 'n'); return this.tap(w, { '[data-k]': back }); }
     const w = this.win('Купить номер?', `<div class="bd"><div class="gp"></div><p class="note" style="margin-top:10px">Цена: <b>${num(p)}</b> игровых денег. У вас ${num(S.money)}, останется ${num(S.money - p)}.</p><div class="two" style="margin-top:14px"><button class="btn" data-k="no">Назад</button><button class="btn a" data-k="yes">Купить</button></div></div>`, 'n'); $('.gp', w).append(plateImg(t, 280));
     this.tap(w, { '[data-k]': async e => { if (e.dataset.k === 'no') return back(); e.disabled = true; const r = await a.ask('plate', { do: 'buy', t }); if (!r) return back(); a.snd.coin(); this.plates(t); this.toast(`Номер ${t} ваш`, 'Уже стоит на машине'); } });
   };
   // знак на главном экране и в гараже: нажатие открывает это окно
   P.plateChip = function () { const b = $('.gnb', this.m), S = this.a.save; if (!b) return; if (!S.num || !S.plate) { b.hidden = true; return; } b.append(plateImg(S.plate, 150)); this.tap(this.m, { '.gnb': () => this.plates() }); };
-  for (const k of ['home', 'garage']) { const f = P[k]; P[k] = function (...x) { const r = f.apply(this, x); this.plateChip(); return r; }; }
   const close = P.close; P.close = function () { const was = this.gn; this.gn = 0; close.apply(this); if (was && this.a.state === 'menu' && !this.a.show) this.purse(); };
 }

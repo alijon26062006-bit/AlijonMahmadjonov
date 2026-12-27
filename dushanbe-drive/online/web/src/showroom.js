@@ -3,9 +3,9 @@
 import { CARS } from './cars.js'; import { GEAR } from './gear.js'; import { clamp } from './world.js'; import { isPlate } from './plates.js';
 
 export function install(UI, { I, $, esc, tjs, money, nid }) {
-  const P = UI.prototype, car = id => CARS.find(q => q.id === id) || CARS[0], title = i => isPlate(i) ? `Номер ${i.slice(3)}` : car(i).name, cost = (S, c) => S.tjs && S.tjs[c.id];
+  const P = UI.prototype, car = id => CARS.find(q => q.id === id) || CARS[0], title = i => P.nameOf(i), cost = (S, c) => S.tjs && S.tjs[c.id];
   const num = v => Math.round(v).toLocaleString('ru-RU'), date = t => new Date(t).toLocaleDateString('ru', { day: 'numeric', month: 'short' });
-  const VIEWS = [['34', 'Общий', -2.5, .2], ['front', 'Спереди', 0, .1], ['side', 'Сбоку', -Math.PI / 2, .08], ['back', 'Сзади', Math.PI, .14], ['top', 'Сверху', -Math.PI / 2, 1.45], ['in', 'Салон', 0, -.12]];
+  const VIEWS = [['34', 'Снаружи', -2.5, .2], ['front', 'Спереди', 0, .1], ['side', 'Сбоку', -Math.PI / 2, .08], ['back', 'Сзади', Math.PI, .14], ['top', 'Сверху', -Math.PI / 2, 1.45], ['in', 'За рулём', 0, -.12]];
   const specs = c => { const G = GEAR[c.id], hp = Math.round(c.power * 1.36); return [['Макс. скорость', `${c.top} км/ч`], ['Двигатель', G.cyl ? `${G.cyl} цил., ${hp} л. с.` : `электро, ${hp} л. с.`], ['Коробка', G.box === 'e' ? 'без передач' : `${G.box === 'a' ? 'автомат' : 'механика'}, ${G.g.length} ст.`], ['Привод', ['передний', 'задний', 'полный'][c.rear]]]; };
 
   // кнопки покупки: одни и те же в гараже и в салоне
@@ -14,21 +14,15 @@ export function install(UI, { I, $, esc, tjs, money, nid }) {
     return `<button class="btn a gbuy"><span>Купить за игровые деньги<small>${num(c.price)} игровых</small></span></button>${r ? `<button class="btn rbuy"><span>Купить за настоящие деньги<small>${tjs(r)}</small></span></button>` : ''}`;
   };
   P.bindBuy = function (root, id) { this.tap(root, { '.gbuy': () => this.buyGame(id), '.rbuy': e => this.buyReal(id, e) }); };
-  P.buyGame = function (id) {
-    const a = this.a, S = a.save, c = car(id), less = c.price - S.money;
-    if (less > 0) { const w = this.win('Не хватает игровых денег', `<div class="bd"><p class="note">«${esc(c.name)}» стоит ${num(c.price)}, у вас ${num(S.money)}. Не хватает ${num(less)}.</p><p class="note" style="margin:10px 0 14px">Заработать можно в такси, гонках, истории и на площадке.</p><button class="btn a" data-k="earn" style="width:100%">Заработать</button></div>`, 'n'); return this.tap(w, { '[data-k]': () => { this.close(); this.home(); } }); }
-    const w = this.win(`Купить «${esc(c.name)}»?`, `<div class="bd"><p class="note">Цена: <b>${num(c.price)}</b> игровых денег.<br>У вас ${num(S.money)}, после покупки останется ${num(S.money - c.price)}.</p><div class="two" style="margin-top:14px"><button class="btn" data-k="no">Отмена</button><button class="btn a" data-k="yes">Купить</button></div></div>`, 'n');
-    this.tap(w, { '[data-k]': async e => { if (e.dataset.k === 'no') return this.close(); e.disabled = true; const r = await a.ask('buy', { id }); if (!r) return this.close(); a.snd.coin(); a.pickCar(id); this.home(); this.toast(`«${c.name}» ваша`, 'Машина в гараже'); setTimeout(() => this.keepSafe(), 2500); } });
-  };
   P.buyReal = async function (id, b) { b.disabled = true; const r = await this.a.ask('order', { id }); b.disabled = false; if (r) this.payWin(r.order, r.pay); };
 
   // оплата: перевод на карту и чек. Других способов нет, поэтому и не показываются
   P.payWin = function (o, pay) {
-    const a = this.a, plt = isPlate(o.item), card = pay ? pay.card.replace(/(.{4})(?=.)/g, '$1 ') : '', sent = o.status === 'check', can = ['wait', 'check', 'reject'].includes(o.status) && pay;
+    const a = this.a, plt = isPlate(o.item), coin = /^coin/.test(o.item), S = a.save, card = pay ? pay.card.replace(/(.{4})(?=.)/g, '$1 ') : '', sent = o.status === 'check', can = ['wait', 'check', 'reject'].includes(o.status) && pay;
     const head = `<div class="card po"><span>${esc(title(o.item))} · заказ ${esc(o.order)}</span><b class="num">${tjs(o.price)}</b><i class="os ${o.status}">${esc(o.title)}</i></div>`;
     const details = can && !sent ? `<div class="myid card"><b class="num">${esc(card)}</b><button class="btn" data-k="copy">Скопировать</button></div><p class="note">${[pay.holder, pay.bank].filter(Boolean).map(esc).join(' · ')}<br>Если банк даёт написать комментарий, укажите <b>${esc(o.order)}</b>.</p>` : '';
-    const how = sent ? '<p class="note">Чек отправлен. Перевод проверят в банке и ' + (plt ? 'поставят номер на вашу машину. До решения он закреплён за вами.' : 'выдадут машину — она сама появится в гараже.') + ' Можно играть дальше.</p>'
-      : `${o.status === 'reject' ? `<p class="note bad">Причина: ${esc(o.why)}</p>` : ''}<p class="note">1. Переведите <b>точно ${tjs(o.price)}</b> на эту карту.</p><p class="note">2. Приложите чек — снимок экрана из приложения банка. ${plt ? 'Номер выдадут, когда деньги найдутся в банке; до чека он ждёт вас сутки.' : 'Машину выдадут, когда деньги найдутся в банке.'} Если вам нет 18 лет, сначала спросите родителей.</p>`;
+    const how = sent ? '<p class="note">Чек отправлен. Перевод проверят в банке и ' + (coin ? 'деньги зачислят на ваш игровой счёт.' : plt ? 'поставят номер на вашу машину. До решения он закреплён за вами.' : 'выдадут машину — она сама появится в гараже.') + ' Можно играть дальше.</p>'
+      : `${o.status === 'reject' ? `<p class="note bad">Причина: ${esc(o.why)}</p>` : ''}<p class="note">1. Переведите <b>точно ${tjs(o.price)}</b> на эту карту.</p><p class="note">2. Приложите чек — снимок экрана из приложения банка. ${coin ? 'Игровые сомони зачислят, когда перевод найдётся в банке.' : plt ? 'Номер выдадут, когда деньги найдутся в банке; до чека он ждёт вас сутки.' : 'Машину выдадут, когда деньги найдутся в банке.'} Если вам нет 18 лет, сначала спросите родителей.</p>${S.google || S.login ? '' : '<p class="note warn2">Аккаунт гостевой: если потеряете телефон, покупка останется на нём. Лучше сначала сохранить аккаунт в профиле.</p>'}`;
     const w = this.win('Оплата переводом', `<div class="bd pay"><div>${head}${details}</div><div>${how}${can ? `<input type="file" accept="image/*" hidden><button class="btn ${sent ? '' : 'a'}" data-k="file">${sent ? 'Отправить другой чек' : 'Приложить чек'}</button>` : ''}<div class="two">${o.status === 'wait' ? '<button class="btn" data-k="drop">Отменить заказ</button>' : ''}<button class="btn" data-k="list">Мои покупки</button></div></div></div>`);
     const inp = $('input[type=file]', w); inp && inp.addEventListener('change', () => inp.files[0] && this.sendReceipt(o, pay, inp.files[0], $('[data-k=file]', w)));
     this.tap(w, { '[data-k=file]': () => inp.click(), '[data-k=list]': () => this.purchases(), '[data-k=drop]': async e => { if (!e.dataset.sure) { e.dataset.sure = 1; e.textContent = 'Точно отменить?'; return; } const r = await a.ask('drop', { order: o.order }); if (r) this.payWin(r.order, pay); },
@@ -44,21 +38,20 @@ export function install(UI, { I, $, esc, tjs, money, nid }) {
       if (!j.ok) throw new Error(j.error); if (b.isConnected) this.payWin(j.order, pay); else this.toast('Чек отправлен', 'Ждите проверки');
     } catch (e) { b.disabled = false; b.textContent = was; this.toast('Чек не отправлен', e.message); }
   };
+  // всё, что куплено: название, дата, цена, валюта, состояние и номер операции
   P.purchases = async function () {
-    const a = this.a, r = await a.ask('orders'); if (!r) return;
-    const row = (t, s, x = '') => `<div class="card rm"><span><b>${t}</b><small class="muted">${s}</small></span>${x}</div>`;
-    const orders = r.orders.map(o => row(`${esc(title(o.item))} — ${tjs(o.price)}`, `${date(o.at)} · ${esc(o.order)}<br><i class="os ${o.status}">${esc(o.title)}</i>${o.why && o.status === 'reject' ? ' ' + esc(o.why) : ''}`, ['wait', 'check', 'reject'].includes(o.status) ? `<button class="btn" data-o="${esc(o.order)}">Открыть</button>` : ''));
-    const other = [...r.bought.map(g => row(`${esc(title(g.item))} — ${num(g.price)} игровых`, date(g.at))), ...r.gifts.map(g => row(`${esc(title(g.item))} — ${tjs(g.price)}`, `${date(g.at)} · ${esc(g.order)}${g.back ? ' · возврат' : ''}`))];
-    const own = Object.entries(r.own).map(([i, n]) => `${esc(title(i))}: ${esc(n)}`);
-    const w = this.win('Мои покупки', `<div class="bd">${orders.join('') + other.join('') || '<p class="note">Покупок пока нет.</p>'}${own.length ? `<p class="note" style="margin-top:12px">Номера владения<br>${own.join('<br>')}</p>` : ''}<p class="note" style="margin-top:12px">${r.support ? `Вопросы по оплате и возврату: <b>${esc(r.support)}</b>. Назовите номер заказа и ваш ID ${nid(a.save.num || '')}.` : `Ваш ID ${nid(a.save.num || '')}.`}</p></div>`);
-    this.tap(w, { '[data-o]': e => this.payWin(r.orders.find(o => o.order === e.dataset.o), r.pay) });
+    const a = this.a, r = await a.ask('orders'); if (!r) return; const row = (t, p, s, x = '') => `<div class="card rm pu"><span><b>${esc(t)}</b><small class="muted">${s}</small></span><span class="pr"><b class="num">${p}</b>${x}</span></div>`, st = (c, t) => `<i class="os ${c}">${t}</i>`;
+    const L = [...r.orders.map(o => [o.at, row(title(o.item), tjs(o.price), `${date(o.at)} · настоящие деньги · ${esc(o.order)}${o.why && o.status === 'reject' ? '<br>' + esc(o.why) : ''}`, ['wait', 'check', 'reject'].includes(o.status) ? `${st(o.status, esc(o.title))}<button class="btn" data-o="${esc(o.order)}">Открыть</button>` : st(o.status, esc(o.title)))]),
+      ...r.bought.map(g => [g.at, row(title(g.item), money(g.price), `${date(g.at)} · игровые деньги${g.o ? ' · ' + esc(g.o) : ''}`, st('done', 'Получено'))]), ...r.gifts.filter(g => !r.orders.some(o => o.order === g.order)).map(g => [g.at, row(title(g.item), tjs(g.price), `${date(g.at)} · настоящие деньги · ${esc(g.order)}`, st(g.back ? 'refund' : 'done', g.back ? 'Возврат' : 'Получено'))])].sort((p, q) => q[0] - p[0]).map(q => q[1]), own = Object.entries(r.own).map(([i, n]) => `${esc(title(i))}: ${esc(n)}`);
+    const w = this.win('Мои покупки', `<div class="bd">${L.join('') || '<p class="note">Покупок пока нет.</p>'}<button class="btn" data-k="back" style="width:100%;margin-top:10px">Восстановить покупки</button><p class="note" role="status" id="rst"></p>${own.length ? `<p class="note" style="margin-top:12px">Номера владения<br>${own.join('<br>')}</p>` : ''}<p class="note" style="margin-top:12px">${r.support ? `Вопросы по оплате и возврату: <b>${esc(r.support)}</b>. ` : ''}Назовите номер операции и ваш ID ${nid(a.save.num || '')}. <button class="lnk" data-k="help">Написать в поддержку</button></p></div>`);
+    this.tap(w, { '[data-o]': e => this.payWin(r.orders.find(o => o.order === e.dataset.o), r.pay), '[data-k=help]': () => this.help(null, 'pay'), '[data-k=back]': async e => { e.disabled = true; const q = await a.ask('restore'); e.disabled = false; if (!q || !w.isConnected) return; $('#rst', w).textContent = q.back.length ? `Возвращено: ${q.back.map(title).join(', ')}.` : `Всё купленное уже у вас.${q.wait ? ` Ждут проверки перевода: ${q.wait}.` : ''}`; } });
   };
 
   // ---- осмотр
-  P.salon = function (id) {
-    const a = this.a; this.gar = 1; this.gsel = id;
-    if (!a.show) { a.show = { id, yaw: VIEWS[0][2], pitch: VIEWS[0][3], zoom: 1, view: '34', open: {} }; this.fillWas = a.fill.position.clone(); }
-    this.m.classList.add('salon'); this.salonDraw();
+  P.salon = function (id, view = '34') {
+    const a = this.a, v = VIEWS.find(q => q[0] === view); if (this.at !== 'garage' && this.at !== 'shop') this.at = 'shop'; if (this.at === 'garage') this.gsel = id; else this.csel = id;
+    if (!a.show) { a.show = { id, yaw: v[2], pitch: v[3], zoom: 1, view, open: {} }; this.fillWas = a.fill.position.clone(); }
+    this.m.className = 'scr on salon'; this.salonDraw();
     if (a.spec.id !== id && this.gset !== id) { this.gset = id; a.setCar(id).finally(() => { this.gset = 0; }).then(() => { a.place(...a.st); if (a.show) this.salonDraw(); }); }
   };
   P.salonOff = function () {
@@ -73,7 +66,7 @@ export function install(UI, { I, $, esc, tjs, money, nid }) {
       <div class="info card">${specs(c).map(([k, v]) => `<div><span>${k}</span><b class="num">${v}</b></div>`).join('')}<small>Характеристики игровые</small></div>
       <div class="deal">${has ? '<button class="btn a use">Выбрать эту машину</button>' : this.buyButtons(c.id)}</div>
       <div class="bar"><div>${VIEWS.map(([k, t]) => `<button data-v="${k}" class="${s.view === k ? 'on' : ''}">${t}</button>`).join('')}</div>${parts.length ? `<div>${parts.map(([k, t, L]) => `<button data-o="${L.join(' ')}" class="${L.some(q => s.open[q]) ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}</div>`;
-    this.tap(this.m, { '.bk': () => this.garage(c.id), '.use': () => { a.pickCar(c.id); this.home(); },
+    this.tap(this.m, { '.bk': () => this.at === 'shop' ? this.store('cars', c.id) : this.garage(c.id), '.use': () => { a.pickCar(c.id); this.home(); },
       '[data-v]': e => { const v = VIEWS.find(q => q[0] === e.dataset.v); Object.assign(s, { view: v[0], yaw: v[2], pitch: v[3], zoom: 1 }); this.m.querySelectorAll('[data-v]').forEach(q => q.classList.toggle('on', q === e)); },
       '[data-o]': e => { const on = !e.classList.contains('on'); e.classList.toggle('on', on); for (const k of e.dataset.o.split(' ')) { s.open[k] = on; cv.open(k, on ? 1 : 0); } } });
     this.bindBuy(this.m, c.id); this.salonPad($('.pad', this.m));
@@ -92,9 +85,6 @@ export function install(UI, { I, $, esc, tjs, money, nid }) {
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => pts.delete(e.pointerId));
     el.addEventListener('wheel', e => { zoom(e.deltaY > 0 ? 1.08 : .92); e.preventDefault(); }, { passive: false });
   };
-  // в салоне после ответа сервера и после закрытия окна кнопки должны сразу показывать, что машина уже ваша
-  const purse = P.purse; P.purse = function () { if (this.a.show) { if (this.a.state === 'menu' && !this.a.dress) this.salonDraw(); return; } return purse.apply(this); };
+  // после закрытия окна кнопки должны сразу показывать, что машина уже ваша
   const close = P.close; P.close = function () { close.apply(this); if (this.a.show) this.salonDraw(); };
-  // из салона выходим при любом переходе на другой экран
-  for (const k of ['home', 'garage']) { const f = P[k]; P[k] = function (...x) { this.salonOff(); return f.apply(this, x); }; }
 }

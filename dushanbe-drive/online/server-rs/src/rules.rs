@@ -1,8 +1,8 @@
 // Цены, штрафы и заработок. Числа приходят из web/src/econ.js через rules.json (tools/rules.mjs), формулы сверяются с образцами: check().
-use crate::flow::Roads; use crate::util::*; use serde::Deserialize; use serde_json::Value; use std::collections::HashMap;
+use crate::flow::Roads; use crate::util::*; use indexmap::IndexMap; use serde::Deserialize; use serde_json::Value; use std::collections::HashMap;
 #[derive(Deserialize)] pub struct Step { pub go: Option<String>, pub race: Option<String> }
 #[derive(Deserialize)] pub struct Ep { pub pay: i64, pub steps: Vec<Step> }
-#[derive(Deserialize)] pub struct Table { src: HashMap<String, String>, pub price: Vec<(String, i64)>, pub shop: Vec<(String, String, f64)>, pub fine: HashMap<String, (String, i64, i64)>, pub start: i64, pub cap: i64, pub lim: i64, pub clean: f64, pub tank: f64, pub can: i64, pub repair: f64, pub tip: f64, pub hot: f64, pub ride_xp: i64, pub races: i64, pub exam: (i64, i64), pub yard: (i64, i64), pub yard2: (i64, i64), pub lesson: (i64, i64), pub yards: i64, pub top: i64, pub parts: Vec<String>, pub size: HashMap<String, [f64; 2]>, pub dim: Vec<[f64; 2]>, pub mix: Vec<usize>, pub limit: Vec<f64>, pub ep: Vec<Ep>, pub plate: Plates, probe: Value }
+#[derive(Deserialize)] pub struct Table { src: HashMap<String, String>, pub price: Vec<(String, i64)>, pub shop: Vec<(String, String, f64)>, pub fine: HashMap<String, (String, i64, i64)>, pub start: i64, pub cap: i64, pub lim: i64, pub clean: f64, pub tank: f64, pub can: i64, pub repair: f64, pub tip: f64, pub hot: f64, pub ride_xp: i64, pub races: i64, pub exam: (i64, i64), pub yard: (i64, i64), pub yard2: (i64, i64), pub lesson: (i64, i64), pub yards: i64, pub top: i64, pub parts: Vec<String>, pub size: HashMap<String, [f64; 2]>, pub dim: Vec<[f64; 2]>, pub mix: Vec<usize>, pub limit: Vec<f64>, pub ep: Vec<Ep>, pub plate: Plates, pub wear: Vec<(String, (usize, u32, String, i64))>, pub item: Vec<(String, String, i64)>, pub pack: Vec<(String, (String, Vec<String>, IndexMap<String, i64>))>, pub coins: Vec<(String, (f64, i64))>, pub canf: f64, pub kitd: f64, pub bag: i64, off: f64, deal: f64, probe: Value }
 // номера машин: класс красоты для каждого сочетания цифр посчитан в econ.js, цена у каждого класса своя
 #[derive(Deserialize)] pub struct Plates { pub letters: String, pub region: String, pub price: Vec<(String, f64, i64)>, level: String }
 impl Plates {
@@ -19,7 +19,16 @@ pub fn hot(m: f64) -> i64 { round(75.0 + m / 6.5) as i64 }
 pub fn prize(m: f64, pos: i64, alone: bool) -> i64 { if alone { return 40; } round((60.0 + m / 1000.0 * 45.0) * [1.0, 0.7, 0.5, 0.35, 0.25, 0.2][(pos.clamp(1, 6) - 1) as usize] / 5.0) as i64 * 5 }
 pub fn race_xp(pos: i64) -> i64 { (26 - pos * 4).max(6) }
 pub fn due(c: i64, t: i64, r: bool, n: i64) -> i64 { if r { return c; } (c as f64 * if n - t < 86_400_000 { 0.5 } else if n - t < 172_800_000 { 0.7 } else { 1.0 }).ceil() as i64 }
+pub fn level(mut xp: f64) -> i64 { let (mut l, mut need) = (1, 50.0); while xp >= need { xp -= need; l += 1; need = round(need * 1.35); } l }
+fn r5(v: f64) -> i64 { round(v / 5.0) as i64 * 5 }
 impl Table {
+  // вещи: цена, вещь дня, набор, проверка внешности
+  pub fn wear(&self, i: &str) -> Option<&(usize, u32, String, i64)> { self.wear.iter().find(|w| w.0 == i).map(|w| &w.1) }
+  pub fn item(&self, i: &str) -> Option<i64> { self.item.iter().find(|w| w.0 == i).map(|w| w.2) }
+  pub fn coin(&self, i: &str) -> Option<(f64, i64)> { self.coins.iter().find(|w| w.0 == i).map(|w| w.1) }
+  pub fn deal(&self, n: i64) -> (String, i64, i64) { let d = (n + 18_000_000).div_euclid(86_400_000); let w = &self.wear[d.rem_euclid(self.wear.len() as i64) as usize]; (w.0.clone(), r5(w.1.3 as f64 * (1.0 - self.deal)), (d + 1) * 86_400_000 - 18_000_000) }
+  pub fn pack_cost(&self, i: &str, own: &[String]) -> i64 { let Some((_, (_, w, b))) = self.pack.iter().find(|p| p.0 == i) else { return 0 }; let s: i64 = w.iter().filter(|w| !own.contains(w)).filter_map(|w| self.wear(w)).map(|w| w.3).sum::<i64>() + b.iter().map(|(k, n)| self.item(k).unwrap_or(0) * n).sum::<i64>(); r5(s as f64 * (1.0 - self.off)) }
+  pub fn fit(&self, s: &str, own: &[String]) -> String { let mut q: Vec<String> = s.split('.').map(String::from).collect(); for (k, free) in [(2, 2), (3, 2), (5, 0), (6, 0)] { let d: u32 = q.get(k + 1).and_then(|v| v.parse().ok()).unwrap_or(0); if d > free && !own.iter().any(|i| self.wear(i).map_or(false, |w| w.0 == k && w.1 == d)) { q[k + 1] = "0".into(); } } q.join(".") }
   pub fn price(&self, i: &str) -> Option<i64> { self.price.iter().find(|p| p.0 == i).map(|p| p.1) }
   pub fn shop(&self, i: &str) -> Option<&(String, String, f64)> { self.shop.iter().find(|p| p.0 == i) }
   pub fn tune(&self, i: &str, k: usize, l: usize) -> i64 { round((500.0 + self.price(i).unwrap_or(0) as f64 * 0.5) * [[0.25, 0.45, 0.8], [0.15, 0.3, 0.5], [0.15, 0.3, 0.5]][k][l] / 5.0) as i64 * 5 }
@@ -27,7 +36,9 @@ impl Table {
   pub fn fresh(&self, web: &std::path::Path) -> Result<(), String> { use sha1::Digest; for (n, h) in &self.src { let b = std::fs::read(web.join(format!("src/{n}.js"))).map_err(|e| format!("src/{n}.js: {e}"))?; if hex(&sha1::Sha1::digest(&b)) != *h { return Err(format!("src/{n}.js изменился после сборки сервера: node tools/rules.mjs && sh server-rs/build.sh")); } } Ok(()) }
   // формулы дают то же, что econ.js в игре?
   pub fn check(&self) -> Result<usize, String> { let mut n = 0; let mut t = |w: &str, f: &dyn Fn(&Value) -> i64| -> Result<(), String> { for p in self.probe[w].as_array().ok_or(w)? { let want = p.as_array().and_then(|a| a.last()).and_then(|v| v.as_i64()).ok_or(w)?; let got = f(p); if got != want { return Err(format!("{w}{p}: вышло {got}")); } n += 1; } Ok(()) }; let g = |p: &Value, i: usize| p[i].as_f64().unwrap_or(0.0);
-    t("ride", &|p| ride(g(p, 0)))?; t("call", &|p| call(g(p, 0)))?; t("hot", &|p| hot(g(p, 0)))?; t("prize", &|p| prize(g(p, 0), g(p, 1) as i64, g(p, 2) > 0.0))?; t("xp", &|p| race_xp(g(p, 0) as i64))?; t("tune", &|p| self.tune(p[0].as_str().unwrap_or(""), g(p, 1) as usize, g(p, 2) as usize))?; t("due", &|p| due(g(p, 0) as i64, 0, g(p, 2) > 0.0, g(p, 1) as i64))?; Ok(n) }
+    t("ride", &|p| ride(g(p, 0)))?; t("call", &|p| call(g(p, 0)))?; t("hot", &|p| hot(g(p, 0)))?; t("prize", &|p| prize(g(p, 0), g(p, 1) as i64, g(p, 2) > 0.0))?; t("xp", &|p| race_xp(g(p, 0) as i64))?; t("tune", &|p| self.tune(p[0].as_str().unwrap_or(""), g(p, 1) as usize, g(p, 2) as usize))?; t("due", &|p| due(g(p, 0) as i64, 0, g(p, 2) > 0.0, g(p, 1) as i64))?;
+    let list = |v: &Value| -> Vec<String> { v.as_array().map_or(vec![], |l| l.iter().filter_map(|v| v.as_str().map(String::from)).collect()) }; let s = |p: &Value, i: usize| p[i].as_str().unwrap_or("").to_string(); t("pack", &|p| self.pack_cost(&s(p, 0), &list(&p[1])))?; t("deal", &|p| { let d = self.deal(g(p, 0) as i64); if d.0 == s(p, 1) && d.1 as f64 == g(p, 2) { d.2 } else { -1 } })?;
+    for p in self.probe["fit"].as_array().ok_or("fit")? { let got = self.fit(&s(p, 0), &list(&p[1])); if got != s(p, 2) { return Err(format!("fit{p}: вышло {got}")); } n += 1; } Ok(n) }
 }
 fn wrap(a: f64) -> f64 { a.sin().atan2(a.cos()) }
 // старт гонки ставится на самую длинную прямую

@@ -142,6 +142,7 @@ dependencies = [
  "parking_lot",
  "percent-encoding",
  "regex",
+ "ring",
  "rustls",
  "rustls-pemfile",
  "scrypt",
