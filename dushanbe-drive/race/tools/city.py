@@ -8,7 +8,7 @@ from scipy.ndimage import gaussian_filter
 import rasterio
 from scipy.ndimage import map_coordinates
 
-SRC, DEM, OUT = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]); X0, Z0, X1, Z1, C, STEP = -2000, -3200, 2400, 2400, 400, 50
+SRC, DEM, OUT = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]); X0, Z0, X1, Z1, C, STEP = *bt.REG["box"], 400, 50
 AREA = box(X0, Z0, X1, Z1); rnd = random.Random(7)
 # ---- рельеф: сглаженный, без домов
 ds = rasterio.open(DEM); dem, tr = ds.read(1).astype(float), ds.transform
@@ -43,7 +43,7 @@ WW = unary_union([s["g"].buffer(s["w"] / 2 + (4.2 if s["code"] <= 2 else 3.2 if 
 print('дороги'); infra = bt.load(SRC, "infrastructure"); land = bt.load(SRC, "land_use"); cover = bt.load(SRC, "land_cover")
 water = unary_union([w["g"].buffer(0 if "Polygon" in w["g"].geom_type else 2.2) for w in bt.load(SRC, "water") if w["g"].intersects(AREA) and w["g"].geom_type != "Point" and not (w["g"].geom_type.endswith("LineString") and (w.get("subtype") not in ("river", "canal")))]).simplify(.6)
 deck = unary_union([A, WW.intersection(A.buffer(5))]); V = water.difference(deck.buffer(.05)).buffer(-.3).buffer(.3)
-lm = json.loads((Path(__file__).resolve().parents[2] / "map-preview/data/landmarks/index.json").read_text())
+lm = json.loads((Path(__file__).resolve().parents[2] / "map-preview/data/landmarks/index.json").read_text()) if bt.REG["marks"] else {}
 plaza = unary_union([Point(l["x"], l["z"]).buffer(l.get("clear", 0) + (14 if l.get("clear") else 0.1)) for l in lm.values()])
 W = unary_union([WW, plaza]).difference(unary_union([A, V])); K = A.buffer(.28, quad_segs=2).difference(unary_union([A, V, water]))
 W = W.difference(K)
@@ -56,7 +56,7 @@ import houses; from collections import Counter
 B, lost = houses.classify(houses.outlines(SRC, AREA, A.buffer(.6), own, MODELS, houses.marks(lm, json.loads((Path(__file__).resolve().parents[2] / "online/web/data/marks/solid.json").read_text()))), SRC, segs, V); print("домов", len(B), "убрано (в воде, внутри других)", lost)
 bp = [b["p"] for b in B]; bt_ = STRtree(bp); BU = unary_union([p.buffer(.05) for p in bp])
 print('дома'); st_tree = STRtree([s["g"] for s in main]); houses.walls(B, main, A, WW)
-FE = houses.fences(B, A, WW, V, unary_union([MODELS.buffer(12), box(-1474 - 85, 590 - 30, -1474 + 85, 590 + 30)])); print("заборов", len(FE), "ворот", sum(1 for f in FE if 0 < f[4] < 4)); [print("  ", houses.NAMES[k], n, "по данным", sum(b["real"] for b in B if b["st"] == k)) for k, n in Counter(b["st"] for b in B).most_common()]
+FE = houses.fences(B, A, WW, V, unary_union([MODELS.buffer(12), *[box(*q) for q in bt.REG["keep"]]])); print("заборов", len(FE), "ворот", sum(1 for f in FE if 0 < f[4] < 4)); [print("  ", houses.NAMES[k], n, "по данным", sum(b["real"] for b in B if b["st"] == k)) for k, n in Counter(b["st"] for b in B).most_common()]
 # ---- разметка
 cutj = defaultdict(list)
 for c, (p, k) in junc.items():

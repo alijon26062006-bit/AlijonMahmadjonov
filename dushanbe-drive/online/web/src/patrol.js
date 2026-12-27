@@ -3,6 +3,7 @@
 import * as T from 'three'; import { clamp, std } from './world.js'; import { CarView, carModel, SIZE } from './cars.js'; import { Avatar } from './cast.js'; import { Service, dist, side } from './service.js'; import { FINE, due, again } from './econ.js'; import { SAY, NAME, TITLE, hello } from './gai.js';
 const ID = 'sedan';
 const sign = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#1b4fb8'; g.fillRect(0, 26, 512, 76); g.fillStyle = '#fff'; g.font = '800 66px Manrope, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('БДА · ГАИ', 256, 66); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+const _fr = new T.Frustum(), _pm = new T.Matrix4(), _sp = new T.Sphere(new T.Vector3(), 2);
 export class Patrol extends Service {
   constructor(a, city) { super(a, 'post'); this.c = city; const F = a.flow, p = []; this.posts = []; for (const e of F.D) { if (e.code > 1 || e.len < 170) continue; const s = e.len * .42; F.at(e, s, 0, p); if (e.mid.some(m => Math.abs(m - s) < 25) || this.posts.some(q => dist(q.x, q.z, p[0], p[1]) < 520)) continue; const q = { e, s, x: p[0], z: p[1], dx: p[2], dz: p[3] }; this.posts.push(q); for (let k = -26; k < 14; k += 6) { F.at(e, s + k, e.w / 2 + 2.5, p); a.world.keep(p[0], p[1], 4.5); } }
     this.trail = []; this.make(); }
@@ -40,6 +41,7 @@ export class Patrol extends Service {
     else if (this.st === 'talk') { on = 1; if (a.mode !== 'car') this.bye(); else this.keep(); }
     else if (this.st === 'gone') { man.root.visible = false; if (dist(P[0], P[1], M.x, M.z) > 130) this.lose(); else if (this.blocks) this.away(); }
     else if (this.st === 'away') { man.root.visible = false; this.ride(dt, 13); if (this.left < 3 || dist(P[0], P[1], M.x, M.z) > 150) this.lose(); }
+    if (man.o) { const c = a.cam, o = _sp.center.copy(man.root.position); o.y += 1; const d = o.distanceTo(c.position); man.o.visible = d < 15 || d < 160 && _fr.setFromProjectionMatrix(_pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(_sp); } // инспектор вне кадра: 23 вызова впустую
     this.paint(dt, t, on, this.st === 'chase' && this.v < 3); if (this.m && man.root.visible) { this.stand(dt, this.st === 'talk' && t - this.st0 < 1.6 || this.st === 'chase' ? 'wave' : 0); if (this.st === 'talk' || a.snd.vs || a.snd.lv > .01) man.say(a.snd.lip()); } }
   // стоит у поста и ждёт: проехали мимо — поехал следом, остановились раньше — инспектор подойдёт пешком
   watch() { const D = this.a.d; if (this.short() > -6) return 0; this.wait = false; this.trail = [[D.x, D.z]]; this.v = 2; return 99; }

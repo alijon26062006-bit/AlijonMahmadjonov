@@ -12,7 +12,7 @@ impl Plates {
 pub struct Track { pub start: [f64; 2], pub len: f64 }
 #[derive(Deserialize, Clone)] pub struct Place(pub String, pub i64, pub f64, pub f64);
 // город: свои улицы, места и трассы; нулевой — Душанбе, остальные перечислены в web/data/regions.json
-pub struct Region { pub name: String, pub places: Vec<Place>, pub tracks: HashMap<String, Track>, pub roads: Roads }
+pub struct Region { pub name: String, pub wx: String, pub places: Vec<Place>, pub tracks: HashMap<String, Track>, pub roads: Roads }
 pub struct Rules { pub t: Table, pub reg: Vec<Region> }
 pub fn table() -> Table { serde_json::from_str(include_str!("../rules.json")).expect("rules.json") }
 pub fn ride(m: f64) -> i64 { round(30.0 + m / 1000.0 * 28.0) as i64 }

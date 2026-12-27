@@ -20,6 +20,7 @@ import hashlib
 import heapq
 import json
 import math
+import os
 import random
 import sys
 from collections import defaultdict
@@ -41,8 +42,9 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import substring
 from shapely.strtree import STRtree
 
-BBOX = (68.69, 38.49, 68.88, 38.65)  # запад, юг, восток, север — весь Душанбе
-LON0, LAT0 = 68.7775, 38.575  # начало координат (у Дворца нации)
+REG = json.loads((Path(__file__).resolve().parents[2] / "race/tools/regions.json").read_text())[os.environ.get("REG", "dushanbe")]  # город: REG=khujand
+BBOX = tuple(REG["bbox"])  # запад, юг, восток, север
+LON0, LAT0 = REG["lon0"], REG["lat0"]  # начало координат (Душанбе — у Дворца нации)
 KX = math.cos(math.radians(LAT0)) * 111_320.0
 KZ = 110_574.0
 TILE = 1000  # квартал, м
@@ -50,7 +52,7 @@ PACK = 3  # кварталов в стороне пакета
 STEP = 50  # шаг сетки рельефа города, м
 CSTEP = 250  # шаг сетки окрестностей, м
 OUTER = 26_000  # сколько окрестностей вокруг города, м
-BASE_ALT = 800.0  # от этой высоты над морем считаем y = 0
+BASE_ALT = float(REG["alt"])  # от этой высоты над морем считаем y = 0
 X0 = math.floor((BBOX[0] - LON0) * KX / TILE) * TILE
 X1 = math.ceil((BBOX[2] - LON0) * KX / TILE) * TILE
 Z0 = math.floor((LAT0 - BBOX[3]) * KZ / TILE) * TILE
