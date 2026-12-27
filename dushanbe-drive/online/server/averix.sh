@@ -54,7 +54,7 @@ get / || die "сайт https://$HOST_ сейчас сам не отвечает,
 for c in git curl python3; do command -v $c >/dev/null || die "не найдена программа $c: apt-get install -y $c"; done
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; echo "Скачиваю игру (около 35 МБ)…"
 git clone -q --depth 1 --filter=blob:none --sparse --branch "$BRANCH" "$REPO" "$T/r"; git -C "$T/r" sparse-checkout set "$SUB/web" "$SUB/server" >/dev/null
-for f in server/server.js server/sites.py web/index.html web/map/city.json web/data/cars/vaz2106.glb web/data/places.json; do [ -f "$T/r/$SUB/$f" ] || die "не удалось скачать файлы игры. Ничего не изменено."; done
+for f in server/run.sh server/server.js server/sites.py web/index.html web/map/city.json web/data/cars/vaz2106.glb web/data/places.json; do [ -f "$T/r/$SUB/$f" ] || die "не удалось скачать файлы игры. Ничего не изменено."; done
 mkdir -p "$DIR"; rm -rf "$DIR/new"; mkdir "$DIR/new"; cp -r "$T/r/$SUB/web" "$T/r/$SUB/server" "$DIR/new/"; rm -rf "$DIR/app"; mv "$DIR/new" "$DIR/app"
 
 cat > "$DIR/route.caddy" <<C
@@ -89,7 +89,7 @@ services:
     image: node:22-alpine
     container_name: averix-dushanbe-1
     restart: unless-stopped
-    command: ["node", "/game/server/server.js", "8090"]
+    command: ["sh", "/game/server/run.sh", "8090"]
     user: "1000:1000"
     read_only: true
     cap_drop: [ALL]
@@ -130,6 +130,7 @@ if [ -z "${NOUNIT:-}" ]; then
   fi
 fi
 if systemctl is-active -q dushanbe-city 2>/dev/null; then systemctl disable -q --now dushanbe-city; echo "Прежний отдельный запуск игры (dushanbe-city) остановлен, чтобы все игроки были в одном городе."; fi
+case "$(docker logs averix-dushanbe-1 2>&1 | grep -a "^Сервер игры:" | tail -1)" in *Rust*) echo "Игра работает на новом сервере (Rust).";; *) echo "Игра работает на прежнем сервере (Node): новый на этой машине не запустился, причина в журнале игры.";; esac
 echo; echo "Проверено: сайт Averix работает, игра отвечает. Игра для всех:  https://$HOST_/$GAME_PATH"; echo "Журнал игры: docker logs -f averix-dushanbe-1"; echo "Счета игроков: $DIR/data (копии за 14 дней в папке backup). Эту папку не удаляйте."
 echo "Выдача машин из магазина:  https://$HOST_/$GAME_PATH/shop/"; echo "Ключ магазина показать: sudo cat $DIR/data/shop.key   (никому не отправляйте)"
 }
