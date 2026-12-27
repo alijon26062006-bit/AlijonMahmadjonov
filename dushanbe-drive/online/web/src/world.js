@@ -31,6 +31,7 @@ export function patch(mat, o = {}) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + (o.metal || '')).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.normal || '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.emit || ''));
     f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n{ if (uNight > .01) { float hab = ${o.hab || '0.'}; vec3 lp = lampAt(vW.xz) * exp(-max(hab, 0.) * .11) * uNight * ${(o.lamp ?? 1).toFixed(2)}; reflectedLight.indirectDiffuse += (diffuseColor.rgb + .012) * lp * 3.4; }
       if (uHead > .01) { float h = headAt(vW); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .93, .8) * h * 2.6; } ${lite ? `vec3 wnL = inverseTransformDirection(normal, viewMatrix), radiance = mix(uSkB, uSkA, clamp(reflect(normalize(vW - cameraPosition), wnL).y * 1.6 + .5, 0., 1.)); reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(uSkB, uSkA, wnL.y * .5 + .5);` : ''} ${o.light || ''} ${lite && o.light ? 'reflectedLight.indirectDiffuse += reflectedLight.indirectSpecular;' : ''} }`);
+    if (!lite) f = f.replace('#include <opaque_fragment>', 'outgoingLight = clamp(outgoingLight, vec3(0.), vec3(14.));\n#include <opaque_fragment>'); // ни отрицательного, ни бесконечного света: иначе искры на краях
     sh.fragmentShader = f;
   };
   mat.customProgramCacheKey = () => o.key || 'p'; return mat;
@@ -62,12 +63,12 @@ export async function loadKit(q, tick) {
   ground.anisotropy = q ? 8 : 4; facade.anisotropy = q ? 4 : 2; const uG = { uG: { value: ground } }, uF = { uFac: { value: facade } };
   const M = {};
   M.ground = patch(std({ roughness: .9, side: T.DoubleSide }), { key: 'ground', uniforms: uG, vpars: 'attribute float layer; varying float vL;', vmain: 'vL = layer > 6.5 && layer < 8.5 ? 0. : layer;',
-    pars: /* glsl */`uniform mediump sampler2DArray uG; uniform sampler2D uRef; uniform mat4 uRefM; uniform vec4 uRefP; uniform float uRefK; varying float vL; float gWet, gPud, gH, gN, gTar; vec3 sm(float l, vec2 p, float s) {
+    pars: /* glsl */`uniform mediump sampler2DArray uG; uniform sampler2D uRef; uniform mat4 uRefM; uniform vec4 uRefP; uniform float uRefK; varying float vL; float gWet, gPud, gH, gN, gTar, gL; const vec3 PLAZA = vec3(624.5, -1960.8, 95.); vec3 sm(float l, vec2 p, float s) {
 #ifdef LITE
 return texture(uG, vec3(p / s, l)).rgb;
 #endif
 vec3 a = texture(uG, vec3(p / s, l)).rgb; vec3 b = texture(uG, vec3((p.yx + 3.7) / (s * 3.7), l)).rgb; return a * .62 + b * .38; } float line(float n, float fw, float w) { float d = abs(n - .5) * fw * .7 / max(fwidth(n), 1e-5); return 1. - smoothstep(w, w + fw * .7 + .004, d); } float h2(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`,
-    color: /* glsl */`{ int L = int(vL + .5); vec2 p = vW.xz; vec3 fn = normalize(cross(dFdx(vW), dFdy(vW))); if (abs(fn.y) < .5) p = vec2(dot(p, normalize(vec2(-fn.z, fn.x))), vW.y);
+    color: /* glsl */`{ gL = vL; if ((vL > 2.5 && vL < 3.5 || vL > 5.5 && vL < 6.5 || vL > 8.5 && vL < 9.5) && distance(vW.xz, PLAZA.xy) < PLAZA.z) gL = 1.; /* площадь у монумента вымощена */ int L = int(gL + .5); vec2 p = vW.xz; vec3 fn = normalize(cross(dFdx(vW), dFdy(vW))); if (abs(fn.y) < .5) p = vec2(dot(p, normalize(vec2(-fn.z, fn.x))), vW.y);
       vec4 n1 = texture2D(uNoise, vW.xz / 173.), n2 = texture2D(uNoise, vW.xz / 31.); vec3 c; gWet = 0.; gPud = 0.;
       if (L == 0 || L == 7 || L == 8) { gH = gN = gTar = 0.; c = sm(0., p, 5.); float old = smoothstep(.5, .62, n1.r); c = mix(vec3(dot(c, vec3(.33))), c, .5) * vec3(4.7, 4.55, 4.3) * (1. - .4 * uNight) * mix(vec3(.88), vec3(1.1, 1.09, 1.06), old) * (.88 + .24 * n2.g);
 #ifndef LITE
@@ -75,7 +76,7 @@ c = mix(c, c * .8, smoothstep(.63, .66, texture2D(uNoise, vW.xz / 67. + .3).b) *
         { vec2 g = mat2(.94, -.34, .34, .94) * vW.xz / 19., i = floor(g), f = (fract(g) - .5) * 19.; float h = h2(i); if (h > .62) { vec2 sz = vec2(1.1 + 2.6 * h2(i + 7.), .8 + 1.7 * h2(i + 3.)), o = (vec2(h2(i + 11.), h2(i + 17.)) - .5) * 9., d = abs(f - o) - sz; float e = max(d.x, d.y), w = fwidth(e) + .01; c *= mix(1., .74 + .12 * h2(i + 5.), 1. - smoothstep(-w, w, e)); c *= 1. - .35 * (1. - smoothstep(.03, .03 + w, abs(e))); } } // заплаты и швы ремонта
         c *= .93 + .14 * texture2D(uNoise, vW.xz / 1.7).b;
         { vec2 q = vW.xz + (texture2D(uNoise, vW.xz / 5.).rg - .5) * 1.1; float jg = (texture2D(uNoise, vW.xz / 2.9).g - .5) * .09, a = texture2D(uNoise, q / 23.).r + jg, b = texture2D(uNoise, q.yx / 11. + .37).b + jg, fw = fwidth(q.x) + fwidth(q.y), m = smoothstep(.5, .64, n1.a * .6 + n2.b * .4); // трещины: где асфальт старый
-          float k = max(line(a, fw, .012) * smoothstep(.36, .5, n1.a), line(b, fw, .007) * m) * smoothstep(.3, .04, fw); c *= 1. - .62 * k; gH -= k * .012; gTar = smoothstep(.63, .66, texture2D(uNoise, vW.xz / 67. + .3).b);
+          float k = max(line(a, fw, .012) * smoothstep(.36, .5, n1.a), line(b, fw, .007) * m) * smoothstep(.3, .04, fw); c *= 1. - .48 * k; gH -= k * .012; gTar = smoothstep(.63, .66, texture2D(uNoise, vW.xz / 67. + .3).b);
           gN = smoothstep(.05, .008, fw); if (gN > 0.) { float g = texture2D(uNoise, vW.xz / .83).a - .5; gH += g * .006 * gN; c *= 1. + g * .32 * gN; } } // щебень вблизи
 #endif
         gPud = smoothstep(.52, .62, n2.r * .62 + n1.g * .38); gWet = uWet; if (L != 0) { vec3 pc = L == 7 ? vec3(.74) : vec3(.72, .5, .08); c = mix(c, pc, .55 + .4 * smoothstep(.25, .55, n2.a)); } }
@@ -88,15 +89,15 @@ c = mix(c, c * .8, smoothstep(.63, .66, texture2D(uNoise, vW.xz / 67. + .3).b) *
       else { c = sm(2., p, 6.) * mix(vec3(1.05, .92, .72), vec3(1.95, 1.3, .92), n1.g) * (.75 + .5 * n2.g); c = mix(vec3(dot(c, vec3(.33))), c, .72); }
       if (uSnow > 0. && L != 5) { float q = n1.g * .4 + n2.r * .35 + texture2D(uNoise, vW.xz / 7.).b * .25, k = L == 0 ? .42 : L == 1 || L == 4 ? .85 : 1.; c = mix(c, vec3(.86, .89, .94) * (.92 + .1 * n2.g), clamp(uSnow * k, 0., 1.) * smoothstep(L == 0 ? .48 : .18, L == 0 ? .66 : .42, q)); }
       float w = gWet * mix(.55, 1., gPud); c *= 1. - (L == 0 || L == 7 || L == 8 ? .62 : .5) * w; diffuseColor.rgb = c; gWet = w; }`,
-    rough: 'roughnessFactor = mix(.93, mix(.42, .07, gPud), smoothstep(0., .8, gWet)); if (int(vL + .5) == 5) roughnessFactor = .08;\n#ifndef LITE\nelse if (int(vL + .5) == 0) roughnessFactor = clamp(roughnessFactor - gTar * .22 * (1. - gWet) - gH * 6., .05, 1.);\n#endif\n',
-    normal: /* glsl */`{ int L = int(vL + .5); vec3 fn = normalize(cross(dFdx(vW), dFdy(vW))); if (abs(fn.y) < .5) normal = normalize(mat3(viewMatrix) * (dot(fn, cameraPosition - vW) < 0. ? -fn : fn));
+    rough: 'roughnessFactor = mix(.93, mix(.42, .07, gPud), smoothstep(0., .8, gWet)); if (int(gL + .5) == 5) roughnessFactor = .08;\n#ifndef LITE\nelse if (int(gL + .5) == 0) roughnessFactor = clamp(roughnessFactor - gTar * .22 * (1. - gWet) - gH * 6., .05, 1.);\n#endif\n',
+    normal: /* glsl */`{ int L = int(gL + .5); vec3 fn = normalize(cross(dFdx(vW), dFdy(vW))); if (abs(fn.y) < .5) normal = normalize(mat3(viewMatrix) * (dot(fn, cameraPosition - vW) < 0. ? -fn : fn));
       if (L == 5) { vec2 a = texture2D(uNoise, vW.xz / 19. + uTime * vec2(.013, .03)).rg - texture2D(uNoise, vW.xz / 7.3 - uTime * vec2(.02, .05)).gb; normal = normalize(mat3(viewMatrix) * vec3(a.x * .35, 1., a.y * .35)); }
       
 #ifndef LITE
       else if (L == 0) { vec3 vx = dFdx(-vViewPosition), vy = dFdy(-vViewPosition), r1 = cross(vy, normal), r2 = cross(normal, vx); float dt = dot(vx, r1); vec3 g = sign(dt) * (dFdx(gH) * r1 + dFdy(gH) * r2); normal = normalize(abs(dt) * normal - g * (1. - .85 * gPud * gWet)); }
 #endif
       if (L != 5 && gWet > .05) { vec2 a = texture2D(uNoise, vW.xz / 2.3 + uTime * .11).rg - .5; normal = normalize(normal + mat3(viewMatrix) * vec3(a.x, 0., a.y) * .05 * (1. - gPud * .6)); } }`,
-    light: /* glsl */`{ int L = int(vL + .5); float w = L == 5 ? 1. : gWet; if (w > .04) { vec3 V = normalize(vW - cameraPosition), wn = inverseTransformDirection(normal, viewMatrix); vec3 R = reflect(V, wn); float fr = .06 + .94 * pow(1. - max(dot(-V, wn), 0.), 5.); float t = 6.5 / max(R.y, .05); vec3 s = lampAt(vW.xz + R.xz * t); s = s * s * vec3(1.1, 1.2, 1.35); float rk = 0.;
+    light: /* glsl */`{ int L = int(gL + .5); float w = L == 5 ? 1. : gWet; if (w > .04) { vec3 V = normalize(vW - cameraPosition), wn = inverseTransformDirection(normal, viewMatrix); vec3 R = reflect(V, wn); float fr = .06 + .94 * pow(1. - max(dot(-V, wn), 0.), 5.); float t = 6.5 / max(R.y, .05); vec3 s = lampAt(vW.xz + R.xz * t); s = s * s * vec3(1.1, 1.2, 1.35); float rk = 0.;
 #ifndef LITE
       if (uRefK > 0.) { rk = uRefK * smoothstep(1.5, .25, abs(dot(uRefP.xyz, vW) + uRefP.w)) * smoothstep(.04, .5, w); if (rk > .01) { vec4 q = uRefM * vec4(vW, 1.); vec2 e = q.xy / q.w + wn.xz * vec2(.12, .16) * (1. - .6 * gPud); float ro = L == 5 ? .5 : 1. - gPud, lod = ro * 3.2, st = .012 + .035 * ro; vec3 c = vec3(0.); // отражение вытянуто к смотрящему, как на мокром асфальте
         for (int i = -1; i < 2; i++) c += min(textureLod(uRef, clamp(e + vec2(0., float(i) * st), .002, .998), lod).rgb, vec3(9.)); c /= 3.; float f = .07 + .93 * pow(1. - max(dot(-V, vec3(0., 1., 0.)), 0.), 4.2); reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, c * f * (.5 + .5 * gPud), rk); reflectedLight.directSpecular *= 1. - .7 * rk; } }
