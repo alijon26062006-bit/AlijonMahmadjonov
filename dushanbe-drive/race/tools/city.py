@@ -51,51 +51,12 @@ green = unary_union([r["g"].buffer(0) for r in land if r["g"].intersects(AREA) a
 green = green.simplify(1.6); verge = unary_union([s["g"].buffer(s["w"] / 2 + 9, cap_style="flat") for s in main if s["code"] <= 2]); green = unary_union([green, verge])
 # ---- дома
 print('земля')
-raw, solids = [], []
-own = [(p[0], p[1], p[2]) for l in lm.values() for p in l.get("own", []) + l.get("drop", [])]; keep_out = A.buffer(.6)
-for r in bt.load(SRC, "building"):
-    if r.get("is_underground") or not r["g"].intersects(AREA): continue
-    for g in bt.polys_of(r["g"]):
-        p = Polygon(g.exterior).simplify(.55)
-        if p.geom_type != "Polygon" or not p.is_valid or p.area < 14 or not AREA.contains(p.centroid) or (r.get("height") or 0) >= 150: continue
-        c = p.centroid
-        if any(math.hypot(c.x - a, c.y - b) < q for a, b, q in own): continue
-        raw.append((r, p))
-tk = STRtree(polys(keep_out)); kp = polys(keep_out); kind_of, B = {}, []
-MODELS = unary_union([Point(l["x"], l["z"]).buffer(l.get("clear", 4)) for l in lm.values()])
-for r, p in raw:
-    over = sum(p.intersection(kp[i]).area for i in tk.query(p, predicate="intersects"))
-    if over > .3 * p.area or p.intersects(MODELS): continue
-    if over > 0:
-        q = bt.polys_of(p.difference(unary_union([kp[i] for i in tk.query(p, predicate="intersects")])))
-        if not q: continue
-        p = Polygon(max(q, key=lambda x: x.area).exterior).simplify(.5)
-        if p.area < 14 or p.geom_type != "Polygon" or not p.is_valid: continue
-    rr = bt.rnd_for(r["id"]); e = list(p.minimum_rotated_rectangle.exterior.coords); sd = sorted([math.dist(e[0], e[1]), math.dist(e[1], e[2])]); long = sd[0] > 7 and sd[1] / sd[0] > 2.6
-    h = bt.guess_height(r, p.area, p, rr, long); cls, sub = r.get("class"), r.get("subtype")
-    # 0 сталинка, 1 кирпичная пятиэтажка, 2 панельная с лоджиями, 3 новостройка, 4 стекло, 5 камень (учреждения), 6 частный дом, 7 глухая
-    if cls in bt.CIVIC or sub in bt.CIVIC_SUB: st = 5 if h > 7 else 0
-    elif cls in ("industrial", "warehouse", "garages", "garage", "hangar", "shed", "roof", "barn") or sub == "industrial": st = 7
-    elif cls in ("hotel", "office") and h >= 20: st = 4
-    elif h <= 7.5 and p.area < 260: st = 6
-    elif h >= 34: st = rr.choice([3, 3, 3, 4])
-    elif h >= 22: st = rr.choice([2, 2, 3])
-    elif h >= 12: st = rr.choice([1, 1, 2, 0])
-    else: st = rr.choice([0, 0, 5, 1] if p.area > 200 else [0, 6])
-    if h >= 45 and p.area < 500 and st == 3 and rr.random() < .3: st = 4
-    B.append(dict(p=shapely.geometry.polygon.orient(p, 1), h=h, st=st, t=rr.randrange(16), name=r["name"] or ""))
-bp = [b["p"] for b in B]; bt_ = STRtree(bp); print("домов", len(B))
-BU = unary_union([p.buffer(.05) for p in bp])
-print('дома'); # магазины: стороны, что смотрят на улицу
-st_tree = STRtree([s["g"] for s in main])
-for b in B:
-    c = np.array(b["p"].exterior.coords); m = (c[1:] + c[:-1]) / 2; d = c[1:] - c[:-1]; L = np.hypot(*d.T); nrm = np.stack([d[:, 1], -d[:, 0]], 1) / np.maximum(L, 1e-6)[:, None]; b["shop"] = []
-    for k in range(len(m)):
-        ok = 0
-        if L[k] > 5 and b["h"] > 5.5 and b["st"] not in (6, 7):
-            q = LineString([m[k] + nrm[k] * .3, m[k] + nrm[k] * 26]); hit = [i for i in st_tree.query(q, predicate="intersects")]
-            if hit and not any(bp[i] is not b["p"] for i in bt_.query(q, predicate="intersects")): ok = 1 if min(main[i]["code"] for i in hit) <= 3 or b["h"] > 12 else 0
-        b["shop"].append(ok)
+own = [(p[0], p[1], p[2]) for l in lm.values() for p in l.get("own", []) + l.get("drop", [])]; MODELS = unary_union([Point(l["x"], l["z"]).buffer(l.get("clear", 4)) for l in lm.values()])
+import houses; from collections import Counter
+B, lost = houses.classify(houses.outlines(SRC, AREA, A.buffer(.6), own, MODELS, houses.marks(lm, json.loads((Path(__file__).resolve().parents[2] / "online/web/data/marks/solid.json").read_text()))), SRC, segs, V); print("домов", len(B), "убрано (в воде, внутри других)", lost)
+bp = [b["p"] for b in B]; bt_ = STRtree(bp); BU = unary_union([p.buffer(.05) for p in bp])
+print('дома'); st_tree = STRtree([s["g"] for s in main]); houses.walls(B, main, A, WW)
+FE = houses.fences(B, A, WW, V, unary_union([MODELS.buffer(12), box(-1474 - 85, 590 - 30, -1474 + 85, 590 + 30)])); print("заборов", len(FE), "ворот", sum(1 for f in FE if 0 < f[4] < 4)); [print("  ", houses.NAMES[k], n, "по данным", sum(b["real"] for b in B if b["st"] == k)) for k, n in Counter(b["st"] for b in B).most_common()]
 # ---- разметка
 cutj = defaultdict(list)
 for c, (p, k) in junc.items():
@@ -196,8 +157,7 @@ print("дописано узлов", len(nodes) - BASE[0], "отрезков", l
 from land import Land, STEEL, VOID, BALLAST, FLOWER, CONC
 yel, stops = [], [(p["x"], p["z"]) for p in json.loads((Path(__file__).resolve().parents[2] / "map-preview/data/stops.json").read_text())]
 fuel = [(p[2], p[3]) for p in json.loads((Path(__file__).resolve().parents[2] / "online/web/data/places.json").read_text()) if p[1] == 8]
-import os, pickle; LC = os.environ.get('LAND_CACHE'); LD = pickle.load(open(LC, 'rb')) if LC and os.path.exists(LC) else Land(X0, Z0, X1, Z1, C, A=A, W=W, K=K, V=V, water=water, deck=deck, plaza=plaza, green=green, B=B, main=main, foot=foot, rail=rail, junc=junc, infra=infra, land=land, cover=cover, old=trees, lamps=lamps, stops=stops, fuel=fuel, yellow=yel)
-
+LD = Land(X0, Z0, X1, Z1, C, A=A, W=W, K=K, V=V, water=water, deck=deck, plaza=plaza, green=green, B=B, main=main, foot=foot, rail=rail, junc=junc, infra=infra, land=land, cover=cover, old=trees, lamps=lamps, stops=stops, fuel=fuel, yellow=yel, FE=FE, yards=houses.fences.U)
 trees = LD.trees; lamps = LD.lamps; YE = unary_union([YE, unary_union(yel).intersection(A.buffer(-.05))])
 for k, v in LD.stat.items(): print("  ", k, v)
 # ---- поверхность по метрам: 0 дорога, 1 за бордюром, 2 трава, 3 вода
@@ -220,7 +180,8 @@ def rev(m): return MultiLineString([LineString(list(l.coords)[::-1]) for l in li
 PO = [LineString(r.coords) for p in polys(par) for r in [shapely.geometry.polygon.orient(p).exterior, *shapely.geometry.polygon.orient(p).interiors]]; PB = MultiLineString(PO) if PO else V
 order = defaultdict(list); chunk_of = lambda x, z: (int((x - X0) // C), int((z - Z0) // C))
 for b in B: c = b["p"].centroid; order[chunk_of(c.x, c.y)].append(b)
-tc, lc = defaultdict(list), defaultdict(list)
+tc, lc, fc = defaultdict(list), defaultdict(list), defaultdict(list)
+for f in LD.FE: fc[chunk_of(min(max((f[0] + f[2]) / 2, X0), X1 - 1), min(max((f[1] + f[3]) / 2, Z0), Z1 - 1))].append(f)
 for t in trees: tc[chunk_of(t[0], t[1])].append(t)
 for t in lamps: lc[chunk_of(t[0], t[1])].append(t)
 AB, PB = rev(AB), rev(PB)
@@ -233,8 +194,8 @@ def job(ij):
     ln = lambda g: MultiLineString(lines(g.boundary)) if not g.is_empty else MultiLineString()
     return cut_chunk(G, x, z, C, [(ASPHALT, 0, cl(A)), (WALK, UP, cl(W)), (GRANITE, UP, cl(K)), *L, (WATER, -3, cl(Vr)), (BALLAST, -2.45, cl(LD.BANK)), (STONE, .95, cl(par)), (WATER, .3, cl(LD.Vp)), (STONE, .5, cl(PRIM)), (PAINT, 0, cl(WH)), (YELLOW, 0, cl(YE)), (PAINT, UP, cl(PT)), (STEEL, UP + .1, cl(LD.steel)), (STEEL, 0, cl(LD.steel_road))],
         [(GRANITE, 0, UP, cl(AB)), (STONE, -3.2, .95, cl(VB)), (STONE, 0, .95, cl(PB)), (CONC, -.15, UP, cl(ln(LD.ARIK))), (STONE, 0, .5, cl(ln(unary_union([PRIM, LD.Vp])))), (STONE, -3.2, -2.45, cl(ln(LD.BANK))), (VOID, -3, -.75, cl(SPAN))])
-PT = unary_union(LD.paint); fc, pc, kc = defaultdict(list), defaultdict(list), defaultdict(list)
-for t in LD.fences: fc[chunk_of((t[0] + t[2]) / 2, (t[1] + t[3]) / 2)].append(t)
+PT = unary_union(LD.paint); wc, pc, kc = defaultdict(list), defaultdict(list), defaultdict(list)
+for t in LD.fences: wc[chunk_of((t[0] + t[2]) / 2, (t[1] + t[3]) / 2)].append(t)
 for t in LD.props: pc[chunk_of(t[0], t[1])].append(t)
 for t in LD.cars: kc[chunk_of(t[0], t[1])].append(t)
 print('режу кварталы'); IJ = [(i, j) for j in range((Z1 - Z0) // C) for i in range((X1 - X0) // C)]
@@ -245,14 +206,15 @@ for j in range((Z1 - Z0) // C):
         x, z = X0 + i * C, Z0 + j * C; c = dict(i=i, j=j); a, idx = GOT[(i, j)]; c["v"] = P.add(a.view(np.uint8)); c["n"] = len(a); c["i32"] = int(idx.dtype == np.uint32); c["ix"] = P.add(idx); nt += len(idx) // 3
         pts, meta, shop = [], [], []
         for b in order[(i, j)]:
-            r = np.array(b["p"].exterior.coords[:-1]); pts.append(np.round((r - (x, z)) * 32).astype("<i2")); meta.append([len(r), round(b["h"] * 10), b["st"], b["t"]]); shop += b["shop"][:len(r)]
+            r = np.array(b["p"].exterior.coords[:-1]); pts.append(np.round((r - (x, z)) * 32).astype("<i2")); meta.append([len(r), round(b["h"] * 10), b["st"], b["t"]]); shop += b["wall"][:len(r)]
         if pts: c["bp"] = P.add(np.concatenate(pts)); c["bm"] = P.add(np.array(meta, "<u2")); c["bs"] = P.add(np.array(shop, np.uint8))
+        if fc[(i, j)]: c["fe"] = P.add(np.array([[round((f[0] - x) * 32), round((f[1] - z) * 32), round((f[2] - x) * 32), round((f[3] - z) * 32), f[4]] for f in fc[(i, j)]], "<i2"))
         if tc[(i, j)]: c["t"] = P.add(np.array([[round((t[0] - x) * 32), round((t[1] - z) * 32), t[2], round(t[3] * 100)] for t in tc[(i, j)]], "<i2"))
         if lc[(i, j)]: c["l"] = P.add(np.array([[round((t[0] - x) * 32), round((t[1] - z) * 32), round(t[2] * 1000), t[3]] for t in lc[(i, j)]], "<i2"))
         i2 = lambda l: P.add(np.array(l, "<i2"))
-        if fc[(i, j)]: c["f"] = i2([[*(round((v - o) * 32) for v, o in zip(t[:4], (x, z, x, z))), t[4] | round(t[5]) << 3 | t[6] << 8] for t in fc[(i, j)]])  # заборы: два конца, вид, высота дм, оттенок
+        if wc[(i, j)]: c["f"] = i2([[*(round((v - o) * 32) for v, o in zip(t[:4], (x, z, x, z))), t[4] | round(t[5]) << 3 | t[6] << 8] for t in wc[(i, j)]])  # заборы: два конца, вид, высота дм, оттенок
         if pc[(i, j)]: c["p"] = i2([[round((t[0] - x) * 32), round((t[1] - z) * 32), round(t[2] * 1000), t[3] | t[4] << 6] for t in sorted(pc[(i, j)], key=lambda t: t[3])])  # предметы: место, поворот, вид, параметр
         if kc[(i, j)]: c["k"] = i2([[round((t[0] - x) * 32), round((t[1] - z) * 32), round(math.atan2(math.sin(t[2]), math.cos(t[2])) * 1000)] for t in kc[(i, j)]])
         head["chunks"].append(c)
 print("треугольников земли", nt, "домов", len(B), "точек", sum(len(b["p"].exterior.coords) for b in B)); P.write(OUT, "city", head)
-import pickle; pickle.dump(dict(LD={k: getattr(LD, k) for k in ('trees', 'props', 'fences', 'cars', 'lamps', 'PR', 'court', 'parkall', 'ARIK', 'RB', 'Vp', 'stat')}, A=A, W=W, green=green, V=V, B=bp, edges=edges, nodes=nodes, names=names), open(OUT / "city.pkl", "wb"))
+import pickle; pickle.dump(dict(LD={k: getattr(LD, k) for k in ('trees', 'props', 'fences', 'cars', 'lamps', 'PR', 'court', 'parkall', 'ARIK', 'RB', 'Vp', 'stat', 'FE', 'lane', 'lots', 'steel')}, A=A, W=W, WW=WW, green=green, V=V, B=B, segs=segs, edges=edges, nodes=nodes, names=names), open(OUT / "city.pkl", "wb"))
