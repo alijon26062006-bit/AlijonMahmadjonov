@@ -4,6 +4,7 @@
 # Только посмотреть: … | sudo LOOK=1 bash
 #   curl -fsSL https://raw.githubusercontent.com/alijon26062006-bit/AlijonMahmadjonov/claude/exciting-lovelace-nv3k7j/dushanbe-drive/online/server/averix.sh | sudo bash
 # Повторный запуск обновляет игру. Убрать: … | sudo REMOVE=1 bash     Другой путь: … | sudo GAME_PATH=game bash
+# Обновить и включить вход через Google: … | sudo GOOGLE=<Client ID> bash
 # Код, база и настройки Averix не меняются. Рядом с его docker-compose.yml появляется docker-compose.override.yml:
 # в нём контейнер игры (без доступа к базе и серверу Averix) и добавка к настройкам веб-сервера. Обновления Averix её сохраняют.
 set -euo pipefail; export LC_ALL=C.UTF-8
@@ -131,6 +132,7 @@ if [ -z "${NOUNIT:-}" ]; then
 fi
 if systemctl is-active -q dushanbe-city 2>/dev/null; then systemctl disable -q --now dushanbe-city; echo "Прежний отдельный запуск игры (dushanbe-city) остановлен, чтобы все игроки были в одном городе."; fi
 case "$(docker logs averix-dushanbe-1 2>&1 | grep -a "^Сервер игры:" | tail -1)" in *Rust*) echo "Игра работает на новом сервере (Rust).";; *) echo "Игра работает на прежнем сервере (Node): новый на этой машине не запустился, причина в журнале игры.";; esac
+if [ -n "${GOOGLE:-}" ]; then echo; python3 "$DIR/app/server/google-id.py" "$HOST_" "/$GAME_PATH" "$DIR/data" "$(tr -d "[:space:]\"'" <<< "$GOOGLE")" || true; fi
 echo; echo "Проверено: сайт Averix работает, игра отвечает. Игра для всех:  https://$HOST_/$GAME_PATH"; echo "Журнал игры: docker logs -f averix-dushanbe-1"; echo "Счета игроков: $DIR/data (копии за 14 дней в папке backup). Эту папку не удаляйте."
 echo "Выдача машин из магазина:  https://$HOST_/$GAME_PATH/shop/"; echo "Ключ магазина показать: sudo cat $DIR/data/shop.key   (никому не отправляйте)"
 }

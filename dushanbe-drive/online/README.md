@@ -56,7 +56,8 @@ curl -fsSL https://raw.githubusercontent.com/alijon26062006-bit/AlijonMahmadjono
 
 1. В Google Cloud Console создайте проект, заполните «OAuth consent screen» и переведите приложение в рабочий режим.
 2. Создайте «OAuth client ID» типа «Web application». Authorized JavaScript origins: `https://averix.dev`. Authorized redirect URIs: `https://averix.dev/dcdriver/` (с косой чертой в конце).
-3. Client ID вставьте на странице управления: «Настройки» → «Google Client ID для входа». Секрет клиента не нужен.
+3. Client ID вставьте на странице управления: «Настройки» → «Google Client ID для входа». Секрет клиента не нужен. Или без страницы, командой на сервере: установка с `GOOGLE=<Client ID>` (`… | sudo GOOGLE=… bash`), карта и другие настройки магазина сохранятся.
+4. Для открытого входа Google просит две страницы (Branding): об игре `https://averix.dev/dcdriver/about.html` и политику `https://averix.dev/dcdriver/privacy.html`. После этого Audience → Publish app.
 
 Пока поле пустое, кнопок Google в игре нет. Во встроенных браузерах (Telegram, Instagram, WebView) Google вход запрещает, игра просит открыть её в Chrome или Safari. Для Apple понадобится платный аккаунт разработчика Apple; привязки на сервере хранятся по имени сервиса, место под него есть, самого входа нет.
 
