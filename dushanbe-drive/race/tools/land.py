@@ -321,7 +321,9 @@ class Land:
                 if (inn and near < 5) or (not inn and not 2.6 < near < 7): continue
                 c = (x // gap, z // gap); 
                 if any(math.hypot(x - a, z - b) < gap for u in (-1, 0, 1) for v in (-1, 0, 1) for a, b in last[(kd, c[0] + u, c[1] + v)]): continue
-                bi = int(s.bt.nearest(Point(x, z))); e = np.array(s.BU[bi].minimum_rotated_rectangle.exterior.coords); yaw = math.atan2(-(e[1] - e[0])[1], (e[1] - e[0])[0])
+                bi = int(s.bt.nearest(Point(x, z)))
+                if kd == DUMP and s.BU[bi].distance(Point(x, z)) < 10: continue  # баки — не у подъезда
+                e = np.array(s.BU[bi].minimum_rotated_rectangle.exterior.coords); yaw = math.atan2(-(e[1] - e[0])[1], (e[1] - e[0])[0])
                 if kd == GARAGE:  # ряд гаражей
                     n = 0
                     for t in range(7):
