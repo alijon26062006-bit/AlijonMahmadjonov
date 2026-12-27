@@ -11,7 +11,9 @@ impl Plates {
   pub fn some(&self, l: usize) -> String { loop { let t = format!("{:04}{}{}", 1 + below(9999), self.letters.as_bytes()[below(self.letters.len() as u32) as usize] as char, self.region); if self.level(&t) == l { return t; } } } }
 pub struct Track { pub start: [f64; 2], pub len: f64 }
 #[derive(Deserialize, Clone)] pub struct Place(pub String, pub i64, pub f64, pub f64);
-pub struct Rules { pub t: Table, pub places: Vec<Place>, pub tracks: HashMap<String, Track>, pub roads: Roads }
+// город: свои улицы, места и трассы; нулевой — Душанбе, остальные перечислены в web/data/regions.json
+pub struct Region { pub name: String, pub places: Vec<Place>, pub tracks: HashMap<String, Track>, pub roads: Roads }
+pub struct Rules { pub t: Table, pub reg: Vec<Region> }
 pub fn table() -> Table { serde_json::from_str(include_str!("../rules.json")).expect("rules.json") }
 pub fn ride(m: f64) -> i64 { round(30.0 + m / 1000.0 * 28.0) as i64 }
 pub fn call(m: f64) -> i64 { round(8.0 + m / 1000.0 * 6.0) as i64 }
@@ -45,4 +47,4 @@ fn wrap(a: f64) -> f64 { a.sin().atan2(a.cos()) }
 pub fn track(p: &[f64]) -> Track { let n = (p.len() / 3) as i64; let at = |i: i64| { let i = i.rem_euclid(n) as usize; (p[i * 3], p[i * 3 + 1], p[i * 3 + 2]) }; let h = |i: i64| { let (a, b) = (at(i), at(i + 1)); (b.0 - a.0).atan2(b.1 - a.1) }; let d = |i: i64| { let (a, b) = (at(i), at(i + 1)); (b.0 - a.0).hypot(b.1 - a.1) }; let mut best = (-1.0, 0); let mut i = 0;
   while i < n { let q = h(i); let (mut a, mut z) = (0.0, 0.0); let mut k = i; while a < 260.0 && wrap(h(k) - q).abs() < 0.12 { a += d(k); k += 1; } k = i - 1; while z < 85.0 && wrap(h(k) - q).abs() < 0.12 { z += d(k); k -= 1; } let s = f64::min(a, 260.0) / 3.0 + f64::min(z, 85.0) + at(i).2; if s > best.0 + 0.5 { best = (s, i); } i += 2; }
   let s = at(best.1); Track { start: [s.0, s.1], len: (0..n).map(d).sum() } }
-impl Rules { pub fn road(&self, x: f64, z: f64) -> Option<[f64; 2]> { let r = &self.roads; let (e, s) = r.near(x, z, 260.0, 3).or_else(|| r.near(x, z, 900.0, 4))?; let q = &r.d[e]; let s = if s < 3.0 { 3.0 } else if s > q.len - 3.0 { q.len - 3.0 } else { s }; let p = r.at(e, s, *q.off.last()?); Some([p[0], p[1]]) } }
+impl Region { pub fn road(&self, x: f64, z: f64) -> Option<[f64; 2]> { let r = &self.roads; let (e, s) = r.near(x, z, 260.0, 3).or_else(|| r.near(x, z, 900.0, 4))?; let q = &r.d[e]; let s = if s < 3.0 { 3.0 } else if s > q.len - 3.0 { q.len - 3.0 } else { s }; let p = r.at(e, s, *q.off.last()?); Some([p[0], p[1]]) } }
