@@ -1,7 +1,7 @@
 // Город: кто где, общий поток машин, гонки, разговоры и голос рядом. В одном городе до max человек; лишние попадают в следующий такой же.
 use crate::bank::{Bank, Out}; use crate::flow::{Body, Eye, Flow}; use crate::rules::Rules; use crate::util::*; use bytes::Bytes; use indexmap::IndexMap; use serde_json::{json, Map, Value}; use std::collections::HashMap; use std::sync::atomic::{AtomicUsize, Ordering}; use std::sync::Arc; use tokio::sync::{mpsc, Notify};
 const HEAR: f64 = 45.0; const SEE: f64 = 450.0; const LOCK: i64 = 10500;
-pub struct Client { pub ip: String, tx: Option<mpsc::UnboundedSender<Bytes>>, load: Arc<AtomicUsize>, pub bye: Arc<Notify>, alive: i64, tok: i32, pub acc: Option<String>, pub key: String, city: Option<String>, name: String, car: String, paint: i64, face: String, st: Option<[f64; 10]>, raw: String, at: i64, park: Option<[f64; 3]>, lock: i32, taxi: i32, hr: bool, mt: i64, rt: i64, pub wait: i32 }
+pub struct Client { pub ip: String, tx: Option<mpsc::UnboundedSender<Bytes>>, load: Arc<AtomicUsize>, pub bye: Arc<Notify>, alive: i64, tok: i32, pub acc: Option<String>, pub key: String, city: Option<String>, name: String, car: String, paint: i64, face: String, plate: String, st: Option<[f64; 10]>, raw: String, at: i64, park: Option<[f64; 3]>, lock: i32, taxi: i32, hr: bool, mt: i64, rt: i64, pub wait: i32 }
 struct Race { id: u32, h: u32, k: String, l: i64, b: i64, at: i64, m: Vec<u32>, f: Map<String, Value> }
 struct City { who: Vec<u32>, flow: Flow, races: IndexMap<u32, Race> }
 pub struct World { pub bank: Bank, r: Arc<Rules>, max: usize, cities: IndexMap<String, City>, pub cl: IndexMap<u32, Client>, me: HashMap<String, u32>, nid: u32, rid: u32, pub weather: Value, tick: u32, last: i64 }
@@ -13,13 +13,13 @@ fn r2(v: f64) -> f64 { round(v * 100.0) / 100.0 }
 fn near(a: &Client, b: &Client, d: f64) -> bool { matches!((&a.st, &b.st), (Some(p), Some(q)) if dist(p[0], p[1], q[0], q[1]) < d) }
 impl Client {
   fn raw(&self, f: &Bytes) { if let Some(t) = &self.tx { if self.load.load(Ordering::Relaxed) < 262_144 { self.load.fetch_add(f.len(), Ordering::Relaxed); let _ = t.send(f.clone()); } } } // кто не успевает принимать, пропускает, а не копит
-  fn card(&self, id: u32) -> Value { json!({ "i": id, "n": self.name, "c": self.car, "p": self.paint, "a": self.face, "k": self.park.map(|p| p.map(num)), "l": self.lock, "t": self.taxi }) } }
+  fn card(&self, id: u32) -> Value { json!({ "i": id, "n": self.name, "c": self.car, "p": self.paint, "a": self.face, "k": self.park.map(|p| p.map(num)), "l": self.lock, "t": self.taxi, "g": self.plate }) } }
 impl Race { fn json(&self) -> Value { json!({ "id": self.id, "h": self.h, "k": self.k, "l": self.l, "b": self.b, "at": self.at, "m": self.m, "f": self.f }) } }
 
 impl World {
   pub fn new(bank: Bank, r: Arc<Rules>, max: usize) -> World { World { bank, r, max, cities: IndexMap::new(), cl: IndexMap::new(), me: HashMap::new(), nid: 0, rid: 0, weather: Value::Null, tick: 0, last: now() } }
   pub fn stat(&self) -> Value { json!({ "ok": 1, "players": self.cities.values().map(|c| c.who.len()).sum::<usize>(), "cities": self.cities.len(), "max": self.max, "weather": self.weather }) }
-  pub fn join(&mut self, ip: String, tx: mpsc::UnboundedSender<Bytes>, load: Arc<AtomicUsize>) -> Option<(u32, Arc<Notify>)> { if self.cl.len() >= 1500 { return None; } loop { self.nid = self.nid % 65000 + 1; if !self.cl.contains_key(&self.nid) { break; } } let bye = Arc::new(Notify::new()); self.cl.insert(self.nid, Client { ip, tx: Some(tx), load, bye: bye.clone(), alive: now(), tok: 90, acc: None, key: String::new(), city: None, name: String::new(), car: String::new(), paint: 0, face: String::new(), st: None, raw: String::new(), at: 0, park: None, lock: 0, taxi: 0, hr: false, mt: 0, rt: 0, wait: 0 }); Some((self.nid, bye)) }
+  pub fn join(&mut self, ip: String, tx: mpsc::UnboundedSender<Bytes>, load: Arc<AtomicUsize>) -> Option<(u32, Arc<Notify>)> { if self.cl.len() >= 1500 { return None; } loop { self.nid = self.nid % 65000 + 1; if !self.cl.contains_key(&self.nid) { break; } } let bye = Arc::new(Notify::new()); self.cl.insert(self.nid, Client { ip, tx: Some(tx), load, bye: bye.clone(), alive: now(), tok: 90, acc: None, key: String::new(), city: None, name: String::new(), car: String::new(), paint: 0, face: String::new(), plate: String::new(), st: None, raw: String::new(), at: 0, park: None, lock: 0, taxi: 0, hr: false, mt: 0, rt: 0, wait: 0 }); Some((self.nid, bye)) }
   pub fn quit(&mut self, id: u32) { self.gone(id); self.cl.shift_remove(&id); }
   pub fn heard(&mut self, id: u32) -> bool { self.cl.get_mut(&id).map(|c| c.alive = now()).is_some() }
   pub fn pay(&mut self, id: u32) -> bool { self.cl.get_mut(&id).map_or(false, |c| { c.tok -= 1; c.tok >= 0 }) } // не больше 60 сообщений в секунду
@@ -27,7 +27,9 @@ impl World {
   pub fn say_to(&self, id: u32, o: Value) { self.raw(id, &text(&o)); }
   pub fn everyone(&self, o: Value) { let f = text(&o); for c in self.cl.values() { c.raw(&f); } }
   fn all(&self, city: &str, o: Value, but: u32) { if let Some(r) = self.cities.get(city) { let f = text(&o); for i in &r.who { if *i != but { self.raw(*i, &f); } } } }
-  pub fn push(&self, acc: &str) { if let Some(c) = self.me.get(acc) { self.say_to(*c, json!({ "u": self.bank.view(acc, false) })); } }
+  pub fn push(&mut self, acc: &str) { if let Some(c) = self.me.get(acc).copied() { self.say_to(c, json!({ "u": self.bank.view(acc, false) })); self.sign(c); } }
+  // игрок сменил номер машины: остальные видят новый сразу
+  fn sign(&mut self, me: u32) { let Some(c) = self.cl.get_mut(&me) else { return }; let (Some(city), Some(a)) = (c.city.clone(), c.acc.as_ref().and_then(|a| self.bank.acc.get(a))) else { return }; if c.plate == a.plate { return; } c.plate = a.plate.clone(); let v = c.card(me); self.all(&city, json!({ "c": v }), me); }
   pub fn second(&mut self) { let n = now(); let mut dead = vec![]; let ping = frame(9, &[]); for (id, c) in &mut self.cl { c.tok = (c.tok + 60).min(180); if n - c.alive > 25000 { dead.push(*id); } else if n - c.alive > 8000 { c.raw(&ping); } } for id in dead { let b = self.cl[&id].bye.clone(); self.quit(id); b.notify_one(); } }
 
   // ---- гонки внутри города: сервер держит список и общее время старта, машины едут у игроков
@@ -42,8 +44,8 @@ impl World {
   pub fn leave(&mut self, me: u32) { let Some(city) = self.cl.get(&me).and_then(|c| c.city.clone()) else { return }; self.quit_race(&city, me, None); if let Some(c) = self.cl.get_mut(&me) { c.city = None; } let r = &mut self.cities[&city]; r.who.retain(|i| *i != me); let empty = r.who.is_empty(); self.all(&city, json!({ "q": me }), 0); if empty { self.cities.shift_remove(&city); } }
   fn enter(&mut self, me: u32, acc: &str, m: &Value) { self.leave(me); let base = clean(get(m, "j"), 20).to_lowercase(); let base = if base.is_empty() { "душанбе".to_string() } else { base }; let mut i = 1; let key = loop { let k = if i > 1 { format!("{base} {i}") } else { base.clone() }; if self.cities.get(&k).map_or(true, |r| r.who.len() < self.max) { break k; } i += 1; };
     if !self.cities.contains_key(&key) { if self.cities.len() >= 200 { return self.say_to(me, json!({ "e": "Сервер переполнен, попробуйте позже" })); } self.cities.insert(key.clone(), City { who: vec![], flow: Flow::new(self.r.clone(), now() as f64 / 1000.0 % 1e5), races: IndexMap::new() }); }
-    self.face(acc, m); let Ok(a) = self.bank.a(acc) else { return }; if let Some(c) = get(m, "c").as_str() { if a.cars.iter().any(|q| q == c) { a.car = c.into(); } } let (name, car, face, paint) = (a.name.clone(), a.car.clone(), a.face.clone(), a.paint.get(&a.car).copied().unwrap_or(0)); self.bank.save(acc);
-    let c = &mut self.cl[&me]; c.name = if name.is_empty() { format!("Гость {}", 100 + me % 900) } else { name }; c.car = car; c.paint = paint; c.face = face; c.st = None; c.park = None; c.lock = 0; c.taxi = 0; c.city = Some(key.clone()); let (n, card) = (c.name.clone(), c.card(me)); let l: Vec<Value> = self.cities[&key].who.iter().map(|i| self.cl[i].card(*i)).collect(); self.cities[&key].who.push(me); let r = &self.cities[&key];
+    self.face(acc, m); let Ok(a) = self.bank.a(acc) else { return }; if let Some(c) = get(m, "c").as_str() { if a.cars.iter().any(|q| q == c) { a.car = c.into(); } } let plate = a.plate.clone(); let (name, car, face, paint) = (a.name.clone(), a.car.clone(), a.face.clone(), a.paint.get(&a.car).copied().unwrap_or(0)); self.bank.save(acc);
+    let c = &mut self.cl[&me]; c.name = if name.is_empty() { format!("Гость {}", 100 + me % 900) } else { name }; c.car = car; c.paint = paint; c.face = face; c.plate = plate; c.st = None; c.park = None; c.lock = 0; c.taxi = 0; c.city = Some(key.clone()); let (n, card) = (c.name.clone(), c.card(me)); let l: Vec<Value> = self.cities[&key].who.iter().map(|i| self.cl[i].card(*i)).collect(); self.cities[&key].who.push(me); let r = &self.cities[&key];
     self.say_to(me, json!({ "me": me, "n": n, "city": key, "l": l, "W": self.weather, "now": now(), "t": num(r.flow.t) })); if !r.races.is_empty() { self.say_to(me, json!({ "r": r.races.values().map(|q| q.json()).collect::<Vec<_>>() })); } self.all(&key, json!({ "a": card }), me); }
 
   // ---- одно сообщение игры. Просьба к счёту («op») возвращается наружу: на неё отвечают после записи на диск
@@ -73,7 +75,7 @@ impl World {
   // ответ на просьбу: изменение уже на диске
   pub fn reply(&mut self, me: u32, acc: &str, n: i64, res: R<Out>) { let Some(c) = self.cl.get(&me) else { return }; let mut v = match res { Err(e) => json!({ "re": n, "e": e.msg }), Ok(r) => { if c.acc.as_deref() != Some(acc) { return; } let mut o = r.v; if let Some(b) = r.swap { self.leave(me); self.me.remove(acc); self.seat(me, &b); o.insert("you".into(), self.bank.view(&b, true)); } if r.bye { self.leave(me); self.me.remove(acc); self.cl[&me].acc = None; }
       let city = self.cl[&me].city.clone(); if let Some(x) = r.call { let mut k = 0; if let Some(c) = city.and_then(|c| self.cities.get(&c)) { let f = text(&json!({ "x": { "call": x }, "i": me })); for i in &c.who { if *i != me && self.cl[i].taxi != 0 { k += 1; self.raw(*i, &f); } } } o.insert("n".into(), json!(k)); } if let Some(p) = r.took { self.say_to(p, json!({ "x": { "took": 1 }, "i": me })); } if let Some(b) = r.paid { if let Some(p) = self.me.get(&b) { self.say_to(*p, json!({ "u": self.bank.view(&b, false), "gave": o.get("pay") })); } } json!({ "re": n, "r": o }) } };
-    if let Some(a) = &self.cl[&me].acc { v["u"] = self.bank.view(a, false); } self.say_to(me, v); }
+    if let Some(a) = &self.cl[&me].acc { v["u"] = self.bank.view(a, false); } self.say_to(me, v); self.sign(me); }
 
   // ---- шаг города: 15 раз в секунду поток машин и положения игроков
   pub fn step(&mut self) { let n = now(); let dt = ((n - self.last) as f64 / 1000.0).clamp(0.0, 0.25); self.last = n; self.tick = self.tick.wrapping_add(1); let far = self.tick % 15 == 0; let h = (n / 3_600_000 + 5) % 24; let busy = (7..9).contains(&h) || (17..19).contains(&h); let size = &self.r.t.size; let cl = &self.cl;

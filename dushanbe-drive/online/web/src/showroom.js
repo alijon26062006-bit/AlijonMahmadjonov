@@ -1,9 +1,9 @@
 // Салон машин: осмотр со всех сторон, покупка за игровые или настоящие деньги, оплата переводом с чеком и «Мои покупки».
 // Дополняет интерфейс игры; цены, заказы и выдачу решает только сервер.
-import { CARS } from './cars.js'; import { GEAR } from './gear.js'; import { clamp } from './world.js';
+import { CARS } from './cars.js'; import { GEAR } from './gear.js'; import { clamp } from './world.js'; import { isPlate } from './plates.js';
 
 export function install(UI, { I, $, esc, tjs, money, nid }) {
-  const P = UI.prototype, car = id => CARS.find(q => q.id === id) || CARS[0], cost = (S, c) => S.tjs && S.tjs[c.id];
+  const P = UI.prototype, car = id => CARS.find(q => q.id === id) || CARS[0], title = i => isPlate(i) ? `Номер ${i.slice(3)}` : car(i).name, cost = (S, c) => S.tjs && S.tjs[c.id];
   const num = v => Math.round(v).toLocaleString('ru-RU'), date = t => new Date(t).toLocaleDateString('ru', { day: 'numeric', month: 'short' });
   const VIEWS = [['34', 'Общий', -2.5, .2], ['front', 'Спереди', 0, .1], ['side', 'Сбоку', -Math.PI / 2, .08], ['back', 'Сзади', Math.PI, .14], ['top', 'Сверху', -Math.PI / 2, 1.45], ['in', 'Салон', 0, -.12]];
   const specs = c => { const G = GEAR[c.id], hp = Math.round(c.power * 1.36); return [['Макс. скорость', `${c.top} км/ч`], ['Двигатель', G.cyl ? `${G.cyl} цил., ${hp} л. с.` : `электро, ${hp} л. с.`], ['Коробка', G.box === 'e' ? 'без передач' : `${G.box === 'a' ? 'автомат' : 'механика'}, ${G.g.length} ст.`], ['Привод', ['передний', 'задний', 'полный'][c.rear]]]; };
@@ -24,11 +24,11 @@ export function install(UI, { I, $, esc, tjs, money, nid }) {
 
   // оплата: перевод на карту и чек. Других способов нет, поэтому и не показываются
   P.payWin = function (o, pay) {
-    const a = this.a, c = car(o.item), card = pay ? pay.card.replace(/(.{4})(?=.)/g, '$1 ') : '', sent = o.status === 'check', can = ['wait', 'check', 'reject'].includes(o.status) && pay;
-    const head = `<div class="card po"><span>${esc(c.name)} · заказ ${esc(o.order)}</span><b class="num">${tjs(o.price)}</b><i class="os ${o.status}">${esc(o.title)}</i></div>`;
+    const a = this.a, plt = isPlate(o.item), card = pay ? pay.card.replace(/(.{4})(?=.)/g, '$1 ') : '', sent = o.status === 'check', can = ['wait', 'check', 'reject'].includes(o.status) && pay;
+    const head = `<div class="card po"><span>${esc(title(o.item))} · заказ ${esc(o.order)}</span><b class="num">${tjs(o.price)}</b><i class="os ${o.status}">${esc(o.title)}</i></div>`;
     const details = can && !sent ? `<div class="myid card"><b class="num">${esc(card)}</b><button class="btn" data-k="copy">Скопировать</button></div><p class="note">${[pay.holder, pay.bank].filter(Boolean).map(esc).join(' · ')}<br>Если банк даёт написать комментарий, укажите <b>${esc(o.order)}</b>.</p>` : '';
-    const how = sent ? '<p class="note">Чек отправлен. Перевод проверят в банке и выдадут машину — она сама появится в гараже. Можно играть дальше.</p>'
-      : `${o.status === 'reject' ? `<p class="note bad">Причина: ${esc(o.why)}</p>` : ''}<p class="note">1. Переведите <b>точно ${tjs(o.price)}</b> на эту карту.</p><p class="note">2. Приложите чек — снимок экрана из приложения банка. Машину выдадут, когда деньги найдутся в банке. Если вам нет 18 лет, сначала спросите родителей.</p>`;
+    const how = sent ? '<p class="note">Чек отправлен. Перевод проверят в банке и ' + (plt ? 'поставят номер на вашу машину. До решения он закреплён за вами.' : 'выдадут машину — она сама появится в гараже.') + ' Можно играть дальше.</p>'
+      : `${o.status === 'reject' ? `<p class="note bad">Причина: ${esc(o.why)}</p>` : ''}<p class="note">1. Переведите <b>точно ${tjs(o.price)}</b> на эту карту.</p><p class="note">2. Приложите чек — снимок экрана из приложения банка. ${plt ? 'Номер выдадут, когда деньги найдутся в банке; до чека он ждёт вас сутки.' : 'Машину выдадут, когда деньги найдутся в банке.'} Если вам нет 18 лет, сначала спросите родителей.</p>`;
     const w = this.win('Оплата переводом', `<div class="bd pay"><div>${head}${details}</div><div>${how}${can ? `<input type="file" accept="image/*" hidden><button class="btn ${sent ? '' : 'a'}" data-k="file">${sent ? 'Отправить другой чек' : 'Приложить чек'}</button>` : ''}<div class="two">${o.status === 'wait' ? '<button class="btn" data-k="drop">Отменить заказ</button>' : ''}<button class="btn" data-k="list">Мои покупки</button></div></div></div>`);
     const inp = $('input[type=file]', w); inp && inp.addEventListener('change', () => inp.files[0] && this.sendReceipt(o, pay, inp.files[0], $('[data-k=file]', w)));
     this.tap(w, { '[data-k=file]': () => inp.click(), '[data-k=list]': () => this.purchases(), '[data-k=drop]': async e => { if (!e.dataset.sure) { e.dataset.sure = 1; e.textContent = 'Точно отменить?'; return; } const r = await a.ask('drop', { order: o.order }); if (r) this.payWin(r.order, pay); },
@@ -47,9 +47,9 @@ export function install(UI, { I, $, esc, tjs, money, nid }) {
   P.purchases = async function () {
     const a = this.a, r = await a.ask('orders'); if (!r) return;
     const row = (t, s, x = '') => `<div class="card rm"><span><b>${t}</b><small class="muted">${s}</small></span>${x}</div>`;
-    const orders = r.orders.map(o => row(`${esc(car(o.item).name)} — ${tjs(o.price)}`, `${date(o.at)} · ${esc(o.order)}<br><i class="os ${o.status}">${esc(o.title)}</i>${o.why && o.status === 'reject' ? ' ' + esc(o.why) : ''}`, ['wait', 'check', 'reject'].includes(o.status) ? `<button class="btn" data-o="${esc(o.order)}">Открыть</button>` : ''));
-    const other = [...r.bought.map(g => row(`${esc(car(g.item).name)} — ${num(g.price)} игровых`, date(g.at))), ...r.gifts.map(g => row(`${esc(car(g.item).name)} — ${tjs(g.price)}`, `${date(g.at)} · ${esc(g.order)}${g.back ? ' · возврат' : ''}`))];
-    const own = Object.entries(r.own).map(([i, n]) => `${esc(car(i).name)}: ${esc(n)}`);
+    const orders = r.orders.map(o => row(`${esc(title(o.item))} — ${tjs(o.price)}`, `${date(o.at)} · ${esc(o.order)}<br><i class="os ${o.status}">${esc(o.title)}</i>${o.why && o.status === 'reject' ? ' ' + esc(o.why) : ''}`, ['wait', 'check', 'reject'].includes(o.status) ? `<button class="btn" data-o="${esc(o.order)}">Открыть</button>` : ''));
+    const other = [...r.bought.map(g => row(`${esc(title(g.item))} — ${num(g.price)} игровых`, date(g.at))), ...r.gifts.map(g => row(`${esc(title(g.item))} — ${tjs(g.price)}`, `${date(g.at)} · ${esc(g.order)}${g.back ? ' · возврат' : ''}`))];
+    const own = Object.entries(r.own).map(([i, n]) => `${esc(title(i))}: ${esc(n)}`);
     const w = this.win('Мои покупки', `<div class="bd">${orders.join('') + other.join('') || '<p class="note">Покупок пока нет.</p>'}${own.length ? `<p class="note" style="margin-top:12px">Номера владения<br>${own.join('<br>')}</p>` : ''}<p class="note" style="margin-top:12px">${r.support ? `Вопросы по оплате и возврату: <b>${esc(r.support)}</b>. Назовите номер заказа и ваш ID ${nid(a.save.num || '')}.` : `Ваш ID ${nid(a.save.num || '')}.`}</p></div>`);
     this.tap(w, { '[data-o]': e => this.payWin(r.orders.find(o => o.order === e.dataset.o), r.pay) });
   };

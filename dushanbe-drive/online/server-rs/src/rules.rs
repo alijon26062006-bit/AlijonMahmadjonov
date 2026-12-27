@@ -2,7 +2,13 @@
 use crate::flow::Roads; use crate::util::*; use serde::Deserialize; use serde_json::Value; use std::collections::HashMap;
 #[derive(Deserialize)] pub struct Step { pub go: Option<String>, pub race: Option<String> }
 #[derive(Deserialize)] pub struct Ep { pub pay: i64, pub steps: Vec<Step> }
-#[derive(Deserialize)] pub struct Table { src: HashMap<String, String>, pub price: Vec<(String, i64)>, pub shop: Vec<(String, String, f64)>, pub fine: HashMap<String, (String, i64, i64)>, pub start: i64, pub cap: i64, pub lim: i64, pub clean: f64, pub tank: f64, pub can: i64, pub repair: f64, pub tip: f64, pub hot: f64, pub ride_xp: i64, pub races: i64, pub exam: (i64, i64), pub yard: (i64, i64), pub yard2: (i64, i64), pub lesson: (i64, i64), pub yards: i64, pub top: i64, pub parts: Vec<String>, pub size: HashMap<String, [f64; 2]>, pub dim: Vec<[f64; 2]>, pub mix: Vec<usize>, pub limit: Vec<f64>, pub ep: Vec<Ep>, probe: Value }
+#[derive(Deserialize)] pub struct Table { src: HashMap<String, String>, pub price: Vec<(String, i64)>, pub shop: Vec<(String, String, f64)>, pub fine: HashMap<String, (String, i64, i64)>, pub start: i64, pub cap: i64, pub lim: i64, pub clean: f64, pub tank: f64, pub can: i64, pub repair: f64, pub tip: f64, pub hot: f64, pub ride_xp: i64, pub races: i64, pub exam: (i64, i64), pub yard: (i64, i64), pub yard2: (i64, i64), pub lesson: (i64, i64), pub yards: i64, pub top: i64, pub parts: Vec<String>, pub size: HashMap<String, [f64; 2]>, pub dim: Vec<[f64; 2]>, pub mix: Vec<usize>, pub limit: Vec<f64>, pub ep: Vec<Ep>, pub plate: Plates, probe: Value }
+// номера машин: класс красоты для каждого сочетания цифр посчитан в econ.js, цена у каждого класса своя
+#[derive(Deserialize)] pub struct Plates { pub letters: String, pub region: String, pub price: Vec<(String, f64, i64)>, level: String }
+impl Plates {
+  pub fn ok(&self, t: &str) -> bool { let b = t.as_bytes(); b.len() == 7 && b[..4].iter().all(|c| c.is_ascii_digit()) && &b[..4] != b"0000" && self.letters.as_bytes().contains(&b[4]) && t.is_ascii() && t[5..] == self.region }
+  pub fn level(&self, t: &str) -> usize { t.get(..4).and_then(|d| d.parse::<usize>().ok()).and_then(|n| self.level.as_bytes().get(n)).map_or(0, |c| (c - b'0') as usize) }
+  pub fn some(&self, l: usize) -> String { loop { let t = format!("{:04}{}{}", 1 + below(9999), self.letters.as_bytes()[below(self.letters.len() as u32) as usize] as char, self.region); if self.level(&t) == l { return t; } } } }
 pub struct Track { pub start: [f64; 2], pub len: f64 }
 #[derive(Deserialize, Clone)] pub struct Place(pub String, pub i64, pub f64, pub f64);
 pub struct Rules { pub t: Table, pub places: Vec<Place>, pub tracks: HashMap<String, Track>, pub roads: Roads }
