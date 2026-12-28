@@ -10,3 +10,4 @@ for r in bt.load(src, "building"):
 for p in bt.build_pois(bt.load(src, "place"), bt.load(src, "land_use"), bt.load(src, "infrastructure"), seed):
     if x0 + 50 < p["x"] < x1 - 50 and z0 + 50 < p["z"] < z1 - 50 and p["n"].lower() not in seen and any(c.isalpha() for c in p["n"]): seen.add(p["n"].lower()); L.append([p["n"], p["c"], p["x"], p["z"]])
 out.write_text(json.dumps(L, ensure_ascii=False, separators=(",", ":"))); print(len(L), "мест")
+# заправки дальше 45 м от любой улицы из списка убраны вручную (Худжанд: «Сеганч», 63 м): к ним не подъехать

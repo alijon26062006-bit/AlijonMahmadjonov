@@ -53,7 +53,7 @@ WAS=$(up)
 get / || die "сайт https://$HOST_ сейчас сам не отвечает, сначала нужно починить его. Ничего не изменено."
 
 for c in git curl python3; do command -v $c >/dev/null || die "не найдена программа $c: apt-get install -y $c"; done
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; echo "Скачиваю игру (около 35 МБ)…"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; echo "Скачиваю игру (около 60 МБ)…"
 git clone -q --depth 1 --filter=blob:none --sparse --branch "$BRANCH" "$REPO" "$T/r"; git -C "$T/r" sparse-checkout set "$SUB/web" "$SUB/server" >/dev/null
 for f in server/run.sh server/server.js server/sites.py web/index.html web/map/city.json web/data/cars/vaz2106.glb web/data/places.json; do [ -f "$T/r/$SUB/$f" ] || die "не удалось скачать файлы игры. Ничего не изменено."; done
 mkdir -p "$DIR"; rm -rf "$DIR/new"; mkdir "$DIR/new"; cp -r "$T/r/$SUB/web" "$T/r/$SUB/server" "$DIR/new/"; rm -rf "$DIR/app"; mv "$DIR/new" "$DIR/app"

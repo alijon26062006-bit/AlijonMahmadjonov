@@ -19,7 +19,7 @@ fi
 need=(); for c in git curl; do command -v $c >/dev/null || need+=($c); done; command -v node >/dev/null || need+=(nodejs)
 [ ${#need[@]} = 0 ] || { echo "Ставлю: ${need[*]}…"; apt-get update -qq; apt-get install -y -qq ca-certificates "${need[@]}" >/dev/null; }
 node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>12||a===12&&b>=20?0:1)' || die "нужен Node 12.20 или новее, сейчас $(node -v)"
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; echo "Скачиваю игру (около 35 МБ)…"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; echo "Скачиваю игру (около 60 МБ)…"
 git clone -q --depth 1 --filter=blob:none --sparse --branch "$BRANCH" "$REPO" "$T/r"; git -C "$T/r" sparse-checkout set "$SUB/web" "$SUB/server" >/dev/null
 [ -f "$T/r/$SUB/server/server.js" ] && [ -f "$T/r/$SUB/server/run.sh" ] && [ -f "$T/r/$SUB/web/map/city.json" ] && [ -f "$T/r/$SUB/web/data/cars/vaz2106.glb" ] && [ -f "$T/r/$SUB/web/data/places.json" ] || die "не удалось скачать файлы игры"
 mkdir -p "$DIR"; rm -rf "$DIR/new"; mkdir "$DIR/new"; cp -r "$T/r/$SUB/web" "$T/r/$SUB/server" "$DIR/new/"; chmod -R a+rX "$DIR/new"; rm -rf "$DIR/app"; mv "$DIR/new" "$DIR/app"

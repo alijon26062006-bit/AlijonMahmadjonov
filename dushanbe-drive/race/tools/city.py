@@ -43,7 +43,7 @@ WW = unary_union([s["g"].buffer(s["w"] / 2 + (4.2 if s["code"] <= 2 else 3.2 if 
 print('дороги'); infra = bt.load(SRC, "infrastructure"); land = bt.load(SRC, "land_use"); cover = bt.load(SRC, "land_cover")
 water = unary_union([w["g"].buffer(0 if "Polygon" in w["g"].geom_type else 2.2) for w in bt.load(SRC, "water") if w["g"].intersects(AREA) and w["g"].geom_type != "Point" and not (w["g"].geom_type.endswith("LineString") and (w.get("subtype") not in ("river", "canal")))]).simplify(.6)
 deck = unary_union([A, WW.intersection(A.buffer(5)), unary_union(rail).buffer(2.4, cap_style="flat").intersection(water.buffer(3))]); V = water.difference(deck.buffer(.05)).buffer(-.3).buffer(.3)
-lm = json.loads((Path(__file__).resolve().parents[2] / "map-preview/data/landmarks/index.json").read_text()) if bt.REG["marks"] else {}
+lm = json.loads((Path(__file__).resolve().parents[2] / bt.REG["marks"]).read_text()) if bt.REG["marks"] else {}
 plaza = unary_union([Point(l["x"], l["z"]).buffer(l.get("clear", 0) + (14 if l.get("clear") else 0.1)) for l in lm.values()])
 W = unary_union([WW, plaza]).difference(unary_union([A, V])); K = A.buffer(.28, quad_segs=2).difference(unary_union([A, V, water]))
 W = W.difference(K)
@@ -51,9 +51,15 @@ green = unary_union([r["g"].buffer(0) for r in land if r["g"].intersects(AREA) a
 green = green.simplify(1.6); verge = unary_union([s["g"].buffer(s["w"] / 2 + 9, cap_style="flat") for s in main if s["code"] <= 2]); green = unary_union([green, verge])
 # ---- дома
 print('земля')
+# внутри моделей знаменитых зданий ничего не растёт и не стоит: их стены — в solid.json, а не среди домов
+sol = json.loads((Path(__file__).resolve().parents[2] / "online/web/data/marks/solid.json").read_text()); MK = []
+for k, l in lm.items():
+    v = sol.get(k) or []; u = unary_union([LineString([(v[i] + l["x"], v[i + 1] + l["z"]), (v[i + 2] + l["x"], v[i + 3] + l["z"])]).buffer(2) for i in range(0, len(v), 4)] + [Polygon(r) for r in l.get("solid", [])])
+    if not u.is_empty: MK += [q for p in polys(u) for q in polys(Polygon(p.exterior).buffer(-1.6))]  # щели в стенах до 4 м закрыты
+MK = unary_union(MK) if MK else Polygon();
 own = [(p[0], p[1], p[2]) for l in lm.values() for p in l.get("own", []) + l.get("drop", [])]; MODELS = unary_union([Point(l["x"], l["z"]).buffer(l.get("clear", 4)) for l in lm.values()])
 import houses; from collections import Counter
-B, lost = houses.classify(houses.outlines(SRC, AREA, A.buffer(.6), own, MODELS, houses.marks(lm, json.loads((Path(__file__).resolve().parents[2] / "online/web/data/marks/solid.json").read_text()))), SRC, segs, V); print("домов", len(B), "убрано (в воде, внутри других)", lost)
+B, lost = houses.classify(houses.outlines(SRC, AREA, A.buffer(.6), own, MODELS, [*houses.marks(lm, sol), *polys(MK)]), SRC, segs, V); print("домов", len(B), "убрано (в воде, внутри других)", lost)
 bp = [b["p"] for b in B]; bt_ = STRtree(bp); BU = unary_union([p.buffer(.05) for p in bp])
 print('дома'); st_tree = STRtree([s["g"] for s in main]); houses.walls(B, main, A, WW)
 FE = houses.fences(B, A, WW, V, unary_union([MODELS.buffer(12), *[box(*q) for q in bt.REG["keep"]]])); print("заборов", len(FE), "ворот", sum(1 for f in FE if 0 < f[4] < 4)); [print("  ", houses.NAMES[k], n, "по данным", sum(b["real"] for b in B if b["st"] == k)) for k, n in Counter(b["st"] for b in B).most_common()]
@@ -158,6 +164,8 @@ from land import Land, STEEL, VOID, BALLAST, FLOWER, CONC
 yel, stops = [], [(p["x"], p["z"]) for p in json.loads((Path(__file__).resolve().parents[2] / bt.REG["stops"]).read_text())] if "stops" in bt.REG else [(r["g"].centroid.x, r["g"].centroid.y) for r in infra if r.get("class") == "bus_stop"]
 fuel = [(p[2], p[3]) for p in json.loads((Path(__file__).resolve().parents[2] / bt.REG["places"]).read_text()) if p[1] == 8]
 LD = Land(X0, Z0, X1, Z1, C, A=A, W=W, K=K, V=V, water=water, deck=deck, plaza=plaza, green=green, B=B, main=main, foot=foot, rail=rail, junc=junc, infra=infra, land=land, cover=cover, old=trees, lamps=lamps, stops=stops, fuel=fuel, yellow=yel, FE=FE, yards=houses.fences.U)
+m2, m3 = MK.buffer(1.6), MK.buffer(.4); shapely.prepare(m2); shapely.prepare(m3); drop = lambda L, m: [t for t, q in zip(L, shapely.intersects_xy(m, [t[0] for t in L], [t[1] for t in L])) if not q] if L else L
+n0 = len(LD.trees), len(LD.lamps), len(LD.props), len(LD.cars); LD.trees, LD.lamps, LD.props, LD.cars = drop(LD.trees, m2), drop(LD.lamps, m3), drop(LD.props, m3), drop(LD.cars, m2); print("убрано внутри знаменитых зданий: деревьев, фонарей, предметов, машин", [a - len(b) for a, b in zip(n0, (LD.trees, LD.lamps, LD.props, LD.cars))])
 trees = LD.trees; lamps = LD.lamps; YE = unary_union([YE, unary_union(yel).intersection(A.buffer(-.05))])
 for k, v in LD.stat.items(): print("  ", k, v)
 # ---- поверхность по метрам: 0 дорога, 1 за бордюром, 2 трава, 3 вода

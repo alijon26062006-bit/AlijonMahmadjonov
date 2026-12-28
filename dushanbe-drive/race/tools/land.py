@@ -19,6 +19,7 @@ F_CLAY, F_PLASTER, F_PANEL, F_SHEET, F_BRICK, F_GATE, F_HEDGE = range(7)
  HOOP, ROCK, SLEEPER, CLIMBER, TANDOOR, BLOCK, GRAVE, TABLE, WAGON, UMBRELLA) = range(30)
 import build_tiles as bt
 YARD_AT, MENU_AT = bt.REG.get("yard"), bt.REG.get("plaza")  # площадка экзамена и мощёная площадь меню: modes.js, game.js; в других городах их нет
+edge = lambda g: LineString() if g.is_empty else g.boundary  # у пустой фигуры границы нет
 def union(a):  # почти совпавшие точки сбивают точное сложение: тогда по сетке 1 мм
     try: return shapely.union_all(a)
     except shapely.errors.GEOSException: return shapely.union_all(shapely.make_valid(a), grid_size=.001)
@@ -77,7 +78,8 @@ class Land:
     def zones(s):
         """участки из данных"""
         R = s.X0, s.Z0; s.yard = yard_box(); s.menu = Point(*MENU_AT[:2]).buffer(MENU_AT[2]) if MENU_AT else Polygon()
-        pit = s.lu("pitch"); s.hippo = max(pit, key=lambda r: r["g"].area)["g"]; s.pit = [r["g"].simplify(.3) for r in pit if r["g"].area < 30000]
+        pit = s.lu("pitch"); s.hippo = max((r["g"] for r in pit if r["g"].area >= 80000), key=lambda g: g.area, default=Polygon());  # ипподром; в других городах его может не быть
+        s.pit = [r["g"].simplify(.3) for r in pit if r["g"].area < 80000]
         s.pitch = unary_union(s.pit); s.track = unary_union([r["g"].buffer(0 if "Poly" in r["g"].geom_type else 2.4) for r in s.land if r["class"] == "track" and r["g"].intersects(s.AREA)]).difference(s.pitch)
         s.ring = s.hippo.buffer(-2).difference(s.hippo.buffer(-17)); s.infield = s.hippo.buffer(-17)
         s.park = s.un(s.lu("theme_park", "zoo", "water_park", "recreation_ground", "playground"), .8); s.school = s.un(s.lu("school", "kindergarten")); s.campus = s.un(s.lu("university", "hospital", "religious", "military"))
@@ -371,7 +373,7 @@ class Land:
             k = r.randrange(len(js)); s.put(GRAVE, is_[k] + s.X0 + .5, js[k] + s.Z0 + .5, .35 + r.uniform(-.06, .06), r.randrange(4), .9, walk=False)
         # камни по берегу реки
         in9 = s.AREA.buffer(-9); a2 = s.A.buffer(2); shapely.prepare(a2); s.BANK = clean(unary_union([p for p in polys(s.Vr) if p.area > 6000 and p.buffer(-9).area > 0]).buffer(0)); inn = s.BANK.buffer(-3.4); 
-        for l in lines(s.BANK.buffer(-2.6).boundary) + lines(inn.boundary):
+        for l in lines(edge(s.BANK.buffer(-2.6))) + lines(edge(inn)):
             d = 0
             while d < l.length: p = l.interpolate(d); in9.contains(p) and not a2.contains(p) and s.props.append((p.x, p.y, r.uniform(-3, 3), ROCK, r.randrange(5, 22))); d += r.uniform(3.5, 9)
         s.BANK = clean(s.BANK.difference(inn).difference(s.deck.buffer(4)), 1)
@@ -414,7 +416,7 @@ class Land:
         for rows, kind, h in ((s.lu("industrial"), F_PANEL, 23), ([q for q in s.infra if q["class"] in ("plant", "substation") and "Poly" in q["g"].geom_type and q["g"].intersects(s.AREA)], F_PANEL, 23), (s.lu("military"), F_PANEL, 24), (s.lu("school", "kindergarten", "hospital"), BARS, 0), (s.lu("cemetery"), F_CLAY, 15), (s.lu("construction"), F_SHEET, 21), (s.lu("zoo"), F_PLASTER, 20)):
             for q in rows:
                 for p in polys(q["g"].buffer(-.8)): go(p.exterior.simplify(.4).difference(nop), kind, h, 0)
-        go(unary_union([s.RB.buffer(5).buffer(2).buffer(-2)]).boundary.simplify(.6).difference(unary_union([nop, s.A.buffer(5), s.inst])), F_PANEL, 20, 0, 12)
+        go(edge(unary_union([s.RB.buffer(5).buffer(2).buffer(-2)])).simplify(.6).difference(unary_union([nop, s.A.buffer(5), s.inst])), F_PANEL, 20, 0, 12)
         go(s.hippo.buffer(-17).exterior.simplify(.5), BARS, 0, 0); s.say("заборы участков", len(s.fences))
         ls = shapely.linestrings(np.array([[f[:2], f[2:4]] for f in s.fences])); shapely.prepare(s.A); s.fences = [f for f, q in zip(s.fences, shapely.intersects(s.A, ls)) if not q]; n = len(s.lamps); ain = s.A.buffer(-.15); shapely.prepare(ain); vv = s.V; fz = unary_union([s.wb(.45)] + [Point(x, z).buffer(2) for x, z, _ in s.gates]); shapely.prepare(fz); s.lamps = [l for l in s.lamps if not fz.contains(Point(l[:2]))]; s.lamps = [l for l in s.lamps if not s.at(s.free_, l[0], l[1]) or not any(g.distance(Point(l[:2])) < .7 for g in [s.BU[int(s.bt.nearest(Point(l[:2])))], s.V]) and not ain.contains(Point(l[:2]))]; s.stat["фонарей снято (стены, асфальт, вода)"] = n - len(s.lamps)
         b = s.AREA.buffer(-5, join_style="mitre").exterior; k0 = len(s.fences); s.wall(b.difference(unary_union([s.A.buffer(.6), s.V.buffer(.4), s.bu.buffer(.2), s.wb(.4)])), F_PANEL, 24, 0); s.stat["забор по краю карты, секций"] = len(s.fences) - k0
@@ -430,7 +432,7 @@ class Land:
         rad = {STOP: 3.2, KIOSK: 2.8, BOARD: 4, GARAGE: 3.4, DUMP: 2.6, WAGON: 6, STALL: 1.8, VINE: 2.2, TOPCHAN: 1.6}
         for x, z, _, k, _ in s.props: k in rad and s.mark(pr, x, z, rad[k])
         n0 = len(s.old)
-        zone = unary_union([s.yard.buffer(2)] + [Point(p).buffer(27) for p in s.fuel] + [s.wb(.75)] + [Point(x, z).buffer(2.4) for x, z, _ in s.gates] + ([Point(340.3, -493.2).buffer(12)] if bt.REG["marks"] else [])); shapely.prepare(zone); far = lambda x, z, k: k not in (0, 4) or bd[min(s.shp[0] - 1, int(z - s.Z0)), min(s.shp[1] - 1, int(x - s.X0))] >= 3.6  # крупное дерево не ближе трёх метров к стене
+        zone = unary_union([s.yard.buffer(2)] + [Point(p).buffer(27) for p in s.fuel] + [s.wb(.75)] + [Point(x, z).buffer(2.4) for x, z, _ in s.gates] + ([Point(340.3, -493.2).buffer(12)] if bt.REG["name"] == "Душанбе" else [])); shapely.prepare(zone); far = lambda x, z, k: k not in (0, 4) or bd[min(s.shp[0] - 1, int(z - s.Z0)), min(s.shp[1] - 1, int(x - s.X0))] >= 3.6  # крупное дерево не ближе трёх метров к стене
         for x, z, k, sc in s.old:  # прежние деревья вдоль улиц и в парках остаются, кроме стоящих в стене, на стоянке, в фонаре
             if k == 2 and s.hit(s.mw, x, z, 2.6): k, sc = 1, sc * .62  # сосна у тротуара свисала ветвями на прохожих — там тополь
             if zone.contains(Point(x, z)) or not far(x, z, k) or s.at(hard, x, z) or s.at(post, x, z) or s.at(pr, x, z) or bd[min(s.shp[0] - 1, int(z - s.Z0)), min(s.shp[1] - 1, int(x - s.X0))] < (3.2 if k in (0, 4) else 2.4): continue
