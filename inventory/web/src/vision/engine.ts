@@ -4,7 +4,7 @@ import { type Box, type Img, enhance, iou, minAreaRect, orderQuad, type Quad, qu
 import { inkOf, leftOf, rightOf, smallTail, unread } from './ink'
 import { applyReader, judge, STRAY, type Reading, type ReadLine, readerValue, wantsReader } from './judge'
 import { type Look, lookOf, Memory, pack, surround, unlike, unpack, wordsOf } from './memory'
-import { agree, bleach, findNotes } from './notes'
+import { agree, bleach, covered, DISPUTE, findNotes } from './notes'
 import { ctc, type Det, decodeTags, decodeText, priceInput, rgbNorm } from './ocr'
 import { parsePrice } from './priceParser'
 import { edge, Motion, type Track, Tracker } from './tracker'
@@ -19,6 +19,7 @@ interface Memo {
   reads: Reading[]; shots: Shot[]; shotAt: number; lastSharp: number; glare: number; best: Shot | null; beside: Set<string>; lastRead: number; since: number
   lineH: number; look: Look | null; helped: boolean; idAt: number; idBad: number; tries: number
   note: boolean                     // цена от руки на листке, найдена по самой надписи
+  againAt: number; other: number     // когда учтённый листок перечитан и сколько раз подряд на нём видна другая цена
   doubt: boolean                    // камеру дёрнули: под рамкой может быть уже другой ценник
 }
 
@@ -35,7 +36,7 @@ export class Engine {
   private foreign = false
   private fate = new Map<string, TagState>()
   private motion = new Motion()
-  private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shots: [], shotAt: 0, lastSharp: 1, glare: 0, best: null, beside: new Set(), lastRead: 0, since: 0, lineH: 0, look: null, helped: false, idAt: 0, idBad: 0, tries: 0, note: false, doubt: false }))
+  private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shots: [], shotAt: 0, lastSharp: 1, glare: 0, best: null, beside: new Set(), lastRead: 0, since: 0, lineH: 0, look: null, helped: false, idAt: 0, idBad: 0, tries: 0, note: false, againAt: 0, other: 0, doubt: false }))
   private zoom = 1
   private nextDet = 0
   private gone: Track<Memo>[] = []                // ушли из кадра, но ещё не дочитаны
@@ -69,8 +70,9 @@ export class Engine {
       this.nextDet = now + Math.min(400, Math.max(70, this.detMs * 1.3))    // слабый телефон реже ищет, но проверки те же
     }
     this.watchIdentity(f, now)
+    if (this.notes) await this.recheck(f, now)
     this.collect(f, now)
-    read = await this.work(now, SLICE)
+    read = await this.work(now, this.job?.t.data.note ? 3 * SLICE : SLICE)               // листок в кадре один, рамке отставать не от чего
     if (this.fails > 5) { this.fails = 0; throw new Error('модель не отвечает') }
     const events = this.late.splice(0)                                  // события забираются последними: сбой чтения их не теряет
     return {
@@ -154,15 +156,30 @@ export class Engine {
       const d = t.data, base = d.look ?? (d.shots[0] && lookOf(d.shots[0].img, d.shots[0].img, []))
       if (!base) { d.doubt = false; continue }
       if (t.missed || t.seen !== now || !this.inside(t, f)) continue
-      if (!d.doubt && (t.speed > 1.2 || now - d.idAt < 600 || d.state === 'seen' || d.state === 'reading')) continue
+      if (!d.doubt && (t.speed > 1.2 || now - d.idAt < 600 || (!d.note && (d.state === 'seen' || d.state === 'reading')))) continue
+      if (d.note && d.state !== 'seen' && d.state !== 'reading') { d.doubt = false; continue }           // белые листы по облику не различить: учтённые сверяет recheck по цене
       d.idAt = now
       const im = f.part(t.box, 160, Math.max(16, Math.round(160 * t.box.h / t.box.w)))
-      if (quality(im).sharp < 0.1) continue
+      if (quality(im).sharp < (d.note ? 0.03 : 0.1)) continue
       const far = unlike(lookOf(im, im, []), base) > 0.36                // у чужого ценника около половины
       d.idBad = far ? d.idBad + 1 : 0
       if (far && (d.doubt || d.idBad >= 3)) { this.tracker.split(t); this.leave([t]) }
       d.doubt = false
     }
+  }
+
+  /** Листки похожи друг на друга, и один могут положить на место другого. Учтённый листок изредка перечитываем: несколько раз подряд другая цена значит, что листок новый. */
+  private async recheck(f: Frame, now: number) {
+    const t = this.tracker.tracks.find(t => t.data.note && t.data.value !== null && !['seen', 'reading'].includes(t.data.state) && t.seen === now && this.inside(t, f) && now - t.data.againAt > (t.data.other ? 250 : 900))
+    if (!t || this.job) return
+    const d = t.data, b = grow(t.box, 0.05, f), k = Math.min(2, CROP_LONG / Math.max(b.w, b.h)), im = f.part(b, Math.round(b.w * k), Math.round(b.h * k))
+    d.againAt = now
+    const g = this.readNote(im); let r = await g.next()
+    while (!r.done) r = await g.next()
+    const { value, level } = r.value.reading
+    if (value === null || value === d.value) { d.other = 0; return }
+    d.other += level === 'high' ? 1.5 : 1                                // листок сам ничего не прибавит: его прочитают с начала, а знакомый узнают
+    if (d.other >= 3) { this.tracker.split(t); this.leave([t]) }
   }
 
   /** Ценник виден целиком и на последнем кадре, и с учётом движения камеры. */
@@ -274,8 +291,8 @@ export class Engine {
     if (!g.length) return null
     const a = g[0], high = a.filter(r => r.level === 'high'), other = g[1]?.length ?? 0
     if (reads.some(r => r.currency && r.currency !== this.opt.currency)) return null      // хоть раз увидели чужую валюту
-    // знак ₸ иногда читается лишней цифрой. Одно такое сомнение перекрывают три чистых кадра с той же ценой
-    const dirty = a.filter(r => !clean(r)).length, sure = dirty === 0 || (dirty === 1 && a.length - dirty >= 3 && a.every(r => r.reasons.every(x => x === STRAY)))
+    // знак ₸ иногда читается лишней цифрой. Одно такое сомнение или один спор о почерке перекрывают три чистых кадра с той же ценой
+    const dirty = a.filter(r => !clean(r)).length, sure = dirty === 0 || (dirty === 1 && a.length - dirty >= 3 && a.every(r => r.reasons.every(x => x === STRAY || x === DISPUTE)))
     // ни разу не было полной уверенности, но две модели сошлись на одной цене четыре раза подряд: этого тоже достаточно
     const steady = !this.opt.strict && !other && a.length >= 4 && a.length === reads.length && a.every(r => r.confidence >= 0.5)
     if ((high.length < 1 && !steady) || a.length < need || other >= a.length || (other && a.length < other + 2) || !sure) return null
@@ -443,7 +460,7 @@ export class Engine {
     const price = await this.price(crop), w = Math.max(160, Math.ceil(crop.w / 32) * 32)
     yield
     const r = await this.run('rec', rgbNorm(crop, w, 48, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]), [1, 3, 48, w]), t = ctc(r.data, r.dims[1], r.dims[2], this.chars), h = height(q)
-    const reading = agree({ text: hand.text, conf: hand.min }, { text: price.text, conf: price.min }, { text: t.text, conf: t.mean }, q.some(p => p[0] < 0.03 * h || p[0] > im.w - 0.03 * h))
+    const reading = agree({ text: hand.text, conf: hand.min }, { text: price.text, conf: price.min }, { text: t.text, conf: t.mean }, q.some(p => p[0] < 0.03 * h || p[0] > im.w - 0.03 * h) || covered(img, q))
     return { reading, lineH: h, lines: [t.text] }
   }
 

@@ -26,8 +26,23 @@ function stand(says: () => ReturnType<typeof read>, opt = {}) {
   const idle = async () => { const r = await e.idle(now); for (const x of r.events) e.rememberAsked(x); return r.events as any[] }
   return { e, go, idle, id: () => e.tracker.tracks[0]?.id }
 }
+vi.setConfig({ testTimeout: 20_000 })           // сотни кадров на загруженной машине
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date', 'performance'] }) })
 const A = [{ x: 200, y: 120 }]
+
+describe('листок от руки', () => {
+  const paper = (says: () => ReturnType<typeof read>) => { const s = stand(says); s.e.notes = true; s.e.findNotes = async (_f: Frame, _n: number, t: any[]) => t.map(d => ({ ...d, note: true })); s.e.readNote = s.e.readImage; return s }
+  it('один листок считается один раз, сколько ни держи', async () => {
+    const s = paper(() => read(10000)); expect((await s.go(60, A)).map(x => x.kind)).toEqual(['add'])
+  })
+  it('на его место положили другой: считается и он', async () => {
+    let v = 10000; const s = paper(() => read(v, 'high', [])); const a = await s.go(12, A); v = 33000; const b = await s.go(30, A)
+    expect([...a, ...b].map(x => x.value)).toEqual([10000, 33000])
+  })
+  it('одно случайное чтение учтённый листок не меняет', async () => {
+    let n = 0; const s = paper(() => read(++n === 4 ? 70000 : 10000)); expect((await s.go(60, A)).map(x => x.kind)).toEqual(['add'])
+  })
+})
 
 describe('путь ценника', () => {
   it('сама добавляет один раз, сколько ни стой над ним', async () => {

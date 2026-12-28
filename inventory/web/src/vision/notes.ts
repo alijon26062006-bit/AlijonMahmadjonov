@@ -24,7 +24,12 @@ export function findNotes(quads: Quad[], im: Img): { notes: Box[]; texts: Box[] 
   }
   const notes = lines.filter(b => b.h >= Math.max(10, 0.02 * im.h) && b.h < 0.4 * im.h && b.w > 0.8 * b.h && b.w < 9 * b.h
     && lines.every(o => o === b || o.h < 0.25 * b.h || Math.max(gapX(b, o), gapY(b, o)) > 1.2 * b.h) && paper(im, b))
-  return { notes: notes.map(b => ({ x: b.x - 0.3 * b.h, y: b.y - 0.15 * b.h, w: b.w + 0.6 * b.h, h: 1.3 * b.h })), texts }
+  // запас вокруг цифр не должен упираться в край кадра: обрезанной считается только сама надпись
+  const side = (from: number, to: number, pad: number, size: number) => {
+    const m = 0.012 * size, a = from > m ? Math.max(m, from - pad) : 0, b = to < size - m ? Math.min(size - m, to + pad) : size
+    return [a, b - a]
+  }
+  return { notes: notes.map(b => { const [x, w] = side(b.x, b.x + b.w, 0.45 * b.h, im.w), [y, h] = side(b.y, b.y + b.h, 0.2 * b.h, im.h); return { x, y, w, h } }), texts }
 }
 
 /** Вокруг надписи светлый одноцветный лист, клетка и линейка не мешают. */
@@ -39,6 +44,18 @@ function paper(im: Img, b: Box): boolean {
   let near = 0
   for (let i = 0; i < n; i++) if (Math.abs(c[0][i] - m[0]) < 34 && Math.abs(c[1][i] - m[1]) < 34 && Math.abs(c[2][i] - m[2]) < 34) near++
   return near > 0.55 * n
+}
+
+/** Сразу за надписью кончается бумага: край листа, палец или другой листок мог закрыть цифру. */
+export function covered(im: Img, q: Quad): boolean {
+  const b = bounds(q), d = im.data, y0 = Math.max(0, Math.round(b.y)), y1 = Math.min(im.h, Math.round(b.y + b.h)), c: number[][] = [[], [], []]
+  for (let y = 0; y < im.h; y += 2) for (let x = 0; x < im.w; x += 2) for (let k = 0; k < 3; k++) c[k].push(d[(y * im.w + x) * 4 + k])
+  const m = c.map(v => Float64Array.from(v).sort()[Math.floor(v.length * 0.6)])
+  return [[b.x - 0.32 * b.h, b.x - 0.08 * b.h], [b.x + b.w + 0.08 * b.h, b.x + b.w + 0.32 * b.h]].some(([from, to]) => {
+    let n = 0, far = 0
+    for (let y = y0; y < y1; y++) for (let x = Math.max(0, Math.round(from)); x < Math.min(im.w, to); x++) { const i = (y * im.w + x) * 4; n++; if ([0, 1, 2].some(k => Math.abs(d[i + k] - m[k]) > 48)) far++ }
+    return n < 4 || far > 0.3 * n
+  })
 }
 
 /** Клетка и линейка бледнее чернил: всё, что ближе к бумаге, чем к чернилам, становится белым. */
@@ -63,6 +80,7 @@ export function bleach(im: Img): Img {
   return { data: out, w: im.w, h: im.h }
 }
 
+export const DISPUTE = 'проверки прочитали почерк по-разному'
 export interface Vote { text: string; conf: number }
 /** Число из ответа модели. Общая модель путает цифры от руки с похожими буквами. */
 export function digits(s: string, letters = false): number | null {
@@ -79,11 +97,13 @@ export function agree(hand: Vote, price: Vote, ocr: Vote, cut: boolean): Reading
   const currency: Currency | null = /₽|руб/i.test(price.text + ocr.text) ? 'RUB' : /₸|тг|тенге/i.test(all) ? 'KZT' : null
   const r: Reading = { value, level: 'low', confidence: 0, currency, alternatives: top.slice(1, 4).map(x => x[0]), reasons: [], text: ocr.text || price.text || hand.text }
   if (value === null) return { ...r, text: [ocr.text, price.text, hand.text].find(t => /\d/.test(t)) ?? '' }
-  const yes = v.map((x, i) => (x === value ? c[i] : 0)).filter(Boolean), against = v.some((x, i) => x !== null && x !== value && c[i] >= [0.75, 0.75, 0.9][i])
+  const yes = v.map((x, i) => (x === value ? c[i] : 0)).filter(Boolean), against = v.some((x, i) => x !== null && x !== value && c[i] >= 0.75)
+  // модель почерка сомневается, но обе другие видят одно и то же, причём общая почти без сомнений
+  const others = v[1] === value && v[2] === value && price.conf >= 0.6 && ocr.conf >= 0.95
   r.confidence = Math.round((yes.length > 1 ? 1 - yes.reduce((p, x) => p * (1 - 0.9 * x), 1) : yes[0] * 0.6) * 1000) / 1000
   if (cut) r.reasons.push('цена у края снимка')
   if (value < 1000) r.reasons.push('слишком маленькая цена')
-  if (against) r.reasons.push('проверки прочитали почерк по-разному')
-  r.level = yes.length > 1 && v[0] === value && hand.conf >= 0.7 && !r.reasons.length ? 'high' : yes.length > 1 || yes[0] >= 0.8 ? 'medium' : 'low'
+  if (against) r.reasons.push(DISPUTE)
+  r.level = yes.length > 1 && ((v[0] === value && hand.conf >= 0.7) || others) && !r.reasons.length ? 'high' : yes.length > 1 || yes[0] >= 0.8 ? 'medium' : 'low'
   return r
 }
