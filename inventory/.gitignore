@@ -11,3 +11,5 @@ models/server_rec.yml
 deploy/.env
 deploy/certs
 deploy/backups
+deploy/*.log
+deploy/.env.tmp

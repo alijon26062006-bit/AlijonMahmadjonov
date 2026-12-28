@@ -1,0 +1,8 @@
+# На сервере уже есть свой Caddy или Nginx: порты 80 и 443 остаются у него, приложение слушает только сам сервер.
+services:
+  api:
+    ports: ["127.0.0.1:${HOST_PORT:-8791}:8080"]
+  nginx:
+    profiles: [own-web]
+  certbot:
+    volumes: ["./certs:/etc/letsencrypt", "/var/www/inventory-acme:/var/www/acme"]

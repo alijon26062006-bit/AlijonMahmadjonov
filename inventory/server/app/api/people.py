@@ -68,9 +68,10 @@ def token_hash(token: str) -> bytes:
 
 
 def invite_link(cfg, token: str) -> str:
-    """Ссылка сразу открывает мини-апп: приглашение приходит в подписанных данных запуска."""
+    """Ссылка ведёт в бота, он присылает кнопку приглашения. Если мини-апп заведён через /newapp, открывается сразу он."""
     app = f"/{cfg.webapp_short_name}" if cfg.webapp_short_name else ""
-    return f"https://t.me/{cfg.bot_username}{app}?startapp=inv_{token}"
+    key = "startapp" if app else "start"
+    return f"https://t.me/{cfg.bot_username}{app}?{key}=inv_{token}"
 
 
 class Accept(BaseModel):

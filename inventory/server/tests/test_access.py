@@ -74,7 +74,7 @@ async def test_manager_gets_link_with_the_store(world):
     boss = await world.person(BOSS)
     s = await boss("POST", "/stores", json={"name": "Омск", "currency": "RUB", "manager_id": 55})
     stranger, manager = await world.person(56), await world.person(55)
-    p = {"start_param": s["invite"]["link"].split("startapp=")[1]}
+    p = {"start_param": s["invite"]["link"].split("=")[1]}
     await stranger("POST", "/invites/accept", 410, json=p)
     r = await manager("POST", "/invites/accept", json=p)
     assert r["role"] == "ADMIN" and r["currency"] == "RUB"
@@ -83,7 +83,7 @@ async def test_manager_gets_link_with_the_store(world):
 async def test_invites(world):
     boss, sid = await world.store()
     inv = await boss("POST", f"/stores/{sid}/invites", json={"role": "EMPLOYEE", "max_uses": 2})
-    p = {"start_param": inv["link"].split("startapp=")[1]}
+    p = {"start_param": inv["link"].split("=")[1]}
     raw = Api(world.http, 9)
     await raw("POST", "/invites/accept", 403, json=p)                               # сначала имя и фамилия
     a = await world.person(9)
@@ -94,7 +94,7 @@ async def test_invites(world):
     await c("POST", "/invites/accept", 410, json=p)
     inv = await boss("POST", f"/stores/{sid}/invites", json={"role": "EMPLOYEE"})
     await boss("POST", f"/stores/{sid}/invites/{inv['id']}/revoke")
-    await c("POST", "/invites/accept", 410, json={"start_param": inv["link"].split("startapp=")[1]})
+    await c("POST", "/invites/accept", 410, json={"start_param": inv["link"].split("=")[1]})
     lst = await boss("GET", f"/stores/{sid}/invites")
     assert lst[0]["state"] == "revoked" and sorted(lst[1]["joined"]) == ["Иван Иванов"] * 2 and "token" not in json.dumps(lst)
 
@@ -103,7 +103,7 @@ async def test_one_use_invite_race(world):
     boss, sid = await world.store()
     link = (await boss("POST", f"/stores/{sid}/invites", json={"role": "EMPLOYEE"}))["link"]
     ppl = [await world.person(i) for i in range(20, 28)]
-    codes = await asyncio.gather(*(world.http.post("/api/invites/accept", headers=x.h, json={"start_param": link.split("startapp=")[1]}) for x in ppl))
+    codes = await asyncio.gather(*(world.http.post("/api/invites/accept", headers=x.h, json={"start_param": link.split("=")[1]}) for x in ppl))
     assert sorted(r.status_code for r in codes) == [200] + [410] * 7
 
 
@@ -113,7 +113,7 @@ async def test_blocked_cannot_return_by_link(world):
     await boss("PATCH", f"/stores/{sid}/staff/1", json={"status": "blocked"})
     assert (await a("GET", f"/stores/{sid}/dashboard", 403))["code"] == "blocked"
     link = (await boss("POST", f"/stores/{sid}/invites", json={"role": "EMPLOYEE"}))["link"]
-    await a("POST", "/invites/accept", 403, json={"start_param": link.split("startapp=")[1]})
+    await a("POST", "/invites/accept", 403, json={"start_param": link.split("=")[1]})
 
 
 async def test_role_matrix(world):

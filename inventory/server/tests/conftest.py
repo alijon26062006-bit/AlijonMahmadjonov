@@ -82,7 +82,7 @@ class World:
     async def join(self, boss, sid, uid, role="EMPLOYEE", first="Али", last="Валиев"):
         link = (await boss("POST", f"/stores/{sid}/invites", json={"role": role}))["link"]
         a = await self.person(uid, first, last)
-        await a("POST", "/invites/accept", json={"start_param": link.split("startapp=")[1]})
+        await a("POST", "/invites/accept", json={"start_param": link.split("=")[1]})
         return a
 
     async def revision(self, boss, sid, year=2027):

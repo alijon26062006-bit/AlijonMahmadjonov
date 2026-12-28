@@ -81,14 +81,14 @@ async def test_one_bad_photo_does_not_stop_checks(world, tmp_path):
 async def test_links_of_a_fired_manager_stop_working(world):
     boss, sid = await world.store()
     own = await world.join(boss, sid, 1, "OWNER")
-    link = (await own("POST", f"/stores/{sid}/invites", json={"role": "OWNER", "max_uses": 500, "hours": 700}))["link"].split("startapp=")[1]
+    link = (await own("POST", f"/stores/{sid}/invites", json={"role": "OWNER", "max_uses": 500, "hours": 700}))["link"].split("=")[1]
     assert START.match(link)
     await boss("PATCH", f"/stores/{sid}/staff/1", json={"status": "removed"})
     await own("POST", "/invites/accept", 410, json={"start_param": link})
     new = await world.person(7)
     await new("POST", "/invites/accept", 410, json={"start_param": link})
     # ссылка, выданная владельцем до увольнения, тоже не возвращает; новая после увольнения возвращает
-    old = (await boss("POST", f"/stores/{sid}/invites", json={"role": "EMPLOYEE", "max_uses": 5}))["link"].split("startapp=")[1]
+    old = (await boss("POST", f"/stores/{sid}/invites", json={"role": "EMPLOYEE", "max_uses": 5}))["link"].split("=")[1]
     await own("POST", "/invites/accept", json={"start_param": old})
     await boss("PATCH", f"/stores/{sid}/staff/1", json={"status": "removed"})
     await own("POST", "/invites/accept", 410, json={"start_param": old})
@@ -98,7 +98,7 @@ async def test_admin_links_follow_owner_setting(world):
     boss, sid = await world.store()
     await boss("PATCH", f"/stores/{sid}", json={"admins_can_invite": True})
     adm = await world.join(boss, sid, 1, "ADMIN")
-    link = (await adm("POST", f"/stores/{sid}/invites", json={"role": "EMPLOYEE"}))["link"].split("startapp=")[1]
+    link = (await adm("POST", f"/stores/{sid}/invites", json={"role": "EMPLOYEE"}))["link"].split("=")[1]
     await boss("PATCH", f"/stores/{sid}", json={"admins_can_invite": False})
     await (await world.person(5))("POST", "/invites/accept", 410, json={"start_param": link})
 

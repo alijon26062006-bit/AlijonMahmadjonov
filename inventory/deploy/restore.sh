@@ -20,5 +20,5 @@ sql -c 'DROP DATABASE IF EXISTS inventory_old WITH (FORCE)'
 sql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'inventory'" >/dev/null
 sql -c 'ALTER DATABASE inventory RENAME TO inventory_old' -c 'ALTER DATABASE inventory_new RENAME TO inventory'
 docker compose up -d
-docker compose restart nginx
+docker compose restart nginx 2>/dev/null || true              # на сервере со своим Caddy или Nginx этого контейнера нет
 echo "Готово. Проверьте итоги в приложении. Прежняя база сохранена как inventory_old."

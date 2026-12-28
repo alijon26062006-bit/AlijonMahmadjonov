@@ -16,13 +16,13 @@ await step('магазин в тенге, без валюты создать н�
   link = await boss.getByText('https://t.me/testbot').first().innerText(); await btn(boss, 'Открыть магазин').click(); await sees(boss, 'Сейчас ревизия не идёт.') })
 await step('ревизия создаётся и начинается', async () => { await btn(boss, 'К ревизиям').click(); await btn(boss, 'Создать').click(); await btn(boss, 'Создать ревизию').click(); await boss.getByRole('button', { name: /Ревизия 20/ }).click(); await btn(boss, 'Начать ревизию').click(); await sees(boss, 'Идёт, 0 ценников'); await snap(boss, '03-revision') })
 kz = (await api(1000, 'GET', '/me')).stores[0].id
-const man = await open(b, 2001, { start: link.split('startapp=')[1], scale: 2 })
+const man = await open(b, 2001, { start: link.split('=')[1], scale: 2 })
 await step('управляющий входит по ссылке', async () => { await sees(man, 'Вас пригласили в магазин'); await man.getByLabel('Имя').fill('Айгүл'); await man.getByLabel('Фамилия').fill('Сәрсенова'); await btn(man, 'Продолжить').click(); await sees(man, 'Центральный'); await sees(man, 'управляющий') })
 await step('управляющий не видит приглашений, пока владелец не разрешил', async () => { await btn(man, 'Управление').click(); assert.equal(await man.getByText('Приглашения').count(), 0) })
 await step('владелец разрешает управляющим приглашать', async () => { await btn(boss, 'Управление').click(); await boss.getByRole('button', { name: /Настройки магазина/ }).click(); await snap(boss, '04-settings'); await boss.getByRole('switch', { name: /Управляющие приглашают/ }).click(); await sees(boss, 'Сохранено'); await man.reload(); await btn(man, 'Управление').click(); await sees(man, 'Приглашения') })
 let emp
 await step('управляющий приглашает сотрудника', async () => { await man.getByRole('button', { name: /Приглашения/ }).click(); await btn(man, 'Создать ссылку').click(); assert.equal(await man.getByRole('radio', { name: /Управляющий/ }).count(), 0); await snap(man, '05-invite'); await man.getByRole('dialog').getByRole('button', { name: 'Создать ссылку' }).click(); await sees(man, 'Ссылка готова'); const l = await man.getByText('https://t.me/testbot').first().innerText()
-  emp = await open(b, 3001, { start: l.split('startapp=')[1], scale: 2 }); await emp.getByLabel('Имя').fill('Данияр'); await emp.getByLabel('Фамилия').fill('Оспанов'); await btn(emp, 'Продолжить').click(); await sees(emp, 'Центральный') })
+  emp = await open(b, 3001, { start: l.split('=')[1], scale: 2 }); await emp.getByLabel('Имя').fill('Данияр'); await emp.getByLabel('Фамилия').fill('Оспанов'); await btn(emp, 'Продолжить').click(); await sees(emp, 'Центральный') })
 boss.setDefaultTimeout(6000); man.setDefaultTimeout(6000)
 const enter = async (p, keys) => { for (const k of keys) await p.getByRole('dialog').getByRole('button', { name: k === ',' ? 'Запятая' : k, exact: true }).click() }
 await step('сотрудник добавляет сумму, владелец видит её сразу', async () => {
