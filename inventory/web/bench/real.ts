@@ -13,6 +13,6 @@ const meta = JSON.parse(readFileSync(data + '.json', 'utf8')), bin = readFileSyn
 for (let i = +from; i < Math.min(+to, meta.length); i++) {
   const m = meta[i], g = e.readImage({ data: new Uint8ClampedArray(bin.buffer, bin.byteOffset + m.o, m.w * m.h * 4), w: m.w, h: m.h })
   let r = await g.next(); while (!r.done) r = await g.next()
-  const v: any = r.value; res.push({ i, value: v.reading.value, level: v.reading.level, conf: v.reading.confidence, alts: v.reading.alternatives, text: v.reading.text, lineH: v.lineH, prices: m.prices })
+  const v: any = r.value; res.push({ i, value: v.reading.value, level: v.reading.level, conf: v.reading.confidence, alts: v.reading.alternatives, text: v.reading.text, reasons: v.reading.reasons, lineH: v.lineH, prices: m.prices })
 }
 writeFileSync(out, JSON.stringify({ res, ms }))

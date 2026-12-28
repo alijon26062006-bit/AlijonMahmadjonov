@@ -204,3 +204,23 @@ def test_excel_is_fast():
          "rev": dict(currency="KZT", title="Р", year=2027, status="active", started_at=now, finished_at=None, total=one, tags=1, doubtful=0, corrections=0, skips=0, journal_hash=None)}
     t = time.process_time(); export.xlsx(d)
     assert time.process_time() - t < 30
+
+
+async def test_wrong_currency_on_the_photo_goes_to_the_manager(world):
+    """Число совпало, но на снимке рубли, а магазин считает в тенге."""
+    from decimal import Decimal
+    boss, sid = await world.store("KZT"); rid = await world.revision(boss, sid)
+    await send(boss, sid, op(rid, value=100))
+    world.app.state.vision = SimpleNamespace(read=lambda _: Reading(Decimal("100.00"), "high", 0.99, currency="RUB"))
+    assert await jobs.Checker(world.app.state).step()
+    [c] = await boss("GET", f"/stores/{sid}/checks")
+    assert (c["server_value"], c["server_currency"], c["has_photo"]) == ("100.00", "RUB", True)
+
+
+def test_tilted_tag_keeps_its_order():
+    import numpy as np
+    from app.vision.ocr import lines_of
+    a = np.radians(20); r = np.float32([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+    box = lambda x, y, w, h: np.float32([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]) @ r
+    one, two = lines_of([box(0, 0, 300, 40), box(310, 0, 50, 40)], [("1", 1.0), ("2", 1.0)])
+    assert abs(one["y"] - two["y"]) < 1 and abs(one["h"] - 40) < 1 and two["x"] - one["x"] - one["w"] > 5

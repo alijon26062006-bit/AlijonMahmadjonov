@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 F="${1:?Укажите файл копии, например backups/inventory_20270101_000000.dump}"
 [ -f "$F" ] || { echo "Нет файла $F"; exit 1; }
-sql() { docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
+sql() { docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -q "$@" </dev/null; }      # без /dev/null команда съела бы ответ «ДА»
 echo "Разворачиваю копию рядом с рабочей базой…"
 sql -c 'DROP DATABASE IF EXISTS inventory_new WITH (FORCE)' -c 'CREATE DATABASE inventory_new'
 if ! docker compose exec -T db pg_restore -U postgres -d inventory_new --exit-on-error < "$F"; then

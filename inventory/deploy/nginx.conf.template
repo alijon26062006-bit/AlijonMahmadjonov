@@ -3,12 +3,12 @@ limit_conn_zone $binary_remote_addr zone=conn:10m;
 # в приложении адрес скачивания отчёта содержит подписанный ключ: в журнал он не пишется
 map $request_uri $safe_uri { ~^/api/download/ /api/download/...; ~^(?<p>[^?]*) $p; }
 log_format safe '$remote_addr [$time_local] "$request_method $safe_uri" $status $body_bytes_sent $request_time';
-access_log /var/log/nginx/access.log safe;
 server_tokens off;
 
 server {
     listen 80;
     server_name ${DOMAIN};
+    access_log /var/log/nginx/access.log safe;          # здесь, а не выше: иначе останется и стандартный журнал с полными ссылками
     location /.well-known/acme-challenge/ { root /var/www/acme; }
     location / { return 301 https://$host$request_uri; }
 }
@@ -17,6 +17,7 @@ server {
     listen 443 ssl;
     http2 on;
     server_name ${DOMAIN};
+    access_log /var/log/nginx/access.log safe;          # здесь, а не выше: иначе останется и стандартный журнал с полными ссылками
     ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;

@@ -27,6 +27,8 @@ export class Engine {
   readonly memory = new Memory()
   /** Ценники, судьбу которых ещё решают сервер или человек, и те, что человек пропустил. */
   private open = new Memory()
+  /** Только что видели ценник в чужой валюте: пока снова не попадётся своя, ценник без видимого знака сам не прибавляется. */
+  private foreign = false
   private fate = new Map<string, TagState>()
   private motion = new Motion()
   private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shots: [], shotAt: 0, lastSharp: 1, glare: 0, best: null, beside: new Set(), lastRead: 0, since: 0, lineH: 0, look: null, helped: false, idAt: 0, idBad: 0, tries: 0 }))
@@ -213,20 +215,27 @@ export class Engine {
   /** Правила магазина: чужая валюта и слишком большая цена не проходят сами. */
   private guard(r: Reading) {
     if (r.value === null) return
+    if (r.currency) this.foreign = r.currency !== this.opt.currency
+    else if (this.foreign) { r.reasons.unshift(`Рядом ценники в ${this.opt.currency === 'KZT' ? 'рублях' : 'тенге'}, а здесь знак валюты не виден`); if (r.level === 'high') r.level = 'medium' }
     if (r.currency && r.currency !== this.opt.currency) { r.reasons.unshift(r.currency === 'RUB' ? 'На ценнике рубли, а магазин считает в тенге' : 'На ценнике тенге, а магазин считает в рублях'); if (r.level === 'high') r.level = 'medium' }
     if (r.value > this.opt.maxPrice) { r.reasons.unshift('Цена больше предела магазина'); if (r.level === 'high') r.level = 'medium' }
   }
 
   /** Цена принимается, только если совпала на разных кадрах и ни одна другая не набрала столько же. */
   private vote(reads: Reading[]): Reading | null {
-    const need = this.opt.strict ? 3 : 2, by = new Map<number, Reading[]>()
+    const need = this.opt.strict ? 3 : 2, clean = (r: Reading) => !r.reasons.length, by = new Map<number, Reading[]>()
     for (const r of reads) if (r.value !== null) by.set(r.value, [...(by.get(r.value) ?? []), r])
     const g = [...by.values()].sort((a, b) => b.length - a.length)
     if (!g.length) return null
     const a = g[0], high = a.filter(r => r.level === 'high'), other = g[1]?.length ?? 0
-    if (high.length < 1 || a.length < need || other >= a.length || (other && a.length < other + 2) || a.some(r => r.reasons.length)) return null
+    // знак ₸ иногда читается лишней цифрой. Одно такое сомнение перекрывают три чистых кадра с той же ценой
+    const dirty = a.filter(r => !clean(r)).length, sure = dirty === 0 || (dirty === 1 && a.length - dirty >= 3)
+    // ни разу не было полной уверенности, но две модели сошлись на одной цене четыре раза подряд: этого тоже достаточно
+    const steady = !this.opt.strict && !other && a.length >= 4 && a.length === reads.length && a.every(r => r.confidence >= 0.5)
+    if ((high.length < 1 && !steady) || a.length < need || other >= a.length || (other && a.length < other + 2) || !sure) return null
     if (high.length < need && a.length < need + 1) return null
-    return { ...high[0], confidence: 1 - high.slice(0, 3).reduce((p, r) => p * (1 - Math.min(0.98, r.confidence)), 1), currency: a.find(r => r.currency)?.currency ?? null }
+    const top = high.length ? high : [...a].sort((x, y) => y.confidence - x.confidence)
+    return { ...top[0], confidence: 1 - top.slice(0, 3).reduce((p, r) => p * (1 - Math.min(0.98, r.confidence)), 1), currency: a.find(r => r.currency)?.currency ?? null }
   }
 
   private bestGuess(reads: Reading[]): Reading {

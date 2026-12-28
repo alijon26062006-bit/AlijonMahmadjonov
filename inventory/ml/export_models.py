@@ -2,6 +2,8 @@
 
 python export_models.py <run_dir> <models_dir>
 """
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -45,6 +47,10 @@ def main():
     export(Exported(d), img(512, 288), out / "client/tag_detector.onnx", {"x": {2: "h", 3: "w"}, "y": {2: "gh", 3: "gw"}}, [img(512, 288), img(384, 512), img(512, 512)])
     line = lambda w: torch.rand(1, 1, 48, w) * 2 - 1
     export(Prob(r), line(192), out / "client/price_reader.onnx", {"x": {3: "w"}, "y": {1: "t"}}, [line(64), line(192), line(384)])
+    # размеры для полосы загрузки и метка версии: после обновления телефон скачает новые модели, а не возьмёт старые из памяти
+    files = sorted((out / "client").glob("*.onnx"))
+    h = hashlib.sha256(b"".join(hashlib.sha256(f.read_bytes()).digest() for f in files) + (out / "client/chars.json").read_bytes())
+    (out / "client/sizes.json").write_text(json.dumps({**{f.name: f.stat().st_size for f in files}, "version": h.hexdigest()[:10]}))
 
 
 if __name__ == "__main__":

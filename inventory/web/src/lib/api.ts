@@ -16,7 +16,7 @@ export interface Dash {
 export interface Op {
   id: number; client_key: string; revision_id: number; user_id: number; actor_id: number; actor_name: string; type: OpType; amount: string; total_before: string | null; total_after: string | null
   item_before: string | null; item_after: string | null; target_id: number | null; reason: string; method: string; confidence: number | null; ai_value: string | null; offline: boolean; created_at: string
-  voided?: boolean; current?: string | null; check?: string | null; server_value?: string | null; has_photo?: boolean
+  voided?: boolean; current?: string | null; check?: string | null; server_value?: string | null; server_currency?: Currency | null; has_photo?: boolean
 }
 export interface Revision { id: number; year: number; title: string; status: 'draft' | 'active' | 'paused' | 'finished'; annual: boolean; currency: Currency; everyone: boolean; total: string; tags: number; doubtful: number; corrections: number; skips: number; people: number; staff: number[]; started_at: string | null; finished_at: string | null; journal_hash: string | null }
 export interface Staff { id: number; name: string; username: string | null; registered: boolean; role: Role; status: string; online: boolean; total: string; tags: number; doubtful: number; corrections: number; skips: number; editable: boolean }

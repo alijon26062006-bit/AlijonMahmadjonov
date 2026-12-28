@@ -48,6 +48,18 @@ describe('путь ценника', () => {
     let n = 0; const s = stand(() => read(++n % 2 ? 52000 : 58000)), ev = await s.go(40, A)
     expect(ev.map(x => x.kind)).toEqual(['help'])
   })
+  it('четыре согласных кадра без полной уверенности достаточно, трёх нет', async () => {
+    let n = 0; const s = stand(() => { n++; return { ...read(52000, 'medium'), confidence: 0.6 } }), ev = await s.go(40, A)
+    expect(ev.map(x => x.kind)).toEqual(['add']); expect(n).toBe(4)
+  })
+  it('одно сомнение перекрывают три чистых кадра, два сомнения уже нет', async () => {
+    const run = async (bad: number) => { let n = 0; const s = stand(() => ++n <= bad ? { ...read(52000, 'medium'), reasons: ['рядом с ценой есть ещё цифры'] } : read(52000)); return (await s.go(40, A)).map(x => x.kind) }
+    expect(await run(1)).toEqual(['add']); expect(await run(2)).toEqual(['help'])
+  })
+  it('в строгом режиме нужны три уверенных кадра', async () => {
+    let n = 0; const s = stand(() => { n++; return read(52000) }, { strict: true }), ev = await s.go(40, A)
+    expect(ev.map(x => x.kind)).toEqual(['add']); expect(n).toBe(3)
+  })
   it('наполовину обрезанный краем кадра не читает', async () => {
     const s = stand(() => read(52000)); expect(await s.go(30, [{ x: 0, y: 120 }])).toEqual([])
   })
@@ -55,8 +67,14 @@ describe('путь ценника', () => {
     const s = stand(() => ({ ...read(52000), currency: 'RUB' as const })), ev = await s.go(40, A)
     expect(ev.map(x => x.kind)).toEqual(['help']); expect(ev[0].reasons[0]).toContain('На ценнике рубли')
   })
+  it('рядом с рублёвым ценник без знака валюты спрашивает, а после тенге снова прибавляет', async () => {
+    let c: 'RUB' | 'KZT' | null = 'RUB', v = 52000, w = ['Сыр Голландский']; const s = stand(() => ({ ...read(v, 'high', w), currency: c }))
+    await s.go(20, A); await s.go(25, [])
+    c = null; v = 31000; w = ['Чай Пиала']; expect((await s.go(20, A)).map(x => x.kind)).toEqual(['help']); await s.go(25, [])
+    c = 'KZT'; v = 77000; w = ['Рис Кызылорда']; expect((await s.go(20, A)).map(x => x.kind)).toEqual(['add'])
+  })
   it('пока ждём ответа, тот же ценник второй раз не спрашивает', async () => {
-    const s = stand(() => read(52000, 'medium')); expect((await s.go(40, A)).map(x => x.kind)).toEqual(['help'])
+    const s = stand(() => ({ ...read(52000, 'medium'), confidence: 0.4 })); expect((await s.go(40, A)).map(x => x.kind)).toEqual(['help'])
     await s.go(25, []); expect(await s.go(40, A)).toEqual([])
   })
   it('нечитаемый, который ушёл из кадра, превращается в вопрос', async () => {
@@ -80,7 +98,7 @@ describe('путь ценника', () => {
     expect((await s.go(20, A)).map(x => x.kind)).toEqual(['add'])
   })
   it('ответ сервера про ценник, который уже учтён, не добавляет его второй раз', async () => {
-    let lv: Reading['level'] = 'high'; const s = stand(() => read(52000, lv)); await s.go(12, A)
+    let lv: Reading['level'] = 'high'; const s = stand(() => ({ ...read(52000, lv), confidence: lv === 'high' ? 0.95 : 0.4 })); await s.go(12, A)
     lv = 'medium'; s.e.memory; await s.go(25, []); const [h] = await s.go(40, A)
     expect(h.kind).toBe('help'); expect(s.e.resolve(h.key, 52000, 0.99).kind).toBe('known')
   })

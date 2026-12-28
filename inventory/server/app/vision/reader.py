@@ -100,9 +100,10 @@ def stray_digits(ids: list[int], lines: list[dict]) -> bool:
             if j in ids or b["h"] < 0.33 * a["h"]:
                 continue
             t = b["text"].strip()
-            # модель цен уверена, что это не число; крупным пустым местам не верим
-            junk = b.get("reader") is None and b.get("reader_conf", 0) >= 0.6 and b["h"] < 0.8 * a["h"]
-            if (not re.fullmatch(r"[\d\s.,]+", t)) if t else junk:
+            # модель цен уверена, что это не число (знак ₸, мусор); крупным кускам не верим
+            if b.get("reader") is None and b.get("reader_conf", 0) >= 0.6 and b["h"] < 0.8 * a["h"]:
+                continue
+            if t and not re.fullmatch(r"[\d\s.,]+", t) and not (b["h"] >= 0.8 * a["h"] and re.fullmatch(r"[оОoOзЗбБlI|!]{1,2}", t)):      # крупная «о» вплотную это скорее 0 или 9
                 continue
             gap, big, my = max(b["x"] - a["x"] - a["w"], a["x"] - b["x"] - b["w"]), max(a["h"], b["h"]), b["y"] + b["h"] / 2
             if -0.6 * big < gap < 0.45 * big and a["y"] - 0.2 * a["h"] < my < a["y"] + 1.05 * a["h"]:
@@ -132,7 +133,8 @@ def judge(parsed, lines: list[dict], union_reader=None, kopecks: bool = False, l
     stray = stray or lost
     if stray:
         r.reasons.append("рядом с ценой есть ещё цифры")
-    if agree and not stray and not alone and not parsed.ambiguous and parsed.score >= 0.85 and sc >= 0.85:
+    tiny = parsed.value < 10                                      # «8»: скорее обрывок числа, чем цена
+    if agree and not stray and not alone and not tiny and not parsed.ambiguous and parsed.score >= 0.85 and sc >= 0.85:
         r.level = "high"
     elif agree or parsed.score >= 0.75:
         r.level = "medium"

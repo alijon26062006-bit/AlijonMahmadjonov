@@ -35,9 +35,9 @@ function strayDigits(p: Parsed, lines: ReadLine[]): boolean {
     const a = lines[i]
     return lines.some((b, j) => {
       if (p.ids.includes(j) || b.h < 0.33 * a.h) return false
-      // модель цен уверена, что это не число; крупным пустым местам не верим
+      // модель цен уверена, что это не число (знак ₸, мусор); крупным кускам не верим
       const t = b.text.trim(), junk = b.reader === null && (b.readerConf ?? 0) >= 0.6 && b.h < 0.8 * a.h
-      if (t ? !/^[\d\s.,]+$/.test(t) : junk) return false
+      if (junk || (t && !/^[\d\s.,]+$/.test(t) && !(b.h >= 0.8 * a.h && /^[оОoOзЗбБlI|!]{1,2}$/.test(t)))) return false      // крупная «о» вплотную это скорее 0 или 9
       const gap = Math.max(b.x - a.x - a.w, a.x - b.x - b.w), my = b.y + b.h / 2
       return gap < 0.45 * Math.max(a.h, b.h) && gap > -0.6 * Math.max(a.h, b.h) && my > a.y - 0.2 * a.h && my < a.y + 1.05 * a.h
     })
@@ -61,7 +61,8 @@ export function judge(p: Parsed, lines: ReadLine[], union: { value: number | nul
     return r
   }
   if (stray || shape.lost) r.reasons.push('рядом с ценой есть ещё цифры')
-  if (agree && !stray && !shape.lost && !alone && !p.ambiguous && p.score >= 0.85 && sc >= 0.85) r.level = 'high'
+  const tiny = p.value < 1000                                           // «8»: скорее обрывок числа, чем цена
+  if (agree && !stray && !shape.lost && !alone && !tiny && !p.ambiguous && p.score >= 0.85 && sc >= 0.85) r.level = 'high'
   else if (agree || p.score >= 0.75) {
     r.level = 'medium'
     if (second !== null && !agree) { r.reasons.push('две проверки прочитали по-разному'); if (!r.alternatives.includes(second)) r.alternatives.unshift(second) }

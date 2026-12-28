@@ -93,8 +93,13 @@ def ctc_decode(p: np.ndarray, chars: list[str]) -> tuple[str, float]:
 
 def lines_of(quads: list[np.ndarray], texts: list[tuple[str, float]]) -> list[dict]:
     out = []
-    for q, (t, s) in zip(quads, texts):
+    # наклон всего ценника: координаты строк поворачиваются, чтобы «выше» и «правее» имели смысл
+    a = sorted(float(np.arctan2(q[1][1] - q[0][1], q[1][0] - q[0][0])) for q in quads)[len(quads) // 2] if len(quads) else 0.0
+    c, d = np.cos(-a), np.sin(-a)
+    turn = np.float32([[c, d], [-d, c]])
+    for src, (t, s) in zip(quads, texts):
+        q = src @ turn
         h = (np.linalg.norm(q[0] - q[3]) + np.linalg.norm(q[1] - q[2])) / 2
         out.append(dict(text=t, score=s, x=float(q[:, 0].min()), y=float(q[:, 1].min()),
-                        w=float(np.ptp(q[:, 0])), h=float(h), quad=q))
+                        w=float(np.ptp(q[:, 0])), h=float(h), quad=src))
     return out

@@ -37,8 +37,8 @@ class Checker:
 
     async def step(self) -> bool:
         async with system_tx(self.st.pool) as c:
-            job = await c.fetchrow("""SELECT k.operation_id, k.store_id, k.photo, o.item_after, o.revision_id, s.max_price FROM operation_checks k
-                                      JOIN operations o ON o.id = k.operation_id JOIN stores s ON s.id = k.store_id
+            job = await c.fetchrow("""SELECT k.operation_id, k.store_id, k.photo, o.item_after, o.revision_id, v.currency FROM operation_checks k
+                                      JOIN operations o ON o.id = k.operation_id JOIN revisions v ON v.id = o.revision_id
                                       WHERE k.status = 'pending' ORDER BY k.operation_id LIMIT 1""")
         if not job:
             return False
@@ -49,11 +49,11 @@ class Checker:
                 reading = await asyncio.to_thread(self.st.vision.read, path.read_bytes())
             except Exception:                              # одно плохое фото не должно держать очередь всех магазинов
                 log.exception("фото операции %s не прочиталось", job["operation_id"])
-        status, keep = verdict(reading, job["item_after"])
+        status, keep = verdict(reading, job["item_after"], job["currency"])
         async with store_tx(self.st.pool, job["store_id"]) as c:
-            done = await c.fetchval("""UPDATE operation_checks SET status = $2, server_value = $3, checked_at = now(), photo = CASE WHEN $4 THEN photo END
+            done = await c.fetchval("""UPDATE operation_checks SET status = $2, server_value = $3, server_currency = $5, checked_at = now(), photo = CASE WHEN $4 THEN photo END
                                        WHERE operation_id = $1 AND status = 'pending' RETURNING 1""",
-                                    job["operation_id"], status, reading.value if reading else None, keep)
+                                    job["operation_id"], status, reading.value if reading else None, keep, reading.currency if reading else None)
             if done and status == "mismatch":
                 await ledger.notify(c, job["store_id"], {"t": "mismatch", "revision_id": job["revision_id"]})
         if not keep:
@@ -61,10 +61,12 @@ class Checker:
         return True
 
 
-def verdict(reading, value) -> tuple[str, bool]:
+def verdict(reading, value, currency=None) -> tuple[str, bool]:
     """Итог сверки и нужно ли хранить фото. Совпало: фото сразу удаляется."""
     if reading is None or reading.value is None:
         return "unreadable", True
+    if currency and reading.currency and reading.currency != currency:
+        return "mismatch", True                            # число то же, но на ценнике другая валюта
     if reading.value == value:
         return "match", False
     return ("mismatch" if reading.level == "high" else "unreadable"), True

@@ -169,12 +169,12 @@ def _cloud_quota(st, store_id: int) -> bool:
 async def checks(ctx: Store, status: Literal["mismatch", "unreadable"] = "mismatch"):
     ctx.need("correct_others")
     async with ctx.tx() as c:
-        rows = await c.fetch("""SELECT o.*, k.server_value, k.photo IS NOT NULL AS has_photo,
+        rows = await c.fetch("""SELECT o.*, k.server_value, k.server_currency, k.photo IS NOT NULL AS has_photo,
                                    COALESCE((SELECT item_after FROM operations x WHERE x.target_id = o.id ORDER BY x.id DESC LIMIT 1), o.item_after) AS current
                                 FROM operation_checks k JOIN operations o ON o.id = k.operation_id
                                 WHERE k.status = $1 ORDER BY o.id DESC LIMIT 100""", status)
     return [{**public(r, ctx.perms), "server_value": str(r["server_value"]) if r["server_value"] is not None else None,
-             "has_photo": r["has_photo"], "current": str(r["current"])} for r in rows]
+             "server_currency": r["server_currency"], "has_photo": r["has_photo"], "current": str(r["current"])} for r in rows]
 
 
 @router.post("/stores/{store_id}/checks/{op_id}/accept")

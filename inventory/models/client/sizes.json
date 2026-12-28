@@ -1,1 +1,1 @@
-{"price_reader.onnx": 2797041, "tag_detector.onnx": 3985311, "text_detector.onnx": 1780590, "text_reader.onnx": 12520635}
+{"price_reader.onnx": 2797041, "tag_detector.onnx": 3985311, "text_detector.onnx": 1780590, "text_reader.onnx": 12520635, "version": "4bb632f0fd"}
