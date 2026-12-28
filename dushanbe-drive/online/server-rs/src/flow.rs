@@ -4,9 +4,9 @@ const CYCLE: f64 = 50.0;
 fn clamp(v: f64, a: f64, b: f64) -> f64 { if v < a { a } else if v > b { b } else { v } }
 fn wrap(a: f64) -> f64 { a.sin().atan2(a.cos()) }
 fn lamp(ax: bool, t: f64) -> u8 { let p = (t + if ax { CYCLE / 2.0 } else { 0.0 }).rem_euclid(CYCLE); if p < 19.0 { 2 } else if p < 22.0 { 1 } else if p > CYCLE - 1.5 { 1 } else { 0 } }
-#[derive(Deserialize)] pub struct EdgeRow(usize, usize, usize, f64, Value, #[allow(dead_code)] Value, Vec<f64>);
+#[derive(Deserialize)] pub struct EdgeRow(usize, usize, usize, f64, Value, #[allow(dead_code)] Value, Vec<f64>, #[serde(default)] f64);
 #[derive(Deserialize)] pub struct Circuit { pub key: String, pub pts: Vec<f64> }
-#[derive(Deserialize)] pub struct Map { pub nodes: Vec<Vec<f64>>, pub edges: Vec<EdgeRow>, pub signals: Vec<Vec<f64>>, pub circuits: Vec<Circuit> }
+#[derive(Deserialize)] pub struct Map { pub nodes: Vec<Vec<f64>>, pub edges: Vec<EdgeRow>, pub signals: Vec<Vec<f64>>, pub circuits: Vec<Circuit>, #[serde(default)] pub road: u8 }
 pub struct Edge { p: Vec<[f64; 2]>, s: Vec<f64>, pub len: f64, code: usize, a: usize, b: usize, w: f64, one: bool, lim: f64, pub off: Vec<f64>, sig: bool, ax: bool, twin: Option<usize>, cut0: f64, cut1: f64, zeb0: bool, zeb1: bool, stop: f64 }
 pub struct Roads { pub d: Vec<Edge>, out: Vec<Vec<usize>>, grid: HashMap<i64, Vec<(usize, f64, f64, f64)>>, dim: Vec<[f64; 2]>, mix: Vec<usize> }
 struct Arm { e: usize, d: [f64; 2], k: usize }
@@ -15,10 +15,10 @@ fn cell(x: f64, z: f64) -> (i64, i64) { ((x / 50.0).floor() as i64, (z / 50.0).f
 impl Roads {
   pub fn new(map: &Map, t: &Table) -> Roads {
     let mut r = Roads { d: vec![], out: vec![vec![]; map.nodes.len()], grid: HashMap::new(), dim: t.dim.clone(), mix: t.mix.clone() }; let mut sig = HashSet::new(); for s in &map.signals { for (i, n) in map.nodes.iter().enumerate() { if (n[0] - s[0]).hypot(n[1] - s[1]) < 16.0 { sig.insert(i); } } } let mut tw = 0;
-    for EdgeRow(a, b, code, w, one, _, p) in &map.edges { let (a, b, code, w, one) = (*a, *b, *code, *w, crate::util::yes(one)); for dir in 0..if one { 1 } else { 2 } {
+    for EdgeRow(a, b, code, w, one, _, p, lim) in &map.edges { let (a, b, code, w, one) = (*a, *b, *code, *w, crate::util::yes(one)); for dir in 0..if one { 1 } else { 2 } {
       let n = p.len() / 2; let pt: Vec<[f64; 2]> = (0..n).map(|i| { let k = if dir == 0 { i } else { n - 1 - i }; [p[k * 2], p[k * 2 + 1]] }).collect(); let mut s = vec![0.0]; for i in 1..n { s.push(s[i - 1] + (pt[i][0] - pt[i - 1][0]).hypot(pt[i][1] - pt[i - 1][1])); }
       let len = s[n - 1]; if len < 1.0 { continue; } let half = if one { w } else { w / 2.0 }; let l = ((half / 3.3).floor() as usize).max(1); let (a, b) = if dir == 0 { (a, b) } else { (b, a) }; let (q, o) = (pt[n - 1], pt[n.saturating_sub(2)]); let i = r.d.len();
-      let mut e = Edge { ax: (q[0] - o[0]).abs() > (q[1] - o[1]).abs(), p: pt, s, len, code, a, b, w, one, lim: t.limit[code], off: (0..l).map(|i| (if one { -w / 2.0 } else { 0.0 }) + (i as f64 + 0.5) * half / l as f64).collect(), sig: sig.contains(&b) && !sig.contains(&a), twin: None, cut0: 0.0, cut1: 0.0, zeb0: false, zeb1: false, stop: 0.0 };
+      let mut e = Edge { ax: (q[0] - o[0]).abs() > (q[1] - o[1]).abs(), p: pt, s, len, code, a, b, w, one, lim: if *lim > 0.0 { *lim } else { t.limit[code] }, off: (0..l).map(|i| (if one { -w / 2.0 } else { 0.0 }) + (i as f64 + 0.5) * half / l as f64).collect(), sig: sig.contains(&b) && !sig.contains(&a), twin: None, cut0: 0.0, cut1: 0.0, zeb0: false, zeb1: false, stop: 0.0 };
       if !one { if dir == 0 { tw = i; } else { e.twin = Some(tw); r.d[tw].twin = Some(i); } } r.d.push(e); r.out[a].push(i); } }
     r.junctions(map.nodes.len(), &sig);
     for i in 0..r.d.len() { if r.d[i].code <= 3 && r.d[i].len > 12.0 { let mut s = 6.0; while s < r.d[i].len { let p = r.at(i, s, 0.0); r.grid.entry(key(p[0], p[1])).or_default().push((i, s, p[0], p[1])); s += 20.0; } } } r }

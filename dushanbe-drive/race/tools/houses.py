@@ -20,11 +20,15 @@ LAND = {"school": SCHOOL, "kindergarten": SCHOOL, "university": SCHOOL, "college
 
 
 def tiles(g, size=80):
-    """большую фигуру режем на клетки: поиск рядом становится быстрым"""
-    x0, z0, x1, z1 = g.bounds; out = []
-    for x in np.arange(x0, x1, size):
-        col = shapely.clip_by_rect(g, x, z0 - 1, x + size, z1 + 1)
-        if not col.is_empty: out += [p for z in np.arange(z0, z1, size) for p in polys(shapely.clip_by_rect(col, x, z, x + size, z + size))]
+    """большую фигуру режем на клетки: поиск рядом становится быстрым (делим пополам, пока не останется одна клетка)"""
+    if g.is_empty: return np.array([], object)
+    x0, z0, x1, z1 = g.bounds; out = []; todo = [(g, 0, max(1, math.ceil((x1 - x0) / size)), 0, max(1, math.ceil((z1 - z0) / size)))]
+    while todo:
+        q, a, b, c, d = todo.pop()
+        if q.is_empty: continue
+        if b - a == 1 and d - c == 1: out += polys(q); continue
+        parts = [(a, (a + b) // 2, c, d), ((a + b) // 2, b, c, d)] if b - a >= d - c else [(a, b, c, (c + d) // 2), (a, b, (c + d) // 2, d)]
+        todo += [(shapely.clip_by_rect(q, x0 + size * e[0], z0 + size * e[2], x0 + size * e[1], z0 + size * e[3]), *e) for e in parts]
     return np.array([p if p.is_valid else p.buffer(0) for p in out], object)
 def minus(l, tree, parts):
     k = tree.query(l, predicate="intersects"); return l if not len(k) else l.difference(unary_union(parts[k]))
