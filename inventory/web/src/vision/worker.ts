@@ -81,6 +81,7 @@ async function init(m: Extract<ToWorker, { t: 'init' }>) {
     info = `${(await selfTest(run)).toFixed(0)} мс, потоков ${m.threads}` + (info ? `; ${info}` : '')
   }
   engine = new Engine(run, chars, m.options)
+  for (const w of waiting.splice(0)) handle(w)                          // уже учтённые ценники приходят раньше, чем загрузятся модели
   send({ t: 'ready', backend, info })
 }
 
@@ -107,7 +108,7 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
   const m = ev.data
   try {
     if (m.t === 'init') return await init(m)
-    if (!engine) { if (m.t === 'frame') m.bitmap?.close(); return }
+    if (!engine) { if (m.t === 'frame') m.bitmap?.close(); else if (m.t !== 'idle') waiting.push(m); return }
     if (m.t === 'frame') {
       if (busy) { m.bitmap?.close(); return }
       busy = true
@@ -118,15 +119,22 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
         for (const e of result.events) engine.rememberAsked(e)
         send({ t: 'step', result })
       } finally { busy = false; m.bitmap?.close() }
-      if (idleAsked) { idleAsked = false; await idle() }
     } else if (m.t === 'idle') { if (busy) idleAsked = true; else await idle()
-    } else if (m.t === 'options') Object.assign(engine.opt, m.options)
-    else if (m.t === 'known') { for (const k of m.items) { const look = unpack(k.look); if (look) engine.memory.add({ key: k.key, value: k.value, look }) } }
-    else if (m.t === 'decide') { const event = engine.decide(m.key, m.value, m.state); if (m.state === 'retry') send({ t: 'event', event }) }
-    else if (m.t === 'resolve') { const event = engine.resolve(m.key, m.value, m.confidence); send({ t: 'event', event }) }
-    else if (m.t === 'hold') engine.hold(m.id)
-    else if (m.t === 'release') engine.release(m.id)
-    else if (m.t === 'manual') send({ t: 'event', event: engine.manual(m.id, m.value) })
-    else if (m.t === 'forget') engine.forget(m.key)
-  } catch (e) { send({ t: 'error', message: String((e as Error)?.message ?? e) }) }
+    } else handle(m)
+  } catch (e) { send({ t: 'error', message: String((e as Error)?.message ?? e), idle: m.t === 'idle' }) }
+  // просьба дочитать пришла, пока шёл кадр: выполняем, даже если кадр не удался
+  if (idleAsked && !busy && engine) { idleAsked = false; await idle().catch(e => send({ t: 'error', message: String(e?.message ?? e), idle: true })) }
+}
+
+const waiting: ToWorker[] = []
+function handle(m: ToWorker) {
+  if (!engine) return
+  if (m.t === 'options') Object.assign(engine.opt, m.options)
+  else if (m.t === 'known') { for (const k of m.items) { const look = unpack(k.look); if (look) engine.memory.add({ key: k.key, value: k.value, look }) } }
+  else if (m.t === 'decide') { const event = engine.decide(m.key, m.value, m.state); if (m.state === 'retry') send({ t: 'event', event }) }
+  else if (m.t === 'resolve') { const event = engine.resolve(m.key, m.value, m.confidence); send({ t: 'event', event }) }
+  else if (m.t === 'hold') engine.hold(m.id)
+  else if (m.t === 'release') engine.release(m.id)
+  else if (m.t === 'manual') send({ t: 'event', event: engine.manual(m.id, m.value) })
+  else if (m.t === 'forget') engine.forget(m.key)
 }

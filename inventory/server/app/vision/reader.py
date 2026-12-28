@@ -134,6 +134,10 @@ def judge(parsed, lines: list[dict], union_reader=None, kopecks: bool = False, l
     if stray:
         r.reasons.append("рядом с ценой есть ещё цифры")
     tiny = parsed.value < 10                                      # «8»: скорее обрывок числа, чем цена
+    if alone:
+        r.reasons.append("цифры увидела только одна проверка")
+    if tiny:
+        r.reasons.append("слишком маленькая цена")
     if agree and not stray and not alone and not tiny and not parsed.ambiguous and parsed.score >= 0.85 and sc >= 0.85:
         r.level = "high"
     elif agree or parsed.score >= 0.75:

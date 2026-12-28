@@ -5,6 +5,7 @@ import type { Det } from './ocr'
 
 export interface Track<T = unknown> {
   id: number; box: Box; score: number; hits: number; missed: number; born: number; seen: number
+  cut: boolean                      // на последнем кадре ценник упирался в край
   speed: number                     // смещение относительно высоты ценника за секунду
   data: T
 }
@@ -13,12 +14,12 @@ export interface Track<T = unknown> {
 export class Motion {
   private prev: { w: number; h: number; fine: Uint8Array; coarse: Uint8Array } | null = null
 
-  update(small: Img): { dx: number; dy: number; ok: boolean } {
+  update(small: Img): { dx: number; dy: number; ok: boolean; first?: boolean } {
     const w = small.w, h = small.h, fine = toGray(small)
     const c = resample(small, { x: 0, y: 0, w, h }, w >> 2, h >> 2), cur = { w, h, fine, coarse: toGray(c) }, p = this.prev
     this.prev = cur
-    if (!p || p.w !== w || p.h !== h) return { dx: 0, dy: 0, ok: false }
-    const a = search(p.coarse, cur.coarse, w >> 2, h >> 2, 0, 0, 9, 1)
+    if (!p || p.w !== w || p.h !== h) return { dx: 0, dy: 0, ok: false, first: true }
+    const a = search(p.coarse, cur.coarse, w >> 2, h >> 2, 0, 0, Math.round(w / 12), 1, 9)                 // до трети кадра вбок: человек идёт вдоль полки
     // на грубой картинке похожих положений бывает несколько: точную проверку проходят лучшие
     const b = a.top.map(t => search(p.fine, fine, w, h, t.dx * 4, t.dy * 4, 3, 2)).sort((x, y) => x.cost - y.cost)[0]
     return { dx: b.dx / w, dy: b.dy / h, ok: b.cost < 0.75 * Math.max(a.zero, 4) || b.cost < 9 }
@@ -27,10 +28,10 @@ export class Motion {
   reset() { this.prev = null }
 }
 
-function search(a: Uint8Array, b: Uint8Array, w: number, h: number, x0: number, y0: number, r: number, step: number) {
+function search(a: Uint8Array, b: Uint8Array, w: number, h: number, x0: number, y0: number, r: number, step: number, ry = r) {
   let zero = Infinity
   const top: { dx: number; dy: number; cost: number }[] = []
-  for (let sy = y0 - r; sy <= y0 + r; sy++) for (let sx = x0 - r; sx <= x0 + r; sx++) {
+  for (let sy = y0 - ry; sy <= y0 + ry; sy++) for (let sx = x0 - r; sx <= x0 + r; sx++) {
     let s = 0, n = 0
     for (let y = Math.max(0, -sy); y < Math.min(h, h - sy); y += step) for (let x = Math.max(0, -sx); x < Math.min(w, w - sx); x += step) {
       const d = a[y * w + x] - b[(y + sy) * w + x + sx]
@@ -48,6 +49,13 @@ export class Tracker<T> {
   tracks: Track<T>[] = []
   private next = 1
   constructor(private make: () => T, private maxLost = 2000) {}
+
+  /** Под рамкой оказался другой ценник: дальше за ней следит новый номер, а прежний ценник дочитывается отдельно. */
+  split(t: Track<T>): Track<T> {
+    const n = { ...t, id: this.next++, box: { ...t.box }, born: t.seen, data: this.make() }
+    this.tracks[this.tracks.indexOf(t)] = n
+    return n
+  }
 
   /** Подвинуть всё вслед за камерой (доли кадра). */
   shift(dx: number, dy: number, W: number, H: number) {
@@ -81,10 +89,10 @@ export class Tracker<T> {
       t.speed = 0.5 * t.speed + 0.5 * (mv / Math.max(d.h, 1) / dt)
       const k = t.missed ? 1 : 0.65                                    // лёгкое сглаживание дрожания рамки
       t.box = { x: t.box.x + (d.x - t.box.x) * k, y: t.box.y + (d.y - t.box.y) * k, w: t.box.w + (d.w - t.box.w) * k, h: t.box.h + (d.h - t.box.h) * k }
-      t.score = d.score; t.hits++; t.missed = 0; t.seen = now
+      t.cut = edge(d, W, H); t.score = d.score; t.hits++; t.missed = 0; t.seen = now
     }
     for (const t of this.tracks) if (!ut.has(t)) t.missed++
-    for (const d of dets) if (!ud.has(d)) this.tracks.push({ id: this.next++, box: { x: d.x, y: d.y, w: d.w, h: d.h }, score: d.score, hits: 1, missed: 0, born: now, seen: now, speed: 0, data: this.make() })
+    for (const d of dets) if (!ud.has(d)) this.tracks.push({ id: this.next++, box: { x: d.x, y: d.y, w: d.w, h: d.h }, score: d.score, hits: 1, missed: 0, born: now, seen: now, cut: edge(d, W, H), speed: 0, data: this.make() })
     const gone: Track<T>[] = []
     this.tracks = this.tracks.filter(t => {
       const b = t.box, out = b.x + b.w < -0.15 * W || b.y + b.h < -0.15 * H || b.x > 1.15 * W || b.y > 1.15 * H
@@ -94,4 +102,10 @@ export class Tracker<T> {
     })
     return gone
   }
+}
+
+/** Рамка вплотную к краю кадра означает, что часть цены может быть отрезана. */
+export function edge(b: Box, W: number, H: number): boolean {
+  const m = 0.008
+  return b.x < m * W || b.x + b.w > W * (1 - m) || b.y < m * H || b.y + b.h > H * (1 - m)
 }

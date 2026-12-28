@@ -9,11 +9,9 @@ from __future__ import annotations
 import base64
 import json
 import logging
-from decimal import Decimal, InvalidOperation
-
 import anthropic
 
-from .price_parser import MAX_PRICE
+from .price_parser import parse_number
 from .reader import Reading
 
 log = logging.getLogger("sia.cloud")
@@ -56,10 +54,10 @@ def parse(text: str) -> Reading | None:
         d = json.loads(text)
         if d["price"] is None:
             return Reading(source="cloud")
-        v = Decimal(str(d["price"]).replace(" ", "").replace(",", ".")).quantize(Decimal("0.01"))
-    except (ValueError, KeyError, TypeError, InvalidOperation):
+        v = parse_number(str(d["price"]))
+    except (ValueError, KeyError, TypeError):
         return None
-    if not 0 < v <= MAX_PRICE:
+    if v is None:
         return None
     sure = bool(d.get("sure"))
     return Reading(v, "medium", 0.9 if sure else 0.5, d.get("currency"), source="cloud")
@@ -71,6 +69,8 @@ def combine(local: Reading, cloud: Reading | None) -> Reading:
         return local
     if local.value is None:
         return cloud
+    if cloud.currency and local.currency and cloud.currency != local.currency:
+        return Reading(local.value, "medium", 0.5, cloud.currency, local.alternatives, ["проверки увидели разную валюту"], local.text, "server+cloud")
     if cloud.value == local.value and cloud.confidence >= 0.9:
         # неясность «какая из цен» Claude снимает, видя весь ценник
         return Reading(local.value, "high", 0.95, local.currency or cloud.currency, local.alternatives, [], local.text, "server+cloud")

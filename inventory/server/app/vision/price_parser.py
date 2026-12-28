@@ -16,16 +16,21 @@ from decimal import Decimal
 MAX_PRICE = Decimal("99999999.99")
 
 KZT = re.compile(r"₸|\bтг\b|\bтнг\b|тенге|теңге|\bkzt\b|(?<=\d)\s*тг", re.I)
-RUB = re.compile(r"₽|\bруб\b|руб\.|рублей|\brub\b|(?<=\d)\s*руб|(?<=\d)\s*[рp]\.?(?![a-zа-яё])", re.I)
+RUB = re.compile(r"₽|\bруб\b|руб\.|рублей|\brub\b|(?<=\d)\s*руб|(?<=\d)\s*[рp]\.?(?![a-zа-яё]|\.?\s*-\s*[рp])", re.I)
 
-NEW = re.compile(r"нов(ая|ой)|акци|скидк|со скидкой|по карте|с картой|спец\s*цена|sale|жаңа|жеңілдік|итог", re.I)
+NEW = re.compile(r"нов(ая|ой)|акци|(со|с уч[её]том) скидк|по карте|с картой|спец\s*цена|sale|жаңа|итог", re.I)
 OLD = re.compile(r"стар(ая|ой)|\bбыло\b|без скидки|без карты|обычная|регулярная|ескі|до скидки|прежн", re.I)
 PRICE_WORD = re.compile(r"цена|баға|стоимость|price", re.I)
 NOT_PRICE = re.compile(r"\bарт\b|артикул|\bкод\b|штрих|№|\bsku\b|\bid\b|\bтел\b|\bдата\b|\bгост\b|\bразмер\b|\bр-р\b|\bsize\b|since|\best\b|"
                        r"\bинн\b|\bбин\b|скидка\s*\d+\s*%|\bкол-?во\b|количество|\bостаток\b|\bсрок\b|годен", re.I)
+# «Скидка 500 ₸»: это размер скидки, а не цена
+SAVING = re.compile(r"(скидка|экономия|выгода|экономите|жеңілдік)[^\d%]{0,12}$", re.I)
+SAVING_WORD = re.compile(r"(?<!со )(?<!учетом )(?<!учётом )(скидк|экономи|выгод)", re.I)
+UNTIL = re.compile(r"(?<![^\W\d_])(до|с|по|срок|годен|действ\w*)\s*(\d{1,2}[./-]|$)", re.I | re.M)
+DAY = re.compile(r"(0?[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])")
 PER_UNIT = re.compile(r"(\bза\b|/)\s*(1|100|1000|10)?\s*(кг|kg|г|гр|g|л|l|мл|ml|м|шт)\b", re.I)
 # после числа стоит единица измерения: это вес, объём, размер или процент
-UNIT_AFTER = re.compile(r"^\s*(кг|kg|гр|г|g|мл|ml|л|l|см|cm|мм|mm|м|m|шт|pcs|уп|%|°|вт|w|xl|мес|дн|сут|лет)(?![a-zа-яёәғқңөұүһі])", re.I)
+UNIT_AFTER = re.compile(r"^\s*(кг|kg|гр|г|g|мл|ml|л|l|см|cm|мм|mm|м|m|шт|pcs|уп|%|°|вт|w|xl|мес|дн|сут|лет|в|v|гб|gb|тб|tb|мб|mb|мач|mah|гц|hz|квт|kw|дюйм|[рp]\.?\s*-\s*[рp]|размер)(?![a-zа-яёәғқңөұүһі])", re.I)
 DATE = re.compile(r"\b\d{1,2}[./-]\d{1,2}[./-](\d{4}|\d{2})\b|\b\d{1,2}:\d{2}(:\d{2})?\b")
 NUMBER = re.compile(r"\d[\d  ]*(?:[.,]\d+)*")
 O_IN_NUMBER = re.compile(r"(?<=\d)[oоOОQ](?=[\doоOОQ.,\s]|$)")
@@ -49,6 +54,7 @@ class Candidate:
     old: bool = False
     new: bool = False
     per_unit: bool = False
+    sign: bool = False     # рядом с числом знак валюты
     reasons: list[str] = field(default_factory=list)
 
 
@@ -122,6 +128,7 @@ def parse_price(lines: list[dict]) -> ParseResult:
     lines = _merge_kopecks(lines)
     all_text = "\n".join(ln["text"] for ln in lines)
     res = ParseResult(currency=detect_currency(all_text))
+    dated = bool(UNTIL.search(all_text))
     cands: list[Candidate] = []
     for idx, ln in enumerate(lines):
         text = _fix_o(ln["text"])
@@ -146,8 +153,13 @@ def parse_price(lines: list[dict]) -> ParseResult:
             c = Candidate(value, raw, ln["score"], ln["h"], line=idx)
             if NOT_PRICE.search(before) or (NOT_PRICE.search(ln["text"]) and not PRICE_WORD.search(ln["text"])):
                 c.weight -= 1.0
+            if SAVING.search(before) and not re.match(r"\s*%", after):
+                c.weight -= 1.5
+            if dated and DAY.fullmatch(raw):
+                c.weight -= 2.0                    # «акция до 31.12»
             if re.search(r"[₸₽]|тг|тнг|тенге|теңге|руб|kzt|rub", (before[-4:] + after[:8]), re.I) or re.match(r"\s*[рp]\.?(\s|$)", after, re.I):
                 c.weight += 0.35
+                c.sign = True
             if PRICE_WORD.search(before):
                 c.weight += 0.35
             tail = after[:14]
@@ -165,7 +177,7 @@ def parse_price(lines: list[dict]) -> ParseResult:
 
     # слова «старая цена» и «новая цена» могут стоять отдельной строкой над или слева от числа
     for i, ln in enumerate(lines):
-        kind = "new" if NEW.search(ln["text"]) else "old" if OLD.search(ln["text"]) else "price" if PRICE_WORD.search(ln["text"]) else ""
+        kind = "new" if NEW.search(ln["text"]) else "old" if OLD.search(ln["text"]) else "price" if PRICE_WORD.search(ln["text"]) else "code" if NOT_PRICE.search(ln["text"]) else ""
         if not kind or re.search(r"\d", re.sub(r"\d+\s*%", "", ln["text"])):
             continue
         best, bd = None, 1e9
@@ -183,6 +195,8 @@ def parse_price(lines: list[dict]) -> ParseResult:
                 if c.line == best.line:
                     if kind == "price":
                         c.weight += 0.3
+                    elif kind == "code":
+                        c.weight -= 0 if c.sign else 1.0       # «Артикул» отдельной строкой, число под ним
                     else:
                         setattr(c, kind, True)
 
@@ -207,6 +221,12 @@ def parse_price(lines: list[dict]) -> ParseResult:
     if others and best.weight - others[0].weight < 0.35:
         res.ambiguous = True
         res.reasons.append("на ценнике несколько похожих цен")
+    if SAVING_WORD.search(re.sub(r"скидк[аи]\s*[-–]?\s*\d+\s*%|\d+\s*%\s*скидк[аи]", "", all_text, flags=re.I)):
+        res.ambiguous = True
+        res.reasons.append("на ценнике указана скидка, проверьте, что это цена")
+    if best.per_unit:
+        res.ambiguous = True
+        res.reasons.append("это цена за вес или объём")
     if best.old:
         res.ambiguous = True
         res.reasons.append("видна только старая цена")

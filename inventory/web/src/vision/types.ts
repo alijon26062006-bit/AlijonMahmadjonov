@@ -39,4 +39,4 @@ export type FromWorker =
   | { t: 'progress'; value: number }
   | { t: 'step'; result: StepResult }
   | { t: 'event'; event: TagEvent | null }       // ровно один ответ на каждое decide(retry), resolve и manual
-  | { t: 'error'; message: string }
+  | { t: 'error'; message: string; idle?: boolean }

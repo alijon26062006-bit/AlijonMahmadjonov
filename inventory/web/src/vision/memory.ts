@@ -31,11 +31,33 @@ function short(w: string): string {
   return (h >>> 0).toString(36).slice(-5)
 }
 
+/** Штрихкод хранится цифрами: у соседних вкусов одной марки отличаются только последние. */
+const CODE = /^N\d{8,14}$/
+function ean(d: string): boolean {
+  if (d.length !== 13 && d.length !== 8) return false
+  let s = 0
+  for (let i = 0; i < d.length - 1; i++) s += +d[i] * ((d.length - i) % 2 ? 1 : 3)
+  return (10 - s % 10) % 10 === +d[d.length - 1]
+}
+/** Сравнение штрихкодов: тот же, точно другой, возможно другой, или сказать нельзя (OCR ошибается на цифру). */
+function codes(a: string[], b: string[]): 'same' | 'other' | 'doubt' | null {
+  const x = a.filter(w => CODE.test(w)).map(w => w.slice(1)), y = b.filter(w => CODE.test(w)).map(w => w.slice(1))
+  let r: 'other' | 'doubt' | null = null
+  for (const p of x) for (const q of y) {
+    if (p === q) return 'same'
+    if (p.length !== q.length) continue
+    let d = 0
+    for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) d++
+    if (d > 1) r = (ean(p) && ean(q)) || d > 3 ? 'other' : r ?? 'doubt'
+  }
+  return r
+}
+
 /** Слова, которые отличают товар: название, штрихкод, артикул. Служебные слова и сама цена не в счёт. */
 export function wordsOf(lines: string[], priceDigits: string): string[] {
   const skip = /^(цена|тенге|теңге|баға|старая|новая|акция|скидка|руб|рублей|тг|шт|штука|каз|рф|tjs|kzt|rub)$/
   const out = new Set<string>()
-  for (const l of lines) for (const w of l.toLowerCase().replace(/ё/g, 'е').match(/\p{L}{4,}|\d{5,}/gu) ?? []) if (!skip.test(w) && w !== priceDigits) out.add(short(w))
+  for (const l of lines) for (const w of l.toLowerCase().replace(/ё/g, 'е').match(/\p{L}{4,}|\d{5,}/gu) ?? []) if (!skip.test(w) && w !== priceDigits) out.add(/^\d{8,14}$/.test(w) ? 'N' + w : /^\d/.test(w) ? 'n' + short(w) : short(w))
   return [...out].slice(0, 14)
 }
 
@@ -57,14 +79,20 @@ export function unpack(s: string): Look | null {
 /** Насколько отличается рисунок самих ценников, без окружения: 0 тот же, около 0.5 другой. */
 export const unlike = (a: Look, b: Look) => differ(a.tag, b.tag)
 
+/** Окружение отличается сильнее, чем бывает у того же ценника с другого ракурса. */
+const ELSEWHERE = 0.44
+
 export function compare(a: Look, b: Look): { verdict: Verdict; score: number } {
-  const both = Math.min(a.words.length, b.words.length)
-  const shared = a.words.filter(w => b.words.includes(w)).length
+  const code = codes(a.words, b.words), A = a.words.filter(w => !CODE.test(w)), B = b.words.filter(w => !CODE.test(w)), one = code === 'same' ? 1 : 0
+  const both = Math.min(A.length, B.length) + one, shared = A.filter(w => B.includes(w)).length + one
   const tag = differ(a.tag, b.tag), ctx = differ(a.around, b.around)
   const col = a.color.reduce((s, v, i) => s + Math.abs(v - (b.color[i] ?? 0)), 0) / Math.max(a.color.length, 1)
+  if (code === 'other') return { verdict: 'new', score: 0 }
   if (both >= 2) {                                                          // на ценнике есть текст: он надёжнее картинки
     const t = shared / both
-    if (t >= 0.6) return { verdict: 'same', score: 1 + t }
+    // слова совпали не все («вишня» и «клубника»), или место на полке другое: возможно, это другой товар. Решит человек
+    const odd = A.some(w => !B.includes(w)) && B.some(w => !A.includes(w))
+    if (t >= 0.6) return { verdict: code === 'doubt' || (code !== 'same' && odd) || ctx > ELSEWHERE ? 'maybe' : 'same', score: 1 + t }
     if (t <= 0.2) return { verdict: 'new', score: t }
   } else if (shared === 1 && both === 1 && tag < 0.35) return { verdict: 'same', score: 1 }
   // рукописные и пустые ценники различаются по тому, что вокруг
@@ -81,16 +109,19 @@ export class Memory {
   forget(key: string) { if (this.keys.delete(key)) this.list = this.list.filter(k => k.key !== key) }
   get size() { return this.list.length }
 
-  /** Был ли такой ценник учтён. visible: ключи ценников, которые видны прямо сейчас отдельно от этого. */
-  check(value: number | null, look: Look, visible: Set<string>): { verdict: Verdict; key?: string } {
+  /** open: ищем среди ждущих ответа, у них цена ещё не точная.
+   *  Был ли такой ценник учтён. visible: ключи ценников, которые видны прямо сейчас отдельно от этого. */
+  check(value: number | null, look: Look, visible: Set<string>, open = false): { verdict: Verdict; key?: string } {
     let best: { verdict: Verdict; key?: string; score: number } = { verdict: 'new', score: -1 }
+    let twin = false                                                         // рядом стоит точно такой же: ряд одинаковых ценников
     for (const k of this.list) {
-      if (visible.has(k.key)) continue                                      // оба в кадре одновременно: это два разных ценника
+      if (visible.has(k.key)) { twin ||= k.value === value && compare(look, k.look).verdict !== 'new'; continue }                                     // оба в кадре одновременно: это два разных ценника
       const r = compare(look, k.look)
       // тот же товар, но прочитана другая цена: одно из чтений неверно, решит человек
-      if (k.value !== value) { if (r.verdict === 'same' && Math.min(look.words.length, k.look.words.length) >= 3) r.verdict = 'maybe'; else continue }
+      if (k.value !== value) { if (r.verdict === 'same' && Math.min(look.words.length, k.look.words.length) >= 3) r.verdict = open ? 'same' : 'maybe'; else continue }
       if (r.verdict !== 'new' && r.score > best.score && !(best.verdict === 'same' && r.verdict === 'maybe')) best = { ...r, key: k.key }
     }
+    if (twin && best.verdict === 'same') best.verdict = 'maybe'
     return best
   }
 }

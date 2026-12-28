@@ -2,11 +2,11 @@
 // голосует по кадрам и решает, что можно добавить самому, а что спросить.
 import { type Box, type Img, enhance, minAreaRect, orderQuad, type Quad, quality, rectPoints, resample, warpQuad } from './image'
 import { inkOf, leftOf, rightOf, smallTail, unread } from './ink'
-import { applyReader, judge, type Reading, type ReadLine, readerValue, wantsReader } from './judge'
+import { applyReader, judge, STRAY, type Reading, type ReadLine, readerValue, wantsReader } from './judge'
 import { type Look, lookOf, Memory, pack, surround, unlike, unpack, wordsOf } from './memory'
 import { ctc, decodeTags, decodeText, priceInput, rgbNorm } from './ocr'
 import { parsePrice } from './priceParser'
-import { Motion, type Track, Tracker } from './tracker'
+import { edge, Motion, type Track, Tracker } from './tracker'
 import type { Hint, Options, StepResult, TagEvent, TagState } from './types'
 
 export interface Frame { w: number; h: number; part(b: Box, W: number, H: number): Img }
@@ -17,6 +17,7 @@ interface Memo {
   state: TagState; value: number | null; key: string
   reads: Reading[]; shots: Shot[]; shotAt: number; lastSharp: number; glare: number; best: Shot | null; beside: Set<string>; lastRead: number; since: number
   lineH: number; look: Look | null; helped: boolean; idAt: number; idBad: number; tries: number
+  doubt: boolean                    // камеру дёрнули: под рамкой может быть уже другой ценник
 }
 
 const SIMILAR = 'Похожий ценник уже учтён. Это другой товар?'
@@ -31,7 +32,7 @@ export class Engine {
   private foreign = false
   private fate = new Map<string, TagState>()
   private motion = new Motion()
-  private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shots: [], shotAt: 0, lastSharp: 1, glare: 0, best: null, beside: new Set(), lastRead: 0, since: 0, lineH: 0, look: null, helped: false, idAt: 0, idBad: 0, tries: 0 }))
+  private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shots: [], shotAt: 0, lastSharp: 1, glare: 0, best: null, beside: new Set(), lastRead: 0, since: 0, lineH: 0, look: null, helped: false, idAt: 0, idBad: 0, tries: 0, doubt: false }))
   private zoom = 1
   private nextDet = 0
   private gone: Track<Memo>[] = []                // ушли из кадра, но ещё не дочитаны
@@ -45,13 +46,14 @@ export class Engine {
   async step(f: Frame, now: number, zoom: number): Promise<StepResult> {
     const t0 = performance.now()
     let detect = 0, read = 0
-    if (f.w !== this.frame.w || f.h !== this.frame.h) { this.frame = { w: f.w, h: f.h }; this.motion.reset(); this.tracker.tracks = [] }
+    if (f.w !== this.frame.w || f.h !== this.frame.h) { this.frame = { w: f.w, h: f.h }; this.motion.reset(); this.leave(this.tracker.tracks); this.tracker.tracks = [] }
     const sw = 40 * Math.max(2, Math.round((f.w >= f.h ? 160 * f.w / f.h : 160) / 40)), sh = Math.round(sw * f.h / f.w / 4) * 4
     const small = f.part({ x: 0, y: 0, w: f.w, h: f.h }, sw, sh)
     this.bright = 0.7 * this.bright + 0.3 * quality(resample(small, { x: 0, y: 0, w: sw, h: sh }, sw >> 1, sh >> 1)).mean
     if (Math.abs(zoom / this.zoom - 1) > 0.01) { this.tracker.rescale(zoom / this.zoom, f.w, f.h); this.zoom = zoom; this.motion.reset(); this.motion.update(small); this.nextDet = 0 } else {
       const m = this.motion.update(small)
       if (m.ok) this.tracker.shift(m.dx, m.dy, f.w, f.h)
+      if (!m.first && (!m.ok || Math.abs(m.dx) > 0.1 || Math.abs(m.dy) > 0.15)) { this.rush = now; for (const t of this.tracker.tracks) t.data.doubt = true }
     }
     if (now >= this.nextDet) {
       const t = performance.now()
@@ -61,10 +63,11 @@ export class Engine {
       this.detMs = 0.7 * this.detMs + 0.3 * detect
       this.nextDet = now + Math.min(400, Math.max(70, this.detMs * 1.3))    // слабый телефон реже ищет, но проверки те же
     }
-    const events: TagEvent[] = this.late.splice(0)
     this.watchIdentity(f, now)
     this.collect(f, now)
-    read = await this.work(now, events, SLICE)
+    read = await this.work(now, SLICE)
+    if (this.fails > 5) { this.fails = 0; throw new Error('модель не отвечает') }
+    const events = this.late.splice(0)                                  // события забираются последними: сбой чтения их не теряет
     return {
       tags: this.tracker.tracks.filter(t => t.hits > 1 && now - t.seen < 500).map(t => ({
         id: t.id, state: t.data.state, value: t.data.value, box: { x: t.box.x / f.w, y: t.box.y / f.h, w: t.box.w / f.w, h: t.box.h / f.h } })),
@@ -74,10 +77,9 @@ export class Engine {
 
   /** Без нового кадра: дочитать то, что уже снято. */
   async idle(now: number): Promise<StepResult> {
-    const events: TagEvent[] = [], t0 = performance.now()
+    const t0 = performance.now()
     if (this.tracker.tracks.length) { this.leave(this.tracker.tracks); this.tracker.tracks = [] }
-    events.push(...this.late.splice(0))
-    const read = await this.work(now, events, 150)
+    const read = await this.work(now, 150), events = this.late.splice(0)
     return { tags: [], events, hint: null, zoom: this.zoom, backlog: this.backlog(), idle: true, ms: { total: performance.now() - t0, detect: 0, read } }
   }
 
@@ -102,16 +104,19 @@ export class Engine {
   }
 
   /** Чтение идёт кусочками между кадрами, чтобы рамки не отставали от камеры. */
-  private async work(now: number, events: TagEvent[], ms: number): Promise<number> {
+  private async work(now: number, ms: number): Promise<number> {
     const t0 = performance.now()
     do {
       if (!this.job) { const t = this.pick(now); if (!t) break; this.job = { t, run: this.readTag(t) } }
-      this.out = events
-      if ((await this.job.run.next()).done) this.job = null
+      try { if ((await this.job.run.next()).done) { this.job = null; this.fails = 0 } } catch (e) {      // одна неудача не должна терять ни этот ценник, ни соседние
+        console.error('чтение:', e); this.job = null
+        if (++this.fails > 5) break
+      }
     } while (performance.now() - t0 < ms)
     return performance.now() - t0
   }
-  private out: TagEvent[] = []
+  private fails = 0
+  private rush = -1e9
 
   private async findTags(f: Frame) {
     const k = DET_LONG / Math.max(f.w, f.h), W = Math.round(f.w * k / 32) * 32, H = Math.round(f.h * k / 32) * 32
@@ -122,31 +127,31 @@ export class Engine {
     return decodeTags(o.data, W / 8, H / 8, 1, TAG_THR).map(d => ({ ...d, x: d.x * sx, y: d.y * sy, w: d.w * sx, h: d.h * sy })).filter(d => d.w > 14 && d.h > 9)
   }
 
-  /** Учтённый ценник не должен «передать» свой номер соседнему: иногда сверяем облик. */
+  /** Номер ценника не должен «перейти» к соседнему: иногда, а после рывка камеры сразу, сверяем облик. */
   private watchIdentity(f: Frame, now: number) {
-    for (const t of this.tracker.tracks) {
-      const d = t.data
-      if (!d.look || t.missed || t.speed > 1.2 || now - d.idAt < 600 || d.state === 'seen' || d.state === 'reading' || !this.inside(t.box, f)) continue
+    for (const t of [...this.tracker.tracks]) {
+      const d = t.data, base = d.look ?? (d.shots[0] && lookOf(d.shots[0].img, d.shots[0].img, []))
+      if (!base) { d.doubt = false; continue }
+      if (t.missed || t.seen !== now || !this.inside(t, f)) continue
+      if (!d.doubt && (t.speed > 1.2 || now - d.idAt < 600 || d.state === 'seen' || d.state === 'reading')) continue
       d.idAt = now
       const im = f.part(t.box, 160, Math.max(16, Math.round(160 * t.box.h / t.box.w)))
       if (quality(im).sharp < 0.1) continue
-      const far = unlike(lookOf(im, im, []), d.look) > 0.36                // у чужого ценника около половины
+      const far = unlike(lookOf(im, im, []), base) > 0.36                // у чужого ценника около половины
       d.idBad = far ? d.idBad + 1 : 0
-      if (d.idBad >= 3) this.fresh(d, now)
+      if (far && (d.doubt || d.idBad >= 3)) { this.tracker.split(t); this.leave([t]) }
+      d.doubt = false
     }
   }
 
-  /** Ценник виден целиком. Рамка вплотную к краю кадра означает, что часть цены может быть отрезана. */
-  private inside(b: Box, f: { w: number; h: number }) {
-    const m = 0.008, l = b.x < m * f.w, r = b.x + b.w > f.w * (1 - m), t = b.y < m * f.h, u = b.y + b.h > f.h * (1 - m)
-    return !l && !r && !t && !u 
-  }
+  /** Ценник виден целиком и на последнем кадре, и с учётом движения камеры. */
+  private inside(t: Track<Memo>, f: { w: number; h: number }) { return !t.cut && !edge(t.box, f.w, f.h) }
 
   private pending(now: number) { return this.tracker.tracks.filter(t => (t.data.state === 'seen' || t.data.state === 'reading' || (t.data.state === 'unreadable' && now - t.data.lastRead > 1200)) && t.hits > 1 && !t.missed) }
 
   /** Для каждого ждущего ценника копим несколько самых резких кадров, снятых в разное время. */
   private collect(f: Frame, now: number) {
-    const q = this.pending(now).filter(t => this.inside(t.box, f) && now - t.data.shotAt > 110).sort((a, b) => a.data.reads.length + a.data.shots.length - b.data.reads.length - b.data.shots.length || this.offCentre(a) - this.offCentre(b)).slice(0, 4)
+    const q = this.pending(now).filter(t => this.inside(t, f) && now - t.data.shotAt > 110).sort((a, b) => a.data.reads.length + a.data.shots.length - b.data.reads.length - b.data.shots.length || this.offCentre(a) - this.offCentre(b)).slice(0, 4)
     for (const t of q) {
       const d = t.data, b = grow(t.box, 0.05, f)
       if (!d.since) d.since = now
@@ -175,6 +180,7 @@ export class Engine {
       const t = this.gone[0]
       if (this.unread(t)) return t
       this.gone.shift()
+      if (t !== this.job?.t && t.data.state === 'reading' && t.data.reads.length) this.giveUp(t)      // снимков больше нет, но цену уже видели
     }
     return list[0] ?? null
   }
@@ -194,20 +200,36 @@ export class Engine {
     if (!d.look || look.words.length > d.look.words.length) d.look = look
     d.reads.push(reading)
     if (d.reads.length > 8) d.reads.shift()
-    const events = this.out, away = !this.tracker.tracks.includes(t)
+    const events = this.late, away = !this.tracker.tracks.includes(t)
     const vote = this.vote(d.reads)
     if (vote) { this.settle(t, vote, events); return this.finish(t) }
     const good = d.reads.some(r => r.level !== 'low'), last = away && !d.shots.length
     if (d.reads.length >= (good ? 4 : 3) || last || (performance.now() - d.since > 4500 && d.reads.length > 1)) {
-      const best = this.bestGuess(d.reads)
-      this.finish(t)
-      if (best.value === null && last && !d.reads.some(r => /\d/.test(r.text))) { d.state = 'skipped'; return }      // цифр не было вовсе: это не ценник
-      if (!this.opt.rescan && !d.helped) {                               // этот же ценник уже ждёт ответа: второй раз не спрашиваем
-        const m = this.open.check(best.value, d.look!, d.beside)
-        if (m.verdict === 'same') { d.key = m.key!; d.state = this.fate.get(m.key!) ?? 'ask'; d.value = best.value; d.shots = []; d.helped = true; return }
-      }
-      if (!d.helped) { d.helped = true; d.state = 'ask'; d.value = best.value; d.shots = []; this.open.add({ key: d.key, value: best.value, look: d.look! }); this.fate.set(d.key, 'ask'); events.push(this.event('help', t, best)) }
+      this.finish(t); this.giveUp(t)
     }
+  }
+
+  /** Сами решить не смогли: дальше сервер или человек. */
+  private giveUp(t: Track<Memo>) {
+    const d = t.data, best = this.bestGuess(d.reads), last = !this.tracker.tracks.includes(t)
+    if (best.value === null && last && !d.reads.some(r => /\d/.test(r.text))) { d.state = 'skipped'; return }      // цифр не было вовсе: это не ценник
+    if (d.helped || this.waiting(t, best.value)) return
+    this.pend(t, best.value)
+    this.late.push(this.event('help', t, best))
+  }
+
+  /** Этот же ценник уже ждёт ответа или его пропустили: второй раз не спрашиваем и сами не добавляем. */
+  private waiting(t: Track<Memo>, value: number | null): boolean {
+    const d = t.data, m = this.opt.rescan ? null : this.open.check(value, d.look!, d.beside, true)
+    if (m?.verdict !== 'same' || m.key === d.key) return false
+    Object.assign(d, { key: m.key!, state: this.fate.get(m.key!) ?? 'ask', value, shots: [], helped: true })
+    return true
+  }
+
+  private pend(t: Track<Memo>, value: number | null) {
+    const d = t.data
+    Object.assign(d, { helped: true, state: 'ask', value, shots: [] })
+    this.open.add({ key: d.key, value, look: d.look! }); this.fate.set(d.key, 'ask')
   }
 
   private finish(t: Track<Memo>) { const i = this.gone.indexOf(t); if (i >= 0) this.gone.splice(i, 1) }
@@ -228,8 +250,9 @@ export class Engine {
     const g = [...by.values()].sort((a, b) => b.length - a.length)
     if (!g.length) return null
     const a = g[0], high = a.filter(r => r.level === 'high'), other = g[1]?.length ?? 0
+    if (reads.some(r => r.currency && r.currency !== this.opt.currency)) return null      // хоть раз увидели чужую валюту
     // знак ₸ иногда читается лишней цифрой. Одно такое сомнение перекрывают три чистых кадра с той же ценой
-    const dirty = a.filter(r => !clean(r)).length, sure = dirty === 0 || (dirty === 1 && a.length - dirty >= 3)
+    const dirty = a.filter(r => !clean(r)).length, sure = dirty === 0 || (dirty === 1 && a.length - dirty >= 3 && a.every(r => r.reasons.every(x => x === STRAY)))
     // ни разу не было полной уверенности, но две модели сошлись на одной цене четыре раза подряд: этого тоже достаточно
     const steady = !this.opt.strict && !other && a.length >= 4 && a.length === reads.length && a.every(r => r.confidence >= 0.5)
     if ((high.length < 1 && !steady) || a.length < need || other >= a.length || (other && a.length < other + 2) || !sure) return null
@@ -250,10 +273,11 @@ export class Engine {
   private settle(t: Track<Memo>, r: Reading, events: TagEvent[]) {
     const d = t.data
     d.value = r.value; d.shots = []
+    if (this.waiting(t, r.value)) return
     if (!this.opt.rescan) {
       const m = this.memory.check(r.value!, d.look!, d.beside)
       if (m.verdict === 'same') { d.state = 'known'; events.push(this.event('known', t, r)); return }
-      if (m.verdict === 'maybe') { d.state = 'ask'; events.push(this.event('ask', t, { ...r, reasons: [SIMILAR] })); return }
+      if (m.verdict === 'maybe') { this.pend(t, r.value); events.push(this.event('ask', t, { ...r, reasons: [SIMILAR] })); return }
     }
     d.state = 'counted'
     this.memory.add({ key: d.key, value: r.value!, look: d.look! })
@@ -305,7 +329,7 @@ export class Engine {
   }
   release(id: number) { const t = this.held; this.held = null; if (t?.id === id && t.data.state === 'ask') this.fresh(t.data, t.seen) }
   private asked = new Map<string, TagEvent>()
-  rememberAsked(e: TagEvent) { if (e.kind === 'add') return; this.asked.set(e.key, e); if (this.asked.size > 120) this.asked.delete(this.asked.keys().next().value!) }
+  rememberAsked(e: TagEvent) { if (e.kind === 'add') return; this.asked.set(e.key, e); if (this.asked.size > 40) this.asked.delete(this.asked.keys().next().value!) }
 
   /** Сервер подтвердил цену. Проверка на повтор та же, что и для прочитанного телефоном. */
   resolve(key: string, value: number, confidence: number): TagEvent | null {
@@ -402,10 +426,10 @@ export class Engine {
 
   private hint(f: Frame, now: number): Hint {
     if (this.bright < 42) return 'dark'
-    if (this.gone.length > 4) return 'fast'
+    if (this.gone.length > 4 || now - this.rush < 700) return 'fast'
     const p = this.pending(now).sort((a, b) => this.offCentre(a) - this.offCentre(b))[0]
     if (!p) return null
-    if (!this.inside(p.box, f)) return 'cut'
+    if (!this.inside(p, f)) return 'cut'
     const waited = now - p.born
     if (waited < 900) return null
     if (p.speed > 3) return 'fast'

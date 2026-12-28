@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Engine, type Frame } from '../src/vision/engine'
 import { type Img, resample } from '../src/vision/image'
+import { compare, lookOf, Memory, wordsOf } from '../src/vision/memory'
 import type { Reading } from '../src/vision/judge'
 
 const W = 640, H = 360
@@ -102,4 +103,49 @@ describe('путь ценника', () => {
     lv = 'medium'; s.e.memory; await s.go(25, []); const [h] = await s.go(40, A)
     expect(h.kind).toBe('help'); expect(s.e.resolve(h.key, 52000, 0.99).kind).toBe('known')
   })
+  it('цена от одной проверки сама не добавляется, сколько бы кадров ни было', async () => {
+    const s = stand(() => ({ ...read(75000, 'medium'), confidence: 0.8, reasons: ['цифры увидела только одна проверка'] }))
+    expect((await s.go(40, A)).map(x => x.kind)).toEqual(['help'])
+  })
+  it('знак рубля, увиденный хоть раз, не забывается', async () => {
+    let n = 0; const s = stand(() => ({ ...read(52000), currency: ++n === 1 ? 'RUB' as const : null })), ev = await s.go(40, A)
+    expect(ev.map(x => x.kind)).toEqual(['help'])
+  })
+  it('пока карточка с вопросом открыта, тот же ценник сам не добавляется', async () => {
+    let lv: Reading['level'] = 'medium'; const s = stand(() => ({ ...read(52000, lv), confidence: lv === 'high' ? 0.95 : 0.4 }))
+    const [h] = await s.go(40, A); expect(h.kind).toBe('help'); await s.go(25, []); lv = 'high'
+    expect(await s.go(30, A)).toEqual([])
+    expect(s.e.decide(h.key, 52000, 'counted')).toBeNull(); expect(s.e.memory.size).toBe(1)
+  })
+  it('пропущенный человеком ценник потом сам не добавляется', async () => {
+    let lv: Reading['level'] = 'medium'; const s = stand(() => ({ ...read(52000, lv), confidence: lv === 'high' ? 0.95 : 0.4 }))
+    const [h] = await s.go(40, A); s.e.decide(h.key, 52000, 'skipped'); await s.go(25, []); lv = 'high'
+    expect(await s.go(30, A)).toEqual([])
+  })
+  it('сбой чтения не теряет уже принятую цену', async () => {
+    let n = 0; const s = stand(() => { if (++n === 3) throw new Error('сбой'); return read(52000) })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await s.go(40, [{ x: 60, y: 120 }, { x: 360, y: 120 }])).map(x => x.kind)).toEqual(['add', 'add'])
+  })
+  it('прочитанный один раз и ушедший ценник превращается в вопрос', async () => {
+    const s = stand(() => read(52000)); await s.go(2, A); const t = s.e.tracker.tracks[0]
+    Object.assign(t.data, { state: 'reading', reads: [read(52000)], shots: [], look: lookOf(picture(5), picture(5), []), best: { img: picture(5) } }); s.e.job = null; s.e.late = []; s.e.gone = []
+    expect((await s.go(25, [])).map(x => x.kind)).toEqual(['help'])
+  })
+  it('поворот телефона не теряет непрочитанный ценник', async () => {
+    const s = stand(() => read(null, 'low')), [h] = await s.go(40, A); s.e.decide(h.key, null, 'retry')
+    s.e.frame = { w: 1, h: 1 }; expect((await s.go(1, [])).map(x => x.kind)).toEqual(['ask'])
+  })
+  it('ряд одинаковых ценников не считается молча за один', () => {
+    const m = new Memory(), l = lookOf(picture(5), picture(5), wordsOf(['Молоко Амиран'], '520'))
+    for (const key of ['1', '2', '3']) m.add({ key, value: 52000, look: l })
+    expect(m.check(52000, l, new Set(['3'])).verdict).toBe('maybe'); expect(m.check(52000, l, new Set()).verdict).toBe('same')
+  })
+})
+
+describe('соседние вкусы по одной цене', () => {
+  const im = picture(5), L = (w: string[]) => lookOf(im, im, wordsOf(w, '520'))
+  it('разные штрихкоды это разные товары', () => expect(compare(L(['Молоко Амиран Шымкент', '4870001234560']), L(['Молоко Амиран Шымкент', '4870001234577'])).verdict).toBe('new'))
+  it('ошибка чтения в одной цифре штрихкода не делает ценник новым', () => expect(compare(L(['Молоко Амиран', '4870001234560']), L(['Молоко Амиран', '4870001234580'])).verdict).toBe('same'))
+  it('«тёмный» и «белый» без штрихкода спрашивает', () => expect(compare(L(['Шоколад Рахат сливочный тёмный']), L(['Шоколад Рахат сливочный белый'])).verdict).toBe('maybe'))
 })

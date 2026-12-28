@@ -1,6 +1,7 @@
 // Сверка двух моделей и уровень уверенности. Те же правила, что в server/app/vision/reader.py.
 import { type Currency, type Line, type Parsed, parseNumber } from './priceParser'
 
+export const STRAY = 'рядом с ценой есть ещё цифры'
 export type Level = 'high' | 'medium' | 'low'
 export interface ReadLine extends Line { reader?: number | null; readerConf?: number; alone?: boolean }
 export interface Reading { value: number | null; level: Level; confidence: number; currency: Currency | null; alternatives: number[]; reasons: string[]; text: string }
@@ -60,8 +61,10 @@ export function judge(p: Parsed, lines: ReadLine[], union: { value: number | nul
     r.reasons.push('последние цифры мелкие, похоже на копейки')
     return r
   }
-  if (stray || shape.lost) r.reasons.push('рядом с ценой есть ещё цифры')
+  if (stray || shape.lost) r.reasons.push(STRAY)
   const tiny = p.value < 1000                                           // «8»: скорее обрывок числа, чем цена
+  if (alone) r.reasons.push('цифры увидела только одна проверка')
+  if (tiny) r.reasons.push('слишком маленькая цена')
   if (agree && !stray && !shape.lost && !alone && !tiny && !p.ambiguous && p.score >= 0.85 && sc >= 0.85) r.level = 'high'
   else if (agree || p.score >= 0.75) {
     r.level = 'medium'

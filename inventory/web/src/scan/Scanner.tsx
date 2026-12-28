@@ -58,8 +58,8 @@ export function Scanner({ onClose }: { onClose: () => void }) {
       if (jpg) {
         const r = await api<{ value: string | null; level: string; confidence: number; currency: string | null; alternatives: string[]; reasons: string[] }>('POST', `/stores/${d.store.id}/recognize`, jpg, 12000)
         const v = r.value ? toMinor(r.value) : null
-        const fits = v !== null && v <= toMinor(d.store.max_price) && (!r.currency || r.currency === d.store.currency) && !ev.reasons.some(x => x.startsWith('На ценнике'))
-        if (v !== null && r.level === 'high' && fits && (value === null || v === value || alts.includes(v))) { vis.current?.send({ t: 'resolve', key: ev.key, value: v, confidence: r.confidence }); return true }
+        const fits = v !== null && v <= toMinor(d.store.max_price) && (!r.currency || r.currency === d.store.currency) && !ev.reasons.some(x => x.startsWith('На ценнике рубли') || x.startsWith('На ценнике тенге') || (x.startsWith('Рядом ценники') && r.currency !== d.store.currency))
+        if (v !== null && r.level === 'high' && fits && (value === null || v === value)) { vis.current?.send({ t: 'resolve', key: ev.key, value: v, confidence: r.confidence }); return true }
         if (r.currency) currency = r.currency as TagEvent['currency']
         if (v !== null) { alts = [...new Set([...(value !== null && value !== v ? [value] : []), ...alts, ...r.alternatives.map(toMinor)])].filter(x => x !== v).slice(0, 3); value = v; reasons = [...new Set([...ev.reasons, ...r.reasons])] }
       }
@@ -83,6 +83,8 @@ export function Scanner({ onClose }: { onClose: () => void }) {
     if (p?.tag && p.tag.id === ev.id && (ev.kind === 'add' || ev.kind === 'known')) { setPad(null); say(ev.kind === 'add' ? 'Сканер успел прочитать эту цену сам' : 'Этот ценник уже учтён') }
     if (events.current.size > 80) events.current.delete(events.current.keys().next().value!)
     events.current.set(ev.key, ev)
+    const old = [...events.current.values()]                             // снимки держим только у последних: память телефона не бесконечна
+    if (old.length > 25) { const e = old[old.length - 26]; if (e.crop) events.current.set(e.key, { ...e, crop: null }) }
     if (ev.kind === 'add') void count(ev, ev.value!, 'auto')
     else if (ev.kind === 'manual') void count(ev, ev.value!, 'edited')
     else if (ev.kind === 'ask') void ask(ev)
@@ -115,7 +117,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
       try {
         setTorch(false)
         if (!(await camera.start(video.current!)) || stop) return
-        const go = () => { if (stop || running.current) return; if (v.error) { setError('Не загрузился модуль распознавания. Проверьте интернет и откройте сканер снова'); return setPhase('error') } if (v.ready) { if (hold.current || live.current.dash.revision?.status !== 'active') return setPhase('paused'); running.current = true; setPhase('on'); next.current() } else setProgress(v.progress) }
+        const go = () => { if (stop) return; if (v.error) { setError(running.current || hold.current ? 'Распознавание остановилось. Всё учтённое сохранено. Откройте сканер снова' : 'Не загрузился модуль распознавания. Проверьте интернет и откройте сканер снова'); running.current = false; return setPhase('error') } if (running.current) return; if (v.ready) { if (hold.current || live.current.dash.revision?.status !== 'active') return setPhase('paused'); running.current = true; setPhase('on'); next.current() } else setProgress(v.progress) }
         v.onState = go; go()
         try { lock = await (navigator as any).wakeLock?.request('screen') } catch { /* экран может погаснуть */ }
       } catch (e) { setError((e as CameraError).message); setPhase('error') }

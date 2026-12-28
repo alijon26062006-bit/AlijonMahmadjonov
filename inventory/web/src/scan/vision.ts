@@ -3,6 +3,8 @@ import { api } from '../lib/api'
 import { toMinor } from '../lib/money'
 import type { FromWorker, Options, StepResult, TagEvent, ToWorker } from '../vision/types'
 
+let noGpu = false                               // видеокарта отказала посреди работы: дальше считаем на процессоре
+
 export class Vision {
   private w: Worker
   ready = false
@@ -13,6 +15,7 @@ export class Vision {
   onEvent: (e: TagEvent | null) => void = () => {}
   onState: () => void = () => {}
   private after = 0
+  private fails = 0
   private noBitmap = typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined'
   private canvas: HTMLCanvasElement | null = null
 
@@ -20,13 +23,13 @@ export class Vision {
     this.w = new Worker(new URL('../vision/worker.ts', import.meta.url), { type: 'module' })
     this.w.onmessage = (e: MessageEvent<FromWorker>) => {
       const m = e.data
-      if (m.t === 'ready') { this.ready = true; this.backend = `${m.backend}: ${m.info}`; this.onState() } else if (m.t === 'progress') { this.progress = m.value; this.onState() } else if (m.t === 'step') this.onStep(m.result)
+      if (m.t === 'ready') { this.ready = true; this.backend = `${m.backend}: ${m.info}`; this.onState() } else if (m.t === 'progress') { this.progress = m.value; this.onState() } else if (m.t === 'step') { this.fails = 0; this.onStep(m.result) }
       else if (m.t === 'event') this.onEvent(m.event)
-      else { console.error('зрение:', m.message); if (!this.ready) { this.error = m.message; this.onState() } else this.onStep({ tags: [], events: [], hint: null, zoom: 1, backlog: 0, idle: false, ms: { total: 0, detect: 0, read: 0 } }) }
+      else { console.error('зрение:', m.message); if (!this.ready || ++this.fails > 5) { if (this.ready && this.backend.startsWith('webgpu')) noGpu = true; this.ready = false; this.error = m.message; this.onState() } else this.onStep({ tags: [], events: [], hint: null, zoom: 1, backlog: 0, idle: !!m.idle, ms: { total: 0, detect: 0, read: 0 } }) }
     }
     this.w.onerror = () => { this.error = 'worker'; this.onState() }
     const cores = navigator.hardwareConcurrency || 4
-    this.send({ t: 'init', base: new URL('/models/', location.href).href, threads: self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1, gpu: new URLSearchParams(location.search).get('gpu') !== '0', options })
+    this.send({ t: 'init', base: new URL('/models/', location.href).href, threads: self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1, gpu: !noGpu && new URLSearchParams(location.search).get('gpu') !== '0', options })
   }
 
   send(m: ToWorker, tr: Transferable[] = []) { this.w.postMessage(m, tr) }

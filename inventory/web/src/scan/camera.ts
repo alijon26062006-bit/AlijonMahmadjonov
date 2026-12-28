@@ -18,6 +18,7 @@ export class Camera {
   private base = 1
   private setting = false
   private lastSet = 0
+  private refused = 0
   onEnded: () => void = () => {}
 
   private run = 0
@@ -60,9 +61,12 @@ export class Camera {
     if (!z || this.setting || now - this.lastSet < 220) return
     const t = Math.min(z.max / this.base, 5, Math.max(1, target)), next = t > this.zoom ? Math.min(t, this.zoom * 1.35) : Math.max(t, this.zoom / 1.35)
     if (Math.abs(next / this.zoom - 1) < 0.06 && !(t === 1 && this.zoom > 1)) return
+    const have = this.base * this.zoom, step = Math.round(this.base * next / z.step) * z.step
+    // у некоторых камер шаг зума целый: тогда двигаемся на один шаг, но не дальше цели
+    const v = Math.min(z.max, Math.max(z.min, Math.abs(step - have) < z.step / 2 ? (next > this.zoom ? Math.min(have + z.step, this.base * t) : Math.max(have - z.step, this.base * t)) : step))
+    if (Math.abs(v - have) < z.step / 2 && !(t === 1 && this.zoom > 1)) return
     this.setting = true; this.lastSet = now
-    const v = Math.min(z.max, Math.max(z.min, Math.round(this.base * next / z.step) * z.step))
-    if (await this.apply({ zoom: v })) { const got = (this.track?.getSettings?.() as any)?.zoom ?? v; this.zoom = got / this.base } else this.info.zoom = null
+    if (await this.apply({ zoom: v })) { const got = (this.track?.getSettings?.() as any)?.zoom ?? v; this.zoom = got / this.base; this.refused = 0 } else if (++this.refused > 3) this.info.zoom = null      // одна неудача ещё не значит, что зума нет
     this.setting = false
   }
 
