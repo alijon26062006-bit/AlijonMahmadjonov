@@ -33,3 +33,13 @@ describe('две модели', () => {
   })
   it('значение модели цен', () => { expect(readerValue('~1250₸')).toBe(125000); expect(readerValue('12~50')).toBeNull() })
 })
+
+describe('сверка двух моделей', () => {
+  const ln = (text: string, x: number, w: number, h: number, y = 0, reader: number | null = null, readerConf = 0.99) => ({ text, score: 0.98, x, y, w, h, reader, readerConf })
+  it('обе прочитали одинаково: добавляем сами', () => { const l = [ln('1 250 ₸', 0, 200, 60, 0, 125000)]; expect(judge(parsePrice(l), l, null).level).toBe('high') })
+  it('прочитали по-разному: спрашиваем и предлагаем вторую', () => { const l = [ln('1250', 0, 200, 60, 0, 725000)], r = judge(parsePrice(l), l, null); expect(r.level).toBe('medium'); expect(r.alternatives).toContain(725000) })
+  it('«12» и «990» порознь не превращаются в 990', () => { const l = [ln('12', 0, 70, 60, 0, 1200), ln('990', 84, 110, 60, 0, 99000)]; expect(judge(parsePrice(l), l, null).level).not.toBe('high') })
+  it('потерянная крупная цифра рядом не даёт добавить остаток', () => { const l = [{ ...ln('', 0, 50, 120), readerConf: 0.3 }, ln('18', 55, 70, 60, 5, 1800)]; expect(judge(parsePrice(l), l, null).level).not.toBe('high') })
+  it('знак ₸, который OCR не знает, не мешает', () => { const l = [ln('5200', 0, 200, 80, 0, 520000), ln('', 210, 40, 40, 0, null, 0.99)]; applyReader(l[1], '₸', 0.99); const p = parsePrice(l), r = judge(p, l, null); expect(r.level).toBe('high'); expect(r.currency).toBe('KZT') })
+  it('цифра, которую видит только одна модель, сама не добавляется', () => { const l = [ln('', 0, 50, 120)]; applyReader(l[0], '7', 0.99); expect(judge(parsePrice(l), l, null).level).not.toBe('high') })
+})

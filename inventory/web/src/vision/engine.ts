@@ -1,7 +1,8 @@
 // Автопилот: находит ценники, следит за ними, выбирает лучший кадр, читает,
 // голосует по кадрам и решает, что можно добавить самому, а что спросить.
 import { type Box, type Img, enhance, minAreaRect, orderQuad, type Quad, quality, rectPoints, resample, warpQuad } from './image'
-import { applyReader, judge, type Reading, type ReadLine, readerValue } from './judge'
+import { inkOf, lostOnLeft, rightOf, smallTail } from './ink'
+import { applyReader, judge, type Reading, type ReadLine, readerValue, wantsReader } from './judge'
 import { compare, type Look, lookOf, Memory, pack, surround, unpack, wordsOf } from './memory'
 import { ctc, decodeTags, decodeText, priceInput, rgbNorm } from './ocr'
 import { parsePrice } from './priceParser'
@@ -11,25 +12,26 @@ import type { Hint, Options, StepResult, TagEvent, TagState } from './types'
 export interface Frame { w: number; h: number; part(b: Box, W: number, H: number): Img }
 export type Run = (model: 'tag' | 'text' | 'rec' | 'price', x: Float32Array, dims: number[]) => Promise<{ data: Float32Array; dims: readonly number[] }>
 
-interface Shot { img: Img; around: Img; sharp: number; glare: number; px: number }
+interface Shot { img: Img; around: Img; sharp: number; glare: number; px: number; at: number }
 interface Memo {
   state: TagState; value: number | null; key: string
-  reads: Reading[]; shot: Shot | null; shotAt: number; lastRead: number; since: number
-  lineH: number; look: Look | null; lastImg: Img | null; helped: boolean; idAt: number; idBad: number; tries: number
+  reads: Reading[]; shots: Shot[]; shotAt: number; lastSharp: number; glare: number; best: Shot | null; beside: Set<string>; lastRead: number; since: number
+  lineH: number; look: Look | null; helped: boolean; idAt: number; idBad: number; tries: number
 }
 
 const SIMILAR = 'Похожий ценник уже учтён. Это другой товар?'
-const DET_LONG = 512, TAG_THR = 0.38, CROP_LONG = 640
+const DET_LONG = 512, TAG_THR = 0.38, CROP_LONG = 560, SHOTS = 4, SLICE = 60
 const PRICE_CHARS = ['', ...'0123456789.₸₽~']
 
 export class Engine {
   readonly memory = new Memory()
   private motion = new Motion()
-  private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shot: null, shotAt: 0, lastRead: 0, since: 0, lineH: 0, look: null, lastImg: null, helped: false, idAt: 0, idBad: 0, tries: 0 }))
+  private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shots: [], shotAt: 0, lastSharp: 1, glare: 0, best: null, beside: new Set(), lastRead: 0, since: 0, lineH: 0, look: null, helped: false, idAt: 0, idBad: 0, tries: 0 }))
   private zoom = 1
   private nextDet = 0
+  private gone: Track<Memo>[] = []                // ушли из кадра, но ещё не дочитаны
+  private job: { t: Track<Memo>; run: AsyncGenerator<void, void> } | null = null
   private detMs = 80
-  private readMs = 200
   private frame = { w: 1, h: 1 }
   private bright = 120
 
@@ -48,27 +50,55 @@ export class Engine {
     }
     if (now >= this.nextDet) {
       const t = performance.now()
-      this.tracker.update(await this.findTags(f), now, f.w, f.h)
+      this.leave(this.tracker.update(await this.findTags(f), now, f.w, f.h))
+      this.meet()
       detect = performance.now() - t
       this.detMs = 0.7 * this.detMs + 0.3 * detect
       this.nextDet = now + Math.min(400, Math.max(70, this.detMs * 1.3))    // слабый телефон реже ищет, но проверки те же
     }
-    const events: TagEvent[] = this.late.splice(0)
+    const events: TagEvent[] = []
     this.watchIdentity(f, now)
     this.collect(f, now)
-    const target = this.pick(now)
-    if (target) {
-      const t = performance.now()
-      await this.readTag(target, now, events)
-      read = performance.now() - t
-      this.readMs = 0.7 * this.readMs + 0.3 * read
-    }
+    read = await this.work(now, events, SLICE)
     return {
       tags: this.tracker.tracks.filter(t => t.hits > 1 && now - t.seen < 500).map(t => ({
         id: t.id, state: t.data.state, value: t.data.value, box: { x: t.box.x / f.w, y: t.box.y / f.h, w: t.box.w / f.w, h: t.box.h / f.h } })),
-      events, hint: this.hint(f, now), zoom: this.wantZoom(f, now), ms: { total: performance.now() - t0, detect, read },
+      events, hint: this.hint(f, now), zoom: this.wantZoom(f, now), backlog: this.backlog(), idle: false, ms: { total: performance.now() - t0, detect, read },
     }
   }
+
+  /** Без нового кадра: дочитать то, что уже снято. */
+  async idle(now: number): Promise<StepResult> {
+    const events: TagEvent[] = [], t0 = performance.now()
+    if (this.tracker.tracks.length) { this.leave(this.tracker.tracks); this.tracker.tracks = [] }
+    const read = await this.work(now, events, 150)
+    return { tags: [], events, hint: null, zoom: this.zoom, backlog: this.backlog(), idle: true, ms: { total: performance.now() - t0, detect: 0, read } }
+  }
+
+  private unread(t: Track<Memo>) { return (t.data.state === 'seen' || t.data.state === 'reading') && t.data.shots.length > 0 }
+  private backlog() { return this.gone.length + (this.job && !this.gone.includes(this.job.t) && !this.tracker.tracks.includes(this.job.t) ? 1 : 0) }
+
+  private leave(list: Track<Memo>[]) {
+    for (const t of list) if (t.hits > 2 && (t.data.state === 'seen' || t.data.state === 'reading') && (t.data.shots.length || t.data.reads.length)) this.gone.push(t)
+  }
+
+  /** Кого видели одновременно, те точно разные ценники, даже если выглядят одинаково. */
+  private meet() {
+    const v = this.tracker.tracks.filter(t => !t.missed && t.hits > 1)
+    for (const a of v) for (const b of v) if (a !== b && !overlap(a.box, b.box)) a.data.beside.add(b.data.key)
+  }
+
+  /** Чтение идёт кусочками между кадрами, чтобы рамки не отставали от камеры. */
+  private async work(now: number, events: TagEvent[], ms: number): Promise<number> {
+    const t0 = performance.now()
+    do {
+      if (!this.job) { const t = this.pick(now); if (!t) break; this.job = { t, run: this.readTag(t) } }
+      this.out = events
+      if ((await this.job.run.next()).done) this.job = null
+    } while (performance.now() - t0 < ms)
+    return performance.now() - t0
+  }
+  private out: TagEvent[] = []
 
   private async findTags(f: Frame) {
     const k = DET_LONG / Math.max(f.w, f.h), W = Math.round(f.w * k / 32) * 32, H = Math.round(f.h * k / 32) * 32
@@ -90,7 +120,7 @@ export class Engine {
       const r = compare({ ...lookOf(im, im, []), around: '' }, { ...d.look, around: '', words: [] })
       const far = r.score < 0.3
       d.idBad = far ? d.idBad + 1 : 0
-      if (d.idBad >= 3) { Object.assign(d, { state: 'seen', value: null, key: uuid(), reads: [], shot: null, look: null, helped: false, idBad: 0, since: now, tries: 0 }) }
+      if (d.idBad >= 3) { Object.assign(d, { state: 'seen', value: null, key: uuid(), reads: [], shots: [], best: null, beside: new Set(), look: null, helped: false, idBad: 0, since: now, tries: 0 }) }
     }
   }
 
@@ -98,18 +128,19 @@ export class Engine {
 
   private pending(now: number) { return this.tracker.tracks.filter(t => (t.data.state === 'seen' || t.data.state === 'reading' || (t.data.state === 'unreadable' && now - t.data.lastRead > 1200)) && t.hits > 1 && !t.missed) }
 
-  /** Для каждого ждущего ценника держим самый резкий из последних кадров. */
+  /** Для каждого ждущего ценника копим несколько самых резких кадров, снятых в разное время. */
   private collect(f: Frame, now: number) {
-    const q = this.pending(now).filter(t => this.inside(t.box, f)).sort((a, b) => a.data.reads.length - b.data.reads.length || this.offCentre(a) - this.offCentre(b)).slice(0, 3)
+    const q = this.pending(now).filter(t => this.inside(t.box, f) && now - t.data.shotAt > 110).sort((a, b) => a.data.reads.length + a.data.shots.length - b.data.reads.length - b.data.shots.length || this.offCentre(a) - this.offCentre(b)).slice(0, 4)
     for (const t of q) {
       const d = t.data, b = grow(t.box, 0.05, f)
       if (!d.since) d.since = now
-      const probe = f.part(b, 192, Math.max(24, Math.round(192 * b.h / b.w))), s = quality(probe)
-      const sharp = s.sharp * Math.min(1, b.w / 150)
-      if (d.shot && now - d.shotAt < 700 && sharp <= d.shot.sharp * 1.03) continue
+      const probe = f.part(b, 192, Math.max(24, Math.round(192 * b.h / b.w))), s = quality(probe), sharp = s.sharp * Math.min(1, b.w / 150)
+      d.shotAt = now; d.lastSharp = sharp; d.glare = s.glare
+      if (sharp < 0.05 || (d.shots.length >= SHOTS && sharp <= d.shots[SHOTS - 1].sharp)) continue
       const k = Math.min(2, CROP_LONG / Math.max(b.w, b.h)), a = surround(t.box)
-      d.shot = { img: f.part(b, Math.round(b.w * k), Math.round(b.h * k)), around: f.part(a, 48, 36), sharp, glare: s.glare, px: k }
-      d.shotAt = now
+      d.shots.push({ img: f.part(b, Math.round(b.w * k), Math.round(b.h * k)), around: f.part(a, 48, 36), sharp, glare: s.glare, px: k, at: now })
+      d.shots.sort((x, y) => y.sharp - x.sharp)
+      d.shots.length = Math.min(d.shots.length, SHOTS)
     }
   }
 
@@ -118,36 +149,48 @@ export class Engine {
   private pick(now: number): Track<Memo> | null {
     const list = this.pending(now).filter(t => {
       const d = t.data
-      if (!d.shot || now - d.shotAt > 900) return false
-      const waited = now - Math.max(d.since, d.lastRead)
-      return d.shot.sharp > 0.34 ? waited > 60 : d.shot.sharp > 0.16 ? waited > 260 : waited > 900
+      if (!d.shots.length) return false
+      const waited = now - Math.max(d.since, d.lastRead), sharp = d.shots[0].sharp        // смазанному кадру даём время смениться резким
+      return sharp > 0.34 ? waited > 60 : sharp > 0.16 ? waited > 260 : waited > 900
     })
     list.sort((a, b) => a.data.reads.length - b.data.reads.length || a.data.lastRead - b.data.lastRead || this.offCentre(a) - this.offCentre(b))
+    if (list[0] && this.gone.length < 6) return list[0]
+    while (this.gone.length) {
+      const t = this.gone[0]
+      if (this.unread(t)) return t
+      this.gone.shift()
+    }
     return list[0] ?? null
   }
 
-  private async readTag(t: Track<Memo>, now: number, events: TagEvent[]) {
-    const d = t.data, shot = d.shot!
-    d.shot = null; d.lastRead = now; d.tries++
+  private async *readTag(t: Track<Memo>): AsyncGenerator<void, void> {
+    const d = t.data, shot = d.shots.shift()!, now = performance.now()
+    d.lastRead = now; d.tries++
     if (d.state === 'unreadable') { d.reads = []; d.helped = false }
     d.state = 'reading'
-    const { reading, lineH, lines } = await this.readImage(shot.img)
+    if (!d.best || shot.sharp > d.best.sharp) d.best = shot
+    // название и штрихкод нужны один раз, дальше хватает крупных строк
+    const { reading, lineH, lines } = yield* this.readImage(shot.img, d.look?.words.length ? 5 : 9)
+    if (d.state !== 'reading') return                                  // пока читали, человек уже ввёл цену сам
     d.lineH = lineH / shot.px
-    d.lastImg = shot.img
     this.guard(reading)
-    if (reading.value !== null) d.look = lookOf(shot.img, shot.around, wordsOf(lines, String(Math.floor(reading.value / 100))))
-    else if (!d.look) d.look = lookOf(shot.img, shot.around, [])
+    const look = lookOf(shot.img, shot.around, reading.value !== null ? wordsOf(lines, String(Math.floor(reading.value / 100))) : [])
+    if (!d.look || look.words.length > d.look.words.length) d.look = look
     d.reads.push(reading)
     if (d.reads.length > 8) d.reads.shift()
-
+    const events = this.out, away = !this.tracker.tracks.includes(t)
     const vote = this.vote(d.reads)
-    if (vote) return this.settle(t, vote, events, now)
-    const highs = d.reads.filter(r => r.level !== 'low')
-    if (d.reads.length >= (highs.length ? 4 : 3) || (now - d.since > 4000 && d.reads.length > 1)) {
+    if (vote) { this.settle(t, vote, events); return this.finish(t) }
+    const good = d.reads.some(r => r.level !== 'low'), last = away && !d.shots.length
+    if (d.reads.length >= (good ? 4 : 3) || last || (performance.now() - d.since > 4500 && d.reads.length > 1)) {
       const best = this.bestGuess(d.reads)
-      if (!d.helped) { d.helped = true; d.state = 'ask'; d.value = best.value; events.push(this.event('help', t, best)) }
+      this.finish(t)
+      if (best.value === null && last && !d.reads.some(r => /\d/.test(r.text))) { d.state = 'skipped'; return }      // цифр не было вовсе: это не ценник
+      if (!d.helped) { d.helped = true; d.state = 'ask'; d.value = best.value; d.shots = []; events.push(this.event('help', t, best)) }
     }
   }
+
+  private finish(t: Track<Memo>) { const i = this.gone.indexOf(t); if (i >= 0) this.gone.splice(i, 1) }
 
   /** Правила магазина: чужая валюта и слишком большая цена не проходят сами. */
   private guard(r: Reading) {
@@ -177,12 +220,11 @@ export class Engine {
     return { ...r, alternatives: alt.slice(0, 3), reasons: [...new Set(reads.filter(x => x.value === v).flatMap(x => x.reasons))] }
   }
 
-  private settle(t: Track<Memo>, r: Reading, events: TagEvent[], now: number) {
+  private settle(t: Track<Memo>, r: Reading, events: TagEvent[]) {
     const d = t.data
-    d.value = r.value
+    d.value = r.value; d.shots = []
     if (!this.opt.rescan) {
-      const visible = new Set(this.tracker.tracks.filter(x => x !== t && x.data.state === 'counted' && now - x.seen < 500).map(x => x.data.key))
-      const m = this.memory.check(r.value!, d.look!, visible)
+      const m = this.memory.check(r.value!, d.look!, d.beside)
       if (m.verdict === 'same') { d.state = 'known'; events.push(this.event('known', t, r)); return }
       if (m.verdict === 'maybe') { d.state = 'ask'; events.push(this.event('ask', t, { ...r, reasons: [SIMILAR] })); return }
     }
@@ -192,7 +234,7 @@ export class Engine {
   }
 
   private event(kind: TagEvent['kind'], t: Track<Memo>, r: Reading): TagEvent {
-    const im = t.data.lastImg!
+    const im = t.data.best!.img
     return { kind, id: t.id, key: t.data.key, value: r.value, confidence: r.confidence, currency: r.currency, alternatives: r.alternatives, reasons: r.reasons, text: r.text,
       look: pack(t.data.look!), crop: { data: im.data, w: im.w, h: im.h } }
   }
@@ -206,44 +248,43 @@ export class Engine {
     }
     if (!t) return
     t.data.value = value
-    if (state === 'retry') { t.data.state = 'unreadable'; t.data.reads = []; t.data.lastRead = Math.max(t.data.lastRead, t.seen) } else t.data.state = state
+    if (state === 'retry') { t.data.state = 'unreadable'; t.data.reads = []; t.data.lastRead = t.seen } else t.data.state = state
   }
   private asked = new Map<string, TagEvent>()
-  private late: TagEvent[] = []
   rememberAsked(e: TagEvent) { if (e.kind === 'add') return; this.asked.set(e.key, e); if (this.asked.size > 120) this.asked.delete(this.asked.keys().next().value!) }
 
   /** Сервер подтвердил цену. Проверка на повтор та же, что и для прочитанного телефоном. */
-  resolve(key: string, value: number, confidence: number) {
+  resolve(key: string, value: number, confidence: number): TagEvent | null {
     const e = this.asked.get(key), look = e && unpack(e.look)
-    if (!e || !look) return
+    if (!e || !look) return null
     const t = this.tracker.tracks.find(x => x.data.key === key), out: TagEvent = { ...e, kind: 'add', value, confidence, reasons: [] }
     if (!this.opt.rescan) {
-      const visible = new Set(this.tracker.tracks.filter(x => x !== t && x.data.state === 'counted' && !x.missed).map(x => x.data.key))
-      const m = this.memory.check(value, look, visible)
+      const m = this.memory.check(value, look, t?.data.beside ?? new Set())
       if (m.verdict === 'same') out.kind = 'known'
       if (m.verdict === 'maybe') { out.kind = 'ask'; out.reasons = [SIMILAR] }
     }
     if (out.kind === 'add') this.memory.add({ key, value, look })
     if (t) { t.data.value = value; t.data.state = out.kind === 'add' ? 'counted' : out.kind === 'known' ? 'known' : 'ask' }
-    this.late.push(out)
+    return out
   }
 
   /** Цену этого ценника ввели руками: больше его не читаем. */
   manual(id: number, key: string, value: number) {
     const t = this.tracker.tracks.find(x => x.id === id)
     if (!t) return
-    Object.assign(t.data, { key, value, state: 'counted' })
+    Object.assign(t.data, { key, value, state: 'counted', shots: [] })
     if (t.data.look) this.memory.add({ key, value, look: t.data.look })
   }
 
   /** Прочитать один вырезанный ценник. */
-  async readImage(img: Img): Promise<{ reading: Reading; lineH: number; lines: string[] }> {
+  async *readImage(img: Img, max = 9): AsyncGenerator<void, { reading: Reading; lineH: number; lines: string[] }> {
     const im = enhance(img)
     const k = Math.min(3, 416 / Math.max(im.w, im.h)), W = Math.max(64, Math.round(im.w * k / 32) * 32), H = Math.max(64, Math.round(im.h * k / 32) * 32)
     const o = await this.run('text', rgbNorm(resample(im, { x: 0, y: 0, w: im.w, h: im.h }, W, H), W, H, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), [1, 3, H, W])
     let quads = decodeText(o.data, W, H, im.w / W, im.h / H)
     const height = (q: Quad) => (Math.hypot(q[0][0] - q[3][0], q[0][1] - q[3][1]) + Math.hypot(q[1][0] - q[2][0], q[1][1] - q[2][1])) / 2
-    quads = quads.map(q => [height(q), q] as const).sort((a, b) => b[0] - a[0]).slice(0, 9).map(x => x[1])
+    quads = quads.map(q => [height(q), q] as const).sort((a, b) => b[0] - a[0]).slice(0, max).map(x => x[1])
+    yield
     // наклон всего ценника: координаты строк поворачиваются, чтобы «выше» и «правее» имели смысл
     const angs = quads.map(q => Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0])).sort((a, b) => a - b), a = angs.length ? angs[angs.length >> 1] : 0, c = Math.cos(-a), s = Math.sin(-a)
     const lines: ReadLine[] = [], crops: Img[] = []
@@ -254,8 +295,9 @@ export class Engine {
       const t = ctc(r.data, r.dims[1], r.dims[2], this.chars)
       const p = q.map(([x, y]) => [x * c - y * s, x * s + y * c]), xs = p.map(v => v[0]), ys = p.map(v => v[1])
       const ln: ReadLine = { text: t.text, score: t.mean, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: height(q) }
-      if (/\d/.test(ln.text)) { const v = await this.price(crop); applyReader(ln, v.text, v.min) }
+      if (wantsReader(ln.text)) { const v = await this.price(crop); applyReader(ln, v.text, v.min) }
       lines.push(ln)
+      yield
     }
     const p = parsePrice(lines)
     let union: { value: number | null; conf: number } | null = null
@@ -263,8 +305,16 @@ export class Engine {
       const q = orderQuad(rectPoints(minAreaRect(p.ids.flatMap(i => quads[i]))))
       const v = await this.price(warpQuad(im, q)); union = { value: readerValue(v.text), conf: v.min }
     }
+    const shape = { kopecks: false, lost: false }
+    if (p.value !== null && p.value % 100 === 0) {                      // целое число: не потеряно ли что-то вокруг
+      const q = quads[p.ids[0]], ink = inkOf(crops[p.ids[0]])
+      shape.kopecks = p.ids.length === 1 && smallTail(crops[p.ids[0]], String(p.value / 100).length)
+      shape.lost = lostOnLeft(im, q, ink)
+      const part = shape.kopecks || shape.lost ? null : rightOf(im, quads[p.ids[p.ids.length - 1]], ink)
+      if (part) { const v = await this.price(part); shape.lost = /\d/.test(v.text) && v.min >= 0.5 }
+    }
     const lh = p.ids.length ? Math.max(...p.ids.map(i => lines[i].h)) : lines[0]?.h ?? 0
-    return { reading: judge(p, lines, union), lineH: lh, lines: lines.map(l => l.text) }
+    return { reading: judge(p, lines, union, shape), lineH: lh, lines: lines.map(l => l.text) }
   }
 
   private async price(crop: Img) {
@@ -286,6 +336,7 @@ export class Engine {
 
   private hint(f: Frame, now: number): Hint {
     if (this.bright < 42) return 'dark'
+    if (this.gone.length > 4) return 'fast'
     const p = this.pending(now).sort((a, b) => this.offCentre(a) - this.offCentre(b))[0]
     if (!p) return null
     if (!this.inside(p.box, f)) return 'cut'
@@ -293,10 +344,15 @@ export class Engine {
     if (waited < 900) return null
     if (p.speed > 3) return 'fast'
     if (p.data.lineH && p.data.lineH < 15) return 'far'
-    if (p.data.shot && p.data.shot.glare > 0.45 && p.data.tries > 1) return 'glare'
-    if (p.data.shot && p.data.shot.sharp < 0.16) return 'blur'
+    if (p.data.glare > 0.45 && p.data.tries > 1) return 'glare'
+    if (p.data.lastSharp < 0.16) return 'blur'
     return null
   }
+}
+
+function overlap(a: Box, b: Box): boolean {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
+  return w > 0 && h > 0 && w * h > 0.25 * Math.min(a.w * a.h, b.w * b.h)
 }
 
 function grow(b: Box, k: number, f: { w: number; h: number }): Box {

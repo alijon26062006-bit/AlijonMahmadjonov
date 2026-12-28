@@ -15,6 +15,8 @@ export type Hint = 'dark' | 'glare' | 'blur' | 'far' | 'cut' | 'fast' | null
 export interface StepResult {
   tags: TagView[]; events: TagEvent[]; hint: Hint
   zoom: number                                  // во сколько раз хотелось бы приблизить: 1 = хватает
+  backlog: number                               // ценники, которые ушли из кадра и ещё дочитываются
+  idle: boolean                                 // ответ на «дочитай», а не на кадр
   ms: { total: number; detect: number; read: number }
 }
 
@@ -23,6 +25,7 @@ export interface Options { currency: Currency; maxPrice: number; rescan: boolean
 export type ToWorker =
   | { t: 'init'; base: string; threads: number; gpu: boolean; options: Options }
   | { t: 'frame'; bitmap?: ImageBitmap; raw?: { data: Uint8ClampedArray; w: number; h: number }; now: number; zoom: number }
+  | { t: 'idle' }
   | { t: 'options'; options: Partial<Options> }
   | { t: 'known'; items: { key: string; value: number; look: string }[] }
   | { t: 'decide'; id: number; key: string; value: number | null; state: 'counted' | 'skipped' | 'known' | 'ask' | 'retry' }
@@ -33,4 +36,5 @@ export type FromWorker =
   | { t: 'ready'; backend: string; info: string }
   | { t: 'progress'; value: number }
   | { t: 'step'; result: StepResult }
+  | { t: 'event'; event: TagEvent }
   | { t: 'error'; message: string }

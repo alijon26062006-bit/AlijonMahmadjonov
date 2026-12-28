@@ -54,7 +54,7 @@ def create_app(cfg: Settings | None = None, *, bot=None, vision=None, cloud=None
                 from .vision.reader import ServerVision
                 st.vision = await asyncio.to_thread(ServerVision, cfg.models_dir, cfg.vision_threads)
             else:
-                log.error("нет моделей в %s: запустите models/fetch.py. Проверка на сервере выключена", cfg.models_dir)
+                log.error("нет моделей в %s: запустите models/fetch.sh. Проверка на сервере выключена", cfg.models_dir)
         if st.cloud is None and cfg.anthropic_api_key:
             from .vision.cloud import CloudReader
             st.cloud = CloudReader(cfg.anthropic_api_key, cfg.vision_model)

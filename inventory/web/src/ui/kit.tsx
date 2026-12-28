@@ -11,6 +11,7 @@ export function Price({ v, c, className = '' }: { v: number | string | null; c: 
 /** Длинные суммы занимают меньше места, а не вылезают за край. */
 export function fit(v: number, big: number, room = 8): number {
   const n = digits(v).length
+  big *= Math.min(1, innerWidth / 390)
   return n <= room ? big : Math.max(big * room / n, big * 0.4)
 }
 

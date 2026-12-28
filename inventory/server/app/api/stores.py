@@ -58,7 +58,7 @@ async def create_store(request: Request, user: User, body: StoreIn):
                                body.name.strip(), body.city.strip(), body.currency, tz, limit, user["id"])
         await c.execute("INSERT INTO memberships (store_id, user_id, role) VALUES ($1,$2,'OWNER')", sid, user["id"])
         await audit(c, sid, user, "store_created", name=body.name.strip(), currency=body.currency)
-        invite = await create_invite(c, cfg, user, sid, InviteIn(role="ADMIN", hours=168, only_user=body.manager_id, note="Управляющий")) if cfg.bot_username else None
+        invite = await create_invite(c, cfg, user, sid, InviteIn(role="ADMIN", hours=168, only_user=body.manager_id)) if cfg.bot_username else None
     return {"id": sid, "currency": body.currency, "invite": invite}
 
 

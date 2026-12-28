@@ -26,6 +26,7 @@
   input, select { font-size: 16px; }
 }
 .plate { color: #14222c; border-radius: 5px; box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 8px 14px -8px rgb(0 0 0 / .45); }
+.plate > div { line-height: 1; }
 .plate-KZT { background: #ffd61f; }
 .plate-RUB { background: #a9d6ff; }
 .price { font-family: var(--font-price); font-weight: 800; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; line-height: .86; }

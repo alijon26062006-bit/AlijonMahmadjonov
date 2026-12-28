@@ -70,3 +70,23 @@ def test_cloud():
     assert other.level == "medium" and other.value == 150 and Decimal("120.00") in other.alternatives
     assert parse("не JSON") is None and parse('{"price":"-5","currency":null,"sure":true}') is None
     assert combine(Reading(), yes).level == "medium"           # один Claude без подтверждения не проходит автоматически
+
+
+def _ln(text, x, w, h, reader=None, conf=0.99, y=0):
+    return {"text": text, "score": 0.98, "x": x, "y": y, "w": w, "h": h, "reader": Decimal(reader) if reader else None, "reader_conf": conf}
+
+
+@pytest.mark.parametrize("lines, level", [
+    ([_ln("1 250 ₸", 0, 200, 60, "1250.00")], "high"),
+    ([_ln("12", 0, 70, 60, "12.00"), _ln("990", 84, 110, 60, "990.00")], "medium"),      # число разорвано на части
+    ([_ln("", 0, 50, 120, conf=0.3), _ln("18", 55, 70, 60, "18.00", y=5)], "medium"),    # крупная цифра потеряна
+    ([_ln("5200", 0, 200, 80, "5200.00"), _ln("", 210, 40, 40)], "high"),                # знак валюты, это не цифра
+])
+def test_stray_digits_never_auto(lines, level):
+    assert judge(parse_price(lines), lines).level == level
+
+
+def test_reader_only_digit_is_not_auto():
+    ln = _ln("", 0, 50, 120)
+    apply_price_reader(ln, "7", 0.99)
+    assert judge(parse_price([ln]), [ln]).level != "high"

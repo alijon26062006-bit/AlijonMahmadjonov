@@ -120,6 +120,8 @@ async def test_role_matrix(world):
     boss, sid = await world.store()
     rid = await world.revision(boss, sid)
     p = {r: await world.join(boss, sid, i, r) for i, r in enumerate(("ADMIN", "SUPERVISOR", "EMPLOYEE", "VIEWER"), 1)}
+    await p["ADMIN"]("POST", f"/stores/{sid}/invites", 403, json={"role": "EMPLOYEE"})        # без разрешения владельца нельзя
+    await boss("PATCH", f"/stores/{sid}", json={"admins_can_invite": True})
     can = {"staff": "ADMIN SUPERVISOR VIEWER", "journal": "ADMIN", "invites": "ADMIN", "checks": "ADMIN SUPERVISOR", f"revisions/{rid}/stats": "ADMIN SUPERVISOR VIEWER"}
     for path, who in can.items():
         for r, a in p.items():
@@ -273,11 +275,27 @@ def test_websocket(tmp_path):
             call(BOSS, "POST", f"/stores/{sid}/staff", json={"user_id": 1, "role": "EMPLOYEE"})
             call(BOSS, "PATCH", f"/stores/{sid}", json={"staff_see_total": False})
 
+            from concurrent.futures import CancelledError
+            from contextlib import contextmanager
+
+            @contextmanager
+            def connect():
+                """Тестовый клиент при выходе отменяет задачу сервера и иногда сам же падает от этой отмены."""
+                s = t.websocket_connect("/api/ws")
+                w = s.__enter__()
+                try:
+                    yield w
+                finally:
+                    try:
+                        s.__exit__(None, None, None)
+                    except CancelledError:
+                        pass
+
             def nxt(w):
                 while (m := w.receive_json())["t"] in ("resync", "revision"):
                     pass
                 return m
-            with t.websocket_connect("/api/ws") as w1, t.websocket_connect("/api/ws") as w2:
+            with connect() as w1, connect() as w2:
                 w1.send_json({"auth": init_data(BOSS), "store": sid}); w2.send_json({"auth": init_data(1), "store": sid})
                 assert nxt(w1)["t"] == nxt(w2)["t"] == "ready"
                 call(BOSS, "POST", f"/stores/{sid}/operations", json={"operations": [op(rid, value=100)]})
@@ -289,7 +307,7 @@ def test_websocket(tmp_path):
                 assert m["mine"] == {"total": "50.00", "tags": 1} and "total" not in m
                 call(BOSS, "PATCH", f"/stores/{sid}/staff/1", json={"status": "blocked"})
                 assert nxt(w2)["t"] == "access"
-            with t.websocket_connect("/api/ws") as w:
+            with connect() as w:
                 w.send_json({"auth": init_data(1), "store": sid})
                 with pytest.raises(WebSocketDisconnect) as e:
                     w.receive_json()

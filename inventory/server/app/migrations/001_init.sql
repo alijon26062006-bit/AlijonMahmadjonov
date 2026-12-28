@@ -18,7 +18,7 @@ CREATE TABLE stores (
     currency    TEXT NOT NULL CHECK (currency IN ('KZT', 'RUB')),
     timezone    TEXT NOT NULL,
     archived    BOOLEAN NOT NULL DEFAULT false,
-    admins_can_invite      BOOLEAN NOT NULL DEFAULT true,
+    admins_can_invite      BOOLEAN NOT NULL DEFAULT false,
     admins_manage_revision BOOLEAN NOT NULL DEFAULT false,
     staff_see_total        BOOLEAN NOT NULL DEFAULT true,
     max_price   NUMERIC(14,2) NOT NULL DEFAULT 10000000 CHECK (max_price > 0),

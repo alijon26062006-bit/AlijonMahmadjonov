@@ -41,13 +41,12 @@ export function Home({ onScan, onHistory, onChecks, onRevisions, onStores }: { o
       {dash.mismatches > 0 && <button type="button" onClick={onChecks} className="mt-4 w-full rounded-lg border-l-4 border-warn bg-card px-3.5 py-3 text-left"><span className="font-semibold">Проверить фото: {dash.mismatches}</span><span className="block text-sm text-soft">Сервер перечитал ценники и увидел другую цену</span></button>}
 
       <div className="flex-1" />
-      {r && can('scan') && <div className="mt-6">
+      {r && can('scan') && <div className="sticky bottom-0 -mx-4 mt-4 bg-shelf px-4 pt-2 pb-1">
         {!r.assigned && <div className="mb-3"><Note kind="warn">Вас не назначили на эту ревизию. Попросите руководителя добавить вас.</Note></div>}
         {r.status === 'paused' && <div className="mb-3"><Note kind="warn">Ревизия на паузе. Сканер откроется, когда её продолжат.</Note></div>}
-        <div className="grid grid-cols-2 gap-2"><Btn disabled={!open} className="min-h-14" onClick={() => setSheet('ADD')}>Добавить</Btn><Btn disabled={!open} className="min-h-14" onClick={() => setSheet('SUBTRACT')}>Вычесть</Btn></div>
+        <div className="grid grid-cols-3 gap-2"><Btn disabled={!open} className="min-h-14 px-1!" onClick={() => setSheet('ADD')}>Добавить</Btn><Btn disabled={!open} className="min-h-14 px-1!" onClick={() => setSheet('SUBTRACT')}>Вычесть</Btn><Btn className="min-h-14 px-1!" onClick={onHistory}>История</Btn></div>
         <button type="button" disabled={!open} onClick={onScan} className="mt-2 flex min-h-24 w-full items-center justify-center gap-4 rounded-xl bg-act text-on-act active:opacity-80 disabled:opacity-45">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 9h10v6H7z" /></svg><span className="text-2xl font-bold">AI сканер</span></button>
-        <Btn kind="quiet" className="mt-2 w-full" onClick={onHistory}>История</Btn>
       </div>}
       {(sheet === 'ADD' || sheet === 'SUBTRACT') && <AmountSheet type={sheet} onClose={() => setSheet(null)} />}
       {sheet === 'queue' && <QueueSheet onClose={() => setSheet(null)} />}

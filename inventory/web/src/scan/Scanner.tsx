@@ -24,6 +24,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null), stage = useRef<HTMLDivElement>(null), cam = useRef(new Camera()), vis = useRef<Vision | null>(null)
   const [phase, setPhase] = useState<'loading' | 'on' | 'paused' | 'error'>('loading'), [error, setError] = useState(''), [progress, setProgress] = useState(0)
   const [tags, setTags] = useState<TagView[]>([]), [hint, setHint] = useState<Hint>(null), [asks, setAsks] = useState<Ask[]>([]), [last, setLast] = useState<Last | null>(null)
+  const [left, setLeft] = useState(0), [helping, setHelping] = useState(0), [drained, setDrained] = useState(false), [closing, setClosing] = useState(false)
   const [pad, setPad] = useState<{ ask?: Ask; tag?: TagView } | null>(null), [again, setAgain] = useState<TagView | null>(null), [menu, setMenu] = useState(false)
   const [torch, setTorch] = useState(false), [mute, setMute] = useState(() => saved('sia-mute', false)), [rescan, setRescan] = useState(false), [strict, setStrict] = useState(() => saved('sia-strict', false))
   const [debug] = useState(() => new URLSearchParams(location.search).has('debug')), [ms, setMs] = useState('')
@@ -72,27 +73,29 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   }, [ask])
 
   const next = useRef<() => void>(() => {})
+  const take = useCallback((ev: TagEvent) => {
+    if (events.current.size > 80) events.current.delete(events.current.keys().next().value!)
+    events.current.set(ev.key, ev)
+    if (ev.kind === 'add') void count(ev, ev.value!, 'auto')
+    else if (ev.kind === 'ask') void ask(ev)
+    else if (ev.kind === 'help') { setHelping(n => n + 1); void help(ev).finally(() => setHelping(n => n - 1)) }
+    else beep('known')
+  }, [ask, count, help])
   const onStep = useCallback((r: StepResult) => {
-    setTags(r.tags); setHint(r.hint)
+    setTags(r.tags); setHint(r.hint); setLeft(r.backlog)
     if (debug) setMs(`${vis.current?.backend} | поиск ${r.ms.detect.toFixed(0)} чтение ${r.ms.read.toFixed(0)} всего ${r.ms.total.toFixed(0)} | зум ${cam.current.zoom.toFixed(1)}→${r.zoom.toFixed(1)} | ${cam.current.info.width}×${cam.current.info.height}`)
-    for (const ev of r.events) {
-      if (events.current.size > 80) events.current.delete(events.current.keys().next().value!)
-      events.current.set(ev.key, ev)
-      if (ev.kind === 'add') void count(ev, ev.value!, 'auto')
-      else if (ev.kind === 'ask') void ask(ev)
-      else if (ev.kind === 'help') void help(ev)
-      else beep('known')
-    }
+    for (const ev of r.events) take(ev)
     if (r.tags.length) lastSeen.current = performance.now()
     void cam.current.follow(r.zoom, performance.now())
     if (r.hint === 'far' && !cam.current.info.zoom && !sharp.current) { sharp.current = true; void cam.current.sharper() }
-    next.current()
-  }, [ask, count, help, debug])
+    if (running.current) next.current()
+    else if (r.idle) { if (r.backlog > 0) vis.current?.send({ t: 'idle' }); else setDrained(true) }       // камера стоит, дочитываем снятое
+  }, [take, debug])
 
   useEffect(() => {
     const opts = { currency: cur, maxPrice: toMinor(dash.store.max_price), rescan: false, strict }
     const v = (vis.current = vision(`${dash.store.id}/${rev.id}`, opts)), camera = cam.current
-    v.onStep = onStep
+    v.onStep = onStep; v.onEvent = take
     let stop = false, timer = 0, lock: any = null
     const loop = async () => {
       if (stop || !running.current || !video.current) return
@@ -116,15 +119,18 @@ export function Scanner({ onClose }: { onClose: () => void }) {
     const learn = () => { if (queue.online) v.learn(dash.store.id, rev.id).catch(() => {}) }
     learn()
     const poll = window.setInterval(learn, 20000)
-    return () => { stop = true; running.current = false; clearTimeout(timer); clearInterval(poll); document.removeEventListener('visibilitychange', vis2); void camera.stop(); void lock?.release?.(); keepOpen(false); v.onState = () => {}; v.onStep = () => {} }
+    return () => { stop = true; running.current = false; clearTimeout(timer); clearInterval(poll); document.removeEventListener('visibilitychange', vis2); void camera.stop(); void lock?.release?.(); keepOpen(false); v.onState = () => {}; v.onStep = () => {}; v.onEvent = () => {} }
   }, [])
 
   useEffect(() => { vis.current?.send({ t: 'options', options: { rescan, strict } }) }, [rescan, strict])
   useEffect(() => { const done = queue.onDone; queue.onDone = (op: Op, i) => { ids.current.set(op.client_key, op.id); done(op, i) }; return () => { queue.onDone = done } }, [queue])
-  useEffect(() => { if (rev.status !== 'active') { running.current = false; setPhase('paused') } }, [rev.status])
+  useEffect(() => { if (rev.status !== 'active' && running.current) pause() }, [rev.status])
 
-  const pause = () => { running.current = false; setPhase('paused'); setTags([]) }
-  const resume = () => { unlock(); if (rev.status !== 'active') return say('Ревизию поставили на паузу', true); running.current = true; setPhase('on'); next.current() }
+  const pause = () => { running.current = false; setDrained(false); setPhase('paused'); setTags([]); vis.current?.send({ t: 'idle' }) }
+  /** Закрываемся, только когда снятое дочитано, а на все вопросы ответили. */
+  const finish = () => { if (phase === 'error' || phase === 'loading' || !vis.current?.ready) return onClose(); setClosing(true); if (running.current) pause() }
+  useEffect(() => { if (closing && drained && !helping && !asks.length) onClose() }, [closing, drained, helping, asks.length])
+  const resume = () => { unlock(); setClosing(false); if (rev.status !== 'active') return say('Ревизию поставили на паузу', true); running.current = true; setPhase('on'); next.current() }
   const drop = (a: Ask) => { setAsks(x => x.filter(y => y !== a)); if (a.url) URL.revokeObjectURL(a.url) }
   const decide = (a: Ask, value: number, edited: boolean) => {
     drop(a); setPad(null)
@@ -163,7 +169,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   }
 
   const top = asks[0], wrong = top?.ev.reasons.some(r => r.startsWith('На ценнике рубли') || r.startsWith('На ценнике тенге'))
-  const status = phase === 'loading' ? (progress > 0 && progress < 0.95 ? `Загружаю распознавание: ${Math.round(progress * 100)}%` : 'Готовлю камеру…') : phase === 'paused' ? 'Пауза' : hint ? HINT[hint] : tags.some(t => t.state === 'reading' || t.state === 'seen') ? 'Читаю цену…' : 'Ведите телефон вдоль ценников'
+  const status = phase === 'loading' ? (progress > 0 && progress < 0.95 ? `Загружаю распознавание: ${Math.round(progress * 100)}%` : 'Готовлю камеру…') : phase === 'paused' ? (left ? `Дочитываю ценники: ${left}` : 'Пауза') : hint ? HINT[hint] : tags.some(t => t.state === 'reading' || t.state === 'seen') ? 'Читаю цену…' : 'Ведите телефон вдоль ценников'
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black text-white">
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden">
@@ -218,7 +224,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
         </div>
       )}
       <div className={`safe-bottom grid grid-cols-2 gap-2 px-3 pt-3 ${top ? 'bg-shelf text-ink' : 'bg-black'}`}>
-        <Big cls={top ? 'bg-tint' : 'bg-white/15'} onClick={onClose}>Завершить</Big>
+        <Big cls={top ? 'bg-tint' : 'bg-white/15'} onClick={finish}>{!closing ? 'Завершить' : asks.length ? `Ответьте на вопросы: ${asks.length}` : 'Дочитываю…'}</Big>
         {phase === 'paused' ? <Big cls="bg-act text-on-act" onClick={resume}>Продолжить</Big> : <Big cls={top ? 'bg-tint' : 'bg-white/15'} disabled={phase !== 'on'} onClick={pause}>Пауза</Big>}
       </div>
       <div className={`h-3 ${top ? 'bg-shelf' : 'bg-black'}`} />

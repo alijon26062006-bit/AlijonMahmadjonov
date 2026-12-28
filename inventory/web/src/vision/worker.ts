@@ -13,14 +13,15 @@ const FILES = { tag: 'tag_detector.onnx', text: 'text_detector.onnx', rec: 'text
 type Name = keyof typeof FILES
 let engine: Engine | null = null
 let busy = false
+let idleAsked = false
 
 async function load(base: string): Promise<{ models: Record<Name, Uint8Array>; chars: string[] }> {
-  const names = Object.keys(FILES) as Name[], sizes: Record<string, number> = await (await fetch(base + 'sizes.json')).json()
+  const names = Object.keys(FILES) as Name[], sizes: Record<string, number> = await (await fetch(base + 'sizes.json', { cache: 'no-cache' })).json()
   const total = names.reduce((s, n) => s + (sizes[FILES[n]] ?? 0), 0) || 1
   let got = 0
   const models = {} as Record<Name, Uint8Array>
   await Promise.all(names.map(async n => {
-    const r = await fetch(base + FILES[n] + '?v=' + (sizes[FILES[n]] ?? 0))
+    const r = await fetch(base + FILES[n] + '?v=' + (sizes.version ?? 0))
     if (!r.ok || !r.body) throw new Error('модель ' + FILES[n] + ': ' + r.status)
     const parts: Uint8Array[] = [], rd = r.body.getReader()
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; send({ t: 'progress', value: Math.min(0.95, got / total) }) }
@@ -97,6 +98,11 @@ function bitmapFrame(bm: ImageBitmap): Frame {
   } }
 }
 
+async function idle() {
+  busy = true
+  try { const result = await engine!.idle(performance.now()); for (const e of result.events) engine!.rememberAsked(e); send({ t: 'step', result }) } finally { busy = false }
+}
+
 self.onmessage = async (ev: MessageEvent<ToWorker>) => {
   const m = ev.data
   try {
@@ -112,10 +118,12 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
         for (const e of result.events) engine.rememberAsked(e)
         send({ t: 'step', result })
       } finally { busy = false; m.bitmap?.close() }
+      if (idleAsked) { idleAsked = false; await idle() }
+    } else if (m.t === 'idle') { if (busy) idleAsked = true; else await idle()
     } else if (m.t === 'options') Object.assign(engine.opt, m.options)
     else if (m.t === 'known') { for (const k of m.items) { const look = unpack(k.look); if (look) engine.memory.add({ key: k.key, value: k.value, look }) } }
     else if (m.t === 'decide') engine.decide(m.id, m.key, m.value, m.state)
-    else if (m.t === 'resolve') engine.resolve(m.key, m.value, m.confidence)
+    else if (m.t === 'resolve') { const event = engine.resolve(m.key, m.value, m.confidence); if (event) send({ t: 'event', event }) }
     else if (m.t === 'manual') engine.manual(m.id, m.key, m.value)
     else if (m.t === 'forget') engine.memory.forget(m.key)
   } catch (e) { send({ t: 'error', message: String((e as Error)?.message ?? e) }) }

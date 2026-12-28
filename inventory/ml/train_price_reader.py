@@ -83,8 +83,8 @@ class Lines(IterableDataset):
         random.seed(w.seed); np.random.seed(w.seed % 2 ** 31)
         mn, fo, real = load_mnist(glob.glob(self.a[0] + "/train*")[0]), Fonts(self.a[1]), self.a[2]
         while True:
-            batch = []
-            for _ in range(64):
+            pool = []                                       # похожие по ширине строки вместе: меньше пустого поля
+            for _ in range(512):
                 if real and random.random() < 0.3:
                     b, l = random.choice(real)
                     im = jitter(cv2.imdecode(np.frombuffer(b, np.uint8), 1))
@@ -92,13 +92,21 @@ class Lines(IterableDataset):
                     im, l = sample(fo, mn)
                 x = to_input(im)
                 if x.shape[1] >= 8 * len(l):
-                    batch.append((x, l))
-            W = (max(x.shape[1] for x, _ in batch) + 15) // 16 * 16
-            t = np.full((len(batch), 1, 48, W), 0.0, np.float32)
-            for i, (x, _) in enumerate(batch):
-                t[i, 0, :, :x.shape[1]] = x
-            yield (torch.from_numpy(t), torch.tensor([x.shape[1] // 4 for x, _ in batch]),
-                   torch.tensor([IDX[c] for _, l in batch for c in l]), torch.tensor([len(l) for _, l in batch]))
+                    pool.append((x, l))
+            pool.sort(key=lambda v: v[0].shape[1])
+            parts = [pool[i:i + 64] for i in range(0, len(pool) - 32, 64)]
+            random.shuffle(parts)
+            for batch in parts:
+                yield self.pack(batch)
+
+    @staticmethod
+    def pack(batch):
+        W = (max(x.shape[1] for x, _ in batch) + 15) // 16 * 16
+        t = np.full((len(batch), 1, 48, W), 0.0, np.float32)
+        for i, (x, _) in enumerate(batch):
+            t[i, 0, :, :x.shape[1]] = x
+        return (torch.from_numpy(t), torch.tensor([x.shape[1] // 4 for x, _ in batch]),
+               torch.tensor([IDX[c] for _, l in batch for c in l]), torch.tensor([len(l) for _, l in batch]))
 
 
 def greedy(logits):
@@ -140,7 +148,7 @@ def main():
     print("реальных строк:", len(real), "контрольных:", n_val, flush=True)
     F, mt = Fonts(fonts), load_mnist(glob.glob(mnist + "/test*")[0])      # контроль на почерке, которого не было в обучении
     val_syn = [sample(F, mt) for _ in range(500)]
-    net = PriceReader()
+    net = PriceReader().to(memory_format=torch.channels_last)
     print("параметров:", sum(p.numel() for p in net.parameters()), flush=True)
     opt = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=1e-2)
     ctc = nn.CTCLoss(zero_infinity=True)
@@ -152,7 +160,9 @@ def main():
         for g in opt.param_groups: g["lr"] = lr
         x, xl, y, yl = next(dl)
         net.train()
-        loss = ctc(net(x).log_softmax(-1).transpose(0, 1), y, xl, yl)
+        with torch.autocast("cpu", torch.bfloat16):
+            o = net(x.to(memory_format=torch.channels_last))
+        loss = ctc(o.float().log_softmax(-1).transpose(0, 1), y, xl, yl)
         opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(net.parameters(), 5.0); opt.step()
         step += 1; tot.append(loss.item())
         if time.time() - last > 150:

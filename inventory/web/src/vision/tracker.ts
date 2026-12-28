@@ -19,7 +19,8 @@ export class Motion {
     this.prev = cur
     if (!p || p.w !== w || p.h !== h) return { dx: 0, dy: 0, ok: false }
     const a = search(p.coarse, cur.coarse, w >> 2, h >> 2, 0, 0, 9, 1)
-    const b = search(p.fine, fine, w, h, a.dx * 4, a.dy * 4, 3, 2)
+    // на грубой картинке похожих положений бывает несколько: точную проверку проходят лучшие
+    const b = a.top.map(t => search(p.fine, fine, w, h, t.dx * 4, t.dy * 4, 3, 2)).sort((x, y) => x.cost - y.cost)[0]
     return { dx: b.dx / w, dy: b.dy / h, ok: b.cost < 0.75 * Math.max(a.zero, 4) || b.cost < 9 }
   }
 
@@ -27,7 +28,8 @@ export class Motion {
 }
 
 function search(a: Uint8Array, b: Uint8Array, w: number, h: number, x0: number, y0: number, r: number, step: number) {
-  let best = Infinity, dx = 0, dy = 0, zero = Infinity
+  let zero = Infinity
+  const top: { dx: number; dy: number; cost: number }[] = []
   for (let sy = y0 - r; sy <= y0 + r; sy++) for (let sx = x0 - r; sx <= x0 + r; sx++) {
     let s = 0, n = 0
     for (let y = Math.max(0, -sy); y < Math.min(h, h - sy); y += step) for (let x = Math.max(0, -sx); x < Math.min(w, w - sx); x += step) {
@@ -37,9 +39,9 @@ function search(a: Uint8Array, b: Uint8Array, w: number, h: number, x0: number, 
     if (n < (w * h) / (step * step * 4)) continue
     const c = s / n + 0.02 * (Math.abs(sx - x0) + Math.abs(sy - y0))
     if (!sx && !sy) zero = c
-    if (c < best) { best = c; dx = sx; dy = sy }
+    if (top.length < 4 || c < top[top.length - 1].cost) { top.push({ dx: sx, dy: sy, cost: c }); top.sort((p, q) => p.cost - q.cost); top.length = Math.min(top.length, 4) }
   }
-  return { dx, dy, cost: best, zero }
+  return { ...(top[0] ?? { dx: 0, dy: 0, cost: Infinity }), zero, top }
 }
 
 export class Tracker<T> {

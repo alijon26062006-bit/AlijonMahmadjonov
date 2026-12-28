@@ -1,0 +1,82 @@
+name: inventory
+
+x-app: &app
+  build: {context: .., dockerfile: Dockerfile}
+  image: inventory-app
+  restart: unless-stopped
+  env_file: .env
+  environment: &appenv
+    SIA_DATABASE_URL: postgresql://sia_app:${APP_DB_PASSWORD}@db:5432/inventory
+    SIA_APP_URL: https://${DOMAIN}
+    SIA_PHOTOS_DIR: /srv/photos
+    SIA_ADMIN_DATABASE_URL: ""
+    ADMIN_DB_PASSWORD: ""
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging: &log {driver: json-file, options: {max-size: 10m, max-file: "5"}}
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment: {POSTGRES_USER: postgres, POSTGRES_PASSWORD: "${ADMIN_DB_PASSWORD}", POSTGRES_DB: inventory}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres -d inventory"], interval: 5s, timeout: 5s, retries: 20}
+    logging: *log
+
+  setup:
+    <<: *app
+    restart: "no"
+    command: ["python", "-m", "app.setup_db"]
+    environment:
+      <<: *appenv
+      SIA_ADMIN_DATABASE_URL: postgresql://postgres:${ADMIN_DB_PASSWORD}@db:5432/inventory
+    depends_on: {db: {condition: service_healthy}}
+
+  api:
+    <<: *app
+    volumes: [photos:/srv/photos]
+    depends_on: {setup: {condition: service_completed_successfully}}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/api/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  bot:
+    <<: *app
+    command: ["python", "-m", "app.bot"]
+    depends_on: {setup: {condition: service_completed_successfully}}
+
+  nginx:
+    image: nginx:1.28
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: {DOMAIN: "${DOMAIN}", NGINX_ENVSUBST_FILTER: DOMAIN}
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/etc/letsencrypt:ro
+      - acme:/var/www/acme:ro
+    # раз в 6 часов перечитать сертификат: его продлевает соседний контейнер
+    command: ["/bin/sh", "-c", "while :; do sleep 6h; nginx -s reload; done & exec nginx -g 'daemon off;'"]
+    depends_on: {api: {condition: service_healthy}}
+    logging: *log
+
+  certbot:
+    image: certbot/certbot:v5.1.0
+    restart: unless-stopped
+    volumes: ["./certs:/etc/letsencrypt", "acme:/var/www/acme"]
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/acme --quiet; sleep 12h & wait $$!; done"]
+    logging: *log
+
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    environment: {PGHOST: db, PGUSER: postgres, PGPASSWORD: "${ADMIN_DB_PASSWORD}", PGDATABASE: inventory, KEEP_DAYS: "${BACKUP_KEEP_DAYS:-30}"}
+    volumes: ["./backups:/backups", "./backup.sh:/backup.sh:ro"]
+    entrypoint: ["/bin/sh", "/backup.sh", "loop"]
+    depends_on: {db: {condition: service_healthy}}
+    logging: *log
+
+volumes: {db: {}, photos: {}, acme: {}}

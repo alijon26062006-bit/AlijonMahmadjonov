@@ -1,7 +1,7 @@
 // Связь с потоком зрения. Поток живёт, пока открыта та же ревизия: повторный вход в сканер мгновенный.
 import { api } from '../lib/api'
 import { toMinor } from '../lib/money'
-import type { FromWorker, Options, StepResult, ToWorker } from '../vision/types'
+import type { FromWorker, Options, StepResult, TagEvent, ToWorker } from '../vision/types'
 
 export class Vision {
   private w: Worker
@@ -10,6 +10,7 @@ export class Vision {
   error = ''
   progress = 0
   onStep: (r: StepResult) => void = () => {}
+  onEvent: (e: TagEvent) => void = () => {}
   onState: () => void = () => {}
   private after = 0
   private noBitmap = typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined'
@@ -20,7 +21,8 @@ export class Vision {
     this.w.onmessage = (e: MessageEvent<FromWorker>) => {
       const m = e.data
       if (m.t === 'ready') { this.ready = true; this.backend = `${m.backend}: ${m.info}`; this.onState() } else if (m.t === 'progress') { this.progress = m.value; this.onState() } else if (m.t === 'step') this.onStep(m.result)
-      else { console.error('зрение:', m.message); if (!this.ready) { this.error = m.message; this.onState() } else this.onStep({ tags: [], events: [], hint: null, zoom: 1, ms: { total: 0, detect: 0, read: 0 } }) }
+      else if (m.t === 'event') this.onEvent(m.event)
+      else { console.error('зрение:', m.message); if (!this.ready) { this.error = m.message; this.onState() } else this.onStep({ tags: [], events: [], hint: null, zoom: 1, backlog: 0, idle: false, ms: { total: 0, detect: 0, read: 0 } }) }
     }
     this.w.onerror = () => { this.error = 'worker'; this.onState() }
     const cores = navigator.hardwareConcurrency || 4

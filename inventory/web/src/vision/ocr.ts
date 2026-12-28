@@ -3,6 +3,8 @@ import { type Box, type Img, type Pt, type Quad, iou, minAreaRect, orderQuad, re
 
 export interface Det extends Box { score: number }
 
+const inner = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) / Math.max(1, Math.min(a.w * a.h, b.w * b.h))
+
 /** Выход детектора ценников [5, H/8, W/8] -> рамки в координатах кадра. */
 export function decodeTags(out: Float32Array, gw: number, gh: number, scale: number, thr: number): Det[] {
   const n = gw * gh, r: Det[] = []
@@ -15,7 +17,7 @@ export function decodeTags(out: Float32Array, gw: number, gh: number, scale: num
   }
   r.sort((a, b) => b.score - a.score)
   const keep: Det[] = []
-  for (const d of r) if (keep.every(k => iou(k, d) < 0.45)) keep.push(d)
+  for (const d of r) if (keep.every(k => iou(k, d) < 0.45 && inner(k, d) < 0.7)) keep.push(d)      // и вложенные рамки одного ценника
   return keep
 }
 

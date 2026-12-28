@@ -1,7 +1,9 @@
 // Telegram WebApp SDK. Собран внутрь приложения: на telegram.org в пути ничего не загружается.
-import WebApp from '@twa-dev/sdk'
+import * as sdk from '@twa-dev/sdk'
 
-export const tg = WebApp as any
+// пакет в старом формате: объект лежит на разной глубине у разных сборщиков
+const box = sdk as any
+export const tg = box.default?.default ?? box.default ?? box.WebApp
 const params = new URLSearchParams(location.search)
 
 export const initData: string = tg.initData || ''

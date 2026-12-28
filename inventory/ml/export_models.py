@@ -1,0 +1,51 @@
+"""Перевод обученных моделей в ONNX и проверка, что ответы не изменились.
+
+python export_models.py <run_dir> <models_dir>
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+import onnxruntime as ort
+import torch
+import torch.nn as nn
+
+from detector import Exported, TagDetector
+from train_price_reader import PriceReader
+
+
+class Prob(nn.Module):
+    def __init__(self, net):
+        super().__init__()
+        self.net = net
+
+    def forward(self, x):
+        return self.net(x).softmax(-1)
+
+
+def export(net, x, path, axes, checks):
+    net.eval()
+    torch.onnx.export(net, (x,), str(path), input_names=["x"], output_names=["y"], dynamic_axes=axes, opset_version=17, dynamo=False)
+    s = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    for c in checks:
+        with torch.no_grad():
+            a = net(c).numpy()
+        b = s.run(None, {"x": c.numpy()})[0]
+        assert a.shape == b.shape and np.abs(a - b).max() < 5e-3 * max(1, np.abs(a).max()), (path, np.abs(a - b).max())
+    print(path, f"{path.stat().st_size / 1e6:.2f} МБ")
+
+
+def main():
+    run, out = Path(sys.argv[1]), Path(sys.argv[2])
+    (out / "client").mkdir(parents=True, exist_ok=True)
+    d = TagDetector(); d.load_state_dict(torch.load(run / "detector.pt", map_location="cpu")); d.eval()
+    r = PriceReader(); r.load_state_dict(torch.load(run / "price_reader.pt", map_location="cpu")); r.eval()
+    torch.manual_seed(1)
+    img = lambda h, w: torch.rand(1, 3, h, w) * 255
+    export(Exported(d), img(512, 288), out / "client/tag_detector.onnx", {"x": {2: "h", 3: "w"}, "y": {2: "gh", 3: "gw"}}, [img(512, 288), img(384, 512), img(512, 512)])
+    line = lambda w: torch.rand(1, 1, 48, w) * 2 - 1
+    export(Prob(r), line(192), out / "client/price_reader.onnx", {"x": {3: "w"}, "y": {1: "t"}}, [line(64), line(192), line(384)])
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+ml
+e2e
+deploy/.env
+deploy/backups
+deploy/certs
+server/tests
+server/var

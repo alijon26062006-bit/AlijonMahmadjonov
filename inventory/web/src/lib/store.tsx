@@ -106,7 +106,7 @@ export function StoreProvider({ me, storeId, onLost, children, loading }: { me: 
   return (
     <Ctx.Provider value={{ me, dash, cur: dash.store.currency, can: p => dash.permissions.includes(p), queue, q, totals, live: live && q.online, reload: load, say, bump }}>
       {children}
-      {toast && <div key={toast.n} role="status" className={`safe-top pointer-events-none fixed inset-x-0 top-2 z-[60] flex justify-center px-4`}><div className={`stamp max-w-md rounded-lg px-4 py-3 text-[15px] font-medium shadow-lg ${toast.bad ? 'bg-bad text-shelf' : 'bg-rail text-white'}`}>{toast.text}</div></div>}
+      {toast && <div key={toast.n} role="status" className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4"><div className={`stamp max-w-md rounded-lg px-4 py-3 text-[15px] font-medium shadow-lg ${toast.bad ? 'bg-bad text-shelf' : 'bg-rail text-white'}`}>{toast.text}</div></div>}
     </Ctx.Provider>
   )
 }

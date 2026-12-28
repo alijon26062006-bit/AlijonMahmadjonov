@@ -17,6 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .ink import ink_of, lost_on_left, right_of, small_tail
 from .ocr import TextDetector, TextReader, crop_quad, ctc_decode, lines_of, order_quad, session
 from .price_parser import parse_number, parse_price
 
@@ -68,6 +69,11 @@ def apply_price_reader(ln: dict, text: str, conf: float) -> None:
     ln["reader_text"] = text
     if conf < 0.8:
         return
+    if not re.search(r"[^\W_]|[₸₽]", ln["text"]):                 # общий OCR не увидел ничего: одиночная цифра или знак валюты
+        t = text.strip("~")
+        if t:
+            ln["text"], ln["score"], ln["alone"] = t, min(conf, 0.9), bool(re.search(r"\d", t))
+        return
     od, rd = re.sub(r"\D", "", ln["text"]), re.sub(r"\D", "", text)
     letters = len(re.findall(r"[^\W\d_]", ln["text"]))
     if od and od == rd and "." in text and not re.search(r"\d\s*[.,=\-–]\s*\d", ln["text"]) and letters <= 4 and "%" not in ln["text"]:
@@ -78,7 +84,29 @@ def apply_price_reader(ln: dict, text: str, conf: float) -> None:
         ln["text"] += " ₽"
 
 
-def judge(parsed, lines: list[dict], union_reader=None) -> Reading:
+def wants_reader(text: str) -> bool:
+    """Нужно ли читать строку моделью цен: есть цифры или OCR не разобрал ничего."""
+    return bool(re.search(r"\d", text)) or not re.search(r"[^\W\d_]", text)
+
+
+def stray_digits(ids: list[int], lines: list[dict]) -> bool:
+    """Вплотную к цене стоят цифры, которые в неё не вошли: «12» и «990» по отдельности или потерянная «1»."""
+    for a in (lines[i] for i in ids):
+        for j, b in enumerate(lines):
+            if j in ids or b["h"] < 0.33 * a["h"]:
+                continue
+            t = b["text"].strip()
+            # модель цен уверена, что это не число; крупным пустым местам не верим
+            junk = b.get("reader") is None and b.get("reader_conf", 0) >= 0.6 and b["h"] < 0.8 * a["h"]
+            if (not re.fullmatch(r"[\d\s.,]+", t)) if t else junk:
+                continue
+            gap, big, my = max(b["x"] - a["x"] - a["w"], a["x"] - b["x"] - b["w"]), max(a["h"], b["h"]), b["y"] + b["h"] / 2
+            if -0.6 * big < gap < 0.45 * big and a["y"] - 0.2 * a["h"] < my < a["y"] + 1.05 * a["h"]:
+                return True
+    return False
+
+
+def judge(parsed, lines: list[dict], union_reader=None, kopecks: bool = False, lost: bool = False) -> Reading:
     """Итоговая уверенность. union_reader читает склеенную строку «129» + «90»."""
     r = Reading(parsed.value, currency=parsed.currency, alternatives=parsed.alternatives, reasons=list(parsed.reasons),
                 text=" | ".join(ln["text"] for ln in lines)[:300])
@@ -91,7 +119,16 @@ def judge(parsed, lines: list[dict], union_reader=None) -> Reading:
         second, sc = union_reader(parsed.ids) if union_reader else (None, 0.0)
     agree = second is not None and second == parsed.value
     r.confidence = round(min(parsed.score, sc) if agree else min(parsed.score, 0.6) * (0.8 if second is None else 0.6), 3)
-    if agree and not parsed.ambiguous and parsed.score >= 0.85 and sc >= 0.85:
+    stray, alone = stray_digits(parsed.ids, lines), any(lines[i].get("alone") for i in parsed.ids)
+    if kopecks:                                              # обе модели слили «129⁹⁰» в 12990
+        r.alternatives = [r.value, *r.alternatives][:3]
+        r.value, r.level, r.confidence = (r.value / 100).quantize(Decimal("0.01")), "medium", min(r.confidence, 0.6)
+        r.reasons.append("последние цифры мелкие, похоже на копейки")
+        return r
+    stray = stray or lost
+    if stray:
+        r.reasons.append("рядом с ценой есть ещё цифры")
+    if agree and not stray and not alone and not parsed.ambiguous and parsed.score >= 0.85 and sc >= 0.85:
         r.level = "high"
     elif agree or parsed.score >= 0.75:
         r.level = "medium"
@@ -109,7 +146,7 @@ class ServerVision:
         m = Path(models)
         self.det = TextDetector(m / "server_det.onnx", threads=threads)
         self.rec = TextReader(m / "server_rec.onnx", m / "server_rec.yml", threads=threads)
-        self.price = PriceReader(m / "price_reader.onnx", threads=1)
+        self.price = PriceReader(m / "client" / "price_reader.onnx", threads=1)
         self.lock = threading.Lock()
 
     def read(self, jpeg: bytes) -> Reading:
@@ -124,7 +161,7 @@ class ServerVision:
         crops = [crop_quad(img, q) for q in quads]
         lines = lines_of(quads, self.rec(crops))
         for ln, crop in zip(lines, crops):
-            if re.search(r"\d", ln["text"]):
+            if wants_reader(ln["text"]):
                 apply_price_reader(ln, *self.price(crop))
 
         def union(ids):
@@ -132,4 +169,14 @@ class ServerVision:
             q = order_quad(cv2.boxPoints(cv2.minAreaRect(pts)))
             t, c = self.price(crop_quad(img, q))
             return reader_value(t), c
-        return judge(parse_price(lines), lines, union)
+        parsed = parse_price(lines)
+        kopecks = lost = False
+        if parsed.value is not None and parsed.value == int(parsed.value):          # целое число: проверяем, не потеряно ли что-то вокруг
+            crop, q = crops[parsed.ids[0]], quads[parsed.ids[0]]
+            ink = ink_of(crop)
+            kopecks = len(parsed.ids) == 1 and small_tail(crop, len(str(int(parsed.value))))
+            lost = lost_on_left(img, q, ink)
+            if not kopecks and not lost and (part := right_of(img, quads[parsed.ids[-1]], ink)) is not None:
+                t, c = self.price(part)
+                lost = bool(re.search(r"\d", t)) and c >= 0.5
+        return judge(parsed, lines, union, kopecks, lost)
