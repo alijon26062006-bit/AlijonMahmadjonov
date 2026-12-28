@@ -1,0 +1,10 @@
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.env
+photos/
+backups/
+models/client/text_*.onnx
+models/server_*.onnx
+models/server_rec.yml

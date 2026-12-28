@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/golos-text';
+@import '@fontsource-variable/sofia-sans-extra-condensed';
+
+/* Полка, рейка и ценники. Жёлтый ценник: тенге. Голубой: рубли. */
+:root {
+  --shelf: #e6ebee; --card: #ffffff; --ink: #14222c; --soft: #546672; --line: #cdd6dc; --rail: #2b3d49;
+  --act: #0b6e4f; --on-act: #ffffff; --warn: #a94400; --bad: #b3261e; --tint: #dbe4e9;
+}
+:root[data-theme='dark'] {
+  --shelf: #16212a; --card: #20303b; --ink: #e9f0f3; --soft: #9db0bc; --line: #34485a; --rail: #0c141a;
+  --act: #35c08e; --on-act: #06281c; --warn: #ffb067; --bad: #ff8d84; --tint: #2a3d4a;
+}
+@theme inline {
+  --color-shelf: var(--shelf); --color-card: var(--card); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
+  --color-rail: var(--rail); --color-act: var(--act); --color-on-act: var(--on-act); --color-warn: var(--warn); --color-bad: var(--bad); --color-tint: var(--tint);
+  --font-sans: 'Golos Text Variable', system-ui, sans-serif;
+  --font-price: 'Sofia Sans Extra Condensed Variable', 'Golos Text Variable', sans-serif;
+}
+@layer base {
+  html, body, #root { height: 100%; }
+  body { margin: 0; background: var(--shelf); color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.4; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  button { cursor: pointer; touch-action: manipulation; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+  input, select { font-size: 16px; }
+}
+.plate { color: #14222c; border-radius: 5px; box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 8px 14px -8px rgb(0 0 0 / .45); }
+.plate-KZT { background: #ffd61f; }
+.plate-RUB { background: #a9d6ff; }
+.price { font-family: var(--font-price); font-weight: 800; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; line-height: .86; }
+.price .sign { font-family: var(--font-sans); font-weight: 600; font-size: .42em; vertical-align: .72em; margin-left: .12em; letter-spacing: 0; }
+.rail { background: var(--rail); height: 14px; border-radius: 3px; box-shadow: inset 0 -3px 0 rgb(255 255 255 / .12); }
+.safe-top { padding-top: max(env(safe-area-inset-top), calc(var(--tg-content-safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px))); }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)); }
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes stamp { 0% { transform: scale(1.5) rotate(-4deg); opacity: 0; } 55% { transform: scale(.96); opacity: 1; } 100% { transform: none; } }
+.sheet { animation: rise .22s cubic-bezier(.2, .8, .3, 1); }
+.stamp { animation: stamp .26s cubic-bezier(.2, .9, .3, 1); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
