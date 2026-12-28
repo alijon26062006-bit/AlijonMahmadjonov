@@ -13,6 +13,7 @@ import torch
 import torch.nn as nn
 
 from detector import Exported, TagDetector
+from train_hand_reader import SIZE
 from train_price_reader import PriceReader
 
 
@@ -40,13 +41,16 @@ def export(net, x, path, axes, checks):
 def main():
     run, out = Path(sys.argv[1]), Path(sys.argv[2])
     (out / "client").mkdir(parents=True, exist_ok=True)
-    d = TagDetector(); d.load_state_dict(torch.load(run / "detector.pt", map_location="cpu")); d.eval()
-    r = PriceReader(); r.load_state_dict(torch.load(run / "price_reader.pt", map_location="cpu")); r.eval()
     torch.manual_seed(1)
     img = lambda h, w: torch.rand(1, 3, h, w) * 255
-    export(Exported(d), img(512, 288), out / "client/tag_detector.onnx", {"x": {2: "h", 3: "w"}, "y": {2: "gh", 3: "gw"}}, [img(512, 288), img(384, 512), img(512, 512)])
     line = lambda w: torch.rand(1, 1, 48, w) * 2 - 1
-    export(Prob(r), line(192), out / "client/price_reader.onnx", {"x": {3: "w"}, "y": {1: "t"}}, [line(64), line(192), line(384)])
+    load = lambda net, f: (net.load_state_dict(torch.load(f, map_location="cpu")), net.eval())[1]
+    # переводятся только те модели, что лежат в папке: остальные остаются прежними
+    if (f := run / "detector.pt").exists():
+        export(Exported(load(TagDetector(), f)), img(512, 288), out / "client/tag_detector.onnx", {"x": {2: "h", 3: "w"}, "y": {2: "gh", 3: "gw"}}, [img(512, 288), img(384, 512), img(512, 512)])
+    for name, size in (("price_reader", {}), ("hand_reader", SIZE)):
+        if (f := run / f"{name}.pt").exists():
+            export(Prob(load(PriceReader(**size), f)), line(192), out / f"client/{name}.onnx", {"x": {3: "w"}, "y": {1: "t"}}, [line(64), line(192), line(384)])
     # размеры для полосы загрузки и метка версии: после обновления телефон скачает новые модели, а не возьмёт старые из памяти
     files = sorted((out / "client").glob("*.onnx"))
     h = hashlib.sha256(b"".join(hashlib.sha256(f.read_bytes()).digest() for f in files) + (out / "client/chars.json").read_bytes())

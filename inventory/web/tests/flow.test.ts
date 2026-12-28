@@ -19,6 +19,7 @@ function stand(says: () => ReturnType<typeof read>, opt = {}) {
   const e: any = new Engine(async () => { throw new Error('сеть не нужна') }, [], { currency: 'KZT', maxPrice: 1e9, rescan: false, strict: false, ...opt })
   let boxes: any[] = [], now = 0
   e.findTags = async () => boxes.map(b => ({ score: 0.9, w: 200, h: 110, ...b }))
+  e.findNotes = async (_f: Frame, _now: number, tags: any[]) => tags
   e.readImage = async function* () { yield; const r = says(); return { reading: { ...r }, lineH: 40, lines: r.words } }
   const im = picture(1), f: Frame = { w: W, h: H, part: (b, w, h) => resample(im, b, w, h) }
   const go = async (n: number, b: any[]) => { boxes = b; const ev: any[] = []; for (let i = 0; i < n; i++) { now += 150; vi.setSystemTime(now); const r = await e.step(f, now, 1); for (const x of r.events) { e.rememberAsked(x); ev.push(x) } } return ev }

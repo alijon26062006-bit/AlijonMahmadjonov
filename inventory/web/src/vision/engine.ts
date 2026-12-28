@@ -1,28 +1,30 @@
 // Автопилот: находит ценники, следит за ними, выбирает лучший кадр, читает,
 // голосует по кадрам и решает, что можно добавить самому, а что спросить.
-import { type Box, type Img, enhance, minAreaRect, orderQuad, type Quad, quality, rectPoints, resample, warpQuad } from './image'
+import { type Box, type Img, enhance, iou, minAreaRect, orderQuad, type Quad, quality, rectPoints, resample, warpQuad } from './image'
 import { inkOf, leftOf, rightOf, smallTail, unread } from './ink'
 import { applyReader, judge, STRAY, type Reading, type ReadLine, readerValue, wantsReader } from './judge'
 import { type Look, lookOf, Memory, pack, surround, unlike, unpack, wordsOf } from './memory'
-import { ctc, decodeTags, decodeText, priceInput, rgbNorm } from './ocr'
+import { agree, bleach, findNotes } from './notes'
+import { ctc, type Det, decodeTags, decodeText, priceInput, rgbNorm } from './ocr'
 import { parsePrice } from './priceParser'
 import { edge, Motion, type Track, Tracker } from './tracker'
 import type { Hint, Options, StepResult, TagEvent, TagState } from './types'
 
 export interface Frame { w: number; h: number; part(b: Box, W: number, H: number): Img }
-export type Run = (model: 'tag' | 'text' | 'rec' | 'price', x: Float32Array, dims: number[]) => Promise<{ data: Float32Array; dims: readonly number[] }>
+export type Run = (model: 'tag' | 'text' | 'rec' | 'price' | 'hand', x: Float32Array, dims: number[]) => Promise<{ data: Float32Array; dims: readonly number[] }>
 
 interface Shot { img: Img; around: Img; sharp: number; glare: number; px: number; at: number }
 interface Memo {
   state: TagState; value: number | null; key: string
   reads: Reading[]; shots: Shot[]; shotAt: number; lastSharp: number; glare: number; best: Shot | null; beside: Set<string>; lastRead: number; since: number
   lineH: number; look: Look | null; helped: boolean; idAt: number; idBad: number; tries: number
+  note: boolean                     // цена от руки на листке, найдена по самой надписи
   doubt: boolean                    // камеру дёрнули: под рамкой может быть уже другой ценник
 }
 
 const SIMILAR = 'Похожий ценник уже учтён. Это другой товар?'
 const PENDING = 'Похожий ценник уже ждёт ответа. Не учтите его дважды'
-const DET_LONG = 512, TAG_THR = 0.38, CROP_LONG = 560, SHOTS = 4, SLICE = 60
+const DET_LONG = 512, NOTE_LONG = 480, TAG_THR = 0.38, CROP_LONG = 560, SHOTS = 4, SLICE = 60
 const PRICE_CHARS = ['', ...'0123456789.₸₽~']
 
 export class Engine {
@@ -33,7 +35,7 @@ export class Engine {
   private foreign = false
   private fate = new Map<string, TagState>()
   private motion = new Motion()
-  private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shots: [], shotAt: 0, lastSharp: 1, glare: 0, best: null, beside: new Set(), lastRead: 0, since: 0, lineH: 0, look: null, helped: false, idAt: 0, idBad: 0, tries: 0, doubt: false }))
+  private tracker = new Tracker<Memo>(() => ({ state: 'seen', value: null, key: uuid(), reads: [], shots: [], shotAt: 0, lastSharp: 1, glare: 0, best: null, beside: new Set(), lastRead: 0, since: 0, lineH: 0, look: null, helped: false, idAt: 0, idBad: 0, tries: 0, note: false, doubt: false }))
   private zoom = 1
   private nextDet = 0
   private gone: Track<Memo>[] = []                // ушли из кадра, но ещё не дочитаны
@@ -42,7 +44,7 @@ export class Engine {
   private frame = { w: 1, h: 1 }
   private bright = 120
 
-  constructor(private run: Run, private chars: string[], public opt: Options) {}
+  constructor(private run: Run, private chars: string[], public opt: Options, private notes = false) {}      // notes: есть модель почерка, можно искать цены на листках
 
   async step(f: Frame, now: number, zoom: number): Promise<StepResult> {
     const t0 = performance.now()
@@ -58,7 +60,9 @@ export class Engine {
     }
     if (now >= this.nextDet) {
       const t = performance.now()
-      this.leave(this.tracker.update(await this.findTags(f), now, f.w, f.h))
+      const dets: (Det & { note?: boolean })[] = this.notes ? await this.findNotes(f, now, await this.findTags(f)) : await this.findTags(f)
+      this.leave(this.tracker.update(dets, now, f.w, f.h))
+      for (const t of this.tracker.tracks) if (t.seen === now) t.data.note = dets.some(d => d.note && iou(d, t.box) > 0.4)
       this.meet()
       detect = performance.now() - t
       this.detMs = 0.7 * this.detMs + 0.3 * detect
@@ -128,6 +132,22 @@ export class Engine {
     return decodeTags(o.data, W / 8, H / 8, 1, TAG_THR).map(d => ({ ...d, x: d.x * sx, y: d.y * sy, w: d.w * sx, h: d.h * sy })).filter(d => d.w > 14 && d.h > 9)
   }
 
+  private lastTag = -1e9
+  /** Обычных ценников сейчас не читаем: ищем цену, написанную на листке, а пустые рамки (клетки бумаги, узоры) отбрасываем. */
+  private async findNotes(f: Frame, now: number, tags: Det[]): Promise<(Det & { note?: boolean })[]> {
+    for (const t of this.tracker.tracks) if (!t.data.note && now - t.seen < 300 && (t.data.value !== null || t.data.reads.some(r => r.value !== null))) this.lastTag = now
+    if (now - this.lastTag < 1500) return tags
+    const k = NOTE_LONG / Math.max(f.w, f.h), W = Math.round(f.w * k / 32) * 32, H = Math.round(f.h * k / 32) * 32, im = f.part({ x: 0, y: 0, w: f.w, h: f.h }, W, H)
+    const o = await this.run('text', rgbNorm(im, W, H, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), [1, 3, H, W])
+    const { notes, texts } = findNotes(decodeText(o.data, W, H, 1, 1), im), sx = f.w / W, sy = f.h / H, real = (b: Box): Box => ({ x: b.x * sx, y: b.y * sy, w: b.w * sx, h: b.h * sy })
+    if (!notes.length) return tags
+    const words = texts.map(real), full = tags.filter(d => words.some(w => cover(w, d) > 0.5))
+    return [...full, ...notes.map(real).filter(b => !full.some(d => cover(b, d) > 0.4 || cover(d, b) > 0.4)).map(b => {
+      const x = Math.max(0, b.x), y = Math.max(0, b.y)
+      return { x, y, w: Math.min(f.w, b.x + b.w) - x, h: Math.min(f.h, b.y + b.h) - y, score: 0.5, note: true }
+    })]
+  }
+
   /** Номер ценника не должен «перейти» к соседнему: иногда, а после рывка камеры сразу, сверяем облик. */
   private watchIdentity(f: Frame, now: number) {
     for (const t of [...this.tracker.tracks]) {
@@ -158,7 +178,7 @@ export class Engine {
       if (!d.since) d.since = now
       const probe = f.part(b, 192, Math.max(24, Math.round(192 * b.h / b.w))), s = quality(probe), sharp = s.sharp * Math.min(1, b.w / 150)
       d.shotAt = now; d.lastSharp = sharp; d.glare = s.glare
-      if (sharp < 0.05 || (d.shots.length >= SHOTS && sharp <= d.shots[SHOTS - 1].sharp)) continue
+      if (sharp < (d.note ? 0.03 : 0.05) || (d.shots.length >= SHOTS && sharp <= d.shots[SHOTS - 1].sharp)) continue
       const k = Math.min(2, CROP_LONG / Math.max(b.w, b.h)), a = surround(t.box)
       d.shots.push({ img: f.part(b, Math.round(b.w * k), Math.round(b.h * k)), around: f.part(a, 48, 36), sharp, glare: s.glare, px: k, at: now })
       d.shots.sort((x, y) => y.sharp - x.sharp)
@@ -172,7 +192,8 @@ export class Engine {
     const list = this.pending(now).filter(t => {
       const d = t.data
       if (!d.shots.length) return false
-      const waited = now - Math.max(d.since, d.lastRead), sharp = d.shots[0].sharp        // смазанному кадру даём время смениться резким
+      const waited = now - Math.max(d.since, d.lastRead), sharp = d.shots[0].sharp * (d.note ? 3 : 1)        // бумага вокруг цены пустая, мерка резкости на ней занижена.
+      // смазанному кадру даём время смениться резким
       return sharp > 0.34 ? waited > 60 : sharp > 0.16 ? waited > 260 : waited > 900
     })
     list.sort((a, b) => a.data.reads.length - b.data.reads.length || a.data.lastRead - b.data.lastRead || this.offCentre(a) - this.offCentre(b))
@@ -193,7 +214,7 @@ export class Engine {
     d.state = 'reading'
     if (!d.best || shot.sharp > d.best.sharp) d.best = shot
     // название и штрихкод нужны один раз, дальше хватает крупных строк
-    const { reading, lineH, lines } = yield* this.readImage(shot.img, d.look?.words.length ? 5 : 9)
+    const { reading, lineH, lines } = yield* d.note ? this.readNote(shot.img) : this.readImage(shot.img, d.look?.words.length ? 5 : 9)
     if (d.state !== 'reading') return                                  // пока читали, человек уже ввёл цену сам
     d.lineH = lineH / shot.px
     this.guard(reading)
@@ -409,9 +430,26 @@ export class Engine {
     return { reading: judge(p, lines, union, shape), lineH: lh, lines: lines.map(l => l.text) }
   }
 
-  private async price(crop: Img) {
+  /** Цена от руки на листке: одна строка, три модели. Клетка перед чтением отбеливается. */
+  private async *readNote(img: Img): AsyncGenerator<void, { reading: Reading; lineH: number; lines: string[] }> {
+    const im = enhance(img), k = Math.min(3, 416 / Math.max(im.w, im.h)), W = Math.max(64, Math.round(im.w * k / 32) * 32), H = Math.max(64, Math.round(im.h * k / 32) * 32)
+    const o = await this.run('text', rgbNorm(resample(im, { x: 0, y: 0, w: im.w, h: im.h }, W, H), W, H, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), [1, 3, H, W])
+    const height = (q: Quad) => Math.hypot(q[0][0] - q[3][0], q[0][1] - q[3][1]), all = decodeText(o.data, W, H, im.w / W, im.h / H), big = Math.max(0, ...all.map(height)), quads = all.filter(q => height(q) > 0.45 * big)
+    yield
+    const none: Reading = { value: null, level: 'low', confidence: 0, currency: null, alternatives: [], reasons: ['цена не найдена'], text: '' }
+    if (!quads.length) return { reading: none, lineH: 0, lines: [] }
+    const q = quads.length === 1 ? quads[0] : orderQuad(rectPoints(minAreaRect(quads.flat()))), crop = warpQuad(im, q), hand = await this.price(warpQuad(bleach(img), q), 'hand')
+    yield
+    const price = await this.price(crop), w = Math.max(160, Math.ceil(crop.w / 32) * 32)
+    yield
+    const r = await this.run('rec', rgbNorm(crop, w, 48, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]), [1, 3, 48, w]), t = ctc(r.data, r.dims[1], r.dims[2], this.chars), h = height(q)
+    const reading = agree({ text: hand.text, conf: hand.min }, { text: price.text, conf: price.min }, { text: t.text, conf: t.mean }, q.some(p => p[0] < 0.03 * h || p[0] > im.w - 0.03 * h))
+    return { reading, lineH: h, lines: [t.text] }
+  }
+
+  private async price(crop: Img, model: 'price' | 'hand' = 'price') {
     const im = crop.w > 384 ? resample(crop, { x: 0, y: 0, w: crop.w, h: 48 }, 384, 48) : crop
-    const { x, W } = priceInput(im), o = await this.run('price', x, [1, 1, 48, W])
+    const { x, W } = priceInput(im), o = await this.run(model, x, [1, 1, 48, W])
     return ctc(o.data, o.dims[1], o.dims[2], PRICE_CHARS)
   }
 
@@ -428,7 +466,7 @@ export class Engine {
 
   private hint(f: Frame, now: number): Hint {
     if (this.bright < 42) return 'dark'
-    if (this.gone.length > 4 || now - this.rush < 700) return 'fast'
+    if (this.gone.length > 4 || (now - this.rush < 700 && !this.tracker.tracks.some(t => t.data.note && !t.missed && t.speed < 1))) return 'fast'
     const p = this.pending(now).sort((a, b) => this.offCentre(a) - this.offCentre(b))[0]
     if (!p) return null
     if (!this.inside(p, f)) return 'cut'
@@ -437,9 +475,15 @@ export class Engine {
     if (p.speed > 3) return 'fast'
     if (p.data.lineH && p.data.lineH < 15) return 'far'
     if (p.data.glare > 0.45 && p.data.tries > 1) return 'glare'
-    if (p.data.lastSharp < 0.16) return 'blur'
+    if (p.data.lastSharp < (p.data.note ? 0.05 : 0.16)) return 'blur'
     return null
   }
+}
+
+/** Какая доля a лежит внутри b. */
+function cover(a: Box, b: Box): number {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
+  return w > 0 && h > 0 ? w * h / Math.max(1, a.w * a.h) : 0
 }
 
 function overlap(a: Box, b: Box): boolean {

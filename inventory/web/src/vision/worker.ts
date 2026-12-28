@@ -9,7 +9,7 @@ import { ctc, priceInput } from './ocr'
 import type { FromWorker, ToWorker } from './types'
 
 const send = (m: FromWorker, tr: Transferable[] = []) => (self as unknown as Worker).postMessage(m, tr)
-const FILES = { tag: 'tag_detector.onnx', text: 'text_detector.onnx', rec: 'text_reader.onnx', price: 'price_reader.onnx' } as const
+const FILES = { tag: 'tag_detector.onnx', text: 'text_detector.onnx', rec: 'text_reader.onnx', price: 'price_reader.onnx', hand: 'hand_reader.onnx' } as const
 type Name = keyof typeof FILES
 let engine: Engine | null = null
 
@@ -20,7 +20,8 @@ let busy = false
 let idleAsked = false
 
 async function load(base: string): Promise<{ models: Record<Name, Uint8Array>; chars: string[] }> {
-  const names = Object.keys(FILES) as Name[], sizes: Record<string, number> = await (await fetch(base + 'sizes.json', { cache: 'no-cache' })).json()
+  const sizes: Record<string, number> = await (await fetch(base + 'sizes.json', { cache: 'no-cache' })).json()
+  const names = (Object.keys(FILES) as Name[]).filter(n => n !== 'hand' || sizes[FILES.hand])         // без модели почерка остальное работает как прежде
   const total = names.reduce((s, n) => s + (sizes[FILES[n]] ?? 0), 0) || 1
   let got = 0
   const models = {} as Record<Name, Uint8Array>
@@ -40,8 +41,8 @@ async function load(base: string): Promise<{ models: Record<Name, Uint8Array>; c
 async function sessions(ort: typeof Ort, models: Record<Name, Uint8Array>, gpu: boolean): Promise<Run> {
   const s = {} as Record<Name, Ort.InferenceSession>
   for (const n of Object.keys(models) as Name[]) {
-    // модель цен маленькая и рекуррентная, на видеокарте ей нечего ускорять
-    s[n] = await ort.InferenceSession.create(models[n], { executionProviders: gpu && n !== 'price' ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'all' })
+    // модели цен маленькие и рекуррентные, на видеокарте им нечего ускорять
+    s[n] = await ort.InferenceSession.create(models[n], { executionProviders: gpu && n !== 'price' && n !== 'hand' ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'all' })
     delete (models as Partial<typeof models>)[n]                        // память на телефоне дорогая: копия больше не нужна
   }
   return async (n, x, dims) => {
@@ -69,7 +70,7 @@ async function init(m: Extract<ToWorker, { t: 'init' }>) {
     const ad = await (navigator as any).gpu?.requestAdapter()
     if (!ad || ad.info?.isFallbackAdapter || ad.isFallbackAdapter) throw new Error('нет видеокарты')
   }
-  const { models, chars } = await load(m.base)
+  const { models, chars } = await load(m.base), notes = 'hand' in models      // после запуска models пустеет
   let run: Run, backend = 'wasm', info = ''
   if (m.gpu) {
     const ort = await import('onnxruntime-web/webgpu') as unknown as typeof Ort
@@ -85,7 +86,7 @@ async function init(m: Extract<ToWorker, { t: 'init' }>) {
     await selfTest(run)
     info = `${(await selfTest(run)).toFixed(0)} мс, потоков ${m.threads}`
   }
-  engine = new Engine(run, chars, m.options)
+  engine = new Engine(run, chars, m.options, notes)
   for (const w of waiting.splice(0)) handle(w)                          // уже учтённые ценники приходят раньше, чем загрузятся модели
   send({ t: 'ready', backend, info })
 }
