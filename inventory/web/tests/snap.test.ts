@@ -51,14 +51,23 @@ describe('быстрый сканер', () => {
     expect(await stand(() => ok(300), { maxPrice: 10000 }).go(2, 1)).toEqual([['ask', 300]])
   })
   it('та же бумажка вернулась: сама второй раз не считается', async () => {
-    const s = stand((_, seed) => ok(seed * 100)); await s.go(1, 1); await s.go(1, 2); expect(await s.go(2, 1)).toEqual([['ask', 100]])
+    const s = stand((_, seed) => ok(seed * 100)); await s.go(1, 1); await s.go(4, 2); expect(await s.go(2, 1)).toEqual([['ask', 100]])
     s.l.tell({ t: 'forget', key: s.all[0].key }); await s.go(1, 3); expect(await s.go(2, 1)).toEqual([['add', 100]])
   })
   it('одна цена у разных товаров: оба сразу, без вопроса; тот же товар: вопрос', async () => {
     const s = stand((_, seed) => ({ ...ok(300), name: seed === 2 ? 'Соль мелкая' : 'Сахар белый' })); await s.go(1, 1)
     expect(await s.go(1, 2)).toEqual([['add', 300]]); expect(await s.go(1, 3)).toEqual([['known', 300]])
-    await s.go(5, 4); expect((await s.go(1, 5)).map(x => x[0])).toEqual(['ask'])
+    await s.go(5, 4); expect((await s.go(1, 5)).map(x => x[0])).toEqual(['known'])
   })
+  it('вкусы одной марки по одной цене: второй не теряется молча', async () => {
+    const s = stand((_, seed) => ({ ...ok(300), name: seed === 2 ? 'Сок Добрый вишня' : 'Сок Добрый яблоко' })); await s.go(1, 1); expect(await s.go(1, 2)).toEqual([['ask', 300]])
+  })
+  it('рука съехала и вернулась: без второго счёта и без вопросов', async () => {
+    const s = stand(() => ok(300)); const got = []
+    for (const v of [1, 2, 3, 1, 2]) got.push(...await s.go(0.9, v))
+    expect(got.filter(x => x[0] !== 'known')).toEqual([['add', 300]])
+  })
+  it('дрожит рука: цена меньше чем за секунду, потом тишина', async () => { const s = stand(() => ok(300)); expect(await s.go(0.9, 1, true)).toEqual([['add', 300]]); expect(await s.go(10, 1, true)).toEqual([]) })
   it('нет связи: ждёт и дочитывает; убрали раньше: спрашивает', async () => {
     const off = new ApiError(0, 'offline', 'нет'), a = stand(n => n < 3 ? off : ok(300)); expect(await a.go(6, 1)).toEqual([['add', 300]])
     const b = stand((_, seed) => seed === 1 ? off : ok(200)); expect([...await b.go(1, 1), ...await b.go(4, 2)]).toEqual([['ask', null], ['add', 200]])

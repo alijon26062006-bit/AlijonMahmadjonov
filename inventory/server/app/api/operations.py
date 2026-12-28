@@ -173,7 +173,7 @@ async def snap(request: Request, ctx: Store, key: uuid.UUID):
     st = request.app.state
     if not st.snap:
         raise ApiError(503, "no_key", "На сервере нет ключа Anthropic")
-    st.limiter.check(("snap", ctx.user["id"]), 150)
+    st.limiter.check(("snap", ctx.user["id"]), 300)
     raw = await request.body()
     if not 500 < len(raw) < 1_500_000 or not jpeg_ok(raw):
         raise ApiError(422, "bad_photo", "Не удалось открыть фото")
