@@ -4,7 +4,7 @@ import { type Box, type Img, resample, toGray } from './image'
 
 export interface Look { tag: string; around: string; color: number[]; words: string[] }
 export type Verdict = 'new' | 'same' | 'maybe'
-export interface Known { key: string; value: number; look: Look }
+export interface Known { key: string; value: number | null; look: Look }
 
 function dhash(im: Img, W: number, H: number): string {
   const g = toGray(resample(im, { x: 0, y: 0, w: im.w, h: im.h }, W + 1, H))
@@ -54,6 +54,9 @@ export function unpack(s: string): Look | null {
   return p[0] === '1' && p.length === 5 ? { tag: p[1], around: p[2], color: p[3].split('.').map(Number), words: p[4] ? p[4].split('.') : [] } : null
 }
 
+/** Насколько отличается рисунок самих ценников, без окружения: 0 тот же, около 0.5 другой. */
+export const unlike = (a: Look, b: Look) => differ(a.tag, b.tag)
+
 export function compare(a: Look, b: Look): { verdict: Verdict; score: number } {
   const both = Math.min(a.words.length, b.words.length)
   const shared = a.words.filter(w => b.words.includes(w)).length
@@ -66,7 +69,8 @@ export function compare(a: Look, b: Look): { verdict: Verdict; score: number } {
   } else if (shared === 1 && both === 1 && tag < 0.35) return { verdict: 'same', score: 1 }
   // рукописные и пустые ценники различаются по тому, что вокруг
   const s = 1 - (0.35 * Math.min(1, tag / 0.45) + 0.45 * Math.min(1, ctx / 0.45) + 0.2 * Math.min(1, col / 6))
-  return { verdict: s > 0.52 ? 'same' : s > 0.33 ? 'maybe' : 'new', score: s }
+  // название совпало, а картинка нет: возможно, это другой ракурс того же ценника. Решит человек
+  return { verdict: s > 0.52 ? 'same' : s > 0.33 || shared > 0 ? 'maybe' : 'new', score: s }
 }
 
 export class Memory {
@@ -78,7 +82,7 @@ export class Memory {
   get size() { return this.list.length }
 
   /** Был ли такой ценник учтён. visible: ключи ценников, которые видны прямо сейчас отдельно от этого. */
-  check(value: number, look: Look, visible: Set<string>): { verdict: Verdict; key?: string } {
+  check(value: number | null, look: Look, visible: Set<string>): { verdict: Verdict; key?: string } {
     let best: { verdict: Verdict; key?: string; score: number } = { verdict: 'new', score: -1 }
     for (const k of this.list) {
       if (visible.has(k.key)) continue                                      // оба в кадре одновременно: это два разных ценника

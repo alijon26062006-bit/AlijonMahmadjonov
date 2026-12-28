@@ -15,7 +15,7 @@ const HINT: Record<Exclude<Hint, null>, string> = {
   dark: 'Темно, цифры плохо видно', glare: 'Блик на ценнике. Чуть наклоните телефон', blur: 'Размыто. Задержите телефон на секунду', far: 'Мелко. Подойдите ближе', cut: 'Ценник не помещается в кадр', fast: 'Слишком быстро. Двигайтесь медленнее' }
 const COLOR: Record<TagState, string> = { seen: '#ffffff', reading: '#ffffff', counted: '#35d39a', ask: '#ff9d3c', known: '#a8b8c2', skipped: '#a8b8c2', unreadable: '#ff9d3c' }
 interface Ask { ev: TagEvent; url: string }
-interface Last { key: string; value: number; undone?: boolean }
+interface Last { key: string; value: number; undone?: boolean; refused?: boolean }
 const saved = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1' } catch { return d } }
 const save = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? '1' : '0') } catch { /* не страшно */ } }
 
@@ -28,6 +28,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   const [pad, setPad] = useState<{ ask?: Ask; tag?: TagView } | null>(null), [again, setAgain] = useState<TagView | null>(null), [menu, setMenu] = useState(false)
   const [torch, setTorch] = useState(false), [mute, setMute] = useState(() => saved('sia-mute', false)), [rescan, setRescan] = useState(false), [strict, setStrict] = useState(() => saved('sia-strict', false))
   const [debug] = useState(() => new URLSearchParams(location.search).has('debug')), [ms, setMs] = useState('')
+  const hold = useRef(false)                                          // паузу поставил человек: сама она не снимается
   const running = useRef(false), muted = useRef(mute); muted.current = mute
   const events = useRef(new Map<string, TagEvent>()), ids = useRef(new Map<string, number>()), tries = useRef(new Map<string, number>()), live = useRef(s); live.current = s
   const sharp = useRef(false), lastSeen = useRef(0)
@@ -39,7 +40,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
     const jpg = await toJpeg(ev.crop).catch(() => null)
     await live.current.queue.add(live.current.dash.store.id, {
       client_key: key, revision_id: rev.id, type: 'SCAN', value: toStr(value), currency: cur, method, confidence: Math.min(1, Math.max(0, ev.confidence)),
-      ai_value: ev.value !== null ? toStr(ev.value) : undefined, ai_text: ev.text.slice(0, 300), fingerprint: ev.look, photo: jpg ? await base64(jpg) : undefined })
+      ai_value: ev.value !== null ? toStr(ev.value) : undefined, ai_text: ev.text.slice(0, 300) || undefined, fingerprint: ev.look || undefined, photo: jpg ? await base64(jpg) : undefined })
   }, [cur, rev.id])
 
   const ask = useCallback(async (ev: TagEvent) => {
@@ -49,38 +50,45 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   }, [])
 
   /** Телефон не уверен: спрашиваем сервер, и только потом человека. */
-  const help = useCallback(async (ev: TagEvent) => {
+  const help = useCallback(async (ev: TagEvent): Promise<boolean> => {          // true: ответ придёт из потока зрения отдельно
     const { dash: d, queue: qu } = live.current
-    let value = ev.value, reasons = ev.reasons, alts = ev.alternatives
+    let value = ev.value, currency = ev.currency, reasons = ev.reasons, alts = ev.alternatives
     if (qu.online) try {
       const jpg = await toJpeg(ev.crop, 0.92)
       if (jpg) {
         const r = await api<{ value: string | null; level: string; confidence: number; currency: string | null; alternatives: string[]; reasons: string[] }>('POST', `/stores/${d.store.id}/recognize`, jpg, 12000)
         const v = r.value ? toMinor(r.value) : null
         const fits = v !== null && v <= toMinor(d.store.max_price) && (!r.currency || r.currency === d.store.currency) && !ev.reasons.some(x => x.startsWith('На ценнике'))
-        if (v !== null && r.level === 'high' && fits && (value === null || v === value || alts.includes(v))) return vis.current?.send({ t: 'resolve', key: ev.key, value: v, confidence: r.confidence })
+        if (v !== null && r.level === 'high' && fits && (value === null || v === value || alts.includes(v))) { vis.current?.send({ t: 'resolve', key: ev.key, value: v, confidence: r.confidence }); return true }
+        if (r.currency) currency = r.currency as TagEvent['currency']
         if (v !== null) { alts = [...new Set([...(value !== null && value !== v ? [value] : []), ...alts, ...r.alternatives.map(toMinor)])].filter(x => x !== v).slice(0, 3); value = v; reasons = [...new Set([...ev.reasons, ...r.reasons])] }
       }
     } catch { /* сервер не помог, решит сотрудник */ }
     if (value === null) {                                             // цену не видно: сумма не добавляется, пробуем ещё раз
       const n = (tries.current.get(ev.key) ?? 0) + 1
       tries.current.set(ev.key, n)
-      if (n < 3) return vis.current?.send({ t: 'decide', id: ev.id, key: ev.key, value: null, state: 'retry' })
+      if (n < 3) { vis.current?.send({ t: 'decide', id: ev.id, key: ev.key, value: null, state: 'retry' }); return true }
     }
-    const full = { ...ev, value, alternatives: alts, reasons }
+    if (currency && currency !== d.store.currency) reasons = [currency === 'RUB' ? 'На ценнике рубли, а магазин считает в тенге' : 'На ценнике тенге, а магазин считает в рублях', ...reasons.filter(x => !x.startsWith('На ценнике'))]
+    const full = { ...ev, value, currency, alternatives: alts, reasons }
     events.current.set(ev.key, full)
     void ask(full)
+    return false
   }, [ask])
 
   const next = useRef<() => void>(() => {})
+  const padNow = useRef(pad); padNow.current = pad
   const take = useCallback((ev: TagEvent) => {
+    const p = padNow.current
+    if (p?.tag && p.tag.id === ev.id && (ev.kind === 'add' || ev.kind === 'known')) { setPad(null); say(ev.kind === 'add' ? 'Сканер успел прочитать эту цену сам' : 'Этот ценник уже учтён') }
     if (events.current.size > 80) events.current.delete(events.current.keys().next().value!)
     events.current.set(ev.key, ev)
     if (ev.kind === 'add') void count(ev, ev.value!, 'auto')
+    else if (ev.kind === 'manual') void count(ev, ev.value!, 'edited')
     else if (ev.kind === 'ask') void ask(ev)
-    else if (ev.kind === 'help') { setHelping(n => n + 1); void help(ev).finally(() => setHelping(n => n - 1)) }
+    else if (ev.kind === 'help') { setHelping(n => n + 1); void help(ev).then(later => { if (!later) setHelping(n => n - 1) }) }
     else beep('known')
-  }, [ask, count, help])
+  }, [ask, count, help, say])
   const onStep = useCallback((r: StepResult) => {
     setTags(r.tags); setHint(r.hint); setLeft(r.backlog)
     if (debug) setMs(`${vis.current?.backend} | поиск ${r.ms.detect.toFixed(0)} чтение ${r.ms.read.toFixed(0)} всего ${r.ms.total.toFixed(0)} | зум ${cam.current.zoom.toFixed(1)}→${r.zoom.toFixed(1)} | ${cam.current.info.width}×${cam.current.info.height}`)
@@ -95,7 +103,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const opts = { currency: cur, maxPrice: toMinor(dash.store.max_price), rescan: false, strict }
     const v = (vis.current = vision(`${dash.store.id}/${rev.id}`, opts)), camera = cam.current
-    v.onStep = onStep; v.onEvent = take
+    v.onStep = onStep; v.onEvent = ev => { setHelping(n => Math.max(0, n - 1)); if (ev) take(ev) }
     let stop = false, timer = 0, lock: any = null
     const loop = async () => {
       if (stop || !running.current || !video.current) return
@@ -105,9 +113,9 @@ export function Scanner({ onClose }: { onClose: () => void }) {
     const begin = async () => {
       setPhase('loading')
       try {
-        await camera.start(video.current!)
-        if (stop) return camera.stop()
-        const go = () => { if (stop || running.current) return; if (v.error) { setError('Не загрузился модуль распознавания. Проверьте интернет и откройте сканер снова'); return setPhase('error') } if (v.ready) { running.current = true; setPhase('on'); next.current() } else setProgress(v.progress) }
+        setTorch(false)
+        if (!(await camera.start(video.current!)) || stop) return
+        const go = () => { if (stop || running.current) return; if (v.error) { setError('Не загрузился модуль распознавания. Проверьте интернет и откройте сканер снова'); return setPhase('error') } if (v.ready) { if (hold.current || live.current.dash.revision?.status !== 'active') return setPhase('paused'); running.current = true; setPhase('on'); next.current() } else setProgress(v.progress) }
         v.onState = go; go()
         try { lock = await (navigator as any).wakeLock?.request('screen') } catch { /* экран может погаснуть */ }
       } catch (e) { setError((e as CameraError).message); setPhase('error') }
@@ -126,13 +134,17 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   useEffect(() => { const done = queue.onDone; queue.onDone = (op: Op, i) => { ids.current.set(op.client_key, op.id); done(op, i) }; return () => { queue.onDone = done } }, [queue])
   useEffect(() => { if (rev.status !== 'active' && running.current) pause() }, [rev.status])
 
-  const pause = () => { running.current = false; setDrained(false); setPhase('paused'); setTags([]); vis.current?.send({ t: 'idle' }) }
+  useEffect(() => { const no = queue.onRejected; queue.onRejected = i => { setLast(l => (l?.key === i.op.client_key ? { ...l, refused: true } : l)); no(i) }; return () => { queue.onRejected = no } }, [queue])
+
+  const pause = () => { hold.current = true; running.current = false; setDrained(false); setPhase('paused'); setTags([]); vis.current?.send({ t: 'idle' }) }
   /** Закрываемся, только когда снятое дочитано, а на все вопросы ответили. */
   const finish = () => { if (phase === 'error' || phase === 'loading' || !vis.current?.ready) return onClose(); setClosing(true); if (running.current) pause() }
   useEffect(() => { if (closing && drained && !helping && !asks.length) onClose() }, [closing, drained, helping, asks.length])
-  const resume = () => { unlock(); setClosing(false); if (rev.status !== 'active') return say('Ревизию поставили на паузу', true); running.current = true; setPhase('on'); next.current() }
+  const resume = () => { unlock(); setClosing(false); if (rev.status !== 'active') return say('Ревизию поставили на паузу', true); hold.current = false; running.current = true; setPhase('on'); next.current() }
   const drop = (a: Ask) => { setAsks(x => x.filter(y => y !== a)); if (a.url) URL.revokeObjectURL(a.url) }
+  const tooBig = (v: number) => { const big = v > toMinor(dash.store.max_price); if (big) say(`Цена больше предела магазина: ${fmt(dash.store.max_price, cur)}`, true); return big }
   const decide = (a: Ask, value: number, edited: boolean) => {
+    if (tooBig(value)) return
     drop(a); setPad(null)
     vis.current?.send({ t: 'decide', id: a.ev.id, key: a.ev.key, value, state: 'counted' })
     void count(a.ev, value, edited ? 'edited' : 'confirmed')
@@ -151,21 +163,20 @@ export function Scanner({ onClose }: { onClose: () => void }) {
     setLast({ ...last, undone: true }); haptic('light')
   }
   /** Нажали на рамку: ввести цену руками или учесть ещё раз. */
-  const tap = (t: TagView) => { if (t.state === 'known' || t.state === 'counted') setAgain(t); else if (t.state !== 'ask') setPad({ tag: t }) }
-  const manual = async (value: number) => {
+  const tap = (t: TagView) => { if (t.state === 'known' || t.state === 'counted') setAgain(t); else if (t.state !== 'ask') { vis.current?.send({ t: 'hold', id: t.id }); setPad({ tag: t }) } }
+  const closePad = () => { if (pad?.tag) vis.current?.send({ t: 'release', id: pad.tag.id }); setPad(null) }
+  const manual = (value: number) => {
     const p = pad!
     if (p.ask) return decide(p.ask, value, value !== p.ask.ev.value)
-    setPad(null)
-    setLast({ key: '', value }); beep('added'); haptic('success')
-    const key = uuid()
-    setLast({ key, value })
-    await queue.add(dash.store.id, { client_key: key, revision_id: rev.id, type: 'SCAN', value: toStr(value), currency: cur, method: 'edited' })
-    vis.current?.send({ t: 'manual', id: p.tag!.id, key, value })
+    if (tooBig(value)) return
+    setPad(null); setHelping(n => n + 1)
+    vis.current?.send({ t: 'manual', id: p.tag!.id, value })              // запись придёт обратно вместе со снимком и обликом ценника
   }
   const recount = () => {
     const t = again!; setAgain(null)
     const ev = [...events.current.values()].reverse().find(e => e.id === t.id)
-    if (ev && t.value !== null) { void count(ev, t.value, 'confirmed', uuid()); vis.current?.send({ t: 'decide', id: ev.id, key: ev.key, value: t.value, state: 'counted' }) }
+    if (t.value === null) return
+    void count(ev ?? { kind: 'manual', id: t.id, key: '', value: t.value, confidence: 0, currency: null, alternatives: [], reasons: [], text: '', look: '', crop: null }, t.value, 'confirmed', uuid())
   }
 
   const top = asks[0], wrong = top?.ev.reasons.some(r => r.startsWith('На ценнике рубли') || r.startsWith('На ценнике тенге'))
@@ -217,9 +228,9 @@ export function Scanner({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="flex min-h-[76px] items-center gap-3 bg-black px-3 pt-3">
           {last ? <>
-            <div key={last.key} className={`stamp plate plate-${cur} px-3 pt-2 pb-1 ${last.undone ? 'opacity-40 line-through' : ''}`} style={{ fontSize: fit(last.value, 40) }}><Price v={last.value} c={cur} /></div>
-            <span className="flex-1 text-[15px] opacity-85">{last.undone ? 'Отменено' : 'Добавлено'}</span>
-            {!last.undone && <button type="button" onClick={() => void undo()} className="min-h-11 rounded-lg border border-white/40 px-4 font-medium active:bg-white/20">Отменить</button>}
+            <div key={last.key} className={`stamp plate plate-${cur} px-3 pt-2 pb-1 ${last.undone || last.refused ? 'opacity-40 line-through' : ''}`} style={{ fontSize: fit(last.value, 40) }}><Price v={last.value} c={cur} /></div>
+            <span className="flex-1 text-[15px] opacity-85">{last.refused ? 'Сервер не принял' : last.undone ? 'Отменено' : 'Добавлено'}</span>
+            {!last.undone && !last.refused && <button type="button" onClick={() => void undo()} className="min-h-11 rounded-lg border border-white/40 px-4 font-medium active:bg-white/20">Отменить</button>}
           </> : <span className="text-[15px] opacity-85">Кнопок нажимать не нужно: цены добавятся сами. На рамку можно нажать, чтобы ввести цену вручную.</span>}
         </div>
       )}
@@ -229,7 +240,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
       </div>
       <div className={`h-3 ${top ? 'bg-shelf' : 'bg-black'}`} />
 
-      {pad && <AmountPad title="Цена с ценника" cur={cur} initial={pad.ask && !wrong ? pad.ask.ev.value : pad.tag?.value ?? null} action="Добавить" onClose={() => setPad(null)} onDone={v => void manual(v)} />}
+      {pad && <AmountPad title="Цена с ценника" cur={cur} initial={pad.ask && !wrong ? pad.ask.ev.value : pad.tag?.value ?? null} action="Добавить" onClose={closePad} onDone={manual} />}
       {again && <div className="absolute inset-0 z-50 flex items-end bg-black/60" onClick={() => setAgain(null)}><div className="sheet safe-bottom w-full rounded-t-2xl bg-shelf p-4 text-ink" onClick={e => e.stopPropagation()}>
         <p className="text-lg font-bold">Этот ценник уже учтён{again.value !== null ? `: ${fmt(again.value, cur)}` : ''}</p><p className="mt-1 text-soft">Если это другой такой же товар, учтите цену ещё раз.</p>
         <div className="mt-4 grid grid-cols-2 gap-2 pb-2"><Big cls="bg-card" onClick={() => setAgain(null)}>Не учитывать</Big><Big cls="bg-act text-on-act" onClick={recount}>Учесть ещё раз</Big></div></div></div>}

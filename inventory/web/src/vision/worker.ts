@@ -122,9 +122,11 @@ self.onmessage = async (ev: MessageEvent<ToWorker>) => {
     } else if (m.t === 'idle') { if (busy) idleAsked = true; else await idle()
     } else if (m.t === 'options') Object.assign(engine.opt, m.options)
     else if (m.t === 'known') { for (const k of m.items) { const look = unpack(k.look); if (look) engine.memory.add({ key: k.key, value: k.value, look }) } }
-    else if (m.t === 'decide') engine.decide(m.id, m.key, m.value, m.state)
-    else if (m.t === 'resolve') { const event = engine.resolve(m.key, m.value, m.confidence); if (event) send({ t: 'event', event }) }
-    else if (m.t === 'manual') engine.manual(m.id, m.key, m.value)
-    else if (m.t === 'forget') engine.memory.forget(m.key)
+    else if (m.t === 'decide') { const event = engine.decide(m.key, m.value, m.state); if (m.state === 'retry') send({ t: 'event', event }) }
+    else if (m.t === 'resolve') { const event = engine.resolve(m.key, m.value, m.confidence); send({ t: 'event', event }) }
+    else if (m.t === 'hold') engine.hold(m.id)
+    else if (m.t === 'release') engine.release(m.id)
+    else if (m.t === 'manual') send({ t: 'event', event: engine.manual(m.id, m.value) })
+    else if (m.t === 'forget') engine.forget(m.key)
   } catch (e) { send({ t: 'error', message: String((e as Error)?.message ?? e) }) }
 }

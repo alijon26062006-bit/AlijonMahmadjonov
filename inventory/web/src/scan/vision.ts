@@ -10,7 +10,7 @@ export class Vision {
   error = ''
   progress = 0
   onStep: (r: StepResult) => void = () => {}
-  onEvent: (e: TagEvent) => void = () => {}
+  onEvent: (e: TagEvent | null) => void = () => {}
   onState: () => void = () => {}
   private after = 0
   private noBitmap = typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined'
@@ -52,10 +52,11 @@ export class Vision {
 
   /** Облики уже учтённых ценников ревизии, в том числе других сотрудников. */
   async learn(store: number, revision: number) {
-    const rows = await api<{ id: number; key: string; fp: string; value: string }[]>('GET', `/stores/${store}/revisions/${revision}/fingerprints?after=${this.after}`)
+    const rows = await api<{ id: number; key: string; fp: string | null; value: string | null; gone: boolean }[]>('GET', `/stores/${store}/revisions/${revision}/fingerprints?after=${this.after}`)
     if (!rows.length) return
     this.after = Math.max(this.after, ...rows.map(r => r.id))
-    this.send({ t: 'known', items: rows.reverse().map(r => ({ key: r.key, value: toMinor(r.value), look: r.fp })) })
+    this.send({ t: 'known', items: rows.filter(r => !r.gone && r.fp && r.value !== null).reverse().map(r => ({ key: r.key, value: toMinor(r.value!), look: r.fp! })) })
+    for (const r of rows) if (r.gone) this.send({ t: 'forget', key: r.key })          // запись отменил кто-то другой
   }
 }
 
@@ -67,7 +68,8 @@ export function vision(scope: string, options: Options): Vision {
 }
 export const forgetTag = (key: string) => current?.send({ t: 'forget', key })
 
-export async function toJpeg(im: { data: Uint8ClampedArray; w: number; h: number }, q = 0.82): Promise<Blob | null> {
+export async function toJpeg(im: TagEvent['crop'], q = 0.82): Promise<Blob | null> {
+  if (!im) return null
   const c = document.createElement('canvas')
   c.width = im.w; c.height = im.h
   c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(im.data), im.w, im.h), 0, 0)

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from app.vision.ink import ink_of, lost_on_left, right_of, small_tail
+from app.vision.ink import ink_of, left_of, right_of, small_tail
 
 FONT = str(Path(__file__).resolve().parent.parent / "app/fonts/DejaVuSans-Bold.ttf")
 
@@ -51,9 +51,10 @@ def test_small_kopecks(parts, digits, want, dark):
 def test_lost_big_digit(big, small, up, dark):
     im, b = draw([("4", big, 0), ("45", small, up)], dark)
     q, one = quad(b[1]), line(im, b[1], b[1])
-    assert lost_on_left(im, q, ink_of(one))
+    assert left_of(im, q, ink_of(one)) is not None
+    assert left_of(im, q, ink_of(one), [quad(b[0])]) is None          # эту строку уже прочитали
     im, b = draw([("45", 80, 50)], dark)
-    assert not lost_on_left(im, quad(b[0]), ink_of(line(im, b[0], b[0])))
+    assert left_of(im, quad(b[0]), ink_of(line(im, b[0], b[0]))) is None
 
 
 def test_something_on_the_right():

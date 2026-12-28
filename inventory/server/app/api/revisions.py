@@ -12,7 +12,9 @@ from pydantic import BaseModel, Field
 
 from .. import export, ledger
 from ..deps import Store, audit
+from ..ledger import CONTROL
 from ..errors import ApiError, conflict, forbidden, not_found
+from .operations import WHEN
 from .stores import money
 
 router = APIRouter()
@@ -40,7 +42,7 @@ async def revisions(ctx: Store):
 @router.post("/stores/{store_id}/revisions")
 async def create(ctx: Store, body: RevisionIn):
     ctx.need("revision", "Ревизиями управляет владелец")
-    title = body.title.strip() or (f"Ревизия {body.year}" if body.annual else f"Дополнительная ревизия {body.year}")
+    title = CONTROL.sub(" ", body.title).strip() or (f"Ревизия {body.year}" if body.annual else f"Дополнительная ревизия {body.year}")
     try:
         async with ctx.tx() as c:
             rid = await c.fetchval("INSERT INTO revisions (store_id, currency, year, title, annual, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
@@ -131,6 +133,8 @@ async def download(request: Request, token: str):
     ctx = await load_ctx(st.pool, {**u, "name": full_name(u), "network": u["id"] in st.cfg.owner_ids}, t["s"])   # права могли отозвать
     ctx.need("export")
     name, data = await build(st, ctx, t["r"], t["f"])
+    async with ctx.tx() as c:
+        await audit(c, ctx.store["id"], ctx.user, "export", revision_id=t["r"], format=t["f"])
     return Response(data, media_type=export.MIME[t["f"]], headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
 
@@ -139,7 +143,7 @@ async def stats(ctx: Store, rid: int):
     ctx.need("see_all")
     async with ctx.tx() as c:
         rev = await _get(c, rid)
-        days = await c.fetch("""SELECT (created_at AT TIME ZONE $2)::date AS day, sum(amount) AS total,
+        days = await c.fetch(f"""SELECT (({WHEN}) AT TIME ZONE $2)::date AS day, sum(amount) AS total,
                                        count(*) FILTER (WHERE type = 'SCAN') - count(*) FILTER (WHERE type = 'VOID' AND item_before IS NOT NULL
                                            AND (SELECT type FROM operations t WHERE t.id = o.target_id) = 'SCAN') AS tags,
                                        count(DISTINCT actor_id) AS people

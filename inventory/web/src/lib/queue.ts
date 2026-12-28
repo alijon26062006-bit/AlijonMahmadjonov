@@ -12,7 +12,7 @@ export interface QueuedOp {
   rejected?: { code: string; message: string }
   sent?: boolean                       // уже уходила на сервер, даже если ответа не было
 }
-export interface QueueState { waiting: QueuedOp[]; rejected: QueuedOp[]; online: boolean; durable: boolean }
+export interface QueueState { waiting: QueuedOp[]; rejected: QueuedOp[]; online: boolean; durable: boolean; expired: boolean }
 type Result = { client_key: string; status: 'ok' | 'duplicate' | 'rejected'; operation?: Op; code?: string; message?: string }
 
 const db = createStore('sia-queue', 'ops')
@@ -26,6 +26,7 @@ export class Queue {
   private timer = 0
   private seq = Date.now()
   private wait = 1000
+  expired = false                                  // Telegram-вход устарел, нужно открыть приложение заново
   onDone: (op: Op, item: QueuedOp) => void = () => {}
   onRejected: (item: QueuedOp) => void = () => {}
 
@@ -41,7 +42,7 @@ export class Queue {
 
   subscribe(f: () => void) { this.subs.add(f); return () => { this.subs.delete(f) } }
   private snap: QueueState | null = null
-  get state(): QueueState { return (this.snap ??= { waiting: this.items.filter(i => !i.rejected), rejected: this.items.filter(i => i.rejected), online: this.online, durable: this.durable }) }
+  get state(): QueueState { return (this.snap ??= { waiting: this.items.filter(i => !i.rejected), rejected: this.items.filter(i => i.rejected), online: this.online, durable: this.durable, expired: this.expired }) }
   private emit() { this.snap = null; this.subs.forEach(f => f()) }
 
   async add(store: number, op: Omit<QueuedOp['op'], 'offline' | 'client_time'>): Promise<void> {
@@ -49,7 +50,7 @@ export class Queue {
     this.items.push(item)
     this.emit()
     await this.save(item)
-    this.kick(true)
+    if (this.wait <= 1000) this.kick(true)
   }
 
   private async save(i: QueuedOp) { try { await set(i.op.client_key, i, db); this.durable = true } catch { this.durable = false; this.emit() } }
@@ -72,6 +73,7 @@ export class Queue {
     const first = this.items.find(i => !i.rejected)
     if (!first) return
     this.sending = true
+    let failed = false
     // не больше ~3 МБ за раз: фото занимают место
     const batch: QueuedOp[] = []
     let size = 0
@@ -79,7 +81,7 @@ export class Queue {
     for (const i of batch) if (!i.sent) { i.sent = true; void this.save(i) }
     try {
       const { results } = await api<{ results: Result[] }>('POST', `/stores/${first.store}/operations`, { operations: batch.map(i => i.op) }, 40000)
-      this.online = true; this.wait = 1000
+      this.online = true; this.expired = false; this.wait = 1000
       for (const r of results) {
         const i = batch.find(x => x.op.client_key === r.client_key)
         if (!i) continue
@@ -89,23 +91,24 @@ export class Queue {
       const a = e as ApiError
       if (a.status === 422) {                      // один плохой элемент не должен держать всю очередь
         if (batch.length === 1) { first.rejected = { code: a.code, message: a.message }; await this.save(first); this.onRejected(first) } else { this.sending = false; await this.single(batch); this.emit(); this.kick(); return }
-      } else if (a.status === 403 || a.status === 404) { for (const i of batch) { i.rejected = { code: a.code, message: a.message }; await this.save(i) } this.onRejected(first) } else {
+      } else if (a.status === 403 || a.status === 404) { for (const i of batch) { i.rejected = { code: a.code, message: a.message }; await this.save(i); this.onRejected(i) } } else {
         // нет связи, сервер занят или сессия устарела: ничего не теряем, пробуем позже
+        failed = true
+        this.expired = a.status === 401
         this.online = !(a.offline || a.status === 401) && this.online && a.status !== 0
         this.wait = Math.min(30000, this.wait * 1.7)
-        this.timer = window.setTimeout(() => void this.flush(), this.wait)
         for (const i of batch) if (!i.op.offline) { i.op.offline = true; void this.save(i) }
       }
     }
     this.sending = false
     this.emit()
-    if (this.online && this.items.some(i => !i.rejected)) this.kick(true)
+    if (failed) { clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.flush(), this.wait) } else if (this.online && this.items.some(i => !i.rejected)) this.kick(true)
   }
 
   private async single(batch: QueuedOp[]) {
     for (const i of batch) try {
       const { results: [r] } = await api<{ results: Result[] }>('POST', `/stores/${i.store}/operations`, { operations: [i.op] })
-      if (r.status === 'rejected') { i.rejected = { code: r.code ?? '', message: r.message ?? '' }; await this.save(i) } else { await this.drop(i); this.onDone(r.operation!, i) }
-    } catch (e) { const a = e as ApiError; if (a.status === 422) { i.rejected = { code: a.code, message: a.message }; await this.save(i) } else return }
+      if (r.status === 'rejected') { i.rejected = { code: r.code ?? '', message: r.message ?? '' }; await this.save(i); this.onRejected(i) } else { await this.drop(i); this.onDone(r.operation!, i) }
+    } catch (e) { const a = e as ApiError; if (a.status === 422) { i.rejected = { code: a.code, message: a.message }; await this.save(i); this.onRejected(i) } else return }
   }
 }

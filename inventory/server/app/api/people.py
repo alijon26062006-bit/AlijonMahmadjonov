@@ -12,9 +12,10 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 
 from ..deps import Store, User, audit, full_name
+from .. import ledger
 from ..db import system_tx
 from ..errors import ApiError, conflict, forbidden, not_found
-from ..roles import ROLE_NAMES, can_grant, can_manage
+from ..roles import ROLE_NAMES, can_grant, can_manage, permissions
 
 router = APIRouter()
 Role = Literal["OWNER", "ADMIN", "SUPERVISOR", "EMPLOYEE", "VIEWER"]
@@ -53,6 +54,10 @@ async def save_me(request: Request, user: User, body: Profile):
     async with system_tx(request.app.state.pool) as c:
         await c.execute("UPDATE users SET first_name = $2, last_name = $3, registered = true WHERE id = $1",
                         user["id"], body.first_name, body.last_name)
+        now = f"{body.first_name} {body.last_name}"
+        if user["registered"] and now != user["name"]:             # чужим именем не прикрыться: смену видит руководитель
+            for m in await c.fetch("SELECT store_id FROM memberships WHERE user_id = $1 AND status <> 'removed'", user["id"]):
+                await audit(c, m["store_id"], user, "renamed", was=user["name"], now=now)
     return {"ok": True, "name": f"{body.first_name} {body.last_name}"}
 
 
@@ -93,8 +98,14 @@ async def accept(request: Request, user: User, body: Accept):
         if have and have["status"] == "blocked":
             raise ApiError(403, "blocked", "Ваш доступ к этому магазину заблокирован")
         if (inv["revoked_at"] or inv["expires_at"] < datetime.now(timezone.utc) or inv["uses"] >= inv["max_uses"]
-                or store["archived"] or (inv["only_user"] and inv["only_user"] != user["id"])):
+                or store["archived"] or (inv["only_user"] and inv["only_user"] != user["id"])
+                or (have and have["changed_at"] and have["changed_at"] > inv["created_at"])):       # удалили позже, чем выдали ссылку
             raise bad
+        # ссылка действует, пока её автор сам вправе дать такую роль
+        if inv["created_by"] not in request.app.state.cfg.owner_ids:
+            by = await c.fetchrow("SELECT role, status FROM memberships WHERE store_id = $1 AND user_id = $2 FOR SHARE", store["id"], inv["created_by"])
+            if not by or by["status"] != "active" or "invite" not in permissions(by["role"], store) or not can_grant(by["role"], inv["role"]):
+                raise bad
         await c.execute("UPDATE invites SET uses = uses + 1 WHERE id = $1", inv["id"])
         await c.execute("""INSERT INTO memberships (store_id, user_id, role, invited_by) VALUES ($1,$2,$3,$4)
                            ON CONFLICT (store_id, user_id) DO UPDATE SET role = $3, status = 'active', invited_by = $4, joined_at = now()""",
@@ -229,8 +240,11 @@ async def patch_staff(request: Request, ctx: Store, user_id: int, body: PatchSta
             raise not_found("Сотрудник не найден")
         if not can_manage(ctx.role, m["role"]) or (body.role and not can_grant(ctx.role, body.role)):
             raise forbidden("Нельзя менять того, кто не ниже вас")
-        await c.execute("UPDATE memberships SET role = COALESCE($2, role), status = COALESCE($3, status) WHERE user_id = $1", user_id, body.role, body.status)
+        await c.execute("""UPDATE memberships SET role = COALESCE($2, role), status = COALESCE($3, status),
+                               changed_at = CASE WHEN $3 IN ('blocked', 'removed') THEN now() ELSE changed_at END WHERE user_id = $1""", user_id, body.role, body.status)
+        if body.status in ("blocked", "removed") or (body.role and body.role != m["role"]):
+            await c.execute("UPDATE invites SET revoked_at = now() WHERE created_by = $1 AND revoked_at IS NULL", user_id)
+        await ledger.notify(c, ctx.store["id"], {"t": "access", "user_id": user_id})
         await audit(c, ctx.store["id"], ctx.user, "staff_changed", user_id=user_id, name=full_name(m),
                     was={"role": m["role"], "status": m["status"]}, now=body.model_dump(exclude_none=True))
-    await request.app.state.hub.recheck(ctx.store["id"], user_id)
     return {"ok": True}

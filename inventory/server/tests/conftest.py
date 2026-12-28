@@ -1,5 +1,6 @@
 """Тесты идут на настоящем PostgreSQL: SIA_TEST_ADMIN_URL указывает на роль, которая может создавать базы."""
 import asyncio
+import base64
 import json
 import os
 import sys
@@ -20,6 +21,15 @@ from app.telegram_auth import sign  # noqa: E402
 ADMIN = os.environ.get("SIA_TEST_ADMIN_URL", "postgresql://postgres@127.0.0.1:55432/postgres")
 TOKEN = "123456:TEST-token"
 BOSS = 1000
+
+
+def jpeg(w=64, h=48):
+    import cv2
+    import numpy as np
+    return cv2.imencode(".jpg", np.full((h, w, 3), 200, np.uint8))[1].tobytes()
+
+
+PHOTO = base64.b64encode(jpeg()).decode()
 
 
 class FakeBot:
@@ -87,6 +97,7 @@ def op(rid, type="SCAN", value=None, currency="KZT", **k):
         d["value"] = str(value)
     if type == "SCAN":
         d.setdefault("method", "auto")
+        d.setdefault("photo", PHOTO)
     return d
 
 

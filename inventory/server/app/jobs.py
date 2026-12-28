@@ -45,7 +45,10 @@ class Checker:
         path = self.st.cfg.photos_dir / job["photo"]
         reading = None
         if self.st.vision and path.exists():
-            reading = await asyncio.to_thread(self.st.vision.read, path.read_bytes())
+            try:
+                reading = await asyncio.to_thread(self.st.vision.read, path.read_bytes())
+            except Exception:                              # одно плохое фото не должно держать очередь всех магазинов
+                log.exception("фото операции %s не прочиталось", job["operation_id"])
         status, keep = verdict(reading, job["item_after"])
         async with store_tx(self.st.pool, job["store_id"]) as c:
             done = await c.fetchval("""UPDATE operation_checks SET status = $2, server_value = $3, checked_at = now(), photo = CASE WHEN $4 THEN photo END

@@ -9,27 +9,32 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+import re
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import asyncpg
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .errors import ApiError, conflict, forbidden, not_found
 
+Id = Annotated[int, Field(gt=0, lt=2 ** 62)]
+MAX_SUM = Decimal("999999999")               # одна ручная сумма
+MAX_TOTAL = Decimal("999999999999.99")       # помещается в NUMERIC(14,2)
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")      # такие символы ломают базу и Excel
 ZERO = Decimal("0.00")
 SIGN = {"KZT": "₸", "RUB": "₽"}
 
 
 class OperationIn(BaseModel):
     client_key: UUID
-    revision_id: int
+    revision_id: Id
     type: Literal["SCAN", "ADD", "SUBTRACT", "CORRECTION", "VOID", "SKIP"]
     value: Decimal | None = Field(None, max_digits=14, decimal_places=2)
     currency: Literal["KZT", "RUB"]
-    target_id: int | None = None
+    target_id: Id | None = None
     reason: str = Field("", max_length=300)
     method: Literal["auto", "confirmed", "edited", "manual"] = "manual"
     confidence: float | None = Field(None, ge=0, le=1)
@@ -40,9 +45,17 @@ class OperationIn(BaseModel):
     client_time: datetime | None = None
     photo: str | None = Field(None, max_length=200_000)      # JPEG в base64
 
+    @field_validator("reason", "ai_text", "fingerprint")
+    @classmethod
+    def clean(cls, v: str | None) -> str | None:
+        return CONTROL.sub(" ", v) if v else v
 
-async def apply(conn: asyncpg.Connection, store, actor, perms: set[str], op: OperationIn) -> tuple[dict, bool]:
-    """Записывает операцию. Возвращает (строка журнала, новая ли она)."""
+
+async def apply(conn: asyncpg.Connection, store, actor, perms: set[str], op: OperationIn, proof: bool = True) -> tuple[dict, bool]:
+    """Записывает операцию. Возвращает (строка журнала, новая ли она).
+
+    proof: есть снимок ценника. «Автоматически» без снимка проверить нельзя, поэтому такая запись сомнительная.
+    """
     rev = await conn.fetchrow("SELECT * FROM revisions WHERE id = $1 AND store_id = $2 FOR UPDATE", op.revision_id, store["id"])
     if not rev:
         raise not_found("Ревизия не найдена")
@@ -52,13 +65,16 @@ async def apply(conn: asyncpg.Connection, store, actor, perms: set[str], op: Ope
     if old:
         if old["actor_id"] != actor["id"] or old["type"] != op.type:
             raise conflict("key_reused", "Этот ключ операции уже использован")
+        said = op.value if op.type in ("SCAN", "ADD", "SUBTRACT", "CORRECTION") else None
+        if old["revision_id"] != op.revision_id or (said is not None and said != old["item_after"]) or (op.type in ("CORRECTION", "VOID") and old["target_id"] != op.target_id):
+            raise conflict("key_reused", "Под этим ключом уже записана другая сумма")
         return dict(old), False
 
-    if op.currency != store["currency"]:
-        raise conflict("currency_mismatch", f"Магазин считает в {SIGN[store['currency']]}, а операция пришла в {SIGN[op.currency]}")
+    if op.currency != rev["currency"]:                       # строка ревизии заблокирована: валюта уже не сменится
+        raise conflict("currency_mismatch", f"Магазин считает в {SIGN[rev['currency']]}, а операция пришла в {SIGN[op.currency]}")
     if "scan" not in perms:
         raise forbidden("У вас доступ только на просмотр")
-    _check_status(rev, op)
+    late = _check_status(rev, op)
     if not rev["everyone"] and "correct_others" not in perms:
         if not await conn.fetchval("SELECT 1 FROM revision_staff WHERE revision_id = $1 AND user_id = $2", rev["id"], actor["id"]):
             raise forbidden("Вас не назначили на эту ревизию")
@@ -71,11 +87,11 @@ async def apply(conn: asyncpg.Connection, store, actor, perms: set[str], op: Ope
         if op.type == "SCAN":
             if value > store["max_price"]:
                 raise ApiError(422, "too_big", f"Цена больше предела магазина ({store['max_price']:,.0f})".replace(",", " "))
-            tags, doubtful, corrections = 1, int(op.method != "auto"), int(op.method == "edited")
+            tags, doubtful, corrections = 1, int(op.method != "auto" or not proof or late), int(op.method == "edited")
         else:
             if len(op.reason.strip()) < 2:
                 raise ApiError(422, "reason_required", "Укажите причину")
-            if value > Decimal("999999999"):
+            if value > MAX_SUM:
                 raise ApiError(422, "too_big", "Слишком большая сумма")
         delta = -value if op.type == "SUBTRACT" else value
         item_after = value
@@ -99,6 +115,8 @@ async def apply(conn: asyncpg.Connection, store, actor, perms: set[str], op: Ope
             item_after, corrections = _positive(op.value), 1
             if target["type"] == "SCAN" and item_after > store["max_price"]:
                 raise ApiError(422, "too_big", "Цена больше предела магазина")
+            if target["type"] != "SCAN" and item_after > MAX_SUM:
+                raise ApiError(422, "too_big", "Слишком большая сумма")
             if item_after == item_before:
                 raise conflict("same_value", "Сумма не изменилась")
         delta = item_after - item_before
@@ -108,6 +126,8 @@ async def apply(conn: asyncpg.Connection, store, actor, perms: set[str], op: Ope
     after = rev["total"] + delta
     if after < 0:
         raise conflict("below_zero", "Итог не может стать меньше нуля")
+    if after > MAX_TOTAL:
+        raise conflict("total_too_big", "Итог ревизии больше допустимого")
 
     row = await conn.fetchrow(
         """INSERT INTO operations (store_id, revision_id, user_id, actor_id, actor_name, client_key, type, amount, total_before, total_after,
@@ -127,7 +147,7 @@ async def apply(conn: asyncpg.Connection, store, actor, perms: set[str], op: Ope
                corrections = u.corrections + $7, skips = u.skips + $8
            RETURNING total, tags""", rev["id"], store["id"], owner, delta, tags, doubtful, corrections, skips)
     if op.type in ("CORRECTION", "VOID"):
-        await conn.execute("UPDATE operation_checks SET status = 'resolved' WHERE operation_id = $1 AND status IN ('mismatch', 'unreadable')", op.target_id)
+        await conn.execute("UPDATE operation_checks SET status = 'resolved' WHERE operation_id = $1 AND status IN ('pending', 'mismatch', 'unreadable')", op.target_id)
     await notify(conn, store["id"], {
         "t": "op", "seq": row["id"], "revision_id": rev["id"], "total": str(after), "tags": rev["tags"] + tags,
         "user_id": owner, "user_total": str(mine["total"]), "user_tags": mine["tags"],
@@ -141,13 +161,14 @@ def _positive(v: Decimal | None) -> Decimal:
     return v.quantize(Decimal("0.01"))
 
 
-def _check_status(rev, op: OperationIn) -> None:
+def _check_status(rev, op: OperationIn) -> bool:
+    """Можно ли записать. True: ценник отсканирован до паузы, но дошёл позже."""
     if rev["status"] == "active":
-        return
+        return False
     if rev["status"] == "paused":
-        # отсканировано до паузы, но дошло позже: принимаем
-        if op.offline and op.client_time and op.client_time.tzinfo and rev["started_at"] <= op.client_time <= rev["paused_at"]:
-            return
+        # Время сообщает телефон, поэтому так проходят только ценники и только сутки. Ручные суммы ждут продолжения.
+        if op.type in ("SCAN", "SKIP") and datetime.now(timezone.utc) - rev["paused_at"] < timedelta(days=1) and op.offline and op.client_time and op.client_time.tzinfo and rev["started_at"] <= op.client_time <= rev["paused_at"]:
+            return True
         raise conflict("revision_paused", "Ревизия на паузе")
     if rev["status"] == "finished":
         raise conflict("revision_finished", "Ревизия уже завершена")

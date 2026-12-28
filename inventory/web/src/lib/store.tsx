@@ -2,6 +2,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api, ApiError, type Currency, type Dash, type Me, type Op } from './api'
 import { toMinor, toStr } from './money'
+import { forgetTag } from '../scan/vision'
 import { Queue, type QueueState } from './queue'
 import { initData } from './telegram'
 
@@ -14,7 +15,7 @@ const Ctx = createContext<StoreCtx | null>(null)
 export const useStore = () => useContext(Ctx)!
 
 export function StoreProvider({ me, storeId, onLost, children, loading }: { me: Me; storeId: number; onLost: (msg: string) => void; children: ReactNode; loading: (err: string, retry: () => void) => ReactNode }) {
-  const [dash, setDash] = useState<Dash | null>(null), [err, setErr] = useState(''), [live, setLive] = useState(false), [bump, setBump] = useState(0)
+  const [dash, setDash] = useState<Dash | null>(null), [err, setErr] = useState(''), [live, setLive] = useState(false), [stale, setStale] = useState(false), [bump, setBump] = useState(0)
   const [toast, setToast] = useState<{ text: string; bad: boolean; n: number } | null>(null)
   const seq = useRef({ total: 0, mine: 0 }), acked = useRef(new Set<string>()), lost = useRef(onLost); lost.current = onLost
   const queue = useMemo(() => new Queue(me.id), [me.id])
@@ -24,18 +25,20 @@ export function StoreProvider({ me, storeId, onLost, children, loading }: { me: 
   const say = useCallback((text: string, bad = false) => setToast({ text, bad, n: Date.now() }), [])
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), toast.bad ? 5000 : 2600); return () => clearTimeout(t) } }, [toast])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     try {
       const d = await api<Dash>('GET', `/stores/${storeId}/dashboard`)
       setDash(o => { if (o && o.revision?.id === d.revision?.id && d.seq < Math.max(seq.current.total, seq.current.mine)) return o; seq.current = { total: d.seq, mine: d.seq }; return d })
       setErr(''); setBump(b => b + 1)
       try { localStorage.setItem(cacheKey, JSON.stringify(d)) } catch { /* память телефона заполнена */ }
+      return true
     } catch (e) {
       const a = e as ApiError
-      if (a.status === 403 || a.status === 404) return lost.current(a.message)
+      if (a.status === 403 || a.status === 404) { lost.current(a.message); return false }
       setErr(a.message)
       // без связи продолжаем с последними известными данными
       setDash(d => { if (d || !a.offline) return d; try { return JSON.parse(localStorage.getItem(cacheKey) ?? 'null') } catch { return null } })
+      return a.status !== 401
     }
   }, [storeId, cacheKey])
 
@@ -55,7 +58,7 @@ export function StoreProvider({ me, storeId, onLost, children, loading }: { me: 
       if (op.type === 'CORRECTION' || op.type === 'VOID') void load()
       setBump(b => b + 1)
     }
-    queue.onRejected = i => say(i.rejected!.message, true)
+    queue.onRejected = i => { say(i.rejected!.message, true); if (i.op.type === 'SCAN') forgetTag(i.op.client_key) }      // не принято: ценник не считается учтённым
   }, [queue, storeId, me.id, say, load])
 
   useEffect(() => {
@@ -76,13 +79,13 @@ export function StoreProvider({ me, storeId, onLost, children, loading }: { me: 
             return n
           })
           setBump(b => b + 1)
-        } else if (m.t === 'access') lost.current('Ваш доступ к магазину изменился')
+        } else if (m.t === 'access') { say('Ваш доступ или настройки магазина изменились'); void load() }
         else void load()
       }
       ws.onclose = e => {
         setLive(false); clearInterval(beat)
-        if (e.code === 4403) return lost.current('Нет доступа к магазину')
-        if (e.code === 4401) return setErr('Сессия устарела. Закройте и снова откройте приложение в Telegram')
+        if (e.code === 4403) { void load().then(ok => { if (ok && !stop) { clearTimeout(timer); timer = window.setTimeout(open, 500) } }); return }      // права изменились: входим заново с новыми
+        if (e.code === 4401) return setStale(true)
         timer = window.setTimeout(open, wait); wait = Math.min(20000, wait * 1.8)
       }
     }
@@ -90,7 +93,7 @@ export function StoreProvider({ me, storeId, onLost, children, loading }: { me: 
     const vis = () => { if (!document.hidden) void load() }
     document.addEventListener('visibilitychange', vis)
     return () => { stop = true; clearTimeout(timer); clearInterval(beat); document.removeEventListener('visibilitychange', vis); if (ws) { ws.onclose = null; ws.close() } }
-  }, [storeId, load, queue])
+  }, [storeId, load, queue, say])
 
   const totals = useMemo<Totals>(() => {
     let wait = 0, tags = 0
@@ -104,8 +107,9 @@ export function StoreProvider({ me, storeId, onLost, children, loading }: { me: 
 
   if (!dash) return <>{loading(err, () => void load())}</>
   return (
-    <Ctx.Provider value={{ me, dash, cur: dash.store.currency, can: p => dash.permissions.includes(p), queue, q, totals, live: live && q.online, reload: load, say, bump }}>
+    <Ctx.Provider value={{ me, dash, cur: dash.store.currency, can: p => dash.permissions.includes(p), queue, q, totals, live: live && q.online, reload: async () => { await load() }, say, bump }}>
       {children}
+      {(stale || q.expired) && <div role="alert" className="safe-top fixed inset-x-0 top-0 z-[60] bg-bad px-4 pb-3 text-center text-[15px] font-medium text-shelf"><p className="pt-3">Вход устарел. Закройте приложение и откройте его в Telegram снова. Записи на телефоне сохранены.</p></div>}
       {toast && <div key={toast.n} role="status" className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4"><div className={`stamp max-w-md rounded-lg px-4 py-3 text-[15px] font-medium shadow-lg ${toast.bad ? 'bg-bad text-shelf' : 'bg-rail text-white'}`}>{toast.text}</div></div>}
     </Ctx.Provider>
   )

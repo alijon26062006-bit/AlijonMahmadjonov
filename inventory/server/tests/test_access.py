@@ -3,7 +3,7 @@ import io
 import json
 
 import pytest
-from conftest import BOSS, TOKEN, Api, init_data, op, send
+from conftest import BOSS, PHOTO, TOKEN, Api, init_data, op, send
 
 from app import export
 from app.db import store_tx
@@ -212,7 +212,6 @@ async def test_annual_revision_job(world, monkeypatch):
 
 
 async def test_photo_check_and_privacy(world):
-    import base64
     from decimal import Decimal
 
     from app import jobs
@@ -220,7 +219,7 @@ async def test_photo_check_and_privacy(world):
     boss, sid = await world.store()
     rid = await world.revision(boss, sid)
     a, b = await world.join(boss, sid, 1), await world.join(boss, sid, 2)
-    pic = base64.b64encode(b"\xff\xd8\xff" + b"0" * 900).decode()
+    pic = PHOTO
     ids = [x["operation"]["id"] for x in await send(a, sid, op(rid, value=100, photo=pic), op(rid, value=200, photo=pic))]
 
     class V:

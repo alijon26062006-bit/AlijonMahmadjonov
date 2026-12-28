@@ -20,15 +20,22 @@ export class Camera {
   private lastSet = 0
   onEnded: () => void = () => {}
 
-  async start(video: HTMLVideoElement) {
+  private run = 0
+
+  /** Возвращает false, если камеру успели выключить, пока она запускалась. */
+  async start(video: HTMLVideoElement): Promise<boolean> {
+    const run = ++this.run
+    let stream: MediaStream
     if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('unsupported', TEXT.unsupported)
     const want: MediaTrackConstraints = { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }
-    try { this.stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false }) } catch (e) {
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false }) } catch (e) {
       const n = (e as DOMException).name
-      if (n === 'OverconstrainedError') this.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }).catch(() => { throw new CameraError('other', TEXT.other) })
+      if (n === 'OverconstrainedError') stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }).catch(() => { throw new CameraError('other', TEXT.other) })
       else { const c = n === 'NotAllowedError' || n === 'SecurityError' ? 'denied' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : n === 'NotFoundError' ? 'none' : 'other'; throw new CameraError(c, TEXT[c]) }
     }
-    this.track = this.stream!.getVideoTracks()[0]
+    if (run !== this.run) { stream.getTracks().forEach(t => t.stop()); return false }
+    this.stream = stream
+    this.track = stream.getVideoTracks()[0]
     this.track.onended = () => this.onEnded()
     video.srcObject = this.stream; video.muted = true; video.playsInline = true
     await video.play().catch(() => {})
@@ -40,6 +47,7 @@ export class Camera {
       torch: !!cap.torch, focus: Array.isArray(cap.focusMode) && cap.focusMode.includes('continuous'), width: cur.width ?? 0, height: cur.height ?? 0, label: this.track.label }
     if (this.info.focus) await this.apply({ focusMode: 'continuous' })
     if (Array.isArray(cap.exposureMode) && cap.exposureMode.includes('continuous')) await this.apply({ exposureMode: 'continuous' })
+    return run === this.run
   }
 
   private async apply(c: Record<string, unknown>): Promise<boolean> {
@@ -72,8 +80,9 @@ export class Camera {
   async torch(on: boolean) { return this.info.torch && this.apply({ torch: on }) }
 
   async stop() {
-    if (this.info.torch) await this.torch(false)
-    this.stream?.getTracks().forEach(t => { t.onended = null; t.stop() })
+    this.run++
+    const s = this.stream
     this.stream = null; this.track = null
+    s?.getTracks().forEach(t => { t.onended = null; t.stop() })           // остановка дорожки гасит и фонарик
   }
 }

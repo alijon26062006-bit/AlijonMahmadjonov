@@ -17,8 +17,7 @@ if [ ! -f .env ]; then
   echo "$OWNER" | grep -Eq '^[0-9]+(,[0-9]+)*$' || { echo "Telegram ID состоит из цифр"; exit 1; }
   NAME=$(curl -fsS "https://api.telegram.org/bot$TOKEN/getMe" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p') || true
   [ -n "${NAME:-}" ] || { echo "Telegram не принял токен"; exit 1; }
-  umask 077
-  cat > .env <<EOF
+  (umask 077; cat > .env <<EOF
 DOMAIN=$DOMAIN
 CERT_EMAIL=$EMAIL
 SIA_BOT_TOKEN=$TOKEN
@@ -30,12 +29,14 @@ BACKUP_KEEP_DAYS=30
 # Необязательно: ключ Claude для самых трудных ценников, https://platform.claude.com
 SIA_ANTHROPIC_API_KEY=
 EOF
+  )
   echo "Бот: @$NAME. Настройки записаны в deploy/.env"
 fi
 DOMAIN=$(sed -n 's/^DOMAIN=//p' .env); EMAIL=$(sed -n 's/^CERT_EMAIL=//p' .env)
 mkdir -p certs backups; chmod 700 backups
 
 sh ../models/fetch.sh
+chmod -R a+rX ../models
 docker compose build
 if [ ! -f "certs/live/$DOMAIN/fullchain.pem" ]; then
   echo "Получаю сертификат для $DOMAIN (порт 80 должен быть свободен, а домен указывать на этот сервер)"
@@ -43,6 +44,7 @@ if [ ! -f "certs/live/$DOMAIN/fullchain.pem" ]; then
   docker compose run --rm -p 80:80 --entrypoint certbot certbot certonly --standalone -d "$DOMAIN" -m "$EMAIL" --agree-tos --non-interactive
 fi
 docker compose up -d --remove-orphans
+docker compose restart nginx              # адрес api мог смениться
 echo "Жду запуска…"
 for i in $(seq 40); do curl -fsS "https://$DOMAIN/api/health" 2>/dev/null && echo && echo "Работает: https://$DOMAIN" && exit 0; sleep 3; done
 echo "Сервер не ответил за 2 минуты. Посмотрите: docker compose logs api nginx"; exit 1

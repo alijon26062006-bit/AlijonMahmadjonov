@@ -114,7 +114,7 @@ function RevisionPage({ r, back, reload }: { r: Revision; back: () => void; relo
   const { dash, cur, can, reload: refresh } = useStore(), url = `/stores/${dash.store.id}/revisions/${r.id}`, { act, busy } = useAct(), [assign, setAssign] = useState(false)
   const st = useLoad<Stats>(() => api('GET', `${url}/stats`), [r.total, r.tags]), staff = useLoad<Staff[]>(() => api('GET', `/stores/${dash.store.id}/staff?revision_id=${r.id}`), [r.total])
   const move = async (a: string, ok: string) => { if (await act(() => api('POST', `${url}/${a}`), ok)) { reload(); void refresh() } }
-  const people = staff.data?.filter(p => p.tags > 0 || toMinor(p.total) !== 0) ?? [], checked = (st.data?.checks.ok ?? 0) + (st.data?.checks.mismatch ?? 0) + (st.data?.checks.resolved ?? 0)
+  const people = staff.data?.filter(p => p.tags > 0 || toMinor(p.total) !== 0) ?? [], checked = (st.data?.checks.match ?? 0) + (st.data?.checks.mismatch ?? 0) + (st.data?.checks.resolved ?? 0)
   return (
     <Page title={r.title} back={back}>
       <div className="rail" /><div className={`plate plate-${cur} mx-2 -mt-1 mb-4 px-4 pt-4 pb-2`}><div style={{ fontSize: fit(toMinor(r.total), 72, 7) }}><Price v={r.total} c={cur} /></div><p className="text-[15px] font-medium">{REV[r.status]}, {tagsWord(r.tags)}</p></div>
@@ -156,13 +156,15 @@ function Assign({ r, onClose, reload }: { r: Revision; onClose: () => void; relo
 }
 
 export function ChecksPage({ back }: { back: () => void }) {
-  const { dash, cur, reload } = useStore(), s = useLoad<Op[]>(() => api('GET', `/stores/${dash.store.id}/checks`), [dash.mismatches]), { act } = useAct(), [sel, setSel] = useState<Op | null>(null)
+  const { dash, cur, reload } = useStore(), [kind, setKind] = useState<'mismatch' | 'unreadable'>('mismatch'), s = useLoad<Op[]>(() => api('GET', `/stores/${dash.store.id}/checks?status=${kind}`), [dash.mismatches, kind]), { act } = useAct(), open = dash.revision?.status === 'active', [sel, setSel] = useState<Op | null>(null)
   return (
-    <Page title="Проверка фото" back={back}><p className="mb-4 text-soft">Сервер перечитал сохранённые снимки и увидел другую цену. Посмотрите на фото и решите, кто прав.</p>
+    <Page title="Проверка фото" back={back}><div role="group" aria-label="Что показать" className="mb-3 grid grid-cols-2 gap-2">{([['mismatch', 'Другая цена'], ['unreadable', 'Не проверено']] as const).map(([k, n]) => <Btn key={k} kind={kind === k ? 'main' : 'quiet'} aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</Btn>)}</div>
+      <p className="mb-4 text-soft">{kind === 'mismatch' ? 'Сервер перечитал сохранённые снимки и увидел другую цену. Посмотрите на фото и решите, кто прав.' : 'Сервер не смог уверенно перечитать эти снимки, или снимка нет. Сумма учтена, проверьте на глаз.'}</p>
+      {!open && <Note kind="warn">Исправлять можно, пока ревизия идёт. Сейчас она {dash.revision ? 'на паузе' : 'не идёт'}.</Note>}
       <Loaded s={s}>{d => d.length === 0 ? <Empty title="Расхождений нет" /> : <ul className="space-y-3">{d.map(o => (
         <li key={o.id} className="rounded-lg bg-card p-3"><Photo store={dash.store.id} op={o} /><div className="mt-2 grid grid-cols-2 gap-3"><p className="text-sm text-soft">Учтено<Price v={o.current!} c={cur} className="block pt-1 text-4xl text-ink" /></p><p className="text-sm text-soft">Увидел сервер{o.server_value ? <Price v={o.server_value} c={cur} className="block pt-1 text-4xl text-warn" /> : <span className="block">не прочитал</span>}</p></div>
           <p className="mt-1 text-sm text-soft">{o.actor_name}, {dayTime(o.created_at)}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2"><Btn kind="quiet" onClick={() => void act(() => api('POST', `/stores/${dash.store.id}/checks/${o.id}/accept`)).then(() => { s.reload(); void reload() })}>Учтено верно</Btn><Btn kind="main" onClick={() => setSel(o)}>Исправить</Btn></div></li>))}</ul>}</Loaded>
+          <div className="mt-3 grid grid-cols-2 gap-2"><Btn kind="quiet" onClick={() => void act(() => api('POST', `/stores/${dash.store.id}/checks/${o.id}/accept`)).then(() => { s.reload(); void reload() })}>Учтено верно</Btn><Btn kind="main" disabled={!open || dash.revision?.id !== o.revision_id} onClick={() => setSel(o)}>Исправить</Btn></div></li>))}</ul>}</Loaded>
       {sel && <OpSheet op={sel} onClose={() => { setSel(null); setTimeout(s.reload, 900) }} />}</Page>
   )
 }

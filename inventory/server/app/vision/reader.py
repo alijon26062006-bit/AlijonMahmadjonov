@@ -17,7 +17,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .ink import ink_of, lost_on_left, right_of, small_tail
+from .image_guard import jpeg_ok
+from .ink import ink_of, left_of, right_of, small_tail
 from .ocr import TextDetector, TextReader, crop_quad, ctc_decode, lines_of, order_quad, session
 from .price_parser import parse_number, parse_price
 
@@ -73,6 +74,9 @@ def apply_price_reader(ln: dict, text: str, conf: float) -> None:
         t = text.strip("~")
         if t:
             ln["text"], ln["score"], ln["alone"] = t, min(conf, 0.9), bool(re.search(r"\d", t))
+        return
+    if re.fullmatch(r"~*[₸₽]~*", text) and len(ln["text"].strip()) <= 2:      # отдельный знак ₸ OCR читает как «1» или «т»
+        ln["text"] = text.strip("~")
         return
     od, rd = re.sub(r"\D", "", ln["text"]), re.sub(r"\D", "", text)
     letters = len(re.findall(r"[^\W\d_]", ln["text"]))
@@ -150,10 +154,12 @@ class ServerVision:
         self.lock = threading.Lock()
 
     def read(self, jpeg: bytes) -> Reading:
-        img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
-        if img is None or min(img.shape[:2]) < 16 or max(img.shape[:2]) > 4000:
+        if not jpeg_ok(jpeg):
             return Reading(reasons=["не удалось открыть фото"])
         with self.lock:
+            img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+            if img is None:
+                return Reading(reasons=["не удалось открыть фото"])
             return self.read_image(img)
 
     def read_image(self, img: np.ndarray) -> Reading:
@@ -175,8 +181,9 @@ class ServerVision:
             crop, q = crops[parsed.ids[0]], quads[parsed.ids[0]]
             ink = ink_of(crop)
             kopecks = len(parsed.ids) == 1 and small_tail(crop, len(str(int(parsed.value))))
-            lost = lost_on_left(img, q, ink)
-            if not kopecks and not lost and (part := right_of(img, quads[parsed.ids[-1]], ink)) is not None:
-                t, c = self.price(part)
-                lost = bool(re.search(r"\d", t)) and c >= 0.5
+            read = [quads[i] for i, ln in enumerate(lines) if re.search(r"[^\W_]", ln["text"])]
+            for part in () if kopecks else (left_of(img, q, ink, read), right_of(img, quads[parsed.ids[-1]], ink)):
+                if part is not None and not lost:
+                    t, c = self.price(part)
+                    lost = bool(re.search(r"\d", t)) and c >= 0.5
         return judge(parsed, lines, union, kopecks, lost)

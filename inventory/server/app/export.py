@@ -14,6 +14,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .deps import full_name
+from .ledger import CONTROL
 
 FONT_DIRS = [Path(__file__).parent / "fonts", Path("/usr/share/fonts/truetype/dejavu")]
 MIME = {"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "pdf": "application/pdf", "csv": "text/csv; charset=utf-8"}
@@ -50,7 +51,10 @@ def _money(v) -> str:
 
 def _safe(v):
     """Имя вида «=1+1» не должно стать формулой в Excel."""
-    return "'" + v if isinstance(v, str) and v[:1] in "=+-@\t\r" else v
+    if not isinstance(v, str):
+        return v
+    v = CONTROL.sub(" ", v)
+    return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
 
 
 def summary(d: dict) -> list[tuple[str, object]]:
@@ -85,17 +89,15 @@ def xlsx(d: dict) -> bytes:
 
     def table(ws, head, rows, widths, money_cols=()):
         ws.append(head)
-        n = ws.max_row
-        for c in ws[n]:
+        for c in ws[1]:
             c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1B3A5C")
             c.alignment = Alignment(wrap_text=True, vertical="center")
-        for r in rows:
+        for n, r in enumerate(rows, 2):                    # ws.max_row на каждой строке делал выгрузку квадратичной
             ws.append(r)
             for i in money_cols:
-                ws.cell(ws.max_row, i).number_format = fmt
+                ws.cell(n, i).number_format = fmt
         for i, w in enumerate(widths, 1):
             ws.column_dimensions[get_column_letter(i)].width = w
-        return n
     ws = wb.active
     ws.title = "Итог"
     for k, v in summary(d):

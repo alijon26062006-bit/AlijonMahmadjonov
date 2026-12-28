@@ -1,0 +1,87 @@
+// Судьба ценника в движке: ничего не пропадает молча и ничего не считается дважды.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Engine, type Frame } from '../src/vision/engine'
+import { type Img, resample } from '../src/vision/image'
+import type { Reading } from '../src/vision/judge'
+
+const W = 640, H = 360
+function picture(seed: number): Img {
+  const d = new Uint8ClampedArray(W * H * 4)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = Math.sin((x >> 4) * 127.1 + (y >> 4) * 311.7 + seed * 74.7) * 43758.5453, i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255 * (v - Math.floor(v)); d[i + 3] = 255 }
+  return { data: d, w: W, h: H }
+}
+const read = (value: number | null, level: Reading['level'] = 'high', words = ['Молоко Амиран', '4870001234567']): Reading & { words: string[] } =>
+  ({ value, level, confidence: 0.95, currency: null, alternatives: [], reasons: [], text: value === null ? 'иии 7' : String(value / 100), words })
+
+/** Настоящий движок, настоящие слежение и память. Подменены только сами нейросети. */
+function stand(says: () => ReturnType<typeof read>, opt = {}) {
+  const e: any = new Engine(async () => { throw new Error('сеть не нужна') }, [], { currency: 'KZT', maxPrice: 1e9, rescan: false, strict: false, ...opt })
+  let boxes: any[] = [], now = 0
+  e.findTags = async () => boxes.map(b => ({ score: 0.9, w: 200, h: 110, ...b }))
+  e.readImage = async function* () { yield; const r = says(); return { reading: { ...r }, lineH: 40, lines: r.words } }
+  const im = picture(1), f: Frame = { w: W, h: H, part: (b, w, h) => resample(im, b, w, h) }
+  const go = async (n: number, b: any[]) => { boxes = b; const ev: any[] = []; for (let i = 0; i < n; i++) { now += 150; vi.setSystemTime(now); const r = await e.step(f, now, 1); for (const x of r.events) { e.rememberAsked(x); ev.push(x) } } return ev }
+  const idle = async () => { const r = await e.idle(now); for (const x of r.events) e.rememberAsked(x); return r.events as any[] }
+  return { e, go, idle, id: () => e.tracker.tracks[0]?.id }
+}
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date', 'performance'] }) })
+const A = [{ x: 200, y: 120 }]
+
+describe('путь ценника', () => {
+  it('сама добавляет один раз, сколько ни стой над ним', async () => {
+    const s = stand(() => read(52000)), ev = await s.go(40, A)
+    expect(ev.map(x => [x.kind, x.value])).toEqual([['add', 52000]])
+  })
+  it('ушёл и вернулся: узнаёт и не добавляет', async () => {
+    const s = stand(() => read(52000)); await s.go(12, A); await s.go(25, [])
+    expect((await s.go(20, A)).map(x => x.kind)).toEqual(['known'])
+  })
+  it('в режиме повтора после возврата добавляет снова', async () => {
+    const s = stand(() => read(52000), { rescan: true }); await s.go(12, A); await s.go(25, [])
+    expect((await s.go(20, A)).map(x => x.kind)).toEqual(['add'])
+  })
+  it('два одинаковых ценника рядом это два товара', async () => {
+    const s = stand(() => read(52000)), ev = await s.go(40, [{ x: 60, y: 120 }, { x: 360, y: 120 }])
+    expect(ev.map(x => x.kind)).toEqual(['add', 'add'])
+  })
+  it('цена, прочитанная по-разному, сама не добавляется', async () => {
+    let n = 0; const s = stand(() => read(++n % 2 ? 52000 : 58000)), ev = await s.go(40, A)
+    expect(ev.map(x => x.kind)).toEqual(['help'])
+  })
+  it('наполовину обрезанный краем кадра не читает', async () => {
+    const s = stand(() => read(52000)); expect(await s.go(30, [{ x: 0, y: 120 }])).toEqual([])
+  })
+  it('рубли в магазине с тенге всегда спрашивает', async () => {
+    const s = stand(() => ({ ...read(52000), currency: 'RUB' as const })), ev = await s.go(40, A)
+    expect(ev.map(x => x.kind)).toEqual(['help']); expect(ev[0].reasons[0]).toContain('На ценнике рубли')
+  })
+  it('пока ждём ответа, тот же ценник второй раз не спрашивает', async () => {
+    const s = stand(() => read(52000, 'medium')); expect((await s.go(40, A)).map(x => x.kind)).toEqual(['help'])
+    await s.go(25, []); expect(await s.go(40, A)).toEqual([])
+  })
+  it('нечитаемый, который ушёл из кадра, превращается в вопрос', async () => {
+    const s = stand(() => read(null, 'low')), [h] = await s.go(40, A)
+    expect(h.kind).toBe('help'); await s.go(25, [])
+    const a = s.e.decide(h.key, null, 'retry'); expect(a.kind).toBe('ask')
+  })
+  it('нечитаемый, оставленный на паузе, тоже', async () => {
+    const s = stand(() => read(null, 'low')), [h] = await s.go(40, A)
+    expect(s.e.decide(h.key, null, 'retry')).toBeNull()
+    expect((await s.idle()).map((x: any) => x.kind)).toEqual(['ask'])
+  })
+  it('пока цену вводят руками, сама не добавляет, а потом узнаёт этот ценник', async () => {
+    const s = stand(() => read(52000)); await s.go(2, A); const id = s.id()
+    s.e.hold(id); expect(await s.go(20, A)).toEqual([]); await s.go(25, [])                    // ценник успел уйти из кадра
+    const m = s.e.manual(id, 52000); expect([m.kind, m.value, m.look !== '']).toEqual(['manual', 52000, true])
+    expect((await s.go(20, A)).map(x => x.kind)).toEqual(['known'])
+  })
+  it('отменённый ценник можно посчитать снова', async () => {
+    const s = stand(() => read(52000)), [a] = await s.go(12, A); s.e.forget(a.key)
+    expect((await s.go(20, A)).map(x => x.kind)).toEqual(['add'])
+  })
+  it('ответ сервера про ценник, который уже учтён, не добавляет его второй раз', async () => {
+    let lv: Reading['level'] = 'high'; const s = stand(() => read(52000, lv)); await s.go(12, A)
+    lv = 'medium'; s.e.memory; await s.go(25, []); const [h] = await s.go(40, A)
+    expect(h.kind).toBe('help'); expect(s.e.resolve(h.key, 52000, 0.99).kind).toBe('known')
+  })
+})

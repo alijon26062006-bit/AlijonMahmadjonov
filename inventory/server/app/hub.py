@@ -84,6 +84,11 @@ class Hub:
             cl.queue.put_nowait({"t": "resync"})
 
     def _push(self, ev: dict) -> None:
+        if ev["t"] == "access":                            # права изменились: соединение закрывается, при входе они проверятся заново
+            for cl in list(self.rooms.get(ev["store_id"], ())):
+                if ev["user_id"] in (0, cl.ctx.user["id"]):
+                    self._put(cl, {"t": "access"})
+            return
         for cl in list(self.rooms.get(ev["store_id"], ())):
             if (m := view(ev, cl.ctx)):
                 self._put(cl, m)
@@ -92,12 +97,6 @@ class Hub:
         for room in self.rooms.values():
             for cl in list(room):
                 self._put(cl, msg)
-
-    async def recheck(self, store_id: int, user_id: int) -> None:
-        """Права изменились: соединение этого человека закрывается, при входе права проверятся заново."""
-        for cl in list(self.rooms.get(store_id, ())):
-            if cl.ctx.user["id"] == user_id:
-                self._put(cl, {"t": "access"})
 
     async def serve(self, ws: WebSocket) -> None:
         await ws.accept()
@@ -116,7 +115,7 @@ class Hub:
             await ws.send_json({"t": "ready"})
             await self._pump(cl)
         except ApiError as e:
-            await self._close(ws, 4403 if e.status == 403 else 4401, e.code)
+            await self._close(ws, {401: 4401, 403: 4403, 404: 4403}.get(e.status, 4429), e.code)
         except (WebSocketDisconnect, asyncio.TimeoutError, ValueError, TypeError, AttributeError, RuntimeError):
             await self._close(ws, 4400, "")
         finally:

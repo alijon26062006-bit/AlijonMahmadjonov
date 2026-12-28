@@ -14,17 +14,35 @@ export function History({ back, user }: { back?: () => void; user?: number }) {
   const [list, setList] = useState<Op[] | null>(null), [more, setMore] = useState(false), [err, setErr] = useState(''), [filters, setFilters] = useState(false), [open, setOpen] = useState<Op | null>(null)
   const revs = useLoad<Revision[]>(() => api('GET', `/stores/${sid}/revisions`), [sid]), staff = useLoad<Staff[]>(() => (all ? api('GET', `/stores/${sid}/staff`) : Promise.resolve([])), [sid])
   const call = useRef(0)
-  const load = useCallback(async (before?: number) => {
-    const n = ++call.current, p = new URLSearchParams({ limit: '50' })
+  const query = useCallback((before?: number) => {
+    const p = new URLSearchParams({ limit: '50' })
     if (type) p.set('type', type)
     if (who) p.set('user_id', String(who))
     if (rev) p.set('revision_id', String(rev))
     if (d1) p.set('day_from', d1)
     if (d2) p.set('day_to', d2)
     if (before) p.set('before', String(before))
-    try { const r = await api<Op[]>('GET', `/stores/${sid}/operations?${p}`); if (n !== call.current) return; setList(o => (before && o ? [...o, ...r] : r)); setMore(r.length === 50); setErr('') } catch (e) { if (n === call.current) setErr((e as Error).message) }
-  }, [sid, type, who, rev, d1, d2])
-  useEffect(() => { const t = setTimeout(() => void load(), 150); return () => clearTimeout(t) }, [load, s.bump])
+    return p
+  }, [type, who, rev, d1, d2])
+  const load = useCallback(async (before?: number) => {
+    const n = ++call.current
+    try { const r = await api<Op[]>('GET', `/stores/${sid}/operations?${query(before)}`); if (n !== call.current) return; setList(o => (before && o ? [...o, ...r] : r)); setMore(r.length === 50); setErr('') } catch (e) { if (n === call.current) setErr((e as Error).message) }
+  }, [sid, query])
+  useEffect(() => { setList(null); void load() }, [load])
+  // новые записи подмешиваются сверху, уже показанное не сбрасывается
+  const shown = useRef(list), due = useRef(0); shown.current = list
+  useEffect(() => {
+    if (!s.bump || due.current) return
+    due.current = window.setTimeout(async () => {
+      due.current = 0
+      const n = call.current, r = await api<Op[]>('GET', `/stores/${sid}/operations?${query()}`).catch(() => null)
+      if (!r || n !== call.current || !shown.current) return
+      const ids = new Set(r.map(o => o.id)), edge = r.length ? r[r.length - 1].id : 0, tail = shown.current.filter(o => !ids.has(o.id) && o.id < edge)
+      // если пришло больше 50 новых сразу, хвост уже не стыкуется: показываем с начала
+      setList(tail.length && shown.current[0].id < edge ? r : [...r, ...tail]); if (!tail.length) setMore(r.length === 50)
+    }, 2000)
+  }, [s.bump, sid, query])
+  useEffect(() => () => clearTimeout(due.current), [])
   const active = [type, who, d1, d2].filter(Boolean).length
   let last = ''
   return (

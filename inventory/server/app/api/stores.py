@@ -12,6 +12,7 @@ import asyncpg
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 
+from .. import ledger
 from ..db import system_tx
 from ..deps import Store, User, audit
 from ..errors import ApiError, conflict, forbidden
@@ -33,6 +34,13 @@ def _tz(v: str | None) -> str | None:
     return v
 
 
+def _clean(v: str | None, info) -> str | None:
+    v = " ".join(ledger.CONTROL.sub(" ", v).split()) if v is not None else v
+    if v == "" and info.field_name == "name":
+        raise ValueError("Пустое название")
+    return v
+
+
 class StoreIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     city: str = Field("", max_length=60)
@@ -41,6 +49,7 @@ class StoreIn(BaseModel):
     manager_id: int | None = Field(None, gt=0, lt=2 ** 52)   # Telegram ID управляющего, если известен
 
     _check_tz = field_validator("timezone")(_tz)
+    _text = field_validator("name", "city", mode="after")(_clean)
 
 
 @router.post("/stores")
@@ -97,6 +106,7 @@ class StorePatch(BaseModel):
     max_price: Decimal | None = Field(None, gt=0, le=99_999_999, max_digits=14, decimal_places=2)
 
     _check_tz = field_validator("timezone")(_tz)
+    _text = field_validator("name", "city", mode="after")(_clean)
 
 
 @router.patch("/stores/{store_id}")
@@ -118,6 +128,7 @@ async def patch_store(request: Request, ctx: Store, body: StorePatch):
         sets = ", ".join(f"{k} = ${i + 2}" for i, k in enumerate(ch))      # имена полей из модели, не от клиента
         await c.execute(f"UPDATE stores SET {sets} WHERE id = $1", ctx.store["id"], *ch.values())
         await audit(c, ctx.store["id"], ctx.user, "settings_changed", **{k: str(v) for k, v in ch.items()})
+        await ledger.notify(c, ctx.store["id"], {"t": "access", "user_id": 0})      # открытые приложения войдут заново с новыми правами
     return {"ok": True}
 
 
@@ -128,7 +139,7 @@ STORE_FIELDS = ("id", "name", "city", "currency", "timezone", "archived", "admin
 async def dashboard(ctx: Store):
     async with ctx.tx() as c:
         rev = await c.fetchrow("SELECT * FROM revisions WHERE status IN ('active', 'paused')")
-        nxt = None if rev else await c.fetchrow("SELECT id, title, year, status FROM revisions WHERE status = 'draft' ORDER BY year, id LIMIT 1")
+        nxt = None if rev else await c.fetchrow("SELECT id, title, year, status FROM revisions WHERE status = 'draft' ORDER BY (year < $1), abs(year - $1), id LIMIT 1", datetime.now(ZoneInfo(ctx.store["timezone"])).year)      # забытая прошлогодняя не заслоняет новую
         mine = await c.fetchrow("SELECT * FROM revision_users WHERE revision_id = $1 AND user_id = $2", rev["id"], ctx.user["id"]) if rev else None
         assigned = not rev or rev["everyone"] or "correct_others" in ctx.perms or bool(
             await c.fetchval("SELECT 1 FROM revision_staff WHERE revision_id = $1 AND user_id = $2", rev["id"], ctx.user["id"]))

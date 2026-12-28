@@ -57,13 +57,12 @@ export function Home({ onScan, onHistory, onChecks, onRevisions, onStores }: { o
 function Fact({ label, children }: { label: string; children: React.ReactNode }) { return <div className="flex min-w-0 flex-col-reverse justify-end"><dt className="text-sm text-soft">{label}</dt><dd className="overflow-hidden pt-1">{children}</dd></div> }
 
 function QueueSheet({ onClose }: { onClose: () => void }) {
-  const { q, queue, cur } = useStore()
-  const sum = (v?: string) => (v ? fmt(v, cur) : 'без суммы')
+  const { q, queue, dash } = useStore()
   return (
     <Sheet title="Отправка на сервер" onClose={onClose}>
       {q.waiting.length === 0 && q.rejected.length === 0 && <p>Все записи на сервере.</p>}
       {q.waiting.length > 0 && <p className="mb-3">Ждут отправки: {tagsWord(q.waiting.filter(i => i.op.type === 'SCAN').length)}, других записей {q.waiting.filter(i => i.op.type !== 'SCAN').length}. Отправятся сами, когда появится связь. Повторно они не посчитаются.</p>}
-      {q.rejected.length > 0 && <><h3 className="mb-2 font-semibold">Сервер не принял</h3><ul className="space-y-2">{q.rejected.map(i => <li key={i.op.client_key} className="rounded-lg bg-card p-3"><p className="font-medium">{OP[i.op.type]}: {sum(i.op.value)}</p><p className="text-sm text-bad">{i.rejected!.message}</p><button type="button" className="mt-1 min-h-11 text-sm font-semibold underline" onClick={() => void queue.discard(i.op.client_key)}>Убрать из списка</button></li>)}</ul></>}
+      {q.rejected.length > 0 && <><h3 className="mb-2 font-semibold">Сервер не принял</h3><ul className="space-y-2">{q.rejected.map(i => <li key={i.op.client_key} className="rounded-lg bg-card p-3"><p className="font-medium">{OP[i.op.type]}: {i.op.value ? fmt(i.op.value, i.op.currency) : 'без суммы'}{i.store !== dash.store.id ? ' (другой магазин)' : ''}</p><p className="text-sm text-bad">{i.rejected!.message}</p><button type="button" className="mt-1 min-h-11 text-sm font-semibold underline" onClick={() => void queue.discard(i.op.client_key)}>Убрать из списка</button></li>)}</ul></>}
       <Btn kind="main" className="mt-4 w-full" onClick={() => { queue.retryRejected(); onClose() }}>Отправить сейчас</Btn>
     </Sheet>
   )

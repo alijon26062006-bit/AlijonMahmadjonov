@@ -19,6 +19,7 @@ export function applyReader(ln: ReadLine, text: string, conf: number) {
     if (t) { ln.text = t; ln.score = Math.min(conf, 0.9); ln.alone = /\d/.test(t) }
     return
   }
+  if (/^~*[₸₽]~*$/.test(text) && ln.text.trim().length <= 2) { ln.text = text.replace(/~/g, ''); return }      // отдельный знак ₸ OCR читает как «1» или «т»
   const od = ln.text.replace(/\D/g, ''), rd = text.replace(/\D/g, ''), letters = (ln.text.match(/\p{L}/gu) ?? []).length
   if (od && od === rd && text.includes('.') && !/\d\s*[.,=\-–]\s*\d/.test(ln.text) && letters <= 4 && !ln.text.includes('%')) ln.text = text.replace(/^~+|~+$/g, '')
   else if (text.includes('₸') && !ln.text.includes('₸') && letters <= 2) ln.text += ' ₸'

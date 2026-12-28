@@ -9,6 +9,7 @@ const params = new URLSearchParams(location.search)
 export const initData: string = tg.initData || ''
 export const platform: string = tg.platform || 'unknown'
 export const inTelegram = !!initData
+export const userId: number = tg.initDataUnsafe?.user?.id ?? 0
 /** Приглашение: из подписанных данных запуска или из кнопки бота. */
 export const startParam: string = tg.initDataUnsafe?.start_param || params.get('invite') || ''
 

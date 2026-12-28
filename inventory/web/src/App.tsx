@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type ApiError, type Me } from './lib/api'
 import { StoreProvider, useStore } from './lib/store'
-import { inTelegram, startParam } from './lib/telegram'
+import { inTelegram, startParam, userId } from './lib/telegram'
 import { Scanner } from './scan/Scanner'
 import { unlock } from './scan/sound'
 import { NameForm, Network, NewStore, NoStore, Welcome } from './screens/Entry'
@@ -12,7 +12,7 @@ import { ROLE } from './lib/words'
 import { Btn, Note, Page } from './ui/kit'
 
 const last = { get: () => { try { return Number(localStorage.getItem('sia-store')) || 0 } catch { return 0 } }, set: (n: number) => { try { localStorage.setItem('sia-store', String(n)) } catch { /* не важно */ } } }
-const CACHE = 'sia-me'
+const CACHE = 'sia-me-' + userId                       // на одном телефоне могут входить разные люди
 
 export function App() {
   const [me, setMe] = useState<Me | null>(null), [err, setErr] = useState(''), [store, setStore] = useState(0), [screen, setScreen] = useState<'stores' | 'new' | 'profile'>('stores'), [note, setNote] = useState('')
@@ -20,18 +20,18 @@ export function App() {
 
   const enter = useCallback(async (keep = 0) => {
     try {
-      let m = await api<Me>('GET', '/me'), want = keep || last.get()
+      let m = await api<Me>('GET', '/me'), want = keep || last.get(), refused = false
       if (m.registered && invited.current) {
         invited.current = false
-        try { const r = await api('POST', '/invites/accept', { start_param: startParam }); want = r.store_id; m = await api<Me>('GET', '/me') } catch (e) { const a = e as ApiError; if (a.offline) { invited.current = true; throw a } setNote(a.message) }
+        try { const r = await api('POST', '/invites/accept', { start_param: startParam }); want = r.store_id; m = await api<Me>('GET', '/me') } catch (e) { const a = e as ApiError; if (a.offline) { invited.current = true; throw a } setNote(a.message); want = 0; refused = true }
       }
       try { localStorage.setItem(CACHE, JSON.stringify(m)) } catch { /* не важно */ }
       setMe(m); setErr('')
       const ok = m.stores.filter(s => s.status === 'active' && !s.archived)
-      setStore(ok.some(s => s.id === want) ? want : !m.network_owner && ok.length === 1 ? ok[0].id : 0)
+      setStore(refused ? 0 : ok.some(s => s.id === want) ? want : !m.network_owner && ok.length === 1 ? ok[0].id : 0)
     } catch (e) {
       const a = e as ApiError
-      if (a.offline && !invited.current) try { const c = JSON.parse(localStorage.getItem(CACHE) ?? 'null'); if (c?.registered && last.get()) { setMe(c); setStore(last.get()); return } } catch { /* кэша нет */ }
+      if (a.offline && !invited.current) try { const c = JSON.parse(localStorage.getItem(CACHE) ?? 'null'); if (c?.registered && c.id === userId && last.get()) { setMe(c); setStore(last.get()); return } } catch { /* кэша нет */ }
       setErr(a.message)
     }
   }, [])
@@ -62,6 +62,7 @@ function Shell({ onStores, onRenamed, onClosed }: { onStores: (() => void) | nul
   const { can, me, dash } = useStore(), [tab, setTab] = useState<Tab>('home'), [sec, setSec] = useState<Section | null>(null), [who, setWho] = useState<number | undefined>(), [scan, setScan] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { box.current?.scrollTo(0, 0) }, [tab, sec, who])
+  useEffect(() => { if (!dash.revision) setScan(false) }, [dash.revision])
   const go = (t: Tab, s: Section | null = null) => { setTab(t); setSec(s); setWho(undefined) }
   if (scan && dash.revision) return <Scanner onClose={() => setScan(false)} />
   const tabs: [Tab, string][] = [['home', 'Главная'], ['history', 'История'], ...(can('see_all') ? [['manage', 'Управление'] as [Tab, string]] : []), ['profile', 'Профиль']]

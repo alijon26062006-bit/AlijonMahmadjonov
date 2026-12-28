@@ -104,7 +104,7 @@ async def load_ctx(pool: asyncpg.Pool, user: dict, store_id: int) -> Ctx:
             raise ApiError(403, "archived", "Магазин закрыт")
         if user["network"] and (not m or m["role"] != "OWNER" or m["status"] != "active"):
             await c.execute("""INSERT INTO memberships (store_id, user_id, role) VALUES ($1,$2,'OWNER')
-                               ON CONFLICT (store_id, user_id) DO UPDATE SET role = 'OWNER', status = 'active'""", store_id, user["id"])
+                               ON CONFLICT (store_id, user_id) DO UPDATE SET role = 'OWNER', status = 'active', invited_by = NULL""", store_id, user["id"])
         elif not m["last_active"] or time.time() - m["last_active"].timestamp() > 45:
             await c.execute("UPDATE memberships SET last_active = now() WHERE store_id = $1 AND user_id = $2", store_id, user["id"])
     role = "OWNER" if user["network"] else m["role"]

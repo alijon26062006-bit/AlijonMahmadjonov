@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from . import jobs
 from .api import operations, people, revisions, stores
 from .config import Settings, settings
-from .db import create_pool, migrate
+from .db import create_pool, migrate, system_tx
 from .deps import Limiter
 from .errors import ApiError
 from .hub import Hub
@@ -45,6 +45,9 @@ def create_app(cfg: Settings | None = None, *, bot=None, vision=None, cloud=None
                 log.info("применена миграция %s", m)
         st.pool = await create_pool(cfg.database_url, cfg.db_pool)
         await _guard_role(st.pool)
+        # бывший владелец сети (убрали из SIA_OWNER_IDS) не остаётся владельцем в магазинах, куда входил
+        async with system_tx(st.pool) as c:
+            await c.execute("UPDATE memberships SET status = 'removed', changed_at = now() WHERE role = 'OWNER' AND invited_by IS NULL AND status = 'active' AND NOT user_id = ANY($1::bigint[])", list(cfg.owner_ids))
         st.bot = bot or Bot(cfg.bot_token)
         st.notifier = Notifier(st.bot, cfg.app_url)
         st.limiter, st.cloud_used = Limiter(), {}
