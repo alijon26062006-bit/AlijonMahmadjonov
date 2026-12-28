@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Op, type OpType, type Revision, type Staff } from '../lib/api'
 import { digits, fmt, toMinor, toStr } from '../lib/money'
 import { useStore } from '../lib/store'
+import { forgetSnap } from '../scan/snap'
 import { forgetTag } from '../scan/vision'
 import { day, dayTime, how, OP, time } from '../lib/words'
 import { Btn, Confirm, Empty, Field, inputCls, Note, Page, Sheet, useLoad } from '../ui/kit'
@@ -78,7 +79,7 @@ export function OpSheet({ op, onClose }: { op: Op; onClose: () => void }) {
   const may = base && !op.voided && can('scan') && (mine || can('correct_others')) && dash.revision?.id === op.revision_id && dash.revision.status === 'active'
   const send = async (type: 'VOID' | 'CORRECTION', value?: number) => {
     await queue.add(dash.store.id, { client_key: uuid(), revision_id: op.revision_id, type, target_id: op.id, currency: cur, reason: reason.trim(), ...(value ? { value: toStr(value) } : {}) })
-    if (type === 'VOID') forgetTag(op.client_key)
+    if (type === 'VOID') { forgetTag(op.client_key); forgetSnap(op.client_key) }
     say(type === 'VOID' ? 'Запись отменена' : `Исправлено на ${fmt(value!, cur)}`); onClose()
   }
   if (edit) return <AmountPad title="Правильная сумма" cur={cur} initial={op.current ? toMinor(op.current) : null} action="Исправить" onClose={() => setEdit(false)} onDone={v => void send('CORRECTION', v)} />

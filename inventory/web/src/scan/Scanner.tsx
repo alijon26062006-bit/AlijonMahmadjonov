@@ -9,6 +9,7 @@ import { uuid } from '../vision/engine'
 import type { Hint, StepResult, TagEvent, TagState, TagView } from '../vision/types'
 import { Camera, type CameraError } from './camera'
 import { sound, unlock } from './sound'
+import { type Snap, snapper } from './snap'
 import { base64, toJpeg, vision, type Vision } from './vision'
 
 const HINT: Record<Exclude<Hint, null>, string> = {
@@ -20,10 +21,15 @@ const saved = (k: string, d: boolean) => { try { const v = localStorage.getItem(
 const save = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? '1' : '0') } catch { /* не страшно */ } }
 
 export function Scanner({ onClose }: { onClose: () => void }) {
+  const { dash } = useStore(), [local, setLocal] = useState(() => saved('sia-local', false))
+  return <Screen key={local ? 'l' : 's'} onClose={onClose} fast={dash.snap && !local} setLocal={dash.snap ? v => { save('sia-local', v); setLocal(v) } : null} />
+}
+
+function Screen({ onClose, fast, setLocal }: { onClose: () => void; fast: boolean; setLocal: ((v: boolean) => void) | null }) {
   const s = useStore(), { dash, cur, queue, q, totals, say } = s, rev = dash.revision!
-  const video = useRef<HTMLVideoElement>(null), stage = useRef<HTMLDivElement>(null), cam = useRef(new Camera()), vis = useRef<Vision | null>(null)
+  const video = useRef<HTMLVideoElement>(null), stage = useRef<HTMLDivElement>(null), cam = useRef(new Camera()), vis = useRef<Vision | Snap | null>(null)
   const [phase, setPhase] = useState<'loading' | 'on' | 'paused' | 'error'>('loading'), [error, setError] = useState(''), [cause, setCause] = useState(''), [progress, setProgress] = useState(0)
-  const [tags, setTags] = useState<TagView[]>([]), [hint, setHint] = useState<Hint>(null), [asks, setAsks] = useState<Ask[]>([]), [last, setLast] = useState<Last | null>(null)
+  const [tags, setTags] = useState<TagView[]>([]), [hint, setHint] = useState<Hint>(null), [note, setNote] = useState(''), [asks, setAsks] = useState<Ask[]>([]), [last, setLast] = useState<Last | null>(null)
   const [left, setLeft] = useState(0), [helping, setHelping] = useState(0), [drained, setDrained] = useState(false), [closing, setClosing] = useState(false)
   const [pad, setPad] = useState<{ ask?: Ask; tag?: TagView } | null>(null), [again, setAgain] = useState<TagView | null>(null), [menu, setMenu] = useState(false)
   const [torch, setTorch] = useState(false), [mute, setMute] = useState(() => saved('sia-mute', false)), [rescan, setRescan] = useState(false), [strict, setStrict] = useState(() => saved('sia-strict', false))
@@ -37,7 +43,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   /** Учесть ценник: сразу на экран, в память телефона и в очередь на сервер. */
   const count = useCallback(async (ev: TagEvent, value: number, method: 'auto' | 'confirmed' | 'edited', key = ev.key) => {
     setLast({ key, value }); beep('added'); haptic('success')
-    const jpg = await toJpeg(ev.crop).catch(() => null)
+    const jpg = fast ? null : await toJpeg(ev.crop).catch(() => null)            // через Claude снимок нигде не хранится
     await live.current.queue.add(live.current.dash.store.id, {
       client_key: key, revision_id: rev.id, type: 'SCAN', value: toStr(value), currency: cur, method, confidence: Math.min(1, Math.max(0, ev.confidence)),
       ai_value: ev.value !== null ? toStr(ev.value) : undefined, ai_text: ev.text.slice(0, 300) || undefined, fingerprint: ev.look || undefined, photo: jpg ? await base64(jpg) : undefined })
@@ -92,7 +98,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
     else beep('known')
   }, [ask, count, help, say])
   const onStep = useCallback((r: StepResult) => {
-    setTags(r.tags); setHint(r.hint); setLeft(r.backlog)
+    setTags(r.tags); setHint(r.hint); setNote(r.text ?? ''); setLeft(r.backlog)
     if (debug) setMs(`${vis.current?.backend} | поиск ${r.ms.detect.toFixed(0)} чтение ${r.ms.read.toFixed(0)} всего ${r.ms.total.toFixed(0)} | зум ${cam.current.zoom.toFixed(1)}→${r.zoom.toFixed(1)} | ${cam.current.info.width}×${cam.current.info.height}`)
     for (const ev of r.events) take(ev)
     if (r.tags.length) lastSeen.current = performance.now()
@@ -104,7 +110,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const opts = { currency: cur, maxPrice: toMinor(dash.store.max_price), rescan: false, strict }
-    const v = (vis.current = vision(`${dash.store.id}/${rev.id}`, opts)), camera = cam.current
+    const v = (vis.current = fast ? snapper(`${dash.store.id}/${rev.id}`, opts, dash.store.id) : vision(`${dash.store.id}/${rev.id}`, opts)), camera = cam.current
     v.onStep = onStep; v.onEvent = ev => { setHelping(n => Math.max(0, n - 1)); if (ev) take(ev) }
     let stop = false, timer = 0, lock: any = null
     const loop = async () => {
@@ -117,6 +123,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
       try {
         setTorch(false)
         if (!(await camera.start(video.current!)) || stop) return
+        if ('zooms' in v) v.zooms(!!camera.info.zoom)
         const go = () => { if (stop) return; if (v.error) { setCause(v.error); setError(running.current || hold.current ? 'Распознавание остановилось. Всё учтённое сохранено. Откройте сканер снова' : 'Распознавание не запустилось. Закройте сканер и откройте снова. Если не поможет, пришлите снимок этого экрана'); running.current = false; return setPhase('error') } if (running.current) return; if (v.ready) { if (hold.current || live.current.dash.revision?.status !== 'active') return setPhase('paused'); running.current = true; setPhase('on'); next.current() } else setProgress(v.progress) }
         v.onState = go; go()
         try { lock = await (navigator as any).wakeLock?.request('screen') } catch { /* экран может погаснуть */ }
@@ -182,7 +189,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
   }
 
   const top = asks[0], wrong = top?.ev.reasons.some(r => r.startsWith('На ценнике рубли') || r.startsWith('На ценнике тенге'))
-  const status = phase === 'loading' ? (progress > 0 && progress < 0.95 ? `Загружаю распознавание: ${Math.round(progress * 100)}%` : 'Готовлю камеру…') : phase === 'paused' ? (left ? `Дочитываю ценники: ${left}` : 'Пауза') : hint ? HINT[hint] : tags.some(t => t.state === 'reading' || t.state === 'seen') ? 'Читаю цену…' : 'Ведите телефон вдоль ценников'
+  const status = phase === 'loading' ? (progress > 0 && progress < 0.95 ? `Загружаю распознавание: ${Math.round(progress * 100)}%` : 'Готовлю камеру…') : phase === 'paused' ? (left ? `Дочитываю ценники: ${left}` : 'Пауза') : hint ? HINT[hint] : note ? note : tags.some(t => t.state === 'reading' || t.state === 'seen') ? 'Читаю цену…' : 'Ведите телефон вдоль ценников'
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black text-white">
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden">
@@ -202,8 +209,9 @@ export function Scanner({ onClose }: { onClose: () => void }) {
           {!q.durable && <p className="mt-2 rounded bg-[#ff9d3c] px-2 py-1 text-sm font-medium text-black">Телефон не даёт сохранять данные. Не закрывайте приложение, пока записи не отправятся</p>}
           {menu && <div className="mt-2 rounded-lg bg-black/85 px-3 py-1">
             <Switch on={!mute} set={v => { setMute(!v); save('sia-mute', !v); unlock() }}>Звук</Switch>
+            {setLocal && <Switch on={!fast} set={v => { if (phase === 'on' && (left || helping || asks.length)) return say('Сначала дочитайте ценники', true); setLocal(v) }}>Читать на самом телефоне: без интернета, но медленнее</Switch>}
             <Switch on={rescan} set={setRescan}>Повторное сканирование: считать и те ценники, что уже учтены</Switch>
-            <Switch on={strict} set={v => { setStrict(v); save('sia-strict', v) }}>Строгая проверка: цена должна совпасть на трёх кадрах, медленнее</Switch>
+            <Switch on={strict} set={v => { setStrict(v); save('sia-strict', v) }}>Строгая проверка: {fast ? 'каждую цену читать дважды' : 'цена должна совпасть на трёх кадрах'}, медленнее</Switch>
           </div>}
           {debug && <p className="mt-1 text-[11px] break-all opacity-80">{ms}</p>}
         </div>

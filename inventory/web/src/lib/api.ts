@@ -11,7 +11,7 @@ export interface Dash {
   revision: null | { id: number; title: string; year: number; status: 'active' | 'paused'; assigned: boolean; started_at: string; total: string | null; tags: number | null; doubtful: number | null; corrections: number | null; skips: number | null }
   next_revision: null | { id: number; title: string; year: number; status: string }
   mine: { total: string; tags: number; doubtful: number; corrections: number; skips: number }
-  online: number; mismatches: number; seq: number
+  online: number; mismatches: number; seq: number; snap: boolean      // snap: на сервере есть ключ, цены читает Claude
 }
 export interface Op {
   id: number; client_key: string; revision_id: number; user_id: number; actor_id: number; actor_name: string; type: OpType; amount: string; total_before: string | null; total_after: string | null

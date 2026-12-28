@@ -136,7 +136,7 @@ STORE_FIELDS = ("id", "name", "city", "currency", "timezone", "archived", "admin
 
 
 @router.get("/stores/{store_id}/dashboard")
-async def dashboard(ctx: Store):
+async def dashboard(request: Request, ctx: Store):
     async with ctx.tx() as c:
         rev = await c.fetchrow("SELECT * FROM revisions WHERE status IN ('active', 'paused')")
         nxt = None if rev else await c.fetchrow("SELECT id, title, year, status FROM revisions WHERE status = 'draft' ORDER BY (year < $1), abs(year - $1), id LIMIT 1", datetime.now(ZoneInfo(ctx.store["timezone"])).year)      # забытая прошлогодняя не заслоняет новую
@@ -154,4 +154,4 @@ async def dashboard(ctx: Store):
                              "doubtful": rev["doubtful"] if see else None, "corrections": rev["corrections"] if see else None, "skips": rev["skips"] if see else None},
         "next_revision": nxt and dict(nxt),
         "mine": {"total": str(mine["total"]) if mine else "0.00", **{k: mine[k] if mine else 0 for k in ("tags", "doubtful", "corrections", "skips")}},
-        "online": online, "mismatches": bad, "seq": seq or 0, "server_time": datetime.now(ZoneInfo(ctx.store["timezone"]))}
+        "snap": bool(request.app.state.snap), "online": online, "mismatches": bad, "seq": seq or 0, "server_time": datetime.now(ZoneInfo(ctx.store["timezone"]))}

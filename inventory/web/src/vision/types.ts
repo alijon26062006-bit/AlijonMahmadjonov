@@ -18,6 +18,7 @@ export interface StepResult {
   backlog: number                               // ценники, которые ушли из кадра и ещё дочитываются
   idle: boolean                                 // ответ на «дочитай», а не на кадр
   ms: { total: number; detect: number; read: number }
+  text?: string                                 // что сейчас происходит, словами
 }
 
 export interface Options { currency: Currency; maxPrice: number; rescan: boolean; strict: boolean }

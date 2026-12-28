@@ -34,7 +34,7 @@ async def _guard_role(pool) -> None:
         raise SystemExit("SIA_DATABASE_URL должен вести под ролью sia_app, а не под администратором базы")
 
 
-def create_app(cfg: Settings | None = None, *, bot=None, vision=None, cloud=None) -> FastAPI:
+def create_app(cfg: Settings | None = None, *, bot=None, vision=None, cloud=None, snap=None) -> FastAPI:
     cfg = cfg or settings()
 
     @asynccontextmanager
@@ -52,12 +52,18 @@ def create_app(cfg: Settings | None = None, *, bot=None, vision=None, cloud=None
         st.notifier = Notifier(st.bot, cfg.app_url)
         st.limiter, st.cloud_used = Limiter(), {}
         st.vision, st.cloud = vision, cloud
-        if st.vision is None and cfg.server_vision:
+        # с ключом цены читает Claude: свои модели не загружаются и сервер не нагружают
+        if st.vision is None and cfg.server_vision and not cfg.anthropic_api_key:
             if (cfg.models_dir / "server_rec.onnx").exists():
                 from .vision.reader import ServerVision
                 st.vision = await asyncio.to_thread(ServerVision, cfg.models_dir, cfg.vision_threads)
             else:
                 log.error("нет моделей в %s: запустите models/fetch.sh. Проверка на сервере выключена", cfg.models_dir)
+        st.snap, st.snap_used = snap, {}
+        if st.snap is None and cfg.anthropic_api_key:
+            from .vision.snap import SnapReader
+            st.snap = SnapReader(cfg.anthropic_api_key, cfg.snap_model)
+            st.warm = asyncio.create_task(st.snap.warm())
         if st.cloud is None and cfg.anthropic_api_key:
             from .vision.cloud import CloudReader
             st.cloud = CloudReader(cfg.anthropic_api_key, cfg.vision_model)
@@ -125,7 +131,7 @@ def create_app(cfg: Settings | None = None, *, bot=None, vision=None, cloud=None
     async def health(request: Request):
         async with request.app.state.pool.acquire() as c:
             await c.fetchval("SELECT 1")
-        return {"ok": True, "vision": bool(request.app.state.vision), "cloud": bool(request.app.state.cloud)}
+        return {"ok": True, "vision": bool(request.app.state.vision), "cloud": bool(request.app.state.snap)}
 
     @app.websocket("/api/ws")
     async def ws(sock: WebSocket):

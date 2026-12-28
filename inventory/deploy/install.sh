@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Установка и обновление на своём сервере (Ubuntu 22.04+, Debian 12+). Обычно запускается через start.sh.
-# Спрашивает только токен бота и ждёт «Старт» от владельца. Повторный запуск сохраняет данные и настройки.
+# Спрашивает токен бота и ключ Anthropic, ждёт «Старт» от владельца. Повторный запуск сохраняет данные и настройки.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 [ "$(id -u)" = 0 ] || { echo "Запустите от root: sudo bash install.sh"; exit 1; }
@@ -41,7 +41,31 @@ ok "Владелец: ID $OWNER"
 [ -n "$(get ADMIN_DB_PASSWORD)" ] || put ADMIN_DB_PASSWORD "$(openssl rand -hex 24)"
 [ -n "$(get APP_DB_PASSWORD)" ] || put APP_DB_PASSWORD "$(openssl rand -hex 24)"
 [ -n "$(get BACKUP_KEEP_DAYS)" ] || put BACKUP_KEEP_DAYS 30
-grep -q '^SIA_ANTHROPIC_API_KEY=' .env || put SIA_ANTHROPIC_API_KEY ""      # необязательно: ключ Claude для самых трудных ценников
+
+# Ключ Anthropic: с ним цены читает Claude, а процессор сервера свободен. Без ключа телефон читает сам, как раньше.
+claude() {  # пробный запрос на одно слово: сразу видно и плохой ключ, и пустой счёт. Ключ не попадает в список процессов
+  printf 'header = "x-api-key: %s"\n' "$1" | curl -sS -m 25 -K - https://api.anthropic.com/v1/messages -H 'anthropic-version: 2023-06-01' -H 'content-type: application/json' \
+    -d '{"model":"claude-haiku-5-5","max_tokens":1,"thinking":{"type":"disabled"},"messages":[{"role":"user","content":"1"}]}' 2>/dev/null || true
+}
+KEY=$(get SIA_ANTHROPIC_API_KEY)
+[ -n "$KEY" ] && ok "Ключ Anthropic уже есть"
+while [ -z "$KEY" ]; do
+  echo "  Ключ Anthropic: с ним Claude читает цены со снимков быстро и сервер не нагружается."
+  echo "  Взять ключ: platform.claude.com, раздел API Keys. На счёте там должны быть деньги."
+  printf '  Вставьте ключ и нажмите Enter (на экране он не появится). Без ключа просто Enter: '
+  read -r -s KEY < /dev/tty; echo
+  KEY=$(printf '%s' "$KEY" | tr -d '[:space:]')
+  [ -n "$KEY" ] || { echo "  Пока без ключа. Чтобы добавить, запустите эту команду ещё раз."; break; }
+  [[ "$KEY" =~ ^sk-ant-[A-Za-z0-9_-]{20,}$ ]] || { echo "  Это не похоже на ключ. Он начинается с sk-ant-"; KEY=""; continue; }
+  SAID=$(claude "$KEY")
+  case "$SAID" in
+    *'"type":"message"'*) ok "Ключ работает" ;;
+    *credit*balance*) ok "Ключ верный"; echo "  Но на счёте Anthropic нет денег. Пополните: platform.claude.com, раздел Billing. Потом всё заработает само." ;;
+    *authentication_error*|*permission_error*) echo "  Anthropic не принял этот ключ. Скопируйте его целиком и попробуйте ещё раз."; KEY=""; continue ;;
+    *) echo "  Проверить ключ сейчас не вышло. Сохраняю, сервер попробует сам." ;;
+  esac
+done
+put SIA_ANTHROPIC_API_KEY "$KEY"
 echo "  Дальше всё само, телефон и терминал больше не понадобятся. Окно не закрывайте."
 
 # ── 2. Сервер ──────────────────────────────────────────────────────────────

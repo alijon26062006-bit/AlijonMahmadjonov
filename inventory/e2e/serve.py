@@ -3,6 +3,7 @@
 python serve.py <порт>   (нужен PostgreSQL, адрес в SIA_TEST_ADMIN_URL)
 """
 import asyncio
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -28,6 +29,20 @@ async def main(port: int):
                    photos_dir=tmp / "photos", server_vision="novision" not in sys.argv)
     bot = FakeBot()
     app = create_app(cfg, bot=bot)
+
+    if "snap" in sys.argv:                           # вместо Claude читает своя модель сервера: в сеть стенд не ходит
+        from app.vision.reader import ServerVision
+        from app.vision.snap import SnapReader
+        eyes = ServerVision(cfg.models_dir, 2)
+
+        class Snap(SnapReader):
+            async def warm(self): ...
+            async def read(self, jpeg):
+                r = await asyncio.to_thread(eyes.read, jpeg)
+                name = " ".join([w for w in re.findall(r"[А-Яа-яё]{4,}", r.text) if w.lower() not in ("цена", "тенге")][:3])
+                print("snap", len(jpeg), r.value, r.level, name, flush=True)
+                return r.value, r.currency, r.level != "low", name
+        app = create_app(cfg, bot=bot, snap=Snap("x", "test", client=object()))
 
     @app.get("/test/init/{uid}")                     # только в этом стенде: в самом сервере такого адреса нет
     async def init(uid: int, start: str = ""):

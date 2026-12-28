@@ -54,11 +54,11 @@ async def post_operations(request: Request, ctx: Store, body: Batch):
         try:
             async with ctx.tx() as c:
                 raw = _photo(op.photo) if op.type == "SCAN" and op.photo else None
-                row, fresh = await ledger.apply(c, ctx.store, ctx.user, ctx.perms, op, proof=raw is not None)
+                row, fresh = await ledger.apply(c, ctx.store, ctx.user, ctx.perms, op, proof=raw is not None or _read_here(request, ctx, op))
                 photo = _save_photo(request, ctx.store["id"], raw) if fresh and raw else None
                 if photo:
                     await c.execute("INSERT INTO operation_checks (operation_id, store_id, photo) VALUES ($1,$2,$3)", row["id"], ctx.store["id"], photo)
-                elif fresh and op.type == "SCAN" and op.method == "auto":        # «прочитал сам», а снимка нет: это увидит руководитель
+                elif fresh and op.type == "SCAN" and op.method == "auto" and not _read_here(request, ctx, op):        # «прочитал сам», а снимка нет: это увидит руководитель
                     await c.execute("INSERT INTO operation_checks (operation_id, store_id, status, checked_at) VALUES ($1,$2,'unreadable',now())", row["id"], ctx.store["id"])
             out.append({"client_key": key, "status": "ok" if fresh else "duplicate", "operation": public(row, ctx.perms)})
             if photo:
@@ -70,6 +70,12 @@ async def post_operations(request: Request, ctx: Store, body: Batch):
         except asyncpg.UniqueViolationError:
             out.append({"client_key": key, "status": "rejected", "code": "key_reused", "message": "Этот ключ операции уже использован"})
     return {"results": out}
+
+
+def _read_here(request: Request, ctx, op) -> bool:
+    """Эту цену для этой записи прочитал сам сервер через Claude: снимок не хранится, но подменить сумму нельзя."""
+    snap = request.app.state.snap
+    return bool(snap) and snap.seen.get((ctx.store["id"], ctx.user["id"], str(op.client_key))) == op.value
 
 
 def _photo(data: str) -> bytes | None:
@@ -155,6 +161,36 @@ async def recognize(request: Request, ctx: Store):
         r = combine(r, await st.cloud.read(raw))
     return {"value": str(r.value) if r.value is not None else None, "level": r.level, "confidence": r.confidence, "currency": r.currency,
             "alternatives": [str(a) for a in r.alternatives], "reasons": r.reasons, "text": r.text, "source": r.source}
+
+
+SNAP = {"key": "Claude не принимает запросы. Владельцу: проверьте ключ и деньги на счёте Anthropic", "busy": "Claude перегружен. Подождите несколько секунд", "offline": "Сервер не может связаться с Claude"}
+
+
+@router.post("/stores/{store_id}/snap")
+async def snap(request: Request, ctx: Store, key: uuid.UUID):
+    """Снимок с камеры -> цена. Снимок нигде не сохраняется."""
+    ctx.need("scan")
+    st = request.app.state
+    if not st.snap:
+        raise ApiError(503, "no_key", "На сервере нет ключа Anthropic")
+    st.limiter.check(("snap", ctx.user["id"]), 150)
+    raw = await request.body()
+    if not 500 < len(raw) < 1_500_000 or not jpeg_ok(raw):
+        raise ApiError(422, "bad_photo", "Не удалось открыть фото")
+    day = (ctx.store["id"], date.today())
+    if day not in st.snap_used:
+        st.snap_used = {k: v for k, v in st.snap_used.items() if k[1] == day[1]} | {day: 0}
+    st.snap_used[day] += 1
+    if st.snap_used[day] > st.cfg.snaps_per_store_day:
+        raise ApiError(503, "snap_limit", "Дневной предел снимков магазина исчерпан")
+    from ..vision.snap import SnapError
+    try:
+        value, currency, sure, name = await st.snap.read(raw)
+    except SnapError as e:
+        raise ApiError(503, "snap_" + e.code, SNAP[e.code])
+    if value is not None and sure:
+        st.snap.remember((ctx.store["id"], ctx.user["id"], str(key)), value)
+    return {"value": str(value) if value is not None else None, "currency": currency, "sure": sure, "name": name}
 
 
 def _cloud_quota(st, store_id: int) -> bool:

@@ -2,6 +2,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api, ApiError, type Currency, type Dash, type Me, type Op } from './api'
 import { toMinor, toStr } from './money'
+import { forgetSnap } from '../scan/snap'
 import { forgetTag } from '../scan/vision'
 import { Queue, type QueueState } from './queue'
 import { initData } from './telegram'
@@ -58,7 +59,7 @@ export function StoreProvider({ me, storeId, onLost, children, loading }: { me: 
       if (op.type === 'CORRECTION' || op.type === 'VOID') void load()
       setBump(b => b + 1)
     }
-    queue.onRejected = i => { say(i.rejected!.message, true); if (i.op.type === 'SCAN') forgetTag(i.op.client_key) }      // не принято: ценник не считается учтённым
+    queue.onRejected = i => { say(i.rejected!.message, true); if (i.op.type === 'SCAN') { forgetTag(i.op.client_key); forgetSnap(i.op.client_key) } }      // не принято: ценник не считается учтённым
   }, [queue, storeId, me.id, say, load])
 
   useEffect(() => {
