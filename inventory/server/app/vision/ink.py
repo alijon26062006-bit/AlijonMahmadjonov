@@ -52,19 +52,19 @@ def beside(im: np.ndarray, q: np.ndarray, u0: float, u1: float, v0: float, v1: f
     return cv2.warpPerspective(im, cv2.getPerspectiveTransform(p, np.float32([[0, 0], [w, 0], [w, hh], [0, hh]])), (w, hh), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
 
 
-def left_of(im: np.ndarray, q: np.ndarray, ink, read: list[np.ndarray] = ()) -> np.ndarray | None:
-    """Слева от цены стоит крупный знак вне прочитанных строк. Возвращает вырезку: модель цен решит, цифра ли это."""
-    span, px = 2.2, 32
-    s = beside(im, q, -span, 0.04, -span, span)
+def left_of(im: np.ndarray, q: np.ndarray, ink, read: list[np.ndarray] = ()) -> tuple[np.ndarray, bool] | None:
+    """Слева от цены стоит крупный знак вне прочитанных строк. Возвращает вырезку: модель цен решит, цифра ли это. Второе значение: знак вдвое крупнее самой цены, как «1» перед мелкими «42»."""
+    wide, span, px = 3.6, 2.2, 32
+    s = beside(im, q, -wide, 0.04, -span, span)
     hh, ww = s.shape[:2]
     v = q[3] - q[0]
     u = (q[1] - q[0]) / max(float(np.linalg.norm(q[1] - q[0])), 1.0) * float(np.linalg.norm(v))
     best = None
     for x, y, w, h, n in comps(s, ink):
         if not (x > 1 and y > 1 and y + h < hh - 1 and 26 <= h < 115 and 4 <= w < 1.6 * h and n > 0.12 * w * h
-                and x + w > ww * 0.82 and y + h > (span + 0.4) * px and y < (span + 0.7) * px):
+                and ww - x - w < max(13, 0.45 * h) and y + h > (span + 0.4) * px and y < (span + 0.7) * px):
             continue
-        at = q[0] + u * ((x + w / 2) / px - span) + v * ((y + h / 2) / px - span)
+        at = q[0] + u * ((x + w / 2) / px - wide) + v * ((y + h / 2) / px - span)
         if any(cv2.pointPolygonTest(np.float32(r), (float(at[0]), float(at[1])), False) > 0 for r in read):
             continue
         if best is None or h > best[3]:
@@ -73,7 +73,7 @@ def left_of(im: np.ndarray, q: np.ndarray, ink, read: list[np.ndarray] = ()) -> 
         return None
     x, y, w, h = best
     part = s[max(0, y - 4):y + h + 4, max(0, x - 4):x + w + 4]
-    return cv2.resize(part, (max(8, round(part.shape[1] * 48 / part.shape[0])), 48))
+    return cv2.resize(part, (max(8, round(part.shape[1] * 48 / part.shape[0])), 48)), h >= 44
 
 
 def right_of(im: np.ndarray, q: np.ndarray, ink) -> np.ndarray | None:

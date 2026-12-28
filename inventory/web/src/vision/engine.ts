@@ -369,9 +369,12 @@ export class Engine {
     if (p.value !== null && p.value % 100 === 0) {                      // целое число: не потеряно ли что-то вокруг
       const q = quads[p.ids[0]], ink = inkOf(crops[p.ids[0]])
       shape.kopecks = p.ids.length === 1 && smallTail(crops[p.ids[0]], String(p.value / 100).length)
+      const near = 0.3 * lines[p.ids[0]].h, all = p.ids.flatMap(i => quads[i])            // цена у самого края вырезки: дальше могли быть ещё цифры
+      if (all.some(([x, y]) => x < near || x > im.w - near || y < 1 || y > im.h - 1)) shape.lost = true
       const read = quads.filter((_, i) => /[\p{L}\d]/u.test(lines[i].text))
       if (!shape.kopecks) for (const part of [leftOf(im, q, ink, read), rightOf(im, quads[p.ids[p.ids.length - 1]], ink)]) {
         if (!part || shape.lost) continue
+        if ('big' in part && part.big) { shape.lost = true; continue }                // знак вдвое крупнее самой цены: «1» перед мелкими «42»
         const v = await this.price(part); shape.lost = /\d/.test(v.text) && v.min >= 0.5
       }
     }

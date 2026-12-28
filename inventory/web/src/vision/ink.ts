@@ -72,17 +72,17 @@ function within([x, y]: Pt, q: Quad): boolean {
 }
 
 /** Слева от цены стоит крупный знак вне прочитанных строк. Возвращает вырезку: модель цен решит, цифра ли это. */
-export function leftOf(im: Img, q: Quad, ink: Ink, read: Quad[]): Img | null {
-  const L = 2.2, P = 32, s = beside(im, q, -L, 0.04, -L, L), h = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) || 1, len = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) || 1
+export function leftOf(im: Img, q: Quad, ink: Ink, read: Quad[]): (Img & { big?: boolean }) | null {
+  const X = 3.6, L = 2.2, P = 32, s = beside(im, q, -X, 0.04, -L, L), h = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) || 1, len = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) || 1
   const ux = (q[1][0] - q[0][0]) / len * h, uy = (q[1][1] - q[0][1]) / len * h, vx = q[3][0] - q[0][0], vy = q[3][1] - q[0][1]
   const c = comps(s, ink).filter(c => c.x > 1 && c.y > 1 && c.y + c.h < s.h - 1 && c.h >= 26 && c.h < 115 && c.w >= 4 && c.w < 1.6 * c.h && c.n > 0.12 * c.w * c.h
-    && c.x + c.w > s.w * 0.82 && c.y + c.h > (L + 0.4) * P && c.y < (L + 0.7) * P).filter(c => {
-    const u = (c.x + c.w / 2) / P - L, v = (c.y + c.h / 2) / P - L, at: Pt = [q[0][0] + ux * u + vx * v, q[0][1] + uy * u + vy * v]
+    && s.w - c.x - c.w < Math.max(13, 0.45 * c.h) && c.y + c.h > (L + 0.4) * P && c.y < (L + 0.7) * P).filter(c => {
+    const u = (c.x + c.w / 2) / P - X, v = (c.y + c.h / 2) / P - L, at: Pt = [q[0][0] + ux * u + vx * v, q[0][1] + uy * u + vy * v]
     return !read.some(r => within(at, r))
   }).sort((a, b) => b.h - a.h)[0]
   if (!c) return null
   const x0 = Math.max(0, c.x - 4), x1 = Math.min(s.w, c.x + c.w + 4), y0 = Math.max(0, c.y - 4), y1 = Math.min(s.h, c.y + c.h + 4)
-  return warpQuad(s, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+  return { ...warpQuad(s, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), big: c.h >= 44 }
 }
 
 /** Справа вплотную к цене есть знаки. Возвращает вырезку, чтобы её прочитала модель цен. */

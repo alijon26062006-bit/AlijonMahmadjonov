@@ -182,9 +182,13 @@ class ServerVision:
         if parsed.value is not None and parsed.value == int(parsed.value):          # целое число: проверяем, не потеряно ли что-то вокруг
             crop, q = crops[parsed.ids[0]], quads[parsed.ids[0]]
             ink = ink_of(crop)
+            near, xy = 0.3 * lines[parsed.ids[0]]["h"], np.concatenate([quads[i] for i in parsed.ids])      # цена у самого края: дальше могли быть ещё цифры
+            lost = bool(xy[:, 0].min() < near or xy[:, 0].max() > img.shape[1] - near or xy[:, 1].min() < 1 or xy[:, 1].max() > img.shape[0] - 1)
             kopecks = len(parsed.ids) == 1 and small_tail(crop, len(str(int(parsed.value))))
             read = [quads[i] for i, ln in enumerate(lines) if re.search(r"[^\W_]", ln["text"])]
-            for part in () if kopecks else (left_of(img, q, ink, read), right_of(img, quads[parsed.ids[-1]], ink)):
+            before = None if kopecks else left_of(img, q, ink, read)
+            lost = lost or bool(before and before[1])
+            for part in () if kopecks else (before and before[0], right_of(img, quads[parsed.ids[-1]], ink)):
                 if part is not None and not lost:
                     t, c = self.price(part)
                     lost = bool(re.search(r"\d", t)) and c >= 0.5
