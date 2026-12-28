@@ -1,7 +1,7 @@
 // Автопилот: находит ценники, следит за ними, выбирает лучший кадр, читает,
 // голосует по кадрам и решает, что можно добавить самому, а что спросить.
 import { type Box, type Img, enhance, minAreaRect, orderQuad, type Quad, quality, rectPoints, resample, warpQuad } from './image'
-import { inkOf, leftOf, rightOf, smallTail } from './ink'
+import { inkOf, leftOf, rightOf, smallTail, unread } from './ink'
 import { applyReader, judge, type Reading, type ReadLine, readerValue, wantsReader } from './judge'
 import { type Look, lookOf, Memory, pack, surround, unlike, unpack, wordsOf } from './memory'
 import { ctc, decodeTags, decodeText, priceInput, rgbNorm } from './ocr'
@@ -366,6 +366,7 @@ export class Engine {
       const v = await this.price(warpQuad(im, q)); union = { value: readerValue(v.text), conf: v.min }
     }
     const shape = { kopecks: false, lost: false }
+    if (p.ids.length === 1) shape.lost = unread(crops[p.ids[0]], lines[p.ids[0]].text)
     if (p.value !== null && p.value % 100 === 0) {                      // целое число: не потеряно ли что-то вокруг
       const q = quads[p.ids[0]], ink = inkOf(crops[p.ids[0]])
       shape.kopecks = p.ids.length === 1 && smallTail(crops[p.ids[0]], String(p.value / 100).length)

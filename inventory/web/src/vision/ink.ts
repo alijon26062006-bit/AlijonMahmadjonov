@@ -43,17 +43,34 @@ export function comps(im: Img, ink: Ink): Comp[] {
   return out
 }
 
-/** Число написано цифрами разной высоты: последние две мелкие, это копейки. digits: сколько цифр прочитано подряд. */
-export function smallTail(crop: Img, digits: number): boolean {
-  if (digits < 3) return false
-  const c = comps(crop, inkOf(crop)).filter(k => k.h >= 9 && k.n >= 14 && k.w < 60).sort((a, b) => a.x - b.x), m: Comp[] = []
-  for (const k of c) {                                                  // части одного знака друг над другом (₸)
+/** Знаки слева направо. Части одного знака друг над другом (₸) собираются вместе. */
+function glyphs(crop: Img): Comp[] {
+  const m: Comp[] = []
+  for (const k of comps(crop, inkOf(crop)).filter(k => k.h >= 9 && k.n >= 14 && k.w < 60).sort((a, b) => a.x - b.x)) {
     const p = m[m.length - 1]
     if (p && Math.min(p.x + p.w, k.x + k.w) - Math.max(p.x, k.x) > 0.6 * Math.min(p.w, k.w)) { const y = Math.min(p.y, k.y); p.h = Math.max(p.y + p.h, k.y + k.h) - y; p.y = y; p.w = Math.max(p.x + p.w, k.x + k.w) - Math.min(p.x, k.x); p.x = Math.min(p.x, k.x) } else m.push({ ...k })
   }
+  return m
+}
+
+/** Число написано цифрами разной высоты: последние две мелкие, это копейки. digits: сколько цифр прочитано подряд. */
+export function smallTail(crop: Img, digits: number): boolean {
+  if (digits < 3) return false
+  const m = glyphs(crop)
   if (m.length < digits) return false                                   // цифры слиплись, судить нельзя
   const top = Math.max(...m.slice(0, digits).map(k => k.h)), d = m.slice(0, digits), tail = d.slice(-2), head = d.slice(0, -2)
   return tail.every(k => k.h < 0.78 * top) && head.every(k => k.h > 0.85 * top)
+}
+
+/** Знаков на снимке больше, чем прочитано: обе модели могли пропустить тонкую «1» или запятую. text: что прочитал OCR. */
+export function unread(crop: Img, text: string): boolean {
+  const digits = text.replace(/\D/g, '').length, other = text.replace(/[\d\s.,]/g, '').length
+  const g = glyphs(crop).filter(k => k.h < crop.h - 2 && k.x > 0 && k.x + k.w < crop.w), top = Math.max(0, ...g.map(k => k.h)), big = g.filter(k => k.h >= 0.6 * top)
+  if (!digits || top < 16) return false
+  if (big.length > digits + other) return true
+  if (/[.,]/.test(text) || big.length < digits) return false
+  const base = Math.max(...big.map(k => k.y + k.h)), a = big[0], z = big[digits - 1]
+  return comps(crop, inkOf(crop)).some(k => k.n >= 8 && k.h >= 3 && k.h < 0.42 * top && k.w < 0.4 * top && k.y > base - 0.35 * top && k.x > a.x + 0.6 * a.w && k.x + k.w < z.x + 0.4 * z.w)
 }
 
 /** Кусок картинки в осях строки: u вдоль строки, v вниз, в долях высоты строки. */
