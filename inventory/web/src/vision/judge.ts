@@ -62,10 +62,14 @@ export function judge(p: Parsed, lines: ReadLine[], union: { value: number | nul
     return r
   }
   if (stray || shape.lost) r.reasons.push(STRAY)
+  // цена обычно самая крупная надпись. Мелкое число без знака валюты похоже на код, а сама цена могла не прочитаться
+  const top = Math.max(0, ...lines.filter((l, i) => !p.ids.includes(i) && /\p{L}{2}/u.test(l.text)).map(l => l.h))
+  const minor = Math.max(...p.ids.map(i => lines[i].h)) < 1.1 * top && !p.ids.some(i => /[₸₽]|тг|тенге|руб/i.test(lines[i].text))
+  if (minor) r.reasons.push('это не самая крупная надпись на ценнике')
   const tiny = p.value < 1000                                           // «8»: скорее обрывок числа, чем цена
   if (alone) r.reasons.push('цифры увидела только одна проверка')
   if (tiny) r.reasons.push('слишком маленькая цена')
-  if (agree && !stray && !shape.lost && !alone && !tiny && !p.ambiguous && p.score >= 0.85 && sc >= 0.85) r.level = 'high'
+  if (agree && !stray && !shape.lost && !alone && !minor && !tiny && !p.ambiguous && p.score >= 0.85 && sc >= 0.85) r.level = 'high'
   else if (agree || p.score >= 0.75) {
     r.level = 'medium'
     if (second !== null && !agree) { r.reasons.push('две проверки прочитали по-разному'); if (!r.alternatives.includes(second)) r.alternatives.unshift(second) }

@@ -21,6 +21,7 @@ interface Memo {
 }
 
 const SIMILAR = 'Похожий ценник уже учтён. Это другой товар?'
+const PENDING = 'Похожий ценник уже ждёт ответа. Не учтите его дважды'
 const DET_LONG = 512, TAG_THR = 0.38, CROP_LONG = 560, SHOTS = 4, SLICE = 60
 const PRICE_CHARS = ['', ...'0123456789.₸₽~']
 
@@ -214,6 +215,7 @@ export class Engine {
     const d = t.data, best = this.bestGuess(d.reads), last = !this.tracker.tracks.includes(t)
     if (best.value === null && last && !d.reads.some(r => /\d/.test(r.text))) { d.state = 'skipped'; return }      // цифр не было вовсе: это не ценник
     if (d.helped || this.waiting(t, best.value)) return
+    if (!this.opt.rescan && this.open.check(best.value, d.look!, d.beside).verdict === 'maybe') best.reasons.unshift(PENDING)
     this.pend(t, best.value)
     this.late.push(this.event('help', t, best))
   }

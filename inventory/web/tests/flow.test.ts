@@ -128,7 +128,7 @@ describe('путь ценника', () => {
     expect((await s.go(40, [{ x: 60, y: 120 }, { x: 360, y: 120 }])).map(x => x.kind)).toEqual(['add', 'add'])
   })
   it('прочитанный один раз и ушедший ценник превращается в вопрос', async () => {
-    const s = stand(() => read(52000)); await s.go(2, A); const t = s.e.tracker.tracks[0]
+    const s = stand(() => read(52000)); await s.go(6, A); const t = s.e.tracker.tracks[0]
     Object.assign(t.data, { state: 'reading', reads: [read(52000)], shots: [], look: lookOf(picture(5), picture(5), []), best: { img: picture(5) } }); s.e.job = null; s.e.late = []; s.e.gone = []
     expect((await s.go(25, [])).map(x => x.kind)).toEqual(['help'])
   })

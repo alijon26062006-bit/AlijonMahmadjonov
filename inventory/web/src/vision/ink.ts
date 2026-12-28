@@ -68,6 +68,9 @@ export function unread(crop: Img, text: string): boolean {
   const g = glyphs(crop).filter(k => k.h < crop.h - 2 && k.x > 0 && k.x + k.w < crop.w), top = Math.max(0, ...g.map(k => k.h)), big = g.filter(k => k.h >= 0.6 * top)
   if (!digits || top < 16) return false
   if (big.length > digits + other) return true
+  if (/\d\s*[.,]+\s*$/.test(text)) return true                          // «39..»: после точки что-то было
+  const row = g.filter(k => k.h >= 0.4 * top)
+  if (digits > 2 && !/[.,]/.test(text) && row.length >= digits && row.slice(digits - 2, digits).some(k => k.h < 0.72 * top)) return true      // последние цифры мельче: это могут быть копейки
   if (/[.,]/.test(text) || big.length < digits) return false
   const base = Math.max(...big.map(k => k.y + k.h)), a = big[0], z = big[digits - 1]
   return comps(crop, inkOf(crop)).some(k => k.n >= 8 && k.h >= 3 && k.h < 0.42 * top && k.w < 0.4 * top && k.y > base - 0.35 * top && k.x > a.x + 0.6 * a.w && k.x + k.w < z.x + 0.4 * z.w)

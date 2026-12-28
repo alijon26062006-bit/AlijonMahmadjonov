@@ -60,6 +60,11 @@ def unread(crop: np.ndarray, text: str) -> bool:
         return False
     if len(big) > digits + other:
         return True
+    if re.search(r"\d\s*[.,]+\s*$", text):
+        return True                                                # «39..»: после точки что-то было
+    row = [k for k in g if k[3] >= 0.4 * top]
+    if digits > 2 and not re.search(r"[.,]", text) and len(row) >= digits and any(k[3] < 0.72 * top for k in row[digits - 2:digits]):
+        return True                                                # последние цифры мельче: это могут быть копейки
     if re.search(r"[.,]", text) or len(big) < digits:
         return False
     base, a, z = max(k[1] + k[3] for k in big), big[0], big[digits - 1]

@@ -133,12 +133,17 @@ def judge(parsed, lines: list[dict], union_reader=None, kopecks: bool = False, l
     stray = stray or lost
     if stray:
         r.reasons.append("рядом с ценой есть ещё цифры")
+    # цена обычно самая крупная надпись. Мелкое число без знака валюты похоже на код, а сама цена могла не прочитаться
+    top = max((ln["h"] for i, ln in enumerate(lines) if i not in parsed.ids and re.search(r"[^\W\d_]{2}", ln["text"])), default=0)
+    minor = max(lines[i]["h"] for i in parsed.ids) < 1.1 * top and not any(re.search(r"[₸₽]|тг|тенге|руб", lines[i]["text"], re.I) for i in parsed.ids)
+    if minor:
+        r.reasons.append("это не самая крупная надпись на ценнике")
     tiny = parsed.value < 10                                      # «8»: скорее обрывок числа, чем цена
     if alone:
         r.reasons.append("цифры увидела только одна проверка")
     if tiny:
         r.reasons.append("слишком маленькая цена")
-    if agree and not stray and not alone and not tiny and not parsed.ambiguous and parsed.score >= 0.85 and sc >= 0.85:
+    if agree and not stray and not alone and not minor and not tiny and not parsed.ambiguous and parsed.score >= 0.85 and sc >= 0.85:
         r.level = "high"
     elif agree or parsed.score >= 0.75:
         r.level = "medium"
