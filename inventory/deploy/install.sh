@@ -84,7 +84,41 @@ mkdir -p certs backups; chmod 700 backups
 sh ../models/fetch.sh || die "Модели не скачались. Запустите команду ещё раз."
 chmod -R a+rX ../models
 DOMAIN=$(get DOMAIN); [ -n "$DOMAIN" ] || put DOMAIN localhost              # настоящий адрес будет на следующем шаге
-docker compose build > build.log 2>&1 || { tail -25 build.log; die "Программа не собралась. Пришлите мне строки выше."; }
+pull() { # Docker Hub на многих серверах медленный или обрывается, поэтому сначала зеркало Google. Скачанные части не теряются
+  local full=$1 src n
+  docker image inspect "$1" >/dev/null 2>&1 && return 0
+  [[ "$1" == */* ]] || full="library/$1"
+  for n in 1 2 3 4; do
+    for src in "mirror.gcr.io/$full" "docker.io/$full"; do
+      echo "  качаю $1 (${src%%/*}, попытка $n)"
+      if timeout 900 docker pull -q "$src" >> build.log 2>&1; then
+        [ "${src%%/*}" = docker.io ] || { docker tag "$src" "$1"; docker rmi "$src" >/dev/null 2>&1 || true; }
+        return 0
+      fi
+      docker info >/dev/null 2>&1 || { systemctl restart docker >/dev/null 2>&1 || true; }       # Docker мог упасть во время загрузки
+      sleep 5
+    done
+  done
+  return 1
+}
+trouble() { # что могло помешать сборке
+  tail -15 build.log | cut -c1-300
+  echo "  Свободно: память $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) МБ, диск $(df -Pm . | awk 'NR==2{print $4}') МБ"
+  journalctl -u docker -u containerd -k --since '40 min ago' --no-pager 2>/dev/null | grep -iE 'out of memory|oom-kill|killed process|panic|no space|main process exited' | tail -5 | cut -c1-250 || true
+}
+: > build.log
+for I in node:22-slim python:3.12-slim postgres:17 nginx:1.28 certbot/certbot:v5.1.0; do
+  if [ "$WEB" != own ] && [ "$I" = nginx:1.28 ]; then continue; fi
+  pull "$I" || { trouble; die "Не скачался $I. Запустите команду ещё раз: уже скачанное сохранится."; }
+done
+ok "Образы на месте"
+BUILT=""
+for N in 1 2 3; do
+  echo "  собираю (попытка $N)"
+  if docker compose build api >> build.log 2>&1; then BUILT=1; break; fi          # образ один на все службы
+  sleep 5
+done
+[ -n "$BUILT" ] || { trouble; die "Программа не собралась. Пришлите мне строки выше."; }
 ok "Программа собрана"
 
 # ── 4. Адрес ───────────────────────────────────────────────────────────────
