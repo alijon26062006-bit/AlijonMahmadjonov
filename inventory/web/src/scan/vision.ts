@@ -5,8 +5,11 @@ import type { FromWorker, Options, StepResult, TagEvent, ToWorker } from '../vis
 
 let noGpu = false                               // видеокарта отказала посреди работы: дальше считаем на процессоре
 
+/** Чем и как быстро считает телефон, или почему не смог: одна строка в журнал сервера. */
+const report = (text: string) => { void api('POST', '/vision-report', { text: text.slice(0, 500) }).catch(() => {}) }
+
 export class Vision {
-  private w: Worker
+  private w!: Worker
   ready = false
   backend = ''
   error = ''
@@ -19,21 +22,68 @@ export class Vision {
   private noBitmap = typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined'
   private canvas: HTMLCanvasElement | null = null
 
-  constructor(readonly scope: string, options: Options) {
-    this.w = new Worker(new URL('../vision/worker.ts', import.meta.url), { type: 'module' })
-    this.w.onmessage = (e: MessageEvent<FromWorker>) => {
-      const m = e.data
-      if (m.t === 'ready') { this.ready = true; this.backend = `${m.backend}: ${m.info}`; this.onState() } else if (m.t === 'progress') { this.progress = m.value; this.onState() } else if (m.t === 'step') { this.fails = 0; this.onStep(m.result) }
-      else if (m.t === 'event') this.onEvent(m.event)
-      else { console.error('зрение:', m.message); if (!this.ready || ++this.fails > 5) { if (this.ready && this.backend.startsWith('webgpu')) noGpu = true; this.ready = false; this.error = m.message; this.onState() } else this.onStep({ tags: [], events: [], hint: null, zoom: 1, backlog: 0, idle: !!m.idle, ms: { total: 0, detect: 0, read: 0 } }) }
-    }
-    this.w.onerror = () => { this.error = 'worker'; this.onState() }
-    const cores = navigator.hardwareConcurrency || 4
-    this.send({ t: 'init', base: new URL('/models/', location.href).href, threads: self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1, gpu: !noGpu && new URLSearchParams(location.search).get('gpu') !== '0', options })
+  private ways: { gpu: boolean; threads: number }[]
+  private why: string[] = []
+  private early: ToWorker[] = []                 // пришло до готовности: новой попытке нужно передать заново
+  private guard = 0
+
+  constructor(readonly scope: string, private options: Options) {
+    const threads = self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)) : 1
+    const cpu = [...new Set([threads, 1])].map(threads => ({ gpu: false, threads }))
+    const gpu = !noGpu && 'gpu' in navigator && new URLSearchParams(location.search).get('gpu') !== '0' ? [{ gpu: true, threads: 1 }] : []
+    // на iPhone у страницы мало памяти, а запуск на видеокарте занимает её больше всего, поэтому там он последний
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+    this.ways = apple ? [...cpu, ...gpu] : [...gpu, ...cpu]
+    this.start()
   }
 
-  send(m: ToWorker, tr: Transferable[] = []) { this.w.postMessage(m, tr) }
-  close() { this.w.terminate() }
+  /** Каждая попытка идёт в новом потоке: от неудачной не остаётся ни памяти, ни половины модели. */
+  private start() {
+    const way = this.ways.shift()!, name = way.gpu ? 'видеокарта' : `процессор ×${way.threads}`
+    const w = (this.w = new Worker(new URL('../vision/worker.ts', import.meta.url), { type: 'module' }))
+    let over = false
+    const failed = (why: string) => {
+      if (over || w !== this.w) return
+      over = true; clearTimeout(this.guard); w.terminate(); this.why.push(`${name}: ${why}`)
+      console.warn('зрение:', name, why)
+      if (this.ways.length) return this.start()
+      this.error = this.why.join('; ').slice(0, 400); report('не запустилось. ' + this.error); this.onState()
+    }
+    // загрузка по медленной связи двигает progress, а зависший запуск молчит
+    const alive = () => { clearTimeout(this.guard); this.guard = window.setTimeout(() => failed('нет ответа 60 секунд'), 60000) }
+    w.onmessage = (e: MessageEvent<FromWorker>) => {
+      if (over || w !== this.w) return
+      const m = e.data
+      if (m.t === 'ready') {
+        clearTimeout(this.guard); this.early = []; this.ready = true; this.backend = `${m.backend}: ${m.info}`
+        report([this.backend, ...this.why].join('; ')); this.onState()
+      } else if (m.t === 'progress') { alive(); this.progress = m.value; this.onState() } else if (m.t === 'step') { this.fails = 0; this.onStep(m.result) }
+      else if (m.t === 'event') this.onEvent(m.event)
+      else if (!this.ready) failed(m.message)
+      else {
+        console.error('зрение:', m.message)
+        if (++this.fails === 2) this.noBitmap = true                        // возможно, поток не умеет рисовать кадр: передадим готовые точки
+        if (this.fails > 5) this.broke(m.message)
+        else this.onStep({ tags: [], events: [], hint: null, zoom: 1, backlog: 0, idle: !!m.idle, ms: { total: 0, detect: 0, read: 0 } })
+      }
+    }
+    w.onerror = e => { if (this.ready) this.broke(e.message || 'поток остановился'); else failed(e.message || 'поток не загрузился') }
+    alive()
+    w.postMessage({ t: 'init', base: new URL('/models/', location.href).href, ...way, options: this.options } satisfies ToWorker)
+    for (const m of this.early) w.postMessage(m)
+  }
+
+  private broke(why: string) {
+    if (this.error) return
+    if (this.backend.startsWith('webgpu')) noGpu = true
+    this.ready = false; this.error = why; report('остановилось. ' + this.backend + ': ' + why); this.onState()
+  }
+
+  send(m: ToWorker, tr: Transferable[] = []) {
+    if (!this.ready && m.t !== 'frame' && m.t !== 'idle') this.early.push(m)
+    this.w.postMessage(m, tr)
+  }
+  close() { clearTimeout(this.guard); this.w.terminate() }
 
   async frame(v: HTMLVideoElement, zoom: number): Promise<boolean> {
     if (!v.videoWidth || v.readyState < 2) return false

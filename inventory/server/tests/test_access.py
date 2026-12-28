@@ -313,3 +313,12 @@ def test_websocket(tmp_path):
                 assert e.value.code == 4403
     finally:
         asyncio.run(sql(f"DROP DATABASE {name} WITH (FORCE)"))
+
+
+async def test_vision_report(world, caplog):
+    """Причина сбоя сканера попадает в журнал одной строкой и без входа не принимается."""
+    x = await world.person(41)
+    await x("POST", "/vision-report", json={"text": "wasm: 40 мс\nподделка"})
+    line = next(r.getMessage() for r in caplog.records if "сканер" in r.getMessage())
+    assert "41" in line and "wasm: 40 мс подделка" in line and "\n" not in line
+    assert (await world.http.post("/api/vision-report", json={"text": "x"})).status_code == 401

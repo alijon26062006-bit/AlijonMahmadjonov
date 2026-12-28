@@ -12,6 +12,10 @@ const send = (m: FromWorker, tr: Transferable[] = []) => (self as unknown as Wor
 const FILES = { tag: 'tag_detector.onnx', text: 'text_detector.onnx', rec: 'text_reader.onnx', price: 'price_reader.onnx' } as const
 type Name = keyof typeof FILES
 let engine: Engine | null = null
+
+// Библиотека просит у браузера место сразу под 4 ГБ общей памяти, iPhone может в этом отказать. Модулю хватает намного меньше
+const Memory = WebAssembly.Memory
+WebAssembly.Memory = new Proxy(Memory, { construct: (T, [d]) => new T(d.shared && d.maximum > 16384 ? { ...d, maximum: 16384 } : d) })
 let busy = false
 let idleAsked = false
 
@@ -37,7 +41,8 @@ async function sessions(ort: typeof Ort, models: Record<Name, Uint8Array>, gpu: 
   const s = {} as Record<Name, Ort.InferenceSession>
   for (const n of Object.keys(models) as Name[]) {
     // модель цен маленькая и рекуррентная, на видеокарте ей нечего ускорять
-    s[n] = await ort.InferenceSession.create(models[n].slice(), { executionProviders: gpu && n !== 'price' ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'all' })
+    s[n] = await ort.InferenceSession.create(models[n], { executionProviders: gpu && n !== 'price' ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'all' })
+    delete (models as Partial<typeof models>)[n]                        // память на телефоне дорогая: копия больше не нужна
   }
   return async (n, x, dims) => {
     const r = await s[n].run({ x: new ort.Tensor('float32', x, dims) }), o = r[s[n].outputNames[0]]
@@ -45,40 +50,40 @@ async function sessions(ort: typeof Ort, models: Record<Name, Uint8Array>, gpu: 
   }
 }
 
+// Готовый рисунок «1250», 132×48, 4 бита на точку, без пустых строк. Рисовать его шрифтом телефона нельзя: на iPhone цифры другой формы
+const SAMPLE = '////////////////////////////////////z/3////////////////////////O7P///////////////////////////////////////////+9GRLT//////98lAABS/f///0xERERERESU/////wcAAGL+/////////////////////////////////////////xoAAKD//////wcAAAAAcP///wkAAAAAAABg////HQAAAACx////////////////////////////////////////TgAAAKD/////fwAAAAAAAPb//wgAAAAAAABg///fAgAAAAAQ/f////////////////////////////////////+fAQAAAKD/////CgAAMAIAAKD//wcAAAAAAABg//9PAAAgAgAA9P////////////////////////////////////8IAAACAKD/////AgBA/u8FADD//wcA0P////////8LADD93wMAsP////////////////////////////////////8HAOQGAKD////fAADh//8OAAD//wYA4P////////8FAND//wwAYP////////////////////////////////////8Hof8GAKD///+fAAD2//8vAAD9/wUA8P////////8BAPL//x8AEP////////////////////////////////////9n//8GAKD/////783+//8fAAD+/wQA8f///////98AAPX//08AAP7///////////////////////////////////////8GAKD///////////8MAAD//wMA8t+K2////78AAPf//28AAPv///////////////////////////////////////8GAKD///////////8EAFD//wIAwwMAAML//68AAPn//48AAPn///////////////////////////////////////8GAKD//////////28AAMD//wEAAAAAAAD3/58AAPr//58AAPj///////////////////////////////////////8GAKD//////////wYAAPf//wAAAAAAAACg/38AAPr//58AAPf///////////////////////////////////////8GAKD/////////XwAAQP///wAAAGE3AAAQ/n8AAPr//58AAPf///////////////////////////////////////8GAKD/////////BAAA8///7wAAcP//CQAA+n8AAPn//58AAPj///////////////////////////////////////8GAKD///////8uAABg/////7u7/P//XwAA948AAPn//48AAPj///////////////////////////////////////8GAKD//////98CAAD5////////////vwAA9J8AAPn//38AAPr///////////////////////////////////////8GAKD//////y0AAMH/////////////7wAA8b8AAPf//28AAPz///////////////////////////////////////8GAKD/////7wIAMP7/////////////3wAA8t8AAPb//08AAP7///////////////////////////////////////8GAKD/////TwAA4///////z6qJ/v//rwAA9f8BAPP//w8AIP////////////////////////////////////////8GAKD/////BwAg/v//////bwAA+P//TwAA9/8GAOD//wwAcP////////////////////////////////////////8GAKD////PAACg////////vwAAsP//CAAA/f8MAFD/7wIA0P////////////////////////////////////9HREQBACBERPRfAAAAAAAAAAD2/wEAAHM2AACA//9fAABiFgAA9P////////////////////////////////////8EAAAAAAAAAPBPAAAAAAAAAAD2/woAAAAAAADy///fAQAAAAAA/P////////////////////////////////////8EAAAAAAAAAPBPAAAAAAAAAAD2/68AAAAAAFD+////GwAAAACg//////////////////////////////////////8EAAAAAAAAAPBPAAAAAAAAAAD2//9+AQAAQfz/////7ycAADD8////////////////////////////////////////////////////////////////////7839///////////Ou/7/////////////////////', SAMPLE_TOP = 9
 /** Проверка на известной картинке: если видеокарта считает неверно, переходим на процессор. */
 async function selfTest(run: Run): Promise<number> {
-  if (typeof OffscreenCanvas === 'undefined') return 0
-  const c = new OffscreenCanvas(132, 48), g = c.getContext('2d', { willReadFrequently: true })
-  if (!g) return 0
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 132, 48); g.fillStyle = '#000'; g.font = 'bold 40px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('1250', 14, 26)
-  const im: Img = { data: g.getImageData(0, 0, 132, 48).data, w: 132, h: 48 }, { x, W } = priceInput(im), o = await run('price', x, [1, 1, 48, W])
-  if (ctc(o.data, o.dims[1], o.dims[2], ['', ...'0123456789.₸₽~']).text !== '1250') throw new Error('самопроверка чтения не прошла')
+  const ink = Uint8Array.from(atob(SAMPLE), c => c.charCodeAt(0)), data = new Uint8ClampedArray(132 * 48 * 4).fill(255)
+  for (let i = 0; i < ink.length * 2; i++) data.fill((ink[i >> 1] >> (i & 1 ? 4 : 0) & 15) * 17, (SAMPLE_TOP * 132 + i) * 4, (SAMPLE_TOP * 132 + i) * 4 + 3)
+  const { x, W } = priceInput({ data, w: 132, h: 48 }), o = await run('price', x, [1, 1, 48, W])
+  const got = ctc(o.data, o.dims[1], o.dims[2], ['', ...'0123456789.₸₽~']).text
+  if (got !== '1250') throw new Error('самопроверка чтения: ' + got)
   const t = performance.now(), d = await run('tag', new Float32Array(3 * 512 * 288).fill(128), [1, 3, 512, 288])
   for (let i = 0; i < 288 * 512 / 64; i++) if (!(d.data[i] >= 0 && d.data[i] < 0.5)) throw new Error('самопроверка поиска не прошла')
   return performance.now() - t
 }
 
 async function init(m: Extract<ToWorker, { t: 'init' }>) {
-  const { models, chars } = await load(m.base)
-  let run: Run | null = null, backend = 'wasm', info = ''
-  if (m.gpu && 'gpu' in navigator) {
-    try {
-      const ad = await (navigator as any).gpu.requestAdapter()
-      if (ad && !ad.info?.isFallbackAdapter && !ad.isFallbackAdapter) {
-        const ort = await import('onnxruntime-web/webgpu') as unknown as typeof Ort
-        ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = { wasm: gpuWasm }
-        const r = await sessions(ort, models, true)
-        await selfTest(r); const ms = await selfTest(r)
-        if (ms < 250) { run = r; backend = 'webgpu'; info = `${ms.toFixed(0)} мс` }
-      }
-    } catch (e) { info = 'видеокарта не подошла: ' + String((e as Error).message).slice(0, 80) }
+  if (m.gpu) {                                                        // до загрузки моделей: без видеокарты качать для неё нечего
+    const ad = await (navigator as any).gpu?.requestAdapter()
+    if (!ad || ad.info?.isFallbackAdapter || ad.isFallbackAdapter) throw new Error('нет видеокарты')
   }
-  if (!run) {
+  const { models, chars } = await load(m.base)
+  let run: Run, backend = 'wasm', info = ''
+  if (m.gpu) {
+    const ort = await import('onnxruntime-web/webgpu') as unknown as typeof Ort
+    ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = { wasm: gpuWasm }
+    run = await sessions(ort, models, true)
+    await selfTest(run); const ms = await selfTest(run)
+    if (ms >= 250) throw new Error(`видеокарта медленная, ${ms.toFixed(0)} мс`)
+    backend = 'webgpu'; info = `${ms.toFixed(0)} мс`
+  } else {
     const ort = await import('onnxruntime-web/wasm')
     ort.env.wasm.numThreads = m.threads; ort.env.wasm.wasmPaths = { wasm: cpuWasm }
     run = await sessions(ort, models, false)
     await selfTest(run)
-    info = `${(await selfTest(run)).toFixed(0)} мс, потоков ${m.threads}` + (info ? `; ${info}` : '')
+    info = `${(await selfTest(run)).toFixed(0)} мс, потоков ${m.threads}`
   }
   engine = new Engine(run, chars, m.options)
   for (const w of waiting.splice(0)) handle(w)                          // уже учтённые ценники приходят раньше, чем загрузятся модели

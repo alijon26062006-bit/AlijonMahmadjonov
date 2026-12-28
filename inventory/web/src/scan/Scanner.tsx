@@ -22,7 +22,7 @@ const save = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? '1' 
 export function Scanner({ onClose }: { onClose: () => void }) {
   const s = useStore(), { dash, cur, queue, q, totals, say } = s, rev = dash.revision!
   const video = useRef<HTMLVideoElement>(null), stage = useRef<HTMLDivElement>(null), cam = useRef(new Camera()), vis = useRef<Vision | null>(null)
-  const [phase, setPhase] = useState<'loading' | 'on' | 'paused' | 'error'>('loading'), [error, setError] = useState(''), [progress, setProgress] = useState(0)
+  const [phase, setPhase] = useState<'loading' | 'on' | 'paused' | 'error'>('loading'), [error, setError] = useState(''), [cause, setCause] = useState(''), [progress, setProgress] = useState(0)
   const [tags, setTags] = useState<TagView[]>([]), [hint, setHint] = useState<Hint>(null), [asks, setAsks] = useState<Ask[]>([]), [last, setLast] = useState<Last | null>(null)
   const [left, setLeft] = useState(0), [helping, setHelping] = useState(0), [drained, setDrained] = useState(false), [closing, setClosing] = useState(false)
   const [pad, setPad] = useState<{ ask?: Ask; tag?: TagView } | null>(null), [again, setAgain] = useState<TagView | null>(null), [menu, setMenu] = useState(false)
@@ -117,10 +117,10 @@ export function Scanner({ onClose }: { onClose: () => void }) {
       try {
         setTorch(false)
         if (!(await camera.start(video.current!)) || stop) return
-        const go = () => { if (stop) return; if (v.error) { setError(running.current || hold.current ? 'Распознавание остановилось. Всё учтённое сохранено. Откройте сканер снова' : 'Не загрузился модуль распознавания. Проверьте интернет и откройте сканер снова'); running.current = false; return setPhase('error') } if (running.current) return; if (v.ready) { if (hold.current || live.current.dash.revision?.status !== 'active') return setPhase('paused'); running.current = true; setPhase('on'); next.current() } else setProgress(v.progress) }
+        const go = () => { if (stop) return; if (v.error) { setCause(v.error); setError(running.current || hold.current ? 'Распознавание остановилось. Всё учтённое сохранено. Откройте сканер снова' : 'Распознавание не запустилось. Закройте сканер и откройте снова. Если не поможет, пришлите снимок этого экрана'); running.current = false; return setPhase('error') } if (running.current) return; if (v.ready) { if (hold.current || live.current.dash.revision?.status !== 'active') return setPhase('paused'); running.current = true; setPhase('on'); next.current() } else setProgress(v.progress) }
         v.onState = go; go()
         try { lock = await (navigator as any).wakeLock?.request('screen') } catch { /* экран может погаснуть */ }
-      } catch (e) { setError((e as CameraError).message); setPhase('error') }
+      } catch (e) { setCause(''); setError((e as CameraError).message); setPhase('error') }
     }
     camera.onEnded = () => { running.current = false; void begin() }
     const vis2 = () => { if (document.hidden) { running.current = false; void camera.stop() } else void begin() }
@@ -207,7 +207,7 @@ export function Scanner({ onClose }: { onClose: () => void }) {
           </div>}
           {debug && <p className="mt-1 text-[11px] break-all opacity-80">{ms}</p>}
         </div>
-        {phase === 'error' && <div className="absolute inset-0 grid place-items-center bg-black/80 p-6 text-center"><div><p className="text-lg">{error}</p><button type="button" onClick={onClose} className="mt-5 min-h-12 rounded-lg bg-white px-6 font-semibold text-black">Вернуться</button></div></div>}
+        {phase === 'error' && <div className="absolute inset-0 grid place-items-center bg-black/80 p-6 text-center"><div><p className="text-lg">{error}</p>{cause && <p className="mt-3 break-words text-sm text-white/70">{cause}</p>}<button type="button" onClick={onClose} className="mt-5 min-h-12 rounded-lg bg-white px-6 font-semibold text-black">Вернуться</button></div></div>}
         {phase !== 'error' && !top && <p aria-live="polite" className={`absolute inset-x-4 bottom-3 mx-auto w-fit max-w-full rounded px-3 py-1.5 text-center text-[15px] font-medium ${hint && phase === 'on' ? 'bg-[#ff9d3c] text-black' : 'bg-black/65'}`}>{status}</p>}
       </div>
 

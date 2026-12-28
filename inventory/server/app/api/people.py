@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -17,6 +18,7 @@ from ..db import system_tx
 from ..errors import ApiError, conflict, forbidden, not_found
 from ..roles import ROLE_NAMES, can_grant, can_manage, permissions
 
+log = logging.getLogger("sia.people")
 router = APIRouter()
 Role = Literal["OWNER", "ADMIN", "SUPERVISOR", "EMPLOYEE", "VIEWER"]
 START = re.compile(r"^inv_([A-Za-z0-9_-]{20,60})$")
@@ -47,6 +49,19 @@ async def me(request: Request, user: User):
                                     WHERE m.user_id = $1 AND m.status <> 'removed' AND NOT s.archived ORDER BY s.name""", user["id"])
     return {"id": user["id"], "name": user["name"], "first_name": user["first_name"], "last_name": user["last_name"],
             "registered": user["registered"], "network_owner": user["network"], "stores": [dict(r) for r in rows]}
+
+
+class VisionReport(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/vision-report")
+async def vision_report(request: Request, user: User, body: VisionReport):
+    """Телефон сообщает, чем считает и с какой скоростью, или почему сканер не запустился. Только в журнал: docker compose logs api"""
+    request.app.state.limiter.check(("vision", user["id"]), 20)
+    phone = request.headers.get("user-agent", "")[:200]
+    log.warning("сканер, человек %s: %s | %s", user["id"], *("".join(c if c.isprintable() else " " for c in t) for t in (body.text, phone)))
+    return {"ok": True}
 
 
 @router.put("/me")
