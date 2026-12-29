@@ -33,7 +33,7 @@ function upload(q, out, fail) { const L = []; let n = 0, big = 0; q.on('data', d
 const has = (url, tag) => url.endsWith('?v=' + tag.slice(1, -1));
 const server = http.createServer((q, r) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (e) { r.writeHead(400); return r.end(); } if (u.startsWith('/api/')) return api(q, r, u); if (u === '/shop') { r.writeHead(302, { Location: 'shop/' }); return r.end(); } if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405); return r.end(); }
-  if (u === '/net.json') { r.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return r.end(JSON.stringify({ ok: 1, players: [...cities.values()].reduce((n, r) => n + r.size, 0), cities: cities.size, max: MAX, weather, v: ver(), google: bank && bank.shop.google || '', open: bank ? 1 : 0 })); }
+  if (u === '/net.json') { r.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return r.end(JSON.stringify({ ok: 1, players: [...cities.values()].reduce((n, r) => n + r.size, taj.count()), tj: taj.count(), cities: cities.size, max: MAX, weather, v: ver(), google: bank && bank.shop.google || '', open: bank ? 1 : 0 })); }
   if (u.includes('\0')) { r.writeHead(404); return r.end(); } if (u.endsWith('/')) u += 'index.html'; const p = path.join(WEB, path.normalize(u)), ext = path.extname(p); if (!p.startsWith(WEB + path.sep) || !TYPE[ext]) { r.writeHead(404); return r.end(); } if (u === '/data/regions.json') { /* этот запасной сервер ведёт один город: остальные не предлагаем */ r.writeHead(200, { 'Content-Type': TYPE['.json'], 'Cache-Control': 'no-cache' }); return fs.readFile(p, 'utf8', (e, t) => { let l = []; try { l = JSON.parse(t).slice(0, 1); } catch { /* списка нет */ } r.end(JSON.stringify(l)); }); }
   file(p, /\bgzip\b/.test(q.headers['accept-encoding'] || '') && PACK.test(ext), (e, f) => { if (e) { r.writeHead(404); return r.end(); } const h = { 'Content-Type': TYPE[ext], ETag: f.tag, 'Cache-Control': has(q.url, f.tag) ? 'public, max-age=31536000, immutable' : 'no-cache', 'X-Content-Type-Options': 'nosniff', Vary: 'Accept-Encoding' }; if (ext === '.html') h['X-Dushanbe'] = '1'; if (f.gz) h['Content-Encoding'] = 'gzip'; if (ext === '.html') h['Content-Security-Policy'] = guard(q, f.gz ? zlib.gunzipSync(f.d).toString() : f.d.toString()); if (q.headers['if-none-match'] === f.tag) { r.writeHead(304, h); return r.end(); } h['Content-Length'] = f.d.length; r.writeHead(200, h); r.end(q.method === 'HEAD' ? undefined : f.d); });
 });
@@ -63,12 +63,13 @@ function race(c, m) { const r = c.city, n = Date.now(), R = r.races || (r.races 
   if (m.out) return quitRace(r, c, m.out); if (m.fin) { const q = R.get(m.fin); if (q && q.m.indexOf(c.id) >= 0 && !q.f[c.id] && n > q.at + 2e4) { q.f[c.id] = clamp(n - q.at, 0, 9e5); tell(r, q); } return; }
   if (m.in) { const q = R.get(m.in); if (!q || q.m.indexOf(c.id) >= 0) return; if (q.at - n < LOCK) return raw(c, text({ r: { no: 'Гонка уже начинается' } })); let i = q.m.indexOf(0); if (i < 0) i = q.m.length; if (i >= 10) return raw(c, text({ r: { no: 'Мест больше нет' } })); quitRace(r, c); q.m[i] = c.id; return tell(r, q); }
   const k = map.circuits.find(x => x.key === m.k); if (!k || R.size >= 6 || n - (c.rt || 0) < 3000) return; c.rt = n; quitRace(r, c); const q = { id: ++rid, h: c.id, k: k.key, l: clamp(m.l | 0, 1, 5), b: clamp(m.b | 0, 0, 5), at: n + 40000, m: [c.id], f: {} }; R.set(q.id, q); tell(r, q); }
-function leave(c) { const r = c.city; if (!r) return; quitRace(r, c); c.city = null; r.delete(c); all(r, { q: c.id }); if (!r.size) cities.delete(r.key); }
+function leave(c) { taj.leave(c); const r = c.city; if (!r) return; quitRace(r, c); c.city = null; r.delete(c); all(r, { q: c.id }); if (!r.size) cities.delete(r.key); }
 function enter(c, m) { leave(c); const base = clean(m.j, 20).toLowerCase() || 'душанбе'; let r, key = base; for (let i = 1; ; i++) { key = i > 1 ? base + ' ' + i : base; r = cities.get(key); if (!r || r.size < MAX) break; } if (!r) { if (cities.size >= 200) return raw(c, text({ e: 'Сервер переполнен, попробуйте позже' })); r = new Set(); r.key = key; r.flow = new Flow(map); r.flow.t = Date.now() / 1000 % 1e5; cities.set(key, r); }
   face(c, m); if (own(c, m.c)) bank.wheel(c.acc, m.c); c.name = c.acc.name || 'Гость ' + (100 + c.id % 900); c.car = c.acc.car; c.paint = c.acc.paint[c.car] || 0; c.face = c.acc.face; c.plate = c.acc.plate; bank.save(c.acc); c.st = null; c.park = null; c.lock = 0; c.taxi = 0; c.city = r; r.add(c); raw(c, text({ me: c.id, n: c.name, city: key, l: Array.from(r).filter(x => x !== c).map(card), W: weather, now: Date.now(), t: r.flow.t })); if (r.races && r.races.size) raw(c, text({ r: Array.from(r.races.values()) })); all(r, { a: card(c) }, c); }
 // Проверяем и при команде, и по таймеру, даже если игрок оставил гараж открытым.
 function expireTrial(c, now) {
   if (!c.acc || !bank.expireTrial(c.acc, now)) return;
+  taj.expire(c);
   if (c.car === 'cls63') {
     c.car = c.acc.car;
     c.paint = c.acc.paint[c.car] || 0;
@@ -77,7 +78,9 @@ function expireTrial(c, now) {
   raw(c, text({ u: mine(c, true), clsExpired: 1 }));
 }
 function say(c, m) {
+  if (m.tj !== undefined) return taj.message(c, m, bank);
   if (m.g !== undefined) return gate(c, m); if (m.auth !== undefined) return hello(c, m); if (!c.acc) return raw(c, text({ e: 'Обновите страницу' }));
+  if (c.tj && !taj.other(c, m)) return;
   if (c.acc.clsUntil > 0) expireTrial(c);
   if (m.op !== undefined) return ask(c, m); if (m.look) { face(c, m.look); return bank.save(c.acc); } if (m.j !== undefined) return enter(c, m); if (m.out) return leave(c);
   if (m.car && own(c, m.car)) { c.car = m.car; if (m.p >= 0 && m.p < 8) c.acc.paint[m.car] = m.p | 0; c.paint = c.acc.paint[m.car] || 0; if (!m.tmp) { bank.wheel(c.acc, m.car); bank.save(c.acc); } if (c.city) all(c.city, { c: card(c) }, c); return; } if (!c.city) return;
@@ -92,6 +95,12 @@ function say(c, m) {
   if (m.to) { const o = who(c, m.to); if (!o || !m.x || typeof m.x !== 'object' || m.x.paid !== undefined || m.x.took !== undefined || m.x.call !== undefined) return; const x = JSON.stringify(m.x); if (x.length < 400) raw(o, text({ x: m.x, i: c.id })); return; } } // личное: сесть в машину, рукопожатие; деньги и заказы такси идут только через счета
 // ---- счёт игрока: вход по ключу телефона, просьбы, один вход за раз
 const own = (c, id) => typeof id === 'string' && c.acc.cars.indexOf(id) >= 0, mine = (c, full) => bank.view(c.acc, full, c.ip), ME = new Map();
+const taj = require('./taj.js')({
+  max: MAX, active: c => ME.get(c.acc.id) === c, expireTrial, all,
+  send: (c, event) => raw(c, text(event)),
+  sendFrame: (c, snapshot) => raw(c, frame(1, Buffer.from(snapshot)))
+});
+setInterval(taj.step, 100);
 function face(c, m) { if (typeof m.n === 'string') c.acc.name = clname(m.n); bank.look(c.acc, m.a); if (c.city && c.face !== c.acc.face) c.face = c.acc.face; }
 function seat(c, a) { bank.trialLogin(a, c.ip); const old = ME.get(a.id); if (old && old !== c) { raw(old, text({ kick: 1 })); old.acc = null; leave(old); setTimeout(() => old.s.end(), 300); } ME.set(a.id, c); c.acc = a; }
 function hello(c, m) { let a; try { a = bank.auth(m, c.ip); } catch (e) { return raw(c, text({ e: e instanceof No ? e.message : 'Ошибка сервера' })); } if (!a) return raw(c, text({ e: 'Обновите страницу' })); if (a.new || a.ban) return raw(c, text(a)); sit(c, m, a); }
