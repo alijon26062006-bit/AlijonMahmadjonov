@@ -16,7 +16,7 @@ const guard = (q, d) => { const h = String(q.headers['x-forwarded-host'] || q.he
 const from = q => { const far = String(q.headers['x-forwarded-for'] || '').split(',').pop().trim(), a = q.socket.remoteAddress || ''; return /^(::1$|(::ffff:)?(127|10|172\.(1[6-9]|2\d|3[01])|192\.168)\.)/.test(a) && far || a; };
 // ---- магазин: другой сайт или бот выдаёт купленную машину на ID игрока. Описание запросов — в README, страница для ручной выдачи — /shop/
 function api(q, r, u) { const out = (code, o, h) => { r.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...h }); r.end(JSON.stringify(o)); };
-  const fail = e => { if (!(e instanceof No)) console.error(new Date().toISOString(), 'магазин:', e.stack); out(e instanceof No ? e.code : 500, { ok: 0, error: e instanceof No ? e.message : 'Ошибка сервера' }); }, push = x => { const c = x && ME.get(x.a.id); if (c && !x.again) { raw(c, text({ u: bank.view(x.a) })); sign(c); } };
+  const fail = e => { if (!(e instanceof No)) console.error(new Date().toISOString(), 'магазин:', e.stack); out(e instanceof No ? e.code : 500, { ok: 0, error: e instanceof No ? e.message : 'Ошибка сервера' }); }, push = x => { const c = x && ME.get(x.a.id); if (c && !x.again) { raw(c, text({ u: mine(c) })); sign(c); } };
   if (u === '/api/receipt' && q.method === 'POST') return upload(q, out, fail);
   if (u === '/api/goods' && (q.method === 'GET' || q.method === 'HEAD')) return bank ? out(200, { ok: 1, currency: 'TJS', goods: bank.goods() }, { 'Access-Control-Allow-Origin': '*' }) : out(503, { ok: 0, error: 'Сервер запускается' }); if (q.method !== 'POST') return out(405, { ok: 0, error: 'Нужен запрос POST' });
   let b = '', big = 0; q.setEncoding('utf8'); q.on('data', d => { if (big) return; b += d; if (b.length > 4096) { big = 1; out(413, { ok: 0, error: 'Слишком большой запрос' }, { Connection: 'close' }); } }); q.on('end', async () => { if (big) return; try { if (!bank) return out(503, { ok: 0, error: 'Сервер запускается' }); bank.lock((/^Bearer\s+(\S+)$/i.exec(q.headers.authorization || '') || [])[1], from(q)); let m; try { m = JSON.parse(b || '{}'); } catch (e) { m = null; } if (!m || typeof m !== 'object') return out(400, { ok: 0, error: 'Тело запроса должно быть в формате JSON' });
@@ -66,8 +66,19 @@ function race(c, m) { const r = c.city, n = Date.now(), R = r.races || (r.races 
 function leave(c) { const r = c.city; if (!r) return; quitRace(r, c); c.city = null; r.delete(c); all(r, { q: c.id }); if (!r.size) cities.delete(r.key); }
 function enter(c, m) { leave(c); const base = clean(m.j, 20).toLowerCase() || 'душанбе'; let r, key = base; for (let i = 1; ; i++) { key = i > 1 ? base + ' ' + i : base; r = cities.get(key); if (!r || r.size < MAX) break; } if (!r) { if (cities.size >= 200) return raw(c, text({ e: 'Сервер переполнен, попробуйте позже' })); r = new Set(); r.key = key; r.flow = new Flow(map); r.flow.t = Date.now() / 1000 % 1e5; cities.set(key, r); }
   face(c, m); if (own(c, m.c)) bank.wheel(c.acc, m.c); c.name = c.acc.name || 'Гость ' + (100 + c.id % 900); c.car = c.acc.car; c.paint = c.acc.paint[c.car] || 0; c.face = c.acc.face; c.plate = c.acc.plate; bank.save(c.acc); c.st = null; c.park = null; c.lock = 0; c.taxi = 0; c.city = r; r.add(c); raw(c, text({ me: c.id, n: c.name, city: key, l: Array.from(r).filter(x => x !== c).map(card), W: weather, now: Date.now(), t: r.flow.t })); if (r.races && r.races.size) raw(c, text({ r: Array.from(r.races.values()) })); all(r, { a: card(c) }, c); }
+// Проверяем и при команде, и по таймеру, даже если игрок оставил гараж открытым.
+function expireTrial(c, now) {
+  if (!c.acc || !bank.expireTrial(c.acc, now)) return;
+  if (c.car === 'cls63') {
+    c.car = c.acc.car;
+    c.paint = c.acc.paint[c.car] || 0;
+    if (c.city) all(c.city, { c: card(c) }, c);
+  }
+  raw(c, text({ u: mine(c, true), clsExpired: 1 }));
+}
 function say(c, m) {
   if (m.g !== undefined) return gate(c, m); if (m.auth !== undefined) return hello(c, m); if (!c.acc) return raw(c, text({ e: 'Обновите страницу' }));
+  if (c.acc.clsUntil > 0) expireTrial(c);
   if (m.op !== undefined) return ask(c, m); if (m.look) { face(c, m.look); return bank.save(c.acc); } if (m.j !== undefined) return enter(c, m); if (m.out) return leave(c);
   if (m.car && own(c, m.car)) { c.car = m.car; if (m.p >= 0 && m.p < 8) c.acc.paint[m.car] = m.p | 0; c.paint = c.acc.paint[m.car] || 0; if (!m.tmp) { bank.wheel(c.acc, m.car); bank.save(c.acc); } if (c.city) all(c.city, { c: card(c) }, c); return; } if (!c.city) return;
   if (Array.isArray(m.s)) { const s = m.s; if (s.length !== 10 || !s.every(fin) || Math.abs(s[0]) > 9000 || Math.abs(s[1]) > 9000 || Math.hypot(s[3], s[4]) > 110) return; const n = Date.now(); bank.move(c.acc, s, c.at ? Math.min(2, (n - c.at) / 1000) : 0); c.st = s; c.at = n; return; }
@@ -80,9 +91,9 @@ function say(c, m) {
   if (typeof m.m === 'string') { const x = String(m.m).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 90), n = Date.now(); if (!x || n - (c.mt || 0) < 700) return; c.mt = n; const f = text({ m: x, i: c.id }); return c.city.forEach(o => o !== c && near(o, c, 60) && raw(o, f)); }
   if (m.to) { const o = who(c, m.to); if (!o || !m.x || typeof m.x !== 'object' || m.x.paid !== undefined || m.x.took !== undefined || m.x.call !== undefined) return; const x = JSON.stringify(m.x); if (x.length < 400) raw(o, text({ x: m.x, i: c.id })); return; } } // личное: сесть в машину, рукопожатие; деньги и заказы такси идут только через счета
 // ---- счёт игрока: вход по ключу телефона, просьбы, один вход за раз
-const own = (c, id) => typeof id === 'string' && c.acc.cars.indexOf(id) >= 0, mine = (c, full) => bank.view(c.acc, full), ME = new Map();
+const own = (c, id) => typeof id === 'string' && c.acc.cars.indexOf(id) >= 0, mine = (c, full) => bank.view(c.acc, full, c.ip), ME = new Map();
 function face(c, m) { if (typeof m.n === 'string') c.acc.name = clname(m.n); bank.look(c.acc, m.a); if (c.city && c.face !== c.acc.face) c.face = c.acc.face; }
-function seat(c, a) { const old = ME.get(a.id); if (old && old !== c) { raw(old, text({ kick: 1 })); old.acc = null; leave(old); setTimeout(() => old.s.end(), 300); } ME.set(a.id, c); c.acc = a; }
+function seat(c, a) { bank.trialLogin(a, c.ip); const old = ME.get(a.id); if (old && old !== c) { raw(old, text({ kick: 1 })); old.acc = null; leave(old); setTimeout(() => old.s.end(), 300); } ME.set(a.id, c); c.acc = a; }
 function hello(c, m) { let a; try { a = bank.auth(m, c.ip); } catch (e) { return raw(c, text({ e: e instanceof No ? e.message : 'Ошибка сервера' })); } if (!a) return raw(c, text({ e: 'Обновите страницу' })); if (a.new || a.ban) return raw(c, text(a)); sit(c, m, a); }
 function sit(c, m, a, x) { if (c.acc && c.acc !== a) gone(c); c.key = crypto.createHash('sha256').update(m.auth).digest('base64').slice(0, 32); seat(c, a); raw(c, text({ you: mine(c, 1), ...x })); }
 // вход до счёта: Google, логин, код поддержки. Ответ — после записи на диск
@@ -90,7 +101,7 @@ async function gate(c, m) { if (c.gate) return; c.gate = 1; try { const r = awai
 async function ask(c, m) { const a = c.acc, n = m.n | 0; c.pal = id => c.city && who(c, id); if (c.wait > 8) return; c.wait = (c.wait || 0) + 1;
   try { const r = await bank.op(c, m); if (c.acc !== a) return; if (r.swap) { const b = r.swap; delete r.swap; leave(c); ME.delete(a.id); seat(c, b); r.you = mine(c, 1); } if (r.bye) { leave(c); ME.delete(a.id); c.acc = null; }
     if (r.call) { let k = 0; if (c.city) c.city.forEach(o => { if (o !== c && o.taxi) { k++; raw(o, text({ x: { call: r.call }, i: c.id })); } }); r.n = k; delete r.call; } if (r.took) { const p = who(c, r.took); if (p) raw(p, text({ x: { took: 1 }, i: c.id })); }
-    if ('ping' in r) { const o = r.ping && ME.get(r.ping.id); delete r.ping; if (o) raw(o, text({ u: mine(o) })); } if (r.paid) { const b = r.paid, o = ME.get(b.id); delete r.paid; if (o) raw(o, text({ u: bank.view(b), gave: r.pay })); } raw(c, text({ re: n, r, u: c.acc ? mine(c) : undefined })); sign(c);
+    if ('ping' in r) { const o = r.ping && ME.get(r.ping.id); delete r.ping; if (o) raw(o, text({ u: mine(o) })); } if (r.paid) { const b = r.paid, o = ME.get(b.id); delete r.paid; if (o) raw(o, text({ u: mine(o), gave: r.pay })); } raw(c, text({ re: n, r, u: c.acc ? mine(c) : undefined })); sign(c);
   } catch (e) { if (!(e instanceof No)) console.error(new Date().toISOString(), 'счета:', e.stack); raw(c, text({ re: n, e: e instanceof No ? e.message : 'Ошибка сервера', u: c.acc ? mine(c) : undefined })); } finally { c.wait--; } }
 function gone(c) { leave(c); const a = c.acc; if (!a) return; c.acc = null; if (ME.get(a.id) === c) ME.delete(a.id); bank.save(a); }
 function voice(c, d) { if (!c.city || !c.st || d.length < 4 || d.length > 1400) return; const f = frame(2, Buffer.concat([Buffer.from([c.id & 255, c.id >> 8 & 255]), d])); c.city.forEach(o => o !== c && near(o, c, HEAR) && raw(o, f)); }
@@ -104,7 +115,7 @@ server.on('upgrade', (q, s) => {
   const c = { ip: from(q), s, id: nid = nid % 65000 + 1, alive: Date.now(), tok: 90 }; let buf = Buffer.alloc(0); clients.add(c); const bye = () => { if (clients.delete(c)) gone(c); s.destroy(); }; s.on('error', bye); s.on('close', bye); s.on('end', bye);
   s.on('data', d => { c.alive = Date.now(); buf = buf.length ? Buffer.concat([buf, d]) : d; if (buf.length > 65536) return bye(); for (;;) { if (buf.length < 6) return; const op = buf[0] & 15; let n = buf[1] & 127, a = 2; if (!(buf[1] & 128) || !(buf[0] & 128) || n === 127) return bye(); if (n === 126) { if (buf.length < 8) return; n = buf.readUInt16BE(2); a = 4; } if (n > 4096) return bye(); if (buf.length < a + 4 + n) return; const m = buf.slice(a, a + 4), p = Buffer.from(buf.slice(a + 4, a + 4 + n)); for (let i = 0; i < n; i++) p[i] ^= m[i & 3]; buf = buf.slice(a + 4 + n); if (op === 8) return bye(); if (op === 9) { raw(c, frame(10, p)); continue; } if (--c.tok < 0) continue; if (op === 2) voice(c, p); else if (op === 1) { let o2; try { o2 = JSON.parse(p.toString()); } catch (e) { return bye(); } if (o2 && typeof o2 === 'object') say(c, o2); } } });
 });
-setInterval(() => { const n = Date.now(); clients.forEach(c => { c.tok = Math.min(180, c.tok + 60); if (n - c.alive > 25000) { clients.delete(c); gone(c); c.s.destroy(); } else if (n - c.alive > 8000) raw(c, frame(9, Buffer.alloc(0))); }); }, 1000);
+setInterval(() => { const n = Date.now(); clients.forEach(c => { expireTrial(c, n); c.tok = Math.min(180, c.tok + 60); if (n - c.alive > 25000) { clients.delete(c); gone(c); c.s.destroy(); } else if (n - c.alive > 8000) raw(c, frame(9, Buffer.alloc(0))); }); }, 1000);
 for (const k of ['SIGTERM', 'SIGINT']) process.once(k, () => { console.log('Сохраняю счета и выхожу'); (bank ? bank.close() : Promise.resolve()).catch(e => console.error(e)).then(() => process.exit(0)); });
 process.on('uncaughtException', e => console.error(new Date().toISOString(), e.stack));
 (async () => { const [{ FLEET }, f, E, { EPISODES }] = await Promise.all(['fleet', 'flow', 'econ', 'story'].map(n => import('../web/src/' + n + '.js'))); for (const k of Object.keys(E.PRICE)) size[k] = [FLEET[k].L / 2, FLEET[k].w / 2]; Flow = f.Flow; KIND = f.KIND; map = JSON.parse(fs.readFileSync(path.join(WEB, 'map/city.json'), 'utf8'));

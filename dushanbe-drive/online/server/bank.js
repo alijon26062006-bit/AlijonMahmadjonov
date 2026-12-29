@@ -13,16 +13,31 @@ const FACE = /^[mf][1-4](\.\d){0,7}$/, name = s => String(s || '').replace(/[^\p
 const luhn = s => { let n = 0; for (let i = 0; i < s.length; i++) { let d = +s[s.length - 1 - i]; if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } n += d; } return String((10 - n % 10) % 10); }, digits = v => String(v === undefined || v === null ? '' : v).replace(/[\s-]/g, ''), idOk = s => /^[1-9]\d{7}$/.test(s) && luhn(s.slice(0, 7)) === s[7];
 const rnd = n => crypto.randomBytes(4).readUInt32BE(0) % n;
 
+// Разные записи IPv6 и IPv4-mapped адреса не дают повторный тест-драйв.
+// Адрес берётся только из соединения, в снимок и журнал попадает отпечаток.
+const { isIP } = require('node:net');
+function clsAddress(ip) {
+  if (!isIP(ip) || ip.includes('%')) return null;
+  if (isIP(ip) === 6) {
+    ip = new URL('http://[' + ip + ']/').hostname.slice(1, -1);
+    if (ip.startsWith('::ffff:')) {
+      const [a, b] = ip.slice(7).split(':').map(n => parseInt(n, 16));
+      ip = [a >> 8, a & 255, b >> 8, b & 255].join('.');
+    }
+  }
+  return sha('cls63:' + ip);
+}
+
 class Bank {
   // E — цены (econ.js), EP — серии истории, places — места карты, tracks — трассы, road(x, z) — точка на дороге у места
-  constructor(dir, { E, EP, places, tracks, road }) { Object.assign(this, { dir, E, EP, places, tracks, road }); this.acc = new Map(); this.keys = new Map(); this.logins = new Map(); this.subs = new Map(); this.nonces = new Map(); this.passes = new Map(); this.on = () => false; this.nums = new Map(); this.plates = new Map(); this.holds = new Map(); this.orders = new Map(); this.sales = new Map(); this.refs = new Map(); this.shop = {}; this.seq = 0; this.dirty = new Set(); this.notes = []; this.wait = []; this.busy = false; this.bad = false; this.tries = new Map(); fs.mkdirSync(path.join(dir, 'backup'), { recursive: true }); this.load(); this.snap(); this.open(); this.t1 = setInterval(() => this.flush(), 120); this.t2 = setInterval(() => { this.tries.clear(); if (this.size > 48e6 || this.day !== day()) this.snap(); }, 9e5); }
+  constructor(dir, { E, EP, places, tracks, road }) { Object.assign(this, { dir, E, EP, places, tracks, road }); this.acc = new Map(); this.clsIps = new Set(); this.keys = new Map(); this.logins = new Map(); this.subs = new Map(); this.nonces = new Map(); this.passes = new Map(); this.on = () => false; this.nums = new Map(); this.plates = new Map(); this.holds = new Map(); this.orders = new Map(); this.sales = new Map(); this.refs = new Map(); this.shop = {}; this.seq = 0; this.dirty = new Set(); this.notes = []; this.wait = []; this.busy = false; this.bad = false; this.tries = new Map(); fs.mkdirSync(path.join(dir, 'backup'), { recursive: true }); this.load(); this.snap(); this.open(); this.t1 = setInterval(() => this.flush(), 120); this.t2 = setInterval(() => { this.tries.clear(); if (this.size > 48e6 || this.day !== day()) this.snap(); }, 9e5); }
   f(n) { return path.join(this.dir, n); }
-  put(a) { this.acc.set(a.id, a); for (const k of a.keys) this.keys.set(k, a); if (a.login) this.logins.set(a.login, a); for (const w in a.ln) this.subs.set(w + ':' + a.ln[w].s, a); if (!a.num) a.num = this.num(); this.nums.set(a.num, a); for (const t of a.plates || (a.plates = [])) this.plates.set(t, a); for (const g of a.gifts || []) this.orders.set(g.o, { a, g }); this.index(a); }
+  put(a) { this.acc.set(a.id, a); if (a.clsIp) this.clsIps.add(a.clsIp); for (const k of a.keys) this.keys.set(k, a); if (a.login) this.logins.set(a.login, a); for (const w in a.ln) this.subs.set(w + ':' + a.ln[w].s, a); if (!a.num) a.num = this.num(); this.nums.set(a.num, a); for (const t of a.plates || (a.plates = [])) this.plates.set(t, a); for (const g of a.gifts || []) this.orders.set(g.o, { a, g }); this.index(a); }
   num() { for (;;) { const s = String(1000000 + rnd(9000000)), n = s + luhn(s); if (!this.nums.has(n)) return n; } }
   load() { // снимок, затем журнал; недописанная при сбое последняя строка отбрасывается
     const read = (n, fn) => { let s; try { s = fs.readFileSync(this.f(n), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return; throw e; } const L = s.split('\n'); L.forEach((l, i) => { if (!l) return; let o; try { o = JSON.parse(l); } catch (e) { if (i >= L.length - 1) return console.log('счета: последняя строка', n, 'не дописана, пропускаю'); throw new Error(`счета: испорчена строка ${i + 1} в ${n}`); } fn(o); }); };
     const raw = new Map(); let base = 0; read('snap.jsonl', o => { if (o.seq !== undefined) base = this.seq = o.seq; else raw.set(o.id, o); }); read('log.jsonl', o => { if (o.q <= base) return; this.seq = o.q; for (const a of o.a) raw.set(a.id, a); }); const L = [...raw.values()]; L.filter(a => a.num).forEach(a => this.put(a)); L.filter(a => !a.num).forEach(a => this.put(a)); for (const a of L) if (!a.plate) this.mint(a); } // у старых счетов номера ещё нет: получат после тех, у кого есть
-  prune() { const n = Date.now() - 90 * 864e5; for (const a of this.acc.values()) if (a.seen < n && !a.login && !(a.ln && a.ln.google) && !(a.wear && a.wear.length) && !(a.tks && a.tks.length) && !(a.gifts && a.gifts.length) && !(a.orders && a.orders.length) && a.played < 30 && a.cars.length < 2 && a.money === this.E.START) { this.acc.delete(a.id); this.nums.delete(a.num); for (const t of a.plates) this.plates.delete(t); for (const k of a.keys) this.keys.delete(k); } } // открыл игру один раз и три месяца не был
+  prune() { const n = Date.now() - 90 * 864e5; for (const a of this.acc.values()) if (a.seen < n && !a.clsIp && !a.login && !(a.ln && a.ln.google) && !(a.wear && a.wear.length) && !(a.tks && a.tks.length) && !(a.gifts && a.gifts.length) && !(a.orders && a.orders.length) && a.played < 30 && a.cars.length < 2 && a.money === this.E.START) { this.acc.delete(a.id); this.nums.delete(a.num); for (const t of a.plates) this.plates.delete(t); for (const k of a.keys) this.keys.delete(k); } } // открыл игру один раз и три месяца не был
   snap() { if (this.busy || this.dirty.size || this.bad) return; this.prune(); const t = this.f('snap.tmp'), fd = fs.openSync(t, 'w'); try { fs.writeSync(fd, JSON.stringify({ seq: this.seq }) + '\n'); let b = ''; for (const a of this.acc.values()) { b += JSON.stringify(a, (k, v) => k === 'live' ? undefined : v) + '\n'; if (b.length > 1e6) { fs.writeSync(fd, b); b = ''; } } fs.writeSync(fd, b); fs.fsyncSync(fd); } finally { fs.closeSync(fd); } fs.renameSync(t, this.f('snap.jsonl')); fs.writeFileSync(this.f('log.jsonl'), ''); this.size = 0; this.day = day(); // снимок уже на диске, журнал можно начинать заново
     fs.copyFileSync(this.f('snap.jsonl'), this.f('backup/' + this.day + '.jsonl')); const L = fs.readdirSync(this.f('backup')).filter(n => /^\d{4}-\d\d-\d\d\.jsonl$/.test(n)).sort(); for (const n of L.slice(0, -14)) fs.unlinkSync(this.f('backup/' + n)); }
   save(a) { this.dirty.add(a); }
@@ -44,7 +59,53 @@ class Bank {
   // ---- вход: у каждого телефона свой ключ, на сервере лежит только его отпечаток
   make(key, m) { const E = this.E, a = { id: crypto.randomBytes(9).toString('base64').replace(/[+/]/g, 'x'), keys: [key], login: '', pass: '', rec: '', name: name(m.n), face: FACE.test(m.a) ? E.fit(m.a) : 'm1', car: 'vaz2106', cars: ['vaz2106'], paint: { vaz2106: m.p >= 0 && m.p < 8 ? m.p | 0 : 0 }, money: E.START, xp: 0, km: 0, played: 0, fuel: 1, dmg: 0, fines: [], points: 0, story: 0, pdd: 0, yard: 0, best: {}, up: {}, gifts: [], news: [], made: Date.now(), seen: Date.now() }; this.put(a); this.mint(a); this.notes.push({ t: Date.now(), id: a.id, k: 'start', m: E.START, b: E.START, o: this.tx(a, 'start', E.START) }); this.save(a); return a; } // номер игрока сразу на диске: его уже можно отдать магазину
   auth(m, ip) { if (typeof m.auth !== 'string' || !/^[\w-]{32,64}$/.test(m.auth)) return null; const k = sha(m.auth), old = this.keys.get(k); if (!old && m.know) return { new: 1 }; const a = old || (this.limit('new ' + ip, 300), this.make(k, m)), b = this.shut(a); if (b) return { ban: b }; this.came(a, old ? 'key' : 'new', String(m.d || '').replace(/[^\p{L}\p{N} .,()-]/gu, '').slice(0, 40)); a.seen = Date.now(); a.live = a.live || {}; return a; }
-  view(a, all) { const v = { num: a.num, up: a.up || {}, news: a.news || [], shop: this.shop.url || '', sale: this.shop.card ? 1 : 0, ...this.tables(), login: a.login, google: a.ln && a.ln.google ? a.ln.google.m || 'Google' : '', wear: a.wear || [], bag: a.bag || {}, asks: (a.fq || []).length, post: ((this.shop.posts || []).slice(-1)[0] || { t: 0 }).t, name: a.name, face: a.face, car: a.car, cars: a.cars, plate: a.plate, plates: a.plates, paint: a.paint, money: a.money, xp: a.xp, km: Math.round(a.km * 10) / 10, played: Math.round(a.played), fines: a.fines, points: a.points, nolic: a.nolic || 0, law: a.law || [], story: a.story, pdd: a.pdd, yard: a.yard, best: a.best }; if (all) { v.cond = a.cond || {}; if (a.job && Date.now() - a.job.t < 864e5 && !a.nolic) v.job = { fd: a.job.o.fd, st: a.job.o.st, to: a.job.o.to, from: a.job.o.from, pay: a.job.o.pay }; v.fuel = a.fuel; v.dmg = a.dmg; } return v; }
+  trialKey(a, ip) {
+    if (a.clsIp || a.clsUntil) return null;
+    const key = clsAddress(ip);
+    return key && !this.clsIps.has(key) ? key : null;
+  }
+  // Проверка и резервирование выполняются синхронно до записи на диск.
+  reserveTrial(a, ip) {
+    const key = this.trialKey(a, ip);
+    if (!key) return false;
+    a.clsIp = key;
+    this.clsIps.add(key);
+    a.clsUntil = Date.now() + 86400000;
+    return true;
+  }
+  // Сутки для прежних бесплатных владельцев начинаются только при входе.
+  trialLogin(a, ip) {
+    this.expireTrial(a);
+    if (a.clsPaid || a.clsUntil || a.clsIp || !a.cars.includes('cls63')) return;
+    const bought = a.bought || [];
+    if (bought.some(b => b.item === 'cls63' && b.price > 0) ||
+        (a.gifts || []).some(g => g.i === 'cls63' && !g.back)) {
+      a.clsPaid = true;
+      this.save(a);
+      return;
+    }
+    // Бесплатный чек не должен вернуть машину через «Восстановить покупки».
+    a.bought = bought.filter(b => b.item !== 'cls63');
+    if (a.own) delete a.own.cls63;
+    if (!this.reserveTrial(a, ip)) {
+      this.strip(a, 'cls63');
+      a.clsUntil = -1;
+    }
+    this.save(a);
+  }
+  // Срок хранится в счёте. После покупки право постоянное, а IP уже использован.
+  trialStatus(a, ip) {
+    if (a.cars.includes('cls63')) return a.clsUntil > 0 ? a.clsUntil : 0;
+    return this.trialKey(a, ip) ? 0 : -1;
+  }
+  expireTrial(a, now = Date.now()) {
+    if (!(a.clsUntil > 0 && a.clsUntil <= now)) return false;
+    this.strip(a, 'cls63');
+    a.clsUntil = -1;
+    this.save(a);
+    return true;
+  }
+  view(a, all, ip) { const v = { clsUntil: this.trialStatus(a, ip), ...(a.clsUntil > 0 ? { clsNow: Date.now() } : {}), num: a.num, up: a.up || {}, news: a.news || [], shop: this.shop.url || '', sale: this.shop.card ? 1 : 0, ...this.tables(), login: a.login, google: a.ln && a.ln.google ? a.ln.google.m || 'Google' : '', wear: a.wear || [], bag: a.bag || {}, asks: (a.fq || []).length, post: ((this.shop.posts || []).slice(-1)[0] || { t: 0 }).t, name: a.name, face: a.face, car: a.car, cars: a.cars, plate: a.plate, plates: a.plates, paint: a.paint, money: a.money, xp: a.xp, km: Math.round(a.km * 10) / 10, played: Math.round(a.played), fines: a.fines, points: a.points, nolic: a.nolic || 0, law: a.law || [], story: a.story, pdd: a.pdd, yard: a.yard, best: a.best }; if (all) { v.cond = a.cond || {}; if (a.job && Date.now() - a.job.t < 864e5 && !a.nolic) v.job = { fd: a.job.o.fd, st: a.job.o.st, to: a.job.o.to, from: a.job.o.from, pay: a.job.o.pay }; v.fuel = a.fuel; v.dmg = a.dmg; } return v; }
   limit(k, n) { const v = (this.tries.get(k) || 0) + 1; this.tries.set(k, v); if (v > n) no('Слишком много попыток. Подождите 15 минут', 429); }
 
   // ---- где игрок: сервер сам считает пройденный путь, прыжки через город в него не идут
@@ -75,8 +136,17 @@ class Bank {
 
 const OPS = {
   st(a, m) { sync(a, m); this.save(a); }, // бак и повреждения считает телефон: бензина не может стать больше, а поломок меньше
-  buy(a, m) { const p = has(this.E.PRICE, m.id) ? this.cost(m.id) : undefined; if (p === undefined) no('Такой машины нет'); if (a.cars.includes(m.id)) no('Эта машина уже ваша'); const x = this.opened(a, m.id); if (x && x.s === 'check') no('По этой машине проверяется ваш перевод. Дождитесь ответа, чтобы не заплатить дважды'); this.cash(a, -p, 'buy', m.id); a.cars.push(m.id); this.wheel(a, m.id); if (x) this.step(x, 'cancel', 'машина куплена за игровые деньги'); a.bought = (a.bought || []).concat({ item: m.id, price: p, at: Date.now(), own: this.owned(a, m.id), o: this.txid }).slice(-60); return { got: m.id }; },
-  tune(a, m) { const E = this.E, k = E.PARTS.indexOf(m.k); if (k < 0 || !a.cars.includes(m.id)) no('Этой машины у вас нет'); const u = a.up && has(a.up, m.id) ? a.up[m.id] : [0, 0, 0], l = u[k]; if (l >= E.TOP) no('Лучше уже некуда'); this.cash(a, -E.tune(m.id, k, l), 'tune', m.id + ' ' + m.k + (l + 1)); a.up = { ...a.up, [m.id]: u.map((v, i) => i === k ? v + 1 : v) }; return { lvl: l + 1 }; },
+  trial(a, m, c) {
+    if (m.id !== 'cls63') no('Для этой машины нет тест-драйва');
+    if (a.cars.includes(m.id)) no('Машина уже в гараже');
+    if (!this.reserveTrial(a, c.ip)) no('Тест-драйв уже использован на этом аккаунте или IP');
+    a.cars.push(m.id);
+    this.wheel(a, m.id);
+    this.save(a);
+    return { got: m.id, clsUntil: a.clsUntil };
+  },
+  buy(a, m) { const p = has(this.E.PRICE, m.id) ? this.cost(m.id) : undefined; if (p === undefined) no('Такой машины нет'); if (m.id === 'cls63' && !(p > 0)) no('Цена машины не задана'); if (a.cars.includes(m.id)) no('Эта машина уже ваша'); const x = this.opened(a, m.id); if (x && x.s === 'check') no('По этой машине проверяется ваш перевод. Дождитесь ответа, чтобы не заплатить дважды'); this.cash(a, -p, 'buy', m.id); if (m.id === 'cls63') a.clsPaid = true; a.cars.push(m.id); this.wheel(a, m.id); if (x) this.step(x, 'cancel', 'машина куплена за игровые деньги'); a.bought = (a.bought || []).concat({ item: m.id, price: p, at: Date.now(), own: this.owned(a, m.id), o: this.txid }).slice(-60); return { got: m.id }; },
+  tune(a, m) { if (m.id === 'cls63' && a.clsUntil > 0) no('Улучшения доступны после покупки машины'); const E = this.E, k = E.PARTS.indexOf(m.k); if (k < 0 || !a.cars.includes(m.id)) no('Этой машины у вас нет'); const u = a.up && has(a.up, m.id) ? a.up[m.id] : [0, 0, 0], l = u[k]; if (l >= E.TOP) no('Лучше уже некуда'); this.cash(a, -E.tune(m.id, k, l), 'tune', m.id + ' ' + m.k + (l + 1)); a.up = { ...a.up, [m.id]: u.map((v, i) => i === k ? v + 1 : v) }; return { lvl: l + 1 }; },
   seen(a, m) { a.news = (a.news || []).filter(n => !(n.t <= m.t)); this.save(a); }, // новости магазина показаны
   fuel(a, m) { sync(a, m); const E = this.E, c = Math.ceil((1 - a.fuel) * E.TANK); if (c < 1) no('Бак полный'); if (!this.places.some(p => p[1] === 8 && this.here(a, p[2], p[3], 45))) no('Подъезжайте к заправке'); if (a.money < 1) no('Не хватает денег'); const k = Math.min(1, a.money / c), pay = Math.round(c * k); this.cash(a, -pay, 'fuel'); a.fuel = Math.min(1, a.fuel + (1 - a.fuel) * k); return { pay, fuel: a.fuel }; },
   can(a, m) { sync(a, m); if (a.fuel > .02) no('Бензин ещё есть'); const pay = Math.min(a.money, this.E.CAN); this.cash(a, -pay, 'can'); a.fuel = .2; return { pay, fuel: .2 }; },

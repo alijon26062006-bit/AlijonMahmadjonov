@@ -31,7 +31,29 @@ impl World {
   pub fn push(&mut self, acc: &str) { if let Some(c) = self.me.get(acc).copied() { self.say_to(c, json!({ "u": self.bank.view(acc, false) })); self.sign(c); } }
   // игрок сменил номер машины: остальные видят новый сразу
   fn sign(&mut self, me: u32) { let Some(c) = self.cl.get_mut(&me) else { return }; let (Some(city), Some(a)) = (c.city.clone(), c.acc.as_ref().and_then(|a| self.bank.acc.get(a))) else { return }; if c.plate == a.plate { return; } c.plate = a.plate.clone(); let v = c.card(me); self.all(&city, json!({ "c": v }), me); }
-  pub fn second(&mut self) { let n = now(); let mut dead = vec![]; let ping = frame(9, &[]); for (id, c) in &mut self.cl { c.tok = (c.tok + 60).min(180); if n - c.alive > 25000 { dead.push(*id); } else if n - c.alive > 8000 { c.raw(&ping); } } for id in dead { let b = self.cl[&id].bye.clone(); self.quit(id); b.notify_one(); } }
+  fn expire_cls(&mut self, me: u32, id: &str, at: i64) {
+    if !self.bank.expire_cls(id, at) { return; }
+    let a = &self.bank.acc[id];
+    let c = &mut self.cl[&me];
+    if c.car == "cls63" {
+      c.car = a.car.clone();
+      c.paint = a.paint.get(&a.car).copied().unwrap_or(0);
+      if let Some(city) = c.city.clone() {
+        let card = c.card(me);
+        self.all(&city, json!({ "c": card }), me);
+      }
+    }
+    self.say_to(me, json!({ "clsExpired": 1, "u": self.bank.view(id, true) }));
+  }
+
+  pub fn second(&mut self) {
+    let n = now();
+    let due: Vec<_> = self.me.iter().filter_map(|(id, me)| {
+      let until = self.bank.acc.get(id)?.cls_until;
+      (until > 0 && until <= n).then(|| (*me, id.clone()))
+    }).collect();
+    for (me, id) in due { self.expire_cls(me, &id, n); }
+    let mut dead = vec![]; let ping = frame(9, &[]); for (id, c) in &mut self.cl { c.tok = (c.tok + 60).min(180); if n - c.alive > 25000 { dead.push(*id); } else if n - c.alive > 8000 { c.raw(&ping); } } for id in dead { let b = self.cl[&id].bye.clone(); self.quit(id); b.notify_one(); } }
 
   // ---- гонки внутри города: сервер держит список и общее время старта, машины едут у игроков
   fn tell(&self, city: &str, id: u32) { if let Some(q) = self.cities.get(city).and_then(|r| r.races.get(&id)) { self.all(city, json!({ "r": q.json() }), 0); } }
@@ -51,7 +73,10 @@ impl World {
 
   // ---- одно сообщение игры. Просьба к счёту («op») возвращается наружу: на неё отвечают после записи на диск
   pub fn say(&mut self, me: u32, m: &Value) -> bool {
-    if m.get("auth").is_some() { self.hello(me, m); return false; } let Some(c) = self.cl.get(&me) else { return false }; let Some(acc) = c.acc.clone() else { self.say_to(me, json!({ "e": "Обновите страницу" })); return false }; if m.get("op").is_some() { return true; }
+    if m.get("auth").is_some() { self.hello(me, m); return false; } let Some(c) = self.cl.get(&me) else { return false }; let Some(acc) = c.acc.clone() else { self.say_to(me, json!({ "e": "Обновите страницу" })); return false }; if m.get("op").is_some() || m.get("j").is_some() || m.get("car").is_some() {
+      self.expire_cls(me, &acc, now());
+    }
+    if m.get("op").is_some() { return true; }
     let look = get(m, "look"); if yes(look) { self.face(&acc, look); self.bank.save(&acc); return false; } if m.get("j").is_some() { self.enter(me, &acc, m); return false; } if yes(get(m, "out")) { self.leave(me); return false; }
     if let Some(car) = get(m, "car").as_str() { if let Ok(a) = self.bank.a(&acc) { if a.live.work.as_ref().map_or(false, |w| w.car == car && !car.is_empty()) { let c = &mut self.cl[&me]; c.car = car.into(); c.paint = 0; if let Some(city) = c.city.clone() { let v = c.card(me); self.all(&city, json!({ "c": v }), me); } return false; } if a.cars.iter().any(|q| q == car) { if let Some(p) = m.get("p").map(tonum).filter(|p| *p >= 0.0 && *p < 8.0) { a.paint.insert(car.into(), p as i64); } let p = a.paint.get(car).copied().unwrap_or(0); if !yes(get(m, "tmp")) { a.wheel(car); self.bank.save(&acc); } let c = &mut self.cl[&me]; c.car = car.into(); c.paint = p; if let Some(city) = c.city.clone() { let v = c.card(me); self.all(&city, json!({ "c": v }), me); } return false; } } }
     let Some(city) = self.cl[&me].city.clone() else { return false };
@@ -71,7 +96,7 @@ impl World {
 
   // ---- счёт игрока: вход по ключу телефона, один вход за раз
   fn face(&mut self, acc: &str, m: &Value) { if let Ok(a) = self.bank.a(acc) { if get(m, "n").is_string() { a.name = name(get(m, "n")); } if let Some(f) = get(m, "a").as_str() { if re_face().is_match(f) { a.face = self.r.t.fit(f, &a.wear); } } } }
-  fn seat(&mut self, me: u32, acc: &str) { if let Some(old) = self.me.get(acc).copied().filter(|o| *o != me) { self.say_to(old, json!({ "kick": 1 })); if let Some(c) = self.cl.get_mut(&old) { c.acc = None; } self.leave(old); if let Some(c) = self.cl.get_mut(&old) { c.tx = None; } } self.me.insert(acc.into(), me); self.bank.on.insert(acc.into()); if let Some(c) = self.cl.get_mut(&me) { c.acc = Some(acc.into()); } }
+  fn seat(&mut self, me: u32, acc: &str) { if let Some(old) = self.me.get(acc).copied().filter(|o| *o != me) { self.say_to(old, json!({ "kick": 1 })); if let Some(c) = self.cl.get_mut(&old) { c.acc = None; } self.leave(old); if let Some(c) = self.cl.get_mut(&old) { c.tx = None; } } self.me.insert(acc.into(), me); self.bank.on.insert(acc.into()); if let Some(c) = self.cl.get_mut(&me) { self.bank.cls_login(acc, &c.ip); c.acc = Some(acc.into()); } }
   fn hello(&mut self, me: u32, m: &Value) { let Some(ip) = self.cl.get(&me).map(|c| c.ip.clone()) else { return }; let acc = match self.bank.auth(m, &ip) { Err(e) => return self.say_to(me, json!({ "e": e.msg })), Ok(None) => return self.say_to(me, json!({ "e": "Обновите страницу" })), Ok(Some(Hello::New)) => return self.say_to(me, json!({ "new": 1 })), Ok(Some(Hello::Ban(b))) => return self.say_to(me, json!({ "ban": b })), Ok(Some(Hello::In(a))) => a }; self.sit(me, m, &acc, Value::Null); }
   // занять место: из hello или после входа через Google, логин, код поддержки
   pub fn sit(&mut self, me: u32, m: &Value, acc: &str, more: Value) { if !self.cl.contains_key(&me) { return; } if self.cl[&me].acc.as_ref().map_or(false, |a| a != acc) { self.gone(me); } self.cl[&me].key = keyof(get(m, "auth").as_str().unwrap_or("")); self.seat(me, acc); let mut v = json!({ "you": self.bank.view(acc, true) }); if let Value::Object(x) = more { for (k, x) in x { v[k] = x; } } self.say_to(me, v); }
