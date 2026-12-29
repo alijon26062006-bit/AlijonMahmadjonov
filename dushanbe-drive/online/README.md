@@ -247,3 +247,11 @@ curl -X POST https://averix.dev/dcdriver/api/give -H "Authorization: Bearer $KEY
 | `truck` | Фургон | [Light Commercial Truck '07- Low poly model](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052) | DanielZhabotinsky |
 | `bus` | Автобус ПАЗ | [Bus PAZ](https://sketchfab.com/3d-models/e36f7c642f344eaa849db4c0312ef7e2) | slavashatrovoy |
 | `amb` | Скорая | [Rettungswagen / Krankenwagen /  Ambulance](https://sketchfab.com/3d-models/e6c4858d34f0440394c2aa772ebaca38) | GRIP420 |
+
+### Проверка разгона и звука Mercedes
+
+В режиме «Автомат» у W124, W212, W222 и G463 разные настройки педали и длительности переключений. Выехав на прямую, нажмите W или «Газ». Передача видна рядом со скоростью, цветная полоса показывает долю предельных оборотов. При смене ступени тяга на мгновение ослабевает. После разгона отпустите газ и снова нажмите его для кикдауна. Сравните звук снаружи и в салоне.
+
+Профили коробок в `web/src/gear.js` настроены для игры. Звук в `web/src/motor.js` синтезируется через Web Audio по оборотам и нагрузке, без записей автомобилей. На других машинах остаётся прежний мотор.
+
+Из каталога `online` запустите `node tools/qc_motor.js` с Playwright и Chromium. Для системного браузера задайте путь в переменной окружения `CHROMIUM`. Тест использует ровную дорогу и локальные файлы. Вход в игру и запущенный сервер ему не нужны.
