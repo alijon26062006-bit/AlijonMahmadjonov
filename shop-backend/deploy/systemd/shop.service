@@ -1,0 +1,38 @@
+[Unit]
+Description=Shop website and API
+After=network-online.target postgresql.service docker.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+User=shop
+Group=shop
+WorkingDirectory=/opt/shop/current/backend
+Environment=SHOP_ENV_FILE=/etc/shop/shop.env
+Environment=FRONTEND_DIR=/opt/shop/current/web
+# pictures people upload (bank icons, payment receipts) — the only place the app may write
+StateDirectory=shop
+StateDirectoryMode=0750
+Environment=UPLOAD_DIR=/var/lib/shop/uploads
+Environment=PYTHONUNBUFFERED=1
+# where to listen and whose X-Forwarded-For to trust; install.sh --behind-docker changes these in listen.env
+Environment=SHOP_HOST=127.0.0.1
+Environment=SHOP_TRUSTED=127.0.0.1
+EnvironmentFile=-/etc/shop/listen.env
+ExecStart=/opt/shop/venv/bin/uvicorn app.main:app --host ${SHOP_HOST} --port 8000 --proxy-headers --forwarded-allow-ips ${SHOP_TRUSTED} --no-server-header --timeout-graceful-shutdown 20
+Restart=always
+RestartSec=3
+# hardening: the app can read its code and settings, and write nothing on disk
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
