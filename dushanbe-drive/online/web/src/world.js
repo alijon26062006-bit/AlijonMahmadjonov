@@ -64,9 +64,9 @@ export async function loadKit(q, tick) {
   const k = q > 1 ? 1024 : 512, I = 'img/'; let n = 0; const all = 8, t = p => p.then(v => (tick && tick(++n / all), v));
   U.uNoise.value = noiseTexture(); const S = ['chinar', 'poplar', 'pine', 'ash', 'chinar2'], bark = { chinar: 'chinar', chinar2: 'chinar', ash: 'ash', poplar: 'poplar', pine: 'pine' };
   const [ground, facade, signs, leaves, pine, far, trees, barks] = await Promise.all([t(layers([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => I + `g${i}.webp`), k)), t(layers(LAYERS, k, MASKS)), t(texture(I + 'signs.webp')), t(texture(I + 'leaves.webp', { flipY: false })), t(texture(I + 'pine.webp', { flipY: false })), t(layers(S.map(s => I + `far_${s}.webp`), 512).then(x => (x.wrapS = x.wrapT = T.ClampToEdgeWrapping, x))), t(Promise.all([...S, 'bush'].map(s => loadGLB(`data/trees/${s}.glb`)))), t(Promise.all(['chinar', 'poplar', 'pine', 'ash'].map(s => texture(I + `bark_${s}.webp`, { flipY: false }))))]);
-  ground.anisotropy = q ? 8 : 4; facade.anisotropy = q ? 4 : 2; const plaza = { value: new T.Vector3() }, peak = { value: 1e5 }, uG = { uG: { value: ground }, uPlaza: plaza, uPeak: peak }, uF = { uFac: { value: facade } };
-  const M = { plaza, peak };
-  M.ground = patch(std({ roughness: .9, side: T.DoubleSide }), { key: 'ground', solid: 1, uniforms: uG, vpars: 'attribute float layer; varying float vL;', vmain: 'vL = layer > 6.5 && layer < 8.5 ? 0. : layer;',
+  ground.anisotropy = q ? 8 : 4; facade.anisotropy = q ? 4 : 2; const plaza = { value: new T.Vector3() }, peak = { value: 1e5 }, paint = { value: 0 }, uG = { uG: { value: ground }, uPlaza: plaza, uPeak: peak, uPaint: paint }, uF = { uFac: { value: facade } };
+  const M = { plaza, peak, paint };
+  M.ground = patch(std({ roughness: .9, side: T.DoubleSide }), { key: 'ground', solid: 1, uniforms: uG, vpars: 'attribute float layer; varying float vL; uniform float uPaint;', vmain: 'vL = layer > 6.5 && layer < 8.5 && uPaint < .5 ? 0. : layer;',
     pars: /* glsl */`uniform mediump sampler2DArray uG; uniform sampler2D uRef; uniform mat4 uRefM; uniform vec4 uRefP; uniform float uRefK; varying float vL; float gWet, gPud, gH, gN, gTar, gL; uniform vec3 uPlaza; uniform float uPeak; vec3 soil(vec2 p) { vec4 a = texture2D(uNoise, p / 5.3), b = texture2D(uNoise, p / 1.1); float g = dot(texture(uG, vec3(p / 3.1, 6.)).rgb, vec3(.33)); return mix(vec3(.25, .195, .135), vec3(.37, .305, .22), a.g * .6 + b.r * .5) * (.72 + 1.5 * g + .15 * b.a); } vec3 sm(float l, vec2 p, float s) {
 #ifdef LITE
 return texture(uG, vec3(p / s, l)).rgb;

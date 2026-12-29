@@ -184,6 +184,18 @@ curl -X POST https://averix.dev/dcdriver/api/give -H "Authorization: Bearer $KEY
 
 Патруль, скорая и прохожие у каждого игрока свои; общие для всех — игроки и поток машин.
 
+## Работы, навыки, оружие, аэропорт
+
+**Работы.** 331 работа в 30 направлениях, 36 видов действий, у каждой работы свой порядок шагов. Всё описано строками в `web/src/jobs.js`: название, описание, ступень, навыки, шаги, оплата. Новая работа — одна строка в этом файле, затем `node tools/rules.mjs && sh server-rs/build.sh`. Точки, сроки, пройденный путь, плату и опыт считает сервер (`server-rs/src/work.rs`). Экран и ход смены — `work.js`, занятия — `play.js`, тексты и вопросы — `jobtext.js`.
+
+**Навыки.** 30 навыков в четырёх группах по 30 ступеней. Растут только от дела: ходьбы, езды, торможения, работы. Опыт начисляет сервер. Навыки водителя меняют физику (`driven` в `skill.js`), физические — бег, прыжок и здоровье, «Стрельба» — точность, «Ремонт» удешевляет починку. Все навыки поднимают плату и открывают работы.
+
+**Оружие и порядок.** Каталог `guns.js`, магазин и бой `fight.js`, проверка на сервере `crime.rs`: разрешение после экзамена, запас патронов, темп и дальность выстрела, урон, розыск, задержание, штраф, суд, срок, изъятие. Ранить можно только того, кто сам включил режим боя. Прохожих ранить нельзя, полиция не стреляет. Марки оружия вымышленные. Суд и законы игровые, это не законы Таджикистана.
+
+**Аэропорт** — отдельный район (`airport.js`, `aircraft.js`, `map_airport`), 22 работы. Авиакомпания и рейсы вымышленные.
+
+**Чего нет:** мотоциклов, полёта за штурвалом, входа в самолёт. Качество занятия (точность руки) присылает телефон: сервер ограничивает срок и плату, но саму точность не проверяет.
+
 ## Что настоящее, а что условное
 
 Улицы и очертания домов взяты из карты. Рельеф, отделка стен, места знаков, лимиты скорости и ходовые качества машин приблизительные. Деньги, штрафы, документы и сотрудники служб только игровые и не связаны с государством. Суммы штрафов придуманы.
@@ -209,7 +221,7 @@ curl -X POST https://averix.dev/dcdriver/api/give -H "Authorization: Bearer $KEY
 
 ### Модели машин
 
-Все модели взяты с Sketchfab (через набор Objaverse), лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Они изменены: упрощены, очищены от грязи и надписей, перекрашены, у ВАЗ-2107 и W124 салон взят от соседних моделей. Готовые файлы собирает `tools/car.mjs` по настройкам `tools/cars.cfg.mjs`. Названия марок принадлежат владельцам, игра с ними не связана. Тот же список есть в игре, в окне «Об игре».
+Все модели взяты с Sketchfab (через набор Objaverse), лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Они изменены: упрощены, очищены от грязи и надписей, перекрашены, у ВАЗ-2107 и W124 салон взят от соседних моделей. У G-Class, X5, Passat, Range Rover и Patrol своего салона не было: он собран из салона W212 (better_peter), руль — от W212, E34 (KrStolorz) или Tucson (razor24); круглый руль Tucson стоит и у Nexia, Corolla. Приборы со стрелками и недостающее зеркало в салоне рисует `web/src/dash.js`. Готовые файлы собирает `tools/car.mjs` по настройкам `tools/cars.cfg.mjs`: `node tools/car.mjs <папка с исходными glb> web <id>` (сначала `w212`, `tucson`, `e34` — из них берут салон и рули). Исходные файлы в репозиторий не кладём, их находят в Objaverse по номеру модели. Названия марок принадлежат владельцам, игра с ними не связана. Тот же список есть в игре, в окне «Об игре».
 
 | Файл | Машина | Модель | Автор |
 | --- | --- | --- | --- |
@@ -224,6 +236,13 @@ curl -X POST https://averix.dev/dcdriver/api/give -H "Authorization: Bearer $KEY
 | `amarok` | Volkswagen Amarok | [(Low-poly) Volkswagen Amarok (free download)](https://sketchfab.com/3d-models/7d4c472ba3244d5a8f99cf72f83ae9e8) | KrStolorz |
 | `tesla` | Tesla Model 3 | [Tesla M3 model](https://sketchfab.com/3d-models/3a602469d7874d1397efa67182198705) | wintrez |
 | `w212` | Mercedes W212 | [Mercedes E Class W212](https://sketchfab.com/3d-models/119c5e10733142b197aa53b86f6aeb04) | better_peter |
+| `passat` | Volkswagen Passat B5 | [Volkswagen Passat](https://sketchfab.com/3d-models/480c0793f02b43d78b0d0c4a0eb6acb6) | I3D99 |
+| `a4` | Audi A4 Avant | [Audi A4 B5.5 Avant](https://sketchfab.com/3d-models/2f6aea1435bd4ad093146c019c8e0fb6) | Tomasoo |
+| `patrol` | Nissan Patrol Nismo | [Nissan Patrol Nismo](https://sketchfab.com/3d-models/80162fe6fadd4650a2a6c38fca3662a0) | radekstepan |
+| `g463` | Mercedes G-Class | [Mercedes Benz G-class W263](https://sketchfab.com/3d-models/1a2a52b16cad4e618af347461817895c) | Lexyc16 |
+| `rrs` | Range Rover Sport | [Range Rover Sport (2018)](https://sketchfab.com/3d-models/d0820434bec045a2b141a4e1f71d192e) | mini_fish |
+| `w222` | Mercedes S-Class W222 | [Mercedes-Benz S-Class W222](https://sketchfab.com/3d-models/148c7b6bf06e44c9ae2bb923ff8b4846) | Ryan.Qin |
+| `x5` | BMW X5 M | [BMW X5M G05 2019 Low Poly Style](https://sketchfab.com/3d-models/e773437296c248a6b8eebb0729fce978) | der_strothi |
 | `sedan` | Седан в потоке | [Generic sedan 2010 - Low poly model](https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6) | DanielZhabotinsky |
 | `truck` | Фургон | [Light Commercial Truck '07- Low poly model](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052) | DanielZhabotinsky |
 | `bus` | Автобус ПАЗ | [Bus PAZ](https://sketchfab.com/3d-models/e36f7c642f344eaa849db4c0312ef7e2) | slavashatrovoy |

@@ -1,5 +1,5 @@
 // Гараж: только свои машины. Состояние, бак и повреждения у каждой свои; обслуживание, краску и улучшения считает сервер.
-import { CARS, PAINTS } from './cars.js'; import { clamp } from './world.js'; import { tuned, TOP, TANK, REPAIR } from './econ.js';
+import { fixCost } from './skill.js'; import { CARS, PAINTS } from './cars.js'; import { clamp } from './world.js'; import { tuned, TOP, TANK } from './econ.js';
 export function install(UI, { I, $, esc, money, nid }) {
   const P = UI.prototype;
   P.condOf = function (id) { const S = this.a.save; return id === S.car ? [S.fuel, S.dmg] : (S.cond || {})[id] || [1, 0]; };
@@ -8,7 +8,7 @@ export function install(UI, { I, $, esc, money, nid }) {
   P.ride3 = function (c) { return this.meter('Скорость', (c.top - 120) / 160, `${Math.round(c.top)} км/ч`) + this.meter('Разгон', c.power / c.mass * 4.4, `${Math.round(c.power * 1.36)} л. с.`) + this.meter('Дорога', (c.grip - .8) / .5, c.grip >= 1.18 ? 'отлично' : c.grip >= 1.08 ? 'хорошо' : 'скользит'); };
   P.showCar = function (id) { const a = this.a; if (a.spec.id === id || this.gset === id) return; this.gset = id; a.setCar(id).finally(() => { if (this.gset === id) this.gset = 0; }).then(() => { if (a.state === 'menu') a.place(...a.st); }); };
   P.garage = function (id) {
-    const a = this.a, S = a.save; if (a.state !== 'menu') return; if (id && !S.cars.includes(id)) return this.store('cars', id); this.salonOff(); a.dress = 0; const sel = this.gsel = id || (S.cars.includes(this.gsel) && this.at === 'garage' ? this.gsel : S.car), c0 = CARS.find(q => q.id === sel), U = (S.up || {})[sel] || [0, 0, 0], c = tuned(c0, U), [f, d] = this.condOf(sel), up = U[0] + U[1] + U[2], cost = Math.ceil((1 - f) * TANK) + Math.ceil(d * REPAIR); this.sh = .23; this.showCar(sel);
+    const a = this.a, S = a.save; if (a.state !== 'menu') return; if (id && !S.cars.includes(id)) return this.store('cars', id); this.salonOff(); a.dress = 0; const sel = this.gsel = id || (S.cars.includes(this.gsel) && this.at === 'garage' ? this.gsel : S.car), c0 = CARS.find(q => q.id === sel), U = (S.up || {})[sel] || [0, 0, 0], c = tuned(c0, U), [f, d] = this.condOf(sel), up = U[0] + U[1] + U[2], cost = Math.ceil((1 - f) * TANK) + fixCost(S, d); this.sh = .23; this.showCar(sel);
     this.page('garage', 'side1', `<div class="top"><button class="chip bk">${I('l')}Лобби</button><span class="chips"><button class="chip my">Мои покупки</button><button class="chip num bal">${I('wal')}${money(S.money)}</button></span></div>
       <div class="car"><div class="hx">«${esc(c.name.toUpperCase())}»</div><p class="cn">${esc(c.kind)}</p><button class="gnb" aria-label="Номер машины"></button></div>
       <div class="gar"><div class="paints">${PAINTS.map(([n, h], i) => `<button data-p="${i}" aria-label="${n}" class="${a.paintOf(sel) === i ? 'on' : ''}" style="background:${h}"></button>`).join('')}</div><div class="gb3"><button class="btn see">${I('eye')}Осмотр 360°</button><button class="btn sin">${I('man')}За рулём</button><button class="btn tn">${I('fix')}Улучшить</button></div></div>

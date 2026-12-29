@@ -4,7 +4,7 @@
 // в журнал: закрытый журнал не должен ронять сервер, как это делает println!
 macro_rules! say { ($($a:tt)*) => {{ use std::io::Write; let _ = writeln!(std::io::stdout(), $($a)*); }} }
 macro_rules! warn { ($($a:tt)*) => {{ use std::io::Write; let _ = writeln!(std::io::stderr(), $($a)*); }} }
-mod bank; mod flow; mod google; mod people; mod rules; mod sales; mod util; mod weather; mod web; mod world;
+mod bank; mod crime; mod flow; mod google; mod people; mod rules; mod sales; mod util; mod weather; mod web; mod work; mod world;
 use bank::{Bank, Out}; use bytes::{Bytes, BytesMut}; use http_body_util::{BodyExt, Full}; use hyper::{body::Incoming, header, Method, Request, Response}; use hyper_util::rt::{TokioIo, TokioTimer}; use parking_lot::Mutex; use rules::Rules; use serde_json::{json, Value}; use std::net::IpAddr; use std::path::{Component, Path, PathBuf}; use std::sync::atomic::{AtomicUsize, Ordering}; use std::sync::Arc; use std::time::Duration; use tokio::io::{AsyncReadExt, AsyncWriteExt}; use tokio::sync::{mpsc, oneshot, Semaphore}; use util::*; use world::{frame, World};
 struct Srv { w: Mutex<World>, web: web::Web, pass: Arc<Semaphore> }
 type S = Arc<Srv>; type Res = Response<Full<Bytes>>;

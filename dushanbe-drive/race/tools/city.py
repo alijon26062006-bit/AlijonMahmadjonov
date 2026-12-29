@@ -14,9 +14,11 @@ AREA = box(X0, Z0, X1, Z1); rnd = random.Random(7)
 ds = rasterio.open(DEM); dem, tr = ds.read(1).astype(float), ds.transform
 def sample(a, X, Z): return map_coordinates(a, [(bt.LAT0 - Z / bt.KZ - tr.f) / tr.e - .5, (bt.LON0 + X / bt.KX - tr.c) / tr.a - .5], order=1, mode="nearest") - bt.BASE_ALT
 gx, gz = np.meshgrid(np.arange(X0, X1 + 1, STEP), np.arange(Z0, Z1 + 1, STEP)); G = Grid(X0, Z0, STEP, sample(gaussian_filter(dem, 6.0), gx, gz)); print("высоты", G.g.min(), G.g.max())
+AIR = None
+if bt.REG.get("air"): from airfield import Airfield; AIR = Airfield(bt.load(SRC, "infrastructure"), AREA); G = AIR.flat(G)  # аэропорт: ровное лётное поле
 ox, oz, on = -30000, -34000, 251; mx, mz = np.meshgrid(ox + np.arange(on) * 250, oz + np.arange(on) * 250); far = sample(gaussian_filter(dem, 3.0), mx, mz)
 # ---- дороги
-print('рельеф'); rows = [r for r in bt.load(SRC, "segment") if r["g"].intersects(AREA.buffer(60)) and r["g"].geom_type == "LineString"]; segs, foot, rail = [], [], []
+print('рельеф'); rows = [r for r in bt.load(SRC, "segment") if r["g"].intersects(AREA.buffer(60)) and r["g"].geom_type == "LineString" and not (AIR and r["g"].intersection(AIR.hard).length > 8)]; segs, foot, rail = [], [], []
 for r in rows:
     cls = r.get("class") or "unknown"
     if r["subtype"] == "rail": rail.append(r["g"]); continue
@@ -168,17 +170,20 @@ m2, m3 = MK.buffer(1.6), MK.buffer(.4); shapely.prepare(m2); shapely.prepare(m3)
 n0 = len(LD.trees), len(LD.lamps), len(LD.props), len(LD.cars); LD.trees, LD.lamps, LD.props, LD.cars = drop(LD.trees, m2), drop(LD.lamps, m3), drop(LD.props, m3), drop(LD.cars, m2); print("убрано внутри знаменитых зданий: деревьев, фонарей, предметов, машин", [a - len(b) for a, b in zip(n0, (LD.trees, LD.lamps, LD.props, LD.cars))])
 trees = LD.trees; lamps = LD.lamps; YE = unary_union([YE, unary_union(yel).intersection(A.buffer(-.05))])
 for k, v in LD.stat.items(): print("  ", k, v)
+if AIR:  # на лётном поле ничего не растёт и не стоит, кроме заборов из данных
+    LD.trees, LD.lamps, LD.props, LD.cars = (drop(q, AIR.zone.buffer(2)) for q in (LD.trees, LD.lamps, LD.props, LD.cars)); trees, lamps = LD.trees, LD.lamps; LD.FE = [f for f in LD.FE if not AIR.zone.contains(Point((f[0] + f[2]) / 2, (f[1] + f[3]) / 2))]; LD.paint.append(AIR.white()); LD.fences = [f for f in LD.fences if not AIR.hard.buffer(1).intersects(LineString([f[:2], f[2:4]]))]
 # ---- поверхность по метрам: 0 дорога, 1 за бордюром, 2 трава, 3 вода
 from rasterio import features; from rasterio.transform import from_origin
 T = from_origin(X0, -Z0, 1, 1); fl = lambda g: shapely.transform(g, lambda c: c * [1, -1]); shp = (Z1 - Z0, X1 - X0)
 sf = features.rasterize([(fl(g), v) for g, v in ((green, 2), (LD.park, 2), (LD.alley, 2), (W, 1), (V, 3), (LD.fp, 3), (A, 0)) if not g.is_empty], shp, fill=1, transform=T, dtype=np.uint8)
 S = (sf[:, 0::4] | sf[:, 1::4] << 2 | sf[:, 2::4] << 4 | sf[:, 3::4] << 6).astype(np.uint8)
 # ---- запись
-P = Pack(); head = dict(name="city", x0=X0, z0=Z0, x1=X1, z1=Z1, chunk=C, grid=dict(step=STEP, nx=G.nx, nz=G.nz, at=P.add(np.round(G.g * 20).astype("<i2"))), far=dict(x0=ox, z0=oz, step=250, n=on, at=P.add(np.round(far * 2).astype("<i2"))), surf=dict(at=P.add(S), w=(X1 - X0) // 4), chunks=[], names=names, nodes=nodes, edges=edges, signals=[[round(p.x, 1), round(p.y, 1)] for p in sig], base=BASE, signs=[[round(v, 2) for v in q] for q in LD.signs], marks=[[k, v["x"], v["z"], v.get("solid", [])] for k, v in lm.items()])
+P = Pack(); head = dict(name="city", x0=X0, z0=Z0, x1=X1, z1=Z1, chunk=C, grid=dict(step=STEP, nx=G.nx, nz=G.nz, at=P.add(np.round(G.g * 20).astype("<i2"))), far=dict(x0=ox, z0=oz, step=250, n=on, at=P.add(np.round(far * 2).astype("<i2"))), surf=dict(at=P.add(S), w=(X1 - X0) // 4), chunks=[], names=names, nodes=nodes, edges=edges, signals=[[round(p.x, 1), round(p.y, 1)] for p in sig], base=BASE, signs=[[round(v, 2) for v in q] for q in LD.signs], marks=[[k, v["x"], v["z"], v.get("solid", [])] for k, v in lm.items()] if not AIR else [])
 W = W.difference(LD.fp); land_ = AREA.difference(unary_union([A, W, K, V, LD.fp])); print("  земля без дорог")
 ZN = []  # слои земли по порядку, каждый порезан на кварталы
 from land import tiles; from shapely.geometry import MultiPolygon
-for layer, dy, g in LD.layers() + [(12, UP, AREA)]: t = {}; tiles(g.intersection(AREA), (X0, Z0, X1, Z1), C, t); ZN.append((layer, dy, t))
+from land import LOT
+for layer, dy, g in (AIR.layers(LOT, CONC, UP) if AIR else []) + LD.layers() + [(12, UP, AREA)]: t = {}; tiles(g.intersection(AREA), (X0, Z0, X1, Z1), C, t); ZN.append((layer, dy, t))
 PRIM = unary_union([LD.Vp.buffer(.4, join_style="mitre").difference(unary_union([LD.Vp, A]))]); # бока мостов: тёмные пролёты между опорами
 SPAN = MultiLineString([q for l in lines(shapely.ops.linemerge(LD.Vr.buffer(-.05).boundary.intersection(water.buffer(-1.2)))) if l.length > 7 for q in [shapely.ops.substring(l, d + .8, min(d + 11.4, l.length - .8)) for d in np.arange(0, l.length - 3, 12.2)] if q.length > 2])
 nt = 0; Vr = LD.Vr; par = Vr.buffer(.35, join_style="mitre").difference(unary_union([Vr, A]))
@@ -200,9 +205,9 @@ def job(ij):
         g = po(t[(x, z)]); q = po(shapely.intersection(rest, g, grid_size=.02))
         if not q.is_empty: L.append((layer, dy, q)); rest = po(shapely.difference(rest, g, grid_size=.02))
     ln = lambda g: MultiLineString(lines(g.boundary)) if not g.is_empty else MultiLineString()
-    return cut_chunk(G, x, z, C, [(ASPHALT, 0, cl(A)), (WALK, UP, cl(W)), (GRANITE, UP, cl(K)), *L, (WATER, -3, cl(Vr)), (BALLAST, -2.45, cl(LD.BANK)), (STONE, .95, cl(par)), (WATER, .3, cl(LD.Vp)), (STONE, .5, cl(PRIM)), (PAINT, 0, cl(WH)), (YELLOW, 0, cl(YE)), (PAINT, UP, cl(PT)), (STEEL, UP + .1, cl(LD.steel)), (STEEL, 0, cl(LD.steel_road))],
+    return cut_chunk(G, x, z, C, [(ASPHALT, 0, cl(A)), (WALK, UP, cl(W)), (GRANITE, UP, cl(K)), *L, (WATER, -3, cl(Vr)), (BALLAST, -2.45, cl(LD.BANK)), (STONE, .95, cl(par)), (WATER, .3, cl(LD.Vp)), (STONE, .5, cl(PRIM)), (PAINT, 0, cl(WH)), (YELLOW, 0, cl(YE)), (YELLOW, UP, cl(YU)), (PAINT, UP, cl(PT)), (STEEL, UP + .1, cl(LD.steel)), (STEEL, 0, cl(LD.steel_road))],
         [(GRANITE, 0, UP, cl(AB)), (STONE, -3.2, .95, cl(VB)), (STONE, 0, .95, cl(PB)), (CONC, -.15, UP, cl(ln(LD.ARIK))), (STONE, 0, .5, cl(ln(unary_union([PRIM, LD.Vp])))), (STONE, -3.2, -2.45, cl(ln(LD.BANK))), (VOID, -3, -.75, cl(SPAN))])
-PT = unary_union(LD.paint); wc, pc, kc = defaultdict(list), defaultdict(list), defaultdict(list)
+YU = AIR.yellow() if AIR else Polygon(); PT = unary_union(LD.paint); WH, YE = (Polygon(), Polygon()) if AIR else (WH, YE); wc, pc, kc = defaultdict(list), defaultdict(list), defaultdict(list)
 for t in LD.fences: wc[chunk_of((t[0] + t[2]) / 2, (t[1] + t[3]) / 2)].append(t)
 for t in LD.props: pc[chunk_of(t[0], t[1])].append(t)
 for t in LD.cars: kc[chunk_of(t[0], t[1])].append(t)

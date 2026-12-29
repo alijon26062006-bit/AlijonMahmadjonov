@@ -26,7 +26,7 @@ pub fn jstr(v: &Value) -> String { match v { Value::String(s) => s.clone(), Valu
 pub fn cut(s: &str, n: usize) -> String { let mut k = 0; s.chars().take_while(|c| { k += c.len_utf16(); k <= n }).collect() }
 
 macro_rules! re { ($n:ident, $s:expr) => { pub fn $n() -> &'static Regex { static R: OnceLock<Regex> = OnceLock::new(); R.get_or_init(|| Regex::new($s).unwrap()) } }; }
-re!(re_dev, r"[^\p{L}\p{N} .,()-]"); re!(re_rq, r"^\w{6,24}$"); re!(re_gid, r"^[A-Za-z0-9_-]{10,100}\.apps\.googleusercontent\.com$"); re!(re_name, r"[^\p{L}\p{N} ._-]"); re!(re_face, r"^[mf][1-4](\.[0-9]){0,7}$"); re!(re_auth, r"^[A-Za-z0-9_-]{32,64}$"); re!(re_login, r"^[a-z0-9_.-]{3,20}$"); re!(re_order, r"^[A-Za-z0-9_.:-]{3,64}$"); re!(re_url, r#"^https://[^\s"'<>\\]{4,200}$"#); re!(re_ref, r"^[\p{L}\p{N}._/-]{4,64}$"); re!(re_card, r"^[0-9]{9,19}$");
+re!(re_dev, r"[^\p{L}\p{N} .,()-]"); re!(re_rq, r"^\w{6,24}$"); re!(re_gid, r"^[A-Za-z0-9_-]{10,100}\.apps\.googleusercontent\.com$"); re!(re_name, r"[^\p{L}\p{N} ._-]"); re!(re_face, r"^[mf][1-4](\.[0-9]){0,11}$"); re!(re_auth, r"^[A-Za-z0-9_-]{32,64}$"); re!(re_login, r"^[a-z0-9_.-]{3,20}$"); re!(re_order, r"^[A-Za-z0-9_.:-]{3,64}$"); re!(re_url, r#"^https://[^\s"'<>\\]{4,200}$"#); re!(re_ref, r"^[\p{L}\p{N}._/-]{4,64}$"); re!(re_card, r"^[0-9]{9,19}$");
 pub fn clean(v: &Value, n: usize) -> String { cut(re_name().replace_all(&jstr(v), "").trim(), n) }
 pub fn name(v: &Value) -> String { clean(v, 16) }
 
