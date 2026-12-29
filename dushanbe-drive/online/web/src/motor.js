@@ -4,6 +4,7 @@
 const voices = {
   w124: { exhaust: 145, intake: 780, balance: .16, brightness: .92, level: .95, cabin: .68 },
   w212: { exhaust: 128, intake: 1060, balance: .41, brightness: 1.23, level: 1.04, cabin: .6 },
+  cls63: { exhaust: 114, intake: 990, balance: .49, brightness: 1.18, level: 1.08, cabin: .54 },
   w222: { exhaust: 103, intake: 680, balance: .23, brightness: .8, level: .84, cabin: .42 },
   g463: { exhaust: 96, intake: 850, balance: .56, brightness: 1.08, level: 1.15, cabin: .73 }
 };

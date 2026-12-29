@@ -8,6 +8,7 @@ export const GEAR = {
   tucson: { g: [4.21, 2.64, 1.8, 1.39, 1, .77], r: 3.39, f: 3.4, red: 6400, idle: 700, cyl: 4, box: 'a', ratio: 15, lock: .62, soft: 1.1 }, e34: { g: [4.2, 2.49, 1.66, 1.24, 1], r: 3.89, f: 3.23, red: 6500, idle: 750, cyl: 6, box: 'm', ratio: 16.4, lock: .66, soft: .9 },
   amarok: { g: [4.71, 3.14, 2.11, 1.67, 1.29, 1, .84, .67], r: 3.3, f: 3.7, red: 4600, idle: 750, cyl: 4, box: 'a', ratio: 16, lock: .6, soft: 1.15 }, tesla: { g: [1], r: 1, f: 9, eff: .92, red: 17900, idle: 0, cyl: 0, box: 'e', ratio: 10.3, lock: .6, soft: .72 },
   w212: { g: [4.38, 2.86, 1.92, 1.37, 1, .82, .73], r: 3.42, f: 2.82, red: 6400, idle: 650, cyl: 8, box: 'a', ratio: 14.5, lock: .68, soft: .85 },
+  cls63: { g: [4.38, 2.86, 1.92, 1.37, 1, .82, .73], r: 3.42, f: 2.65, red: 6400, idle: 700, cyl: 8, box: 'a', ratio: 14.2, lock: .65, soft: .79 },
   passat: { g: [3.78, 2.18, 1.43, 1.08, .88], r: 3.45, f: 3.98, red: 6500, idle: 800, cyl: 4, box: 'm', snd: [.9, .85], ratio: 15.8, lock: .62, soft: 1.02 },
   a4: { g: [3.66, 2.1, 1.45, 1.05, .82], r: 4.1, f: 3.9, red: 6500, idle: 750, cyl: 6, box: 'a', snd: [1.1, .95], ratio: 16.2, lock: .62, soft: .95 }, patrol: { g: [4.89, 3.17, 2.03, 1.41, 1, .86, .77], r: 4.04, f: 3.36, red: 6000, idle: 650, cyl: 8, box: 'a', snd: [1.15, 1.15], ratio: 19, lock: .62, soft: 1.3 },
   g463: { g: [4.38, 2.86, 1.92, 1.37, 1, .82, .73], r: 3.42, f: 4.38, red: 6200, idle: 650, cyl: 8, box: 'a', snd: [1.3, 1.2], ratio: 19.5, lock: .56, soft: 1.25 }, rrs: { g: [4.71, 3.14, 2.11, 1.67, 1.29, 1, .84, .67], r: 3.3, f: 3.31, red: 6500, idle: 650, cyl: 8, box: 'a', snd: [.95, 1], ratio: 16.5, lock: .62, soft: 1.12 },
@@ -19,6 +20,7 @@ const curve = x => clamp(.62 + 1.5 * x - 1.28 * x * x, .2, 1.06); // момен�
 const AUTO = {
   w124: { shift: .38, launch: 2150, response: .105, kick: .79 },
   w212: { shift: .21, launch: 2600, response: .055, kick: .88 },
+  cls63: { shift: .16, launch: 2800, response: .05, kick: .89 },
   w222: { shift: .29, launch: 2000, response: .09, kick: .81 },
   g463: { shift: .32, launch: 2350, response: .075, kick: .84 }
 };

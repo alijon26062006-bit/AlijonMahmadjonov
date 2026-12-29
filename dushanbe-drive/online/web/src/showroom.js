@@ -5,12 +5,14 @@ import { CARS } from './cars.js'; import { GEAR } from './gear.js'; import { cla
 export function install(UI, { I, $, esc, tjs, money, nid }) {
   const P = UI.prototype, car = id => CARS.find(q => q.id === id) || CARS[0], title = i => P.nameOf(i), cost = (S, c) => S.tjs && S.tjs[c.id];
   const num = v => Math.round(v).toLocaleString('ru-RU'), date = t => new Date(t).toLocaleDateString('ru', { day: 'numeric', month: 'short' });
+  P.carTitle = c => esc((c.id === 'cls63' ? 'CLS 63 AMG' : c.name).toUpperCase());
   const VIEWS = [['34', 'Снаружи', -2.5, .2], ['front', 'Спереди', 0, .1], ['side', 'Сбоку', -Math.PI / 2, .08], ['back', 'Сзади', Math.PI, .14], ['top', 'Сверху', -Math.PI / 2, 1.45], ['in', 'За рулём', 0, -.12]];
   const specs = c => { const G = GEAR[c.id], hp = Math.round(c.power * 1.36); return [['Макс. скорость', `${c.top} км/ч`], ['Двигатель', G.cyl ? `${G.cyl} цил., ${hp} л. с.` : `электро, ${hp} л. с.`], ['Коробка', G.box === 'e' ? 'без передач' : `${G.box === 'a' ? 'автомат' : 'механика'}, ${G.g.length} ст.`], ['Привод', ['передний', 'задний', 'полный'][c.rear]]]; };
 
   // кнопки покупки: одни и те же в гараже и в салоне
   P.buyButtons = function (id) {
     const S = this.a.save, c = car(id), r = S.sale && cost(S, c);
+    if (c.price === 0) return '<button class="btn a gbuy">Забрать бесплатно</button>';
     return `<button class="btn a gbuy"><span>Купить за игровые деньги<small>${num(c.price)} игровых</small></span></button>${r ? `<button class="btn rbuy"><span>Купить за настоящие деньги<small>${tjs(r)}</small></span></button>` : ''}`;
   };
   P.bindBuy = function (root, id) { this.tap(root, { '.gbuy': () => this.buyGame(id), '.rbuy': e => this.buyReal(id, e) }); };
@@ -59,10 +61,11 @@ export function install(UI, { I, $, esc, tjs, money, nid }) {
   };
   P.salonDraw = function () {
     const a = this.a, S = a.save, s = a.show, c = car(s.id), has = S.cars.includes(c.id), here = a.spec.id === c.id, cv = a.cv;
-    const parts = here ? [['doors', 'Двери', ['dl', 'dr']], ['hood', 'Капот', ['hood']], ['trunk', 'Багажник', ['trunk']]].filter(q => q[2].some(k => cv.has(k))) : [];
+    const parts = here ? [['doors', 'Двери', ['dl', 'dr', 'rdl', 'rdr']], ['hood', 'Капот', ['hood']], ['trunk', 'Багажник', ['trunk']]]
+      .map(([k, t, L]) => [k, t, L.filter(q => cv.has(q))]).filter(q => q[2].length) : [];
     this.m.innerHTML = `<div class="pad" aria-label="Проведите, чтобы повернуть; двумя пальцами — приблизить"></div>
       <div class="top"><button class="chip bk">${I('l')}Назад</button><span class="chip num">${I('wal')}${money(S.money)}</span></div>
-      <div class="car"><div class="hx">«${esc(c.name.toUpperCase())}»</div><p class="cn">${esc(c.kind)}</p></div>
+      <div class="car"><div class="hx">«${this.carTitle(c)}»</div><p class="cn">${esc(c.kind)}</p></div>
       <div class="info card">${specs(c).map(([k, v]) => `<div><span>${k}</span><b class="num">${v}</b></div>`).join('')}<small>Характеристики игровые</small></div>
       <div class="deal">${has ? '<button class="btn a use">Выбрать эту машину</button>' : this.buyButtons(c.id)}</div>
       <div class="bar"><div>${VIEWS.map(([k, t]) => `<button data-v="${k}" class="${s.view === k ? 'on' : ''}">${t}</button>`).join('')}</div>${parts.length ? `<div>${parts.map(([k, t, L]) => `<button data-o="${L.join(' ')}" class="${L.some(q => s.open[q]) ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}</div>`;

@@ -22,11 +22,28 @@ async function check() {
     await page.goto('http://localhost/');
     const results = await page.evaluate(async () => {
       const { Drive } = await import('./src/drive.js');
-      const { SIZE } = await import('./src/cars.js');
+      const { SIZE, carModel, CarView } = await import('./src/cars.js');
       const { Input } = await import('./src/input.js');
       const { Sound } = await import('./src/sound.js');
       const assert = (value, msg) => { if (!value) throw new Error(msg); };
       const world = { around() {}, surf: () => 0, ground: () => 0, normal: (x, z, n) => n.set(0, 1, 0) };
+      // Файл из Blender должен работать с теми же осями и деталями, что и остальные машины.
+      const model = await carModel('cls63');
+      assert(model.mid && model.low && model.wl, 'уровни детализации CLS');
+      const cls = new CarView('cls63', model, '#111317', '1234AB01');
+      for (const k of ['dl', 'dr', 'rdl', 'rdr', 'hood', 'trunk']) {
+        assert(cls.has(k), 'нет детали ' + k);
+        cls.open(k, 1);
+        cls.move(1);
+        assert(cls.part[k].v === 1 && cls.part[k].g.quaternion.w < 1, 'не открывается ' + k);
+      }
+      const driver = new Drive(SIZE.cls63, world);
+      driver.spin = 1; driver.sw = .25; driver.pose(cls);
+      assert(cls.wheels.length === 4 && cls.part.steer.g.quaternion.w < 1, 'руль или колёса CLS');
+      for (const { hub, spin } of cls.wheels) {
+        assert(Math.abs(hub.position.y * spin.rotation.x + SIZE.cls63.r) < .0001, 'ход колеса CLS');
+      }
+      cls.dispose();
       const input = new Input({ canvas: document.querySelector('canvas') });
       const button = document.querySelector('button');
       input.hold(button, 'gas');
@@ -40,7 +57,7 @@ async function check() {
       // Планируем на шкале времени офлайн-контекста те же изменения, что при езде.
       let now = 0;
       sound.to = (param, value, tau = .06) => param.setTargetAtTime(value, now, tau);
-      for (const id of ['w124','w212','w222','g463']) {
+      for (const id of ['w124','w212','w222','g463','cls63']) {
         const d = new Drive(SIZE[id], world), box = d.box;
         let time100, before, gear, shifts = 0;
         const step = () => d.update(dt, input.read(dt));
