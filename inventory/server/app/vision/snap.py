@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import logging
 import re
+import time
 from collections import OrderedDict
 from decimal import Decimal
 
@@ -52,7 +53,8 @@ def parse(text: str) -> Read:
 
 class SnapReader:
     def __init__(self, key: str, model: str, client=None):
-        self.client = client or anthropic.AsyncAnthropic(api_key=key, max_retries=1, timeout=8.0)
+        self.client = client or anthropic.AsyncAnthropic(api_key=key, max_retries=0, timeout=8.0,      # повтор сделает телефон свежим снимком
+            http_client=anthropic.DefaultAsyncHttpxClient(limits=anthropic.DEFAULT_CONNECTION_LIMITS.__class__(max_connections=100, max_keepalive_connections=20, keepalive_expiry=120)))
         self.model = model
         self.seen: OrderedDict[tuple, Decimal] = OrderedDict()       # что прочитано для какой записи: сверка «цену прочитал сам» без фото
 
@@ -64,6 +66,7 @@ class SnapReader:
             log.warning("Claude не отвечает: %s", type(e).__name__)
 
     async def read(self, jpeg: bytes) -> Read:
+        t0 = time.monotonic()
         try:
             r = await self.client.messages.create(
                 model=self.model, max_tokens=80, system=PROMPT, thinking={"type": "disabled"}, output_config={"effort": "low"},
@@ -80,6 +83,7 @@ class SnapReader:
         except anthropic.APIError as e:
             log.warning("Claude недоступен: %s", type(e).__name__)
             raise SnapError("offline") from e
+        log.info("Claude ответил за %.1f с, снимок %d КБ", time.monotonic() - t0, len(jpeg) // 1024)
         if r.stop_reason not in ("end_turn", "stop_sequence"):
             return NOTHING
         return parse(next((b.text for b in r.content if b.type == "text"), ""))

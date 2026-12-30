@@ -9,7 +9,7 @@ import type { Currency } from '../vision/priceParser'
 import type { Hint, Options, StepResult, TagEvent, TagState, ToWorker } from '../vision/types'
 
 const PAUSE = 2000                               // столько после посчитанного ценника та же цена без названия не берётся
-const T = 24, STILL = 6, MOVE = 28, GONE = 3, FLAT = 7, MAX_FLY = 6, ZOOM = [1, 1.7, 2.6]
+const T = 24, STILL = 6, MOVE = 28, GONE = 2, HOLD = 16, FLAT = 7, MAX_FLY = 6, ZOOM = [1, 1.7, 2.6]
 export interface Answer { value: number | null; currency: Currency | null; sure: boolean; name?: string }
 export interface Shot { jpeg: Blob; crop: TagEvent['crop']; look: Look }
 export interface View { grey: Float32Array; mean: number; spread: number; box: { x: number; y: number; w: number; h: number } }
@@ -39,7 +39,7 @@ class Memory {
       const a = look.words, b = k.look.words, both = Math.min(a.length, b.length), since = now - (k.at ?? -1e9)
       const like = (x: string[], y: string[]) => x.filter(w => y.some(v => v.includes(w) || w.includes(v))).length      // название могло попасть в кадр не целиком
       if (both ? like(a, b) === a.length || like(b, a) === b.length : since < PAUSE) return { key: k.key }
-      if ((both && like(a, b) / both >= 0.5) || ((!both || moving) && (since < 4000 || alike(look, k.look)))) r = 'ask'
+      if ((both && like(a, b) / both >= 0.5) || ((!both || moving) && (since < (moving ? 8000 : 4000) || alike(look, k.look)))) r = 'ask'
     }
     return r
   }
@@ -52,6 +52,7 @@ export class SnapLogic {
   private once: { s: Scene; r: Answer; at: number }[] = []        // прочитаны один раз на ходу: ждём второй снимок, потом спросим
   private prev: Float32Array | null = null
   private still = 0
+  private past: Float32Array[] = []
   private armed = 0
   private last = -1e9
   private blocked = 0
@@ -85,13 +86,15 @@ export class SnapLogic {
   private look(v: View, now: number, canZoom: boolean) {
     let s = this.scene
     if (s && this.rebase) s.ref = v.grey
-    if (this.rebase) { this.rebase = false; this.prev = null; this.still = 0 }
+    if (this.rebase) { this.rebase = false; this.prev = null; this.still = 0; this.past = [] }
     this.still = this.prev && diff(v.grey, this.prev) < STILL ? this.still + 1 : 0
-    const calm = this.still >= 2
+    // рука дрожит, но держит на месте: кадр почти тот же, что треть секунды назад. При проводке по полке он уже другой
+    const calm = this.still >= 2 || (this.past.length === 4 && this.past.every(p => diff(v.grey, p) < HOLD))
+    this.past.push(v.grey); if (this.past.length > 4) this.past.shift()
     if (s) {
       const d = diff(v.grey, s.ref)
       s.moved = d > MOVE ? s.moved + 1 : 0
-      if (s.moved >= GONE) { this.leave(s); s = this.scene = null; this.prev = null; this.still = 0; this.armed = now }
+      if (s.moved >= GONE) { this.leave(s); s = this.scene = null; this.armed = now }
       else if (!s.done && !s.moved) {
         // сняли на ходу, а теперь картинка замерла: сразу чёткий снимок, ответа на прошлый не ждём
         if (s.moving && calm && s.fly < MAX_FLY && now >= this.blocked) { s.moving = false; s.tries = 0; this.shoot(s, v, canZoom) }
@@ -100,7 +103,7 @@ export class SnapLogic {
       else if (s.done && s.state === 'counted' && d > 9 && !s.fly && now - s.peekAt > PAUSE && now >= this.blocked) { s.peekAt = now; void this.peek(s) }
     } else {
       this.armed ||= now
-      if ((calm || now - this.armed > 200) && v.spread > FLAT && this.flying < MAX_FLY && now - this.last > 150 && now >= this.blocked) {
+      if ((calm || now - this.armed > 700) && v.spread > FLAT && this.flying < MAX_FLY && now - this.last > 150 && now >= this.blocked) {
         this.scene = s = { id: this.next++, key: uuid(), state: 'reading', value: null, ref: v.grey, moved: 0, tries: 0, fly: 0, at: 0, reads: [], shot: null, done: false, gone: false, failed: '', peek: null, peekAt: 0, moving: false, sent: 0, same: '' }
         s.moving = !calm
         this.shoot(s, v, canZoom)
@@ -115,7 +118,7 @@ export class SnapLogic {
     let mine: Shot
     if (!s.sent) s.ref = v.grey                                            // меняем образец позже, и два ценника смешаются в одну запись
     s.sent++; s.fly++; this.flying++; this.last = this.clock()
-    void this.read(canZoom || !n ? 1 : n % 2 ? 1 : 1.7, n ? 1400 : 1000, s.key, sh => { mine = sh; s.shot ??= sh }).then(r => this.answer(s, r, mine, calm), e => this.failed(s, e)).finally(() => { s.fly--; this.flying--; if (s.gone && !s.fly) this.close(s) })
+    void this.read(canZoom || !n ? 1 : n % 2 ? 1 : 1.7, n ? 1280 : 800, s.key, sh => { mine = sh; s.shot ??= sh }).then(r => this.answer(s, r, mine, calm), e => this.failed(s, e)).finally(() => { s.fly--; this.flying--; if (s.gone && !s.fly) this.close(s) })
   }
 
   private async read(tight: number, long: number, key: string, got: (s: Shot) => void): Promise<Answer> {
@@ -128,7 +131,7 @@ export class SnapLogic {
   }
 
   private answer(s: Scene, r: Answer, shot: Shot, calm: boolean) {
-    if (s.done || (!calm && !s.moving && !s.gone && s.fly > 1)) return                 // чёткий снимок уже в пути, снятый на ходу не нужен
+    if (s.done) return
     s.failed = ''; s.shot = shot; s.reads.push(r)
     if (r.value === null) { s.tries++; s.at = this.clock() + (s.tries < 3 ? 0 : s.tries < 7 ? 1200 : 3000); return }
     const same = s.reads.filter(x => x.value === r.value && x.sure).length, other = s.reads.some(x => x.value !== null && x.value !== r.value)
@@ -295,7 +298,7 @@ export class Snap {
   }
 
   private async shot(tight: number, long: number): Promise<Shot> {
-    const v = this.video!, a = this.area(v), m = tight > 1 ? 0 : 0.2           // с запасом по бокам: обрезанную цену видно, что она обрезана
+    const v = this.video!, a = this.area(v), m = tight > 1 ? 0 : 0.12          // с запасом по бокам: обрезанную цену видно, что она обрезана
     const w = Math.min(v.videoWidth, a.w / tight * (1 + 2 * m)), h = a.h / tight * (1 + m / 2), x = Math.max(0, a.x + a.w / 2 - w / 2), y = Math.max(0, a.y + a.h / 2 - h / 2)
     const c = this.big, k = Math.min(1.5, long / Math.max(w, h)), g = c.getContext('2d', { willReadFrequently: true })!
     c.width = Math.round(w * k); c.height = Math.round(h * k); g.imageSmoothingQuality = 'high'
@@ -306,7 +309,7 @@ export class Snap {
       return { data: q.getImageData(0, 0, t.width, t.height).data, w: t.width, h: t.height }
     }
     const crop = small(x, y, w, h, 360), around = small(0, 0, v.videoWidth, v.videoHeight, 48)
-    const jpeg = await new Promise<Blob | null>(r => c.toBlob(r, 'image/jpeg', 0.8))
+    const jpeg = await new Promise<Blob | null>(r => c.toBlob(r, 'image/jpeg', 0.75))
     if (!jpeg) throw new Error('снимок пустой')
     return { jpeg, crop, look: lookOf(crop, around, []) }
   }
