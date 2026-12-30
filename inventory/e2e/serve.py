@@ -41,7 +41,7 @@ async def main(port: int):
                 r = await asyncio.to_thread(eyes.read, jpeg)
                 name = " ".join([w for w in re.findall(r"[А-Яа-яё]{4,}", r.text) if w.lower() not in ("цена", "тенге")][:3])
                 print("snap", len(jpeg), r.value, r.level, name, flush=True)
-                return r.value, r.currency, r.level != "low", name
+                return r.value, r.currency, r.level != "low", name, False
         app = create_app(cfg, bot=bot, snap=Snap("x", "test", client=object()))
 
     @app.get("/test/init/{uid}")                     # только в этом стенде: в самом сервере такого адреса нет

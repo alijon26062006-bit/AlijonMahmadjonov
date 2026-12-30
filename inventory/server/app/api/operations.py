@@ -185,12 +185,12 @@ async def snap(request: Request, ctx: Store, key: uuid.UUID):
         raise ApiError(503, "snap_limit", "Дневной предел снимков магазина исчерпан")
     from ..vision.snap import SnapError
     try:
-        value, currency, sure, name = await st.snap.read(raw)
+        value, currency, sure, name, torn = await st.snap.read(raw)
     except SnapError as e:
         raise ApiError(503, "snap_" + e.code, SNAP[e.code])
     if value is not None and sure:
         st.snap.remember((ctx.store["id"], ctx.user["id"], str(key)), value)
-    return {"value": str(value) if value is not None else None, "currency": currency, "sure": sure, "name": name}
+    return {"value": str(value) if value is not None else None, "currency": currency, "sure": sure, "name": name, "torn": torn}
 
 
 def _cloud_quota(st, store_id: int) -> bool:

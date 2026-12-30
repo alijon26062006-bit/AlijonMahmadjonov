@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     vision_model: str = "claude-sonnet-5-6"
     cloud_reads_per_store_day: int = 500
     snap_model: str = "claude-haiku-5-5"      # с ключом сканер работает через Claude: самая быстрая модель
+    snap_second_model: str = "claude-sonnet-5-6"      # перечитывает то, в чём быстрая сомневается: почерк, блики. Пусто: выключено
     snaps_per_store_day: int = 30_000         # предохранитель для счёта Anthropic
 
     init_data_hours: int = 24

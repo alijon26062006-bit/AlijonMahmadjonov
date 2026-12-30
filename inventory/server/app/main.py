@@ -21,7 +21,9 @@ from .errors import ApiError
 from .hub import Hub
 from .notifier import Notifier
 
+logging.basicConfig(format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("sia")
+log.setLevel(logging.INFO)
 FIELD_TEXT = {"first_name": "Имя: только буквы", "last_name": "Фамилия: только буквы", "value": "Неверная сумма", "name": "Укажите название", "currency": "Выберите валюту"}
 
 
@@ -62,7 +64,7 @@ def create_app(cfg: Settings | None = None, *, bot=None, vision=None, cloud=None
         st.snap, st.snap_used = snap, {}
         if st.snap is None and cfg.anthropic_api_key:
             from .vision.snap import SnapReader
-            st.snap = SnapReader(cfg.anthropic_api_key, cfg.snap_model)
+            st.snap = SnapReader(cfg.anthropic_api_key, cfg.snap_model, second=cfg.snap_second_model)
             st.warm = asyncio.create_task(st.snap.warm())
         if st.cloud is None and cfg.anthropic_api_key:
             from .vision.cloud import CloudReader

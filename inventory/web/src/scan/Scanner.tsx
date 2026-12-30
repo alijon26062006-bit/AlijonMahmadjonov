@@ -36,6 +36,7 @@ function Screen({ onClose, fast, setLocal }: { onClose: () => void; fast: boolea
   const [debug] = useState(() => new URLSearchParams(location.search).has('debug')), [ms, setMs] = useState('')
   const hold = useRef(false)                                          // паузу поставил человек: сама она не снимается
   const running = useRef(false), muted = useRef(mute); muted.current = mute
+  const [photo, setPhoto] = useState<{ key: string; url: string; at: number; price?: string; sec?: string } | null>(null)      // крупное фото только что снятого
   const events = useRef(new Map<string, TagEvent>()), ids = useRef(new Map<string, number>()), tries = useRef(new Map<string, number>()), live = useRef(s); live.current = s
   const sharp = useRef(false), lastSeen = useRef(0)
   const beep = (k: keyof typeof sound) => { if (!muted.current) sound[k]() }
@@ -100,7 +101,7 @@ function Screen({ onClose, fast, setLocal }: { onClose: () => void; fast: boolea
   const onStep = useCallback((r: StepResult) => {
     setTags(r.tags); setHint(r.hint); setNote(r.text ?? ''); setLeft(r.backlog)
     if (debug) setMs(`${vis.current?.backend} | поиск ${r.ms.detect.toFixed(0)} чтение ${r.ms.read.toFixed(0)} всего ${r.ms.total.toFixed(0)} | зум ${cam.current.zoom.toFixed(1)}→${r.zoom.toFixed(1)} | ${cam.current.info.width}×${cam.current.info.height}`)
-    for (const ev of r.events) take(ev)
+    for (const ev of r.events) { take(ev); setPhoto(f => (f?.key !== ev.key ? f : ev.kind === 'ask' ? null : { ...f, price: ev.value === null ? '' : fmt(ev.value, cur) + (ev.kind === 'known' ? ', уже учтён' : ''), sec: ((performance.now() - f.at) / 1000).toFixed(1).replace('.', ',') })) }
     if (r.tags.length) lastSeen.current = performance.now()
     void cam.current.follow(r.zoom, performance.now())
     if (r.hint === 'far' && !cam.current.info.zoom && !sharp.current) { sharp.current = true; void cam.current.sharper() }
@@ -123,7 +124,10 @@ function Screen({ onClose, fast, setLocal }: { onClose: () => void; fast: boolea
       try {
         setTorch(false)
         if (!(await camera.start(video.current!)) || stop) return
-        if ('zooms' in v) v.zooms(!!camera.info.zoom)
+        if ('zooms' in v) {
+          v.zooms(!!camera.info.zoom)
+          v.logic.onShot = (key, sh) => { beep('shot'); const url = URL.createObjectURL(sh.jpeg); setPhoto(f => { if (f) URL.revokeObjectURL(f.url); return { key, url, at: performance.now() } }) }
+        }
         const go = () => { if (stop) return; if (v.error) { setCause(v.error); setError(running.current || hold.current ? 'Распознавание остановилось. Всё учтённое сохранено. Откройте сканер снова' : 'Распознавание не запустилось. Закройте сканер и откройте снова. Если не поможет, пришлите снимок этого экрана'); running.current = false; return setPhase('error') } if (running.current) return; if (v.ready) { if (hold.current || live.current.dash.revision?.status !== 'active') return setPhase('paused'); running.current = true; setPhase('on'); next.current() } else setProgress(v.progress) }
         v.onState = go; go()
         try { lock = await (navigator as any).wakeLock?.request('screen') } catch { /* экран может погаснуть */ }
@@ -188,6 +192,7 @@ function Screen({ onClose, fast, setLocal }: { onClose: () => void; fast: boolea
     void count(ev ?? { kind: 'manual', id: t.id, key: '', value: t.value, confidence: 0, currency: null, alternatives: [], reasons: [], text: '', look: '', crop: null }, t.value, 'confirmed', uuid())
   }
 
+  useEffect(() => { if (!photo) return; const t = setTimeout(() => setPhoto(f => { if (f !== photo) return f; URL.revokeObjectURL(f.url); return null }), photo.sec ? 1200 : 6000); return () => clearTimeout(t) }, [photo])
   const top = asks[0], wrong = top?.ev.reasons.some(r => r.startsWith('На ценнике рубли') || r.startsWith('На ценнике тенге'))
   const status = phase === 'loading' ? (progress > 0 && progress < 0.95 ? `Загружаю распознавание: ${Math.round(progress * 100)}%` : 'Готовлю камеру…') : phase === 'paused' ? (left ? `Дочитываю ценники: ${left}` : 'Пауза') : hint ? HINT[hint] : note ? note : tags.some(t => t.state === 'reading' || t.state === 'seen') ? 'Читаю цену…' : 'Ведите телефон вдоль ценников'
   return (
@@ -216,6 +221,11 @@ function Screen({ onClose, fast, setLocal }: { onClose: () => void; fast: boolea
           {debug && <p className="mt-1 text-[11px] break-all opacity-80">{ms}</p>}
         </div>
         {phase === 'error' && <div className="absolute inset-0 grid place-items-center bg-black/80 p-6 text-center"><div><p className="text-lg">{error}</p>{cause && <p className="mt-3 break-words text-sm text-white/70">{cause}</p>}<button type="button" onClick={onClose} className="mt-5 min-h-12 rounded-lg bg-white px-6 font-semibold text-black">Вернуться</button></div></div>}
+        {photo && phase === 'on' && !top && <div className="pointer-events-none absolute inset-x-0 bottom-14 grid place-items-center"><div key={photo.key} className="stamp relative overflow-hidden rounded-xl border-2 border-white bg-black shadow-2xl">
+          <img src={photo.url} alt="Снятый ценник" className="block max-h-[24vh] max-w-[72vw]" />
+          <span className={`absolute inset-x-0 bottom-0 px-2 py-1 text-center text-lg font-bold ${photo.sec ? 'bg-[#35d39a] text-black' : 'bg-black/70'}`}>{photo.sec ? `${photo.price} за ${photo.sec} с` : 'Читаю…'}</span>
+        </div></div>}
+        {!fast && !setLocal && phase !== 'error' && !top && <p className="absolute inset-x-4 bottom-14 mx-auto w-fit rounded bg-black/70 px-3 py-1.5 text-center text-sm">На сервере нет ключа Anthropic. Читает сам телефон, это медленнее</p>}
         {phase !== 'error' && !top && <p aria-live="polite" className={`absolute inset-x-4 bottom-3 mx-auto w-fit max-w-full rounded px-3 py-1.5 text-center text-[15px] font-medium ${hint && phase === 'on' ? 'bg-[#ff9d3c] text-black' : 'bg-black/65'}`}>{status}</p>}
       </div>
 

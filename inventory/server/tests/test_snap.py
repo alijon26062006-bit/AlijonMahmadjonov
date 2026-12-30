@@ -32,8 +32,8 @@ class Claude:
 
 
 def test_parse():
-    for text, want in {"3000": (Decimal(3000), None, True, ""), "3 000 KZT": (Decimal(3000), "KZT", True, ""), "199.90 RUB": (Decimal("199.90"), "RUB", True, ""), "3000?": (Decimal(3000), None, False, ""),
-                       "450 KZT?": (Decimal(450), "KZT", False, ""), "-": (None, None, False, ""), "": (None, None, False, ""), "Цена 300": (None, None, False, ""), "300 и 400": (None, None, False, ""), "300 KZT | Соль  мелкая": (Decimal(300), "KZT", True, "Соль мелкая"), "0": (None, None, False, ""), "-300": (None, None, False, "")}.items():
+    for text, want in {"3000": (Decimal(3000), None, True, "", False), "3 000 KZT": (Decimal(3000), "KZT", True, "", False), "199.90 RUB": (Decimal("199.90"), "RUB", True, "", False), "3000?": (Decimal(3000), None, False, "", False),
+                       "450 KZT?": (Decimal(450), "KZT", False, "", False), "?": (None, None, False, "", True), "-": (None, None, False, "", False), "": (None, None, False, "", False), "Цена 300": (None, None, False, "", False), "300 и 400": (None, None, False, "", False), "300 KZT | Соль  мелкая": (Decimal(300), "KZT", True, "Соль мелкая", False), "0": (None, None, False, "", False), "-300": (None, None, False, "", False)}.items():
         assert parse(text) == want, text
 
 
@@ -48,7 +48,7 @@ async def test_errors():
         with pytest.raises(SnapError) as got:
             await SnapReader("k", "m", Claude(e)).read(b"x")
         assert got.value.code == code
-    assert await SnapReader("k", "m", Claude("300", stop="refusal")).read(b"x") == (None, None, False, "")
+    assert await SnapReader("k", "m", Claude("300", stop="refusal")).read(b"x") == (None, None, False, "", False)
 
 
 async def test_snap(world):
@@ -64,7 +64,7 @@ async def test_snap(world):
     assert (await boss("GET", f"/stores/{sid}/dashboard"))["snap"] is True
     await other("POST", url, code=404, content=shot())                     # чужой магазин
     await ali("POST", url, code=422, content=b"text" * 400)
-    assert await ali("POST", url, content=shot()) == {"value": "300.00", "currency": "KZT", "sure": True, "name": "Соль"}
+    assert await ali("POST", url, content=shot()) == {"value": "300.00", "currency": "KZT", "sure": True, "name": "Соль", "torn": False}
     assert claude.asked[0]["messages"][0]["content"][0]["type"] == "image"
     assert not [p for p in world.app.state.cfg.photos_dir.rglob("*") if p.is_file()]          # снимок не сохранён
 
@@ -76,3 +76,14 @@ async def test_snap(world):
     assert await unread() == {"999.00"}
     assert (await ali("POST", url, content=shot()))["sure"] is False
     assert (await ali("POST", url, code=503, content=shot()))["code"] == "snap_key"
+
+
+async def test_second_model():
+    async def go(*say):
+        c = Claude(*say)
+        return (await SnapReader("k", "fast", c, second="strong").read(b"x"))[:3], [a["model"] for a in c.asked]
+    assert await go("300") == ((Decimal(300), None, True), ["fast"])
+    assert await go("-") == ((None, None, False), ["fast"])
+    assert await go("300?", "800") == ((Decimal(800), None, True), ["fast", "strong"])
+    assert await go("?", "450 KZT") == ((Decimal(450), "KZT", True), ["fast", "strong"])
+    assert await go("300?", failure(anthropic.RateLimitError, 429)) == ((Decimal(300), None, False), ["fast", "strong"])
