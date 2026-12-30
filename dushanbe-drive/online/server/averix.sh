@@ -56,7 +56,9 @@ for c in git curl python3; do command -v $c >/dev/null || die "не найден
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; echo "Скачиваю файлы игры и карту Таджикистана…"
 git clone -q --depth 1 --filter=blob:none --sparse --branch "$BRANCH" "$REPO" "$T/r"; git -C "$T/r" sparse-checkout set "$SUB/web" "$SUB/server" >/dev/null
 for f in server/run.sh server/server.js server/taj.js server/sites.py web/src/taj.js web/map_tj/atlas.bin.gz web/map_tj/h.bin.gz web/index.html web/map/city.json web/data/cars/vaz2106.glb web/data/places.json; do [ -f "$T/r/$SUB/$f" ] || die "не удалось скачать файлы игры. Ничего не изменено."; done
-mkdir -p "$DIR"; rm -rf "$DIR/new"; mkdir "$DIR/new"; cp -r "$T/r/$SUB/web" "$T/r/$SUB/server" "$DIR/new/"; rm -rf "$DIR/app"; mv "$DIR/new" "$DIR/app"
+mkdir -p "$DIR"; rm -rf "$DIR/new"; mkdir "$DIR/new"; cp -r "$T/r/$SUB/web" "$T/r/$SUB/server" "$DIR/new/"
+python3 "$DIR/new/server/build_packs.py" "$DIR/new/web" || die "не удалось подготовить карты для телефона. Предыдущая установка сохранена."
+rm -rf "$DIR/app"; mv "$DIR/new" "$DIR/app"
 
 cat > "$DIR/route.caddy" <<C
 

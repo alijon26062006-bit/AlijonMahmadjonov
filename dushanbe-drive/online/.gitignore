@@ -1,3 +1,6 @@
 # счета игроков, ключ магазина, номер карты и чеки: только на сервере
 /data/
 /server-rs/data/
+
+# Generated on the deployment host from the original game maps.
+/web/packs/

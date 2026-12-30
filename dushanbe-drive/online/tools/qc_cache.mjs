@@ -172,12 +172,48 @@ assert.equal(failures,2);
 assert.equal(resume.bad,'');
 assert.equal(resume.reason,'');
 
-// Eviction of an earlier file during a write must be noticed before reporting success.
+// Regression: a permanently pending disk operation must not block startup.
+// Shorten only the watchdog in this test, leaving transfer ordering intact.
+const realTimeout=globalThis.setTimeout;
+const realPut=files.put, realKeys=files.keys;
+try {
+  globalThis.setTimeout=(fn,ms,...args)=>realTimeout(fn,ms===8000||ms===18000?40:ms,...args);
+  await files.delete(url(atlas));
+  await files.delete(url('map/city.bin'));
+  files.put=function(key,r){return key===url(atlas)?new Promise(()=>{}):realPut.call(this,key,r);};
+  assert.equal(await resume.install(),false);
+  assert.equal(resume.reason,'storage');
+  assert(!resume.busy && files.has(url('map/city.bin')));
+  files.put=realPut;
+  requests.length=0;
+  assert.equal(await resume.install(),true);
+  assert.deepEqual(requests,[url(atlas)]);
+  files.keys=()=>new Promise(()=>{});
+  assert.equal(await resume.install(),false);
+  assert.equal(resume.reason,'storage');
+} finally {
+  globalThis.setTimeout=realTimeout;
+  files.put=realPut;
+  files.keys=realKeys;
+}
+assert.equal(await resume.install(),true);
+
+// Repair a single eviction during the last write, without redownloading the rest.
 await files.delete(url(atlas));
-reply=()=>{files.delete(url('map/city.bin'));return staticResponse();};
+requests.length=0;
+reply=key=>{if(key===url(atlas))files.delete(url('map/city.bin'));return staticResponse();};
+assert.equal(await resume.install(),true);
+assert.deepEqual(requests,[url(atlas),url('map/city.bin')]);
+assert.deepEqual(resume.progress,[463,463,8,8]);
+
+// If each new write evicts another file, stop after one repair pass.
+await files.delete(url(atlas));
+requests.length=0;
+reply=key=>{files.delete(key===url(atlas)?url('map/city.bin'):url(atlas));return staticResponse();};
 assert.equal(await resume.install(),false);
 assert.equal(resume.reason,'space');
-assert.deepEqual(resume.progress,[431,463,7,8]);
+assert.deepEqual(requests,[url(atlas),url('map/city.bin')]);
+assert.deepEqual(resume.progress,[363,463,7,8]);
 await resume.drop();
 assert.equal(unrelated.get(root+'account'),'untouched');
 assert.equal(files.size,1);
@@ -228,4 +264,7 @@ let activation;
 handlers.activate({waitUntil(task){activation=task;}});
 await activation;
 assert.equal(await (await (await caches.open('dushanbe-page')).match(root)).text(),'shell');
-console.log('cache OK: automatic install, all towns, startup after reload, version, resume, quota, retry, eviction, scope, worker hits');
+const shellCalls=calls;
+for(const u of ['icon.svg','app.webmanifest'])assert.equal((await dispatch(u)).status,200);
+assert.equal(calls,shellCalls);
+console.log('cache OK: stalled writes and reads, automatic install, all towns, startup after reload, version, resume, quota, retry, eviction, scope, worker hits');

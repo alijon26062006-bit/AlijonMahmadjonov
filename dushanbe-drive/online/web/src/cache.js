@@ -1,3 +1,4 @@
+import { MapPacks } from './map-packs.js';
 // #files задаёт [версия, размер файла на сервере]. Для карт .bin указан
 // размер .bin.gz, при записи в Cache Storage браузер может распаковать данные.
 const BOX='dushanbe-files', PAGE='dushanbe-page', root=new URL('./',location.href);
@@ -16,19 +17,55 @@ const regionURL=valid(regions)?new URL(ver(regions),root).href:null;
 const total=paths.reduce((n,u)=>n+files[u][1],0);
 const can=()=>urls.size>0 && 'caches' in globalThis && 'serviceWorker' in navigator && globalThis.isSecureContext!==false;
 const empty=()=>[0,total,0,paths.length];
-const keys=async b=>new Set((await b.keys()).map(q=>q.url));
-const count=(p,u)=>{p[0]+=files[u][1];p[2]++;};
+const catalog='packs/catalog.json';
+const absolute=u=>new URL(ver(u),root).href;
+const packed=!!files[catalog] && typeof DecompressionStream==='function';
+let layout=null, store=null;
+const readError=()=>new InstallError('storage','Хранилище не отвечает. Повторяю запись.');
+const netError=()=>new InstallError('network','Сеть не отвечает. Возобновляю загрузку.');
+// AbortController alone cannot stop a stalled Cache.put / keys / match.
+// Bound the promise itself. A late write is harmless: keys are versioned.
+async function within(task,ms=8000,error=readError) {
+  let timer;
+  try {
+    return await Promise.race([task,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(error()),ms);
+    })]);
+  } finally {clearTimeout(timer);}
+}
+const keys=async b=>new Set((await within(b.keys())).map(q=>q.url));
 function inventory(saved,p) {
-  return paths.filter(u=>{
-    if(!saved.has(urls.get(u)))return true;
-    count(p,u);
-    return false;
-  });
+  const tasks=new Map();
+  layout?.ready.clear();
+  for(const path of paths) {
+    const url=urls.get(path),bytes=files[path][1];
+    if(saved.has(url)){p[0]+=bytes;p[2]++;continue;}
+    if(layout?.plan(path,saved,p,tasks))continue;
+    tasks.set(path,{path,url,bytes});
+  }
+  return [...tasks.values()];
+}
+async function readPart(cache,pack) {
+  const result=await within(cache.match(pack.url,{ignoreVary:true}),3500);
+  if(!result)throw Error('missing map segment');
+  const bytes=await within(result.arrayBuffer(),3500);
+  if(bytes.byteLength!==pack.size) {
+    within(cache.delete(pack.url,{ignoreVary:true})).catch(()=>{});
+    throw Error('invalid cached segment');
+  }
+  return bytes;
+}
+export function mapResponse(path,options) {
+  if(store && layout?.ready.has(path)) {
+    try {return layout.open(path,store,options?.signal,readPart);}
+    catch {layout.ready.delete(path);}
+  }
+  return fetch(ver(path),options);
 }
 class InstallError extends Error {
   constructor(reason,message) {super(message);this.reason=reason;}
 }
-const space=()=>new InstallError('space','Мало места на устройстве. Освободите память и повторите запуск.');
+const space=()=>new InstallError('space','Мало места для кэша. Освободите память на устройстве.');
 const unavailable=()=>new InstallError('unavailable','Браузер не разрешил сохранить игру. Откройте её по HTTPS в Chrome или Safari.');
 function failure(e) {
   if(e instanceof InstallError)return e;
@@ -78,85 +115,157 @@ async function cacheRegions(cache,saved) {
   finally {clearTimeout(timer);}
 }
 
-async function saveFile(cache,path,signal) {
-  const url=urls.get(path);
+// Streaming watchdog measures *inactivity*, not the duration of a healthy
+// transfer. A slow 5G connection may legitimately take longer than 45s.
+async function buffered(response,job) {
+  const headers=new Headers(response.headers);
+  for(const h of ['Content-Encoding','Content-Length','Transfer-Encoding','Vary'])headers.delete(h);
+  const pieces=[];
+  let length=0;
+  if(response.body?.getReader) {
+    const rd=response.body.getReader();
+    for(;;) {
+      const {done,value}=await within(rd.read(),15000,netError);
+      if(done)break;
+      pieces.push(value);
+      length+=value.byteLength;
+    }
+  } else {
+    const bytes=await within(response.arrayBuffer(),15000,netError);
+    pieces.push(bytes);
+    length=bytes.byteLength;
+  }
+  if(job.size && job.size!==length)throw netError();
+  const bytes=new Uint8Array(length);
+  let offset=0;
+  for(const part of pieces){bytes.set(part,offset);offset+=part.byteLength;}
+  return new Response(bytes,{headers});
+}
+
+async function saveFile(cache,job,signal) {
+  const {path,url}=job;
   for(let attempt=0;;attempt++) {
     if(signal.aborted)return;
-    if(navigator.onLine===false)throw new InstallError('network','Нет сети. Проверьте подключение к интернету.');
+    if(navigator.onLine===false)throw netError();
     const request=new AbortController(), cancel=()=>request.abort();
-    const timer=setTimeout(cancel,45000);
     signal.addEventListener('abort',cancel,{once:true});
     try {
-      // Заголовок отключает повторную запись того же потока через sw.js.
-      const response=await fetch(url,{
-        headers:{'X-Dushanbe-Pack':'1'},signal:request.signal,redirect:'error'
-      });
+      const response=await within(fetch(url,{
+        headers:{'X-Dushanbe-Pack':'1'},signal:request.signal,redirect:'error',
+        cache:job.size?'no-store':'default'
+      }),15000,netError);
       if(signal.aborted)return;
       if(response.status!==200) {
         const retry=response.status>=500 || [408,429].includes(response.status);
-        if(!retry || attempt>=2)throw new InstallError('http','Сервер вернул HTTP '+response.status+'. Попробуйте снова.');
-        throw new Error('HTTP '+response.status);
+        if(!retry || attempt>=2)throw new InstallError('http','Сервер вернул HTTP '+response.status+'.');
+        throw netError();
       }
-      if(!current(response,path)) {
-        throw new InstallError('version','Игра обновилась. Перезагрузите страницу.');
-      }
-      await cache.put(url,response);
+      if(!current(response,path))throw new InstallError('version','Игра обновилась. Перезагрузите страницу.');
+      // Never buffer a legacy unsegmented city on the JS heap.
+      const legacy=!job.size && path.endsWith('/city.bin');
+      const output=job.size?await buffered(response,job):response;
+      if(signal.aborted)return;
+      await within(cache.put(url,output),legacy?45000:job.size?8000:18000);
       return;
     } catch(e) {
-      if(signal.aborted || attempt>=2 || failure(e).reason!=='network')throw e;
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener('abort',cancel);
-    }
+      cancel();
+      const cause=failure(e);
+      if(signal.aborted || navigator.onLine===false || attempt>=2 || !['storage','network'].includes(cause.reason))throw cause;
+      if(cause.reason==='storage')throw cause;
+    } finally {signal.removeEventListener('abort',cancel);}
     await new Promise(resolve=>setTimeout(resolve,450*2**attempt));
   }
 }
 
-// Одновременно передаём лишь несколько файлов. Байты засчитываются только
-// после завершения cache.put(), поэтому прерванный файл загрузится сначала.
+async function prepare(cache,saved) {
+  if(!packed)return;
+  const url=absolute(catalog);
+  if(layout && store===cache && saved.has(url))return;
+  if(!saved.has(url))await saveFile(cache,{path:catalog,url},new AbortController().signal);
+  const r=await within(cache.match(url,{ignoreVary:true}));
+  if(!r)throw readError();
+  try {
+    layout=new MapPacks(await within(r.json()),files,absolute);
+    store=cache;
+  } catch(e) {
+    await within(cache.delete(url,{ignoreVary:true}));
+    if(e instanceof InstallError)throw e;
+    throw new InstallError('version','Список карт изменился. Проверяю версию.');
+  }
+}
+
 async function transfer(cache,pending,p,notify) {
   let estimate;
-  try {estimate=await navigator.storage?.estimate?.();}catch {}
+  try {estimate=await within(navigator.storage?.estimate?.(),2000);}catch {}
   if(estimate && estimate.quota-estimate.usage<p[1]-p[0])throw space();
   const slow=navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType);
-  const limit=slow?1:(navigator.deviceMemory||8)<=3?3:6;
+  const mobile=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent));
+  const limit=slow?1:mobile || (navigator.deviceMemory||8)<=4?3:6;
   const controller=new AbortController(),signal=controller.signal;
-  let cursor=0, fault;
+  let cursor=0, fault, deferred;
   async function worker() {
-    try {
-      while(!signal.aborted && cursor<pending.length) {
-        const u=pending[cursor++];
-        await saveFile(cache,u,signal);
-        if(!signal.aborted){count(p,u);notify(false);}
+    while(!signal.aborted && cursor<pending.length) {
+      const job=pending[cursor++];
+      try {
+        await saveFile(cache,job,signal);
+        if(signal.aborted)return;
+        p[0]+=job.bytes;
+        if(job.items) {
+          for(const file of job.items)if(--file.n===0)p[2]++;
+        } else p[2]++;
+        notify(false);
+      } catch(e) {
+        if(signal.aborted)return;
+        // Finish other files after an isolated HTTP error. Retry just the
+        // missing items on the next pass instead of losing all the work.
+        if(!deferred && (e.reason==='http' || e.reason==='storage') && navigator.onLine!==false){
+          deferred=e;continue;
+        }
+        fault=e;controller.abort();
       }
-    } catch(e) {
-      if(!signal.aborted){fault=e;controller.abort();}
     }
   }
   await Promise.all(Array.from({length:Math.min(limit,pending.length)},worker));
-  if(fault)throw fault;
+  if(fault || deferred)throw fault || deferred;
 }
 
-async function download(p,notify) {
+async function download(p,notify,repair=true) {
   await activate();
-  let cache,saved;
-  try {cache=await caches.open(BOX);saved=await keys(cache);}
-  catch(e){throw e?.name==='QuotaExceededError'?space():unavailable();}
+  let cache;
+  try {cache=await within(caches.open(BOX));}
+  catch(e){if(e instanceof InstallError)throw e;throw e?.name==='QuotaExceededError'?space():unavailable();}
+  const saved=await keys(cache);
+  await prepare(cache,saved);
   const pending=inventory(saved,p);
   notify(true);
   const live=new Set(urls.values());
   if(regionURL)live.add(regionURL);
+  if(layout) {
+    live.add(absolute(catalog));
+    for(const pack of layout.parts.values())live.add(pack.url);
+  }
   for(const url of saved) {
     if(!url.startsWith(root.href) || live.has(url) || !/\?v=[\da-f]{16}$/.test(url))continue;
-    await cache.delete(url,{ignoreVary:true});
+    await within(cache.delete(url,{ignoreVary:true}));
   }
-  if(pending.length)await transfer(cache,pending,p,notify);
-  await cacheRegions(cache,saved);
+  if(pending.length) {
+    // Limit peak memory even on an older server without generated packs.
+    const large=pending.filter(t=>!t.size && t.path.endsWith('/city.bin') && t.bytes>2e6);
+    if(large.length) {
+      await transfer(cache,pending.filter(t=>!large.includes(t)),p,notify);
+      for(const item of large)await transfer(cache,[item],p,notify);
+    } else await transfer(cache,pending,p,notify);
+  }
+  await within(cacheRegions(cache,saved)).catch(()=>{});
   if(!pending.length)return;
-  // При нехватке памяти браузер может вытеснить уже записанные файлы.
-  const actual=empty();
-  const missing=inventory(await keys(cache),actual);
-  if(missing.length) {
+  const actual=empty(), committed=await keys(cache);
+  if(inventory(committed,actual).length || (packed && !committed.has(absolute(catalog)))) {
+    // A browser may evict an older file while accepting new writes. Reopen
+    // storage once and resume only the missing pieces. Never loop on quota.
+    if(repair && actual[0]>0) {
+      p.splice(0,4,...empty());
+      return download(p,notify,false);
+    }
     p.splice(0,4,...actual);
     throw space();
   }
@@ -172,7 +281,7 @@ export const box={
     if(this.busy)return this.progress.slice();
     const p=empty();
     if(can()) {
-      try {inventory(await keys(await caches.open(BOX)),p);}
+      try {inventory(await keys(await within(caches.open(BOX))),p);}
       catch(e){this.bad=failure(e).message;}
     }
     return p;
@@ -181,10 +290,14 @@ export const box={
     if(task)return task;
     this.busy=true; this.bad=this.reason='';
     const p=this.progress=empty();
-    let last=-Infinity;
+    let last=-Infinity,flush;
     const notify=force=>{
       const now=performance.now();
-      if(!force && now-last<120)return;
+      if(!force && now-last<120) {
+        flush??=setTimeout(()=>notify(true),120-(now-last));
+        return;
+      }
+      clearTimeout(flush);flush=null;
       last=now;
       if(tick) {
         try {Promise.resolve(tick(...p)).catch(()=>{});}catch {}
@@ -209,6 +322,7 @@ export const box={
         if(entries.every(q=>q.url.startsWith(root.href)))await caches.delete(name);
         else for(const q of entries)if(q.url.startsWith(root.href))await cache.delete(q,{ignoreVary:true});
       }
+      layout=store=null;
       this.progress=empty();this.bad=this.reason='';
     })().finally(()=>{clearing=null;});
     return clearing;

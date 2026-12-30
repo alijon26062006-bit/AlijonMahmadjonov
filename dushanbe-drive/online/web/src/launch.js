@@ -30,7 +30,9 @@ export function install(UI, { I, $, esc, money, nid }) {
     const mb = bytes => (bytes / 1e6).toFixed(1).replace('.', ',');
     this.step(2, 1);
     this.load(.03, 'Проверяю файлы игры');
+    let lastChange=performance.now();
     const progress = (saved, total, count, files) => {
+      lastChange=performance.now();
       if(!files || !total || box.bad)return;
       const label = count === files ? 'Проверяю сохранённые файлы' :
         'Сохраняю игру и все города · '+mb(saved)+' из '+mb(total)+' МБ';
@@ -44,34 +46,46 @@ export function install(UI, { I, $, esc, money, nid }) {
       $('#load .pct').textContent = (count === files ? 100 : Math.floor(this.pn)) + '%';
     };
     for(let attempt=0; ;attempt++) {
-      if(await box.install(progress)) {
+      lastChange=performance.now();
+      const timer=setInterval(()=>{
+        const seconds=Math.floor((performance.now()-lastChange)/1000);
+        if(seconds<3 || !box.busy)return;
+        const [saved,total]=box.progress;
+        const status=navigator.onLine===false?'Жду подключения':'Ожидание файла · '+seconds+' с';
+        $('#load p').textContent=status+' · '+mb(saved)+' из '+mb(total)+' МБ';
+      },1000);
+      const installed=await box.install(progress).finally(()=>clearInterval(timer));
+      if(installed) {
         this.step(2, 2);
         this.load(1, 'Все файлы игры сохранены');
-        return true;
-      }
-      if(box.reason==='unavailable') {
-        // Embedded browsers can disable Cache Storage or Service Workers.
-        this.load(.03, 'Кэш недоступен. Загружаю игру по сети');
         return true;
       }
       if(box.reason==='version') {
         await n.hello();
         if(n.newer && n.renew())return false;
       }
+      // A browser with blocked or exhausted storage can still play online.
+      // Keep all completed files, and automatically repair the rest next time.
+      const storage=box.reason==='unavailable' || box.reason==='space' ||
+        (box.reason==='storage' && attempt>0);
+      const reachable=attempt>0 && navigator.onLine!==false && !storage && await n.hello();
+      if(storage || reachable) {
+        const problem=box.reason==='space'?'Мало места для кэша':
+          storage?'Кэш недоступен':'Сохранены не все файлы';
+        this.load(this.lp,problem+'. Запускаю игру по сети');
+        this.cacheNotice=problem;
+        return true;
+      }
       this.step(2, 3);
       this.load(this.lp,box.bad);
-      // Resume automatically after temporary loss of connectivity, or once
-      // the player comes back from freeing storage on the phone.
       await new Promise(resolve=>{
         const resume=()=>{
-          clearTimeout(timer);
+          clearTimeout(delay);
           removeEventListener('online',resume);
-          removeEventListener('focus',resume);
           resolve();
         };
-        const timer=setTimeout(resume,box.reason==='space'?30000:Math.min(30000,2500*2**attempt));
+        const delay=setTimeout(resume,Math.min(15000,1500*2**attempt));
         addEventListener('online',resume);
-        if(box.reason==='space')addEventListener('focus',resume);
       });
       this.step(2, 1);
       this.load(this.lp,'Проверяю сохранённые файлы');
@@ -104,7 +118,11 @@ export function install(UI, { I, $, esc, money, nid }) {
   P.entered = function (m) { const a = this.a; this.offl = 0; if (m.linked) this.say1 = ['Google привязан', 'Прогресс откроется на любом устройстве']; this.ask(0); if (!a.ready) return; this.loaded(); if (a.state === 'menu') { a.look1 = ''; this.home(); } };
   P.banned = function (b) { const a = this.a, n = a.net, f = async () => { if (a.state === 'city') await a.quit(); this.close(); this.ask(1); const e = $('.ent', L()); e.innerHTML = `<div class="card en"><h2>Аккаунт заблокирован</h2><p class="note">Причина: <b>${esc(b.why)}</b><br>${b.till ? `До ${new Date(b.till).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : 'Без срока'}<br>ID ${nid(b.id)}</p><p class="note">${b.support ? `Если это ошибка, напишите: <b>${esc(b.support)}</b> и назовите ID.` : 'Если это ошибка, напишите владельцу игры и назовите ID.'}</p><button class="btn" data-k>Другой аккаунт</button></div>`; this.tap(e, { '[data-k]': () => n.fresh() }); }; f(); };
   // после входа: то, что ждало открытия лобби
-  P.after = function () { const a = this.a, n = a.net; if (!a.ready || a.state !== 'menu') return; if (this.say1) { this.toast(...this.say1); this.say1 = null; } if (n.clash) { const c = n.clash; n.clash = null; return this.clash(c); } if (n.said) { this.toast('Вход через Google', n.said); n.said = ''; } if (this.later) { const f = this.later; this.later = null; f(); } };
+  P.after = function () { const a = this.a, n = a.net; if (!a.ready || a.state !== 'menu') return;
+    if(this.cacheNotice) {
+      this.toast(this.cacheNotice,'Игра загрузит недостающие файлы по сети');
+      this.cacheNotice='';
+    } if (this.say1) { this.toast(...this.say1); this.say1 = null; } if (n.clash) { const c = n.clash; n.clash = null; return this.clash(c); } if (n.said) { this.toast('Вход через Google', n.said); n.said = ''; } if (this.later) { const f = this.later; this.later = null; f(); } };
   // этот Google уже чей-то: ничего не сливаем, предлагаем войти туда; нынешний остаётся на телефоне
   P.clash = function (m) {
     const a = this.a, S = a.save, n = a.net, c = m.clash, row = (h, x) => `<div class="card cl2"><small>${h}</small><b>${esc(x.name || 'Без имени')}</b><span>Уровень ${x.lvl} · ${money(x.money)}</span><span>Машин: ${x.cars} · ID ${nid(x.num)}</span></div>`, lv = this.level;

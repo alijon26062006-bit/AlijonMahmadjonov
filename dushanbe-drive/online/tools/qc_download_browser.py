@@ -12,7 +12,8 @@ from qc_cls_trial import launch
 
 
 def verify(page, host, dest, engine):
-    errors, installed, served = [], [], []
+    errors, installed, served, fallback = [], [], [], []
+    page.on('request', lambda r: fallback.append(r.url) if '/map_tj/' in r.url and '.bin?' in r.url else None)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda r: installed.append(r.url) if r.headers.get('x-dushanbe-pack') else None)
     page.on('response', lambda r: served.append(r.url) if r.from_service_worker else None)
@@ -48,7 +49,16 @@ def verify(page, host, dest, engine):
         assert ev('''async()=>{const m=await import('./src/cache.js'),c=await caches.open('dushanbe-files');
           const urls=new Set((await c.keys()).map(k=>k.url));
           const files=Object.keys(JSON.parse(document.getElementById('files').textContent));
-          return files.filter(u=>u!=='data/regions.json').every(u=>urls.has(new URL(m.ver(u),location.href).href))
+          const full=u=>new URL(m.ver(u),location.href).href;
+          const packed=new Set();
+          if(files.includes('packs/catalog.json')){
+            const catalog=await (await c.match(full('packs/catalog.json'))).json();
+            for(const [path,items] of catalog.packs){
+              if(!urls.has(full(path)))return false;
+              for(const [source] of items)packed.add(source);
+            }
+          }
+          return files.filter(u=>u!=='data/regions.json').every(u=>packed.has(u)||urls.has(full(u)))
                && files.filter(u=>u.startsWith('map_tj/')).length>1000
                && [...urls].every(u=>!u.includes('/api/') && !u.includes('/shop/') && !u.includes('net.json'))}''')
         if engine=='rust':
@@ -86,7 +96,9 @@ def verify(page, host, dest, engine):
     assert [u for u in installed if '/data/regions.json?' not in u]==[], installed[:3]
     assert any('/src/' in u for u in served)
     print('warm launch, no static downloads')
-    tile = next(u for u in saved() if '/map_tj/v' in u)
+    packed = any('/packs/' in u for u in saved())
+    fragment = '/packs/c-map_istaravshan-004.bin?' if packed else '/map_tj/v'
+    tile = next(u for u in saved() if fragment in u)
     assert ev("async u=>(await caches.open('dushanbe-files')).delete(u,{ignoreVary:true})",tile)
     installed.clear()
     visit()
@@ -94,15 +106,29 @@ def verify(page, host, dest, engine):
     assert [u for u in installed if '/data/regions.json?' not in u]==[tile], installed[:3]
     print('repaired one missing tile',urlsplit(tile).path)
     # Real login and online map, without clicking any download controls.
+    if packed:
+        # Read both multi-part and grouped data via exactly the API used in game.
+        import gzip
+        import hashlib
+        for path in ('map/city.bin','map_istaravshan/city.bin','map_tj/atlas.bin','map_tj/v10-15.bin'):
+            raw=gzip.decompress((Path(__file__).resolve().parents[1]/'web'/(path+'.gz')).read_bytes())
+            digest=ev('''async path=>{
+              const m=await import('./src/cache.js'),r=await m.mapResponse(path);
+              if(r.url)throw Error('Unexpected fallback '+r.url);
+              const bytes=await r.arrayBuffer(),hash=await crypto.subtle.digest('SHA-256',bytes);
+              return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+            }''',path)
+            assert digest==hashlib.sha256(raw).hexdigest(),path
+        print('OK exact map bytes from local storage')
     page.locator('.ent [data-k=guest]').tap()
     wait("App.ready && App.net.acc && App.state==='menu' && document.querySelector('#load.off')")
     page.locator('.tj-enter').tap()
     wait('App.journey?.picker?.selected')
     assert not ev('document.querySelector(".tj-download")')
-    assert any('/map_tj/atlas.bin?' in u for u in served)
+    assert packed or any('/map_tj/atlas.bin?' in u for u in served)
     page.locator('.tj-go').tap()
     wait('App.journey?.link.online && App.journey.world.ready(App.journey.p.x,App.journey.p.z)')
-    assert any('/map_tj/v' in u for u in served)
+    assert (not fallback) if packed else any('/map_tj/v' in u for u in served)
     assert not errors, errors
     print('OK online city loaded from local cache')
 

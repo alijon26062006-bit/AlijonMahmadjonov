@@ -27,15 +27,45 @@ uniform highp sampler2D dp; uniform sampler2D ao; uniform highp mat4 rp, cb; uni
 ${GRADE} vec3 aces(vec3 x) { x *= .62; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
       void main() { vec2 d = v - vec2(.5, .52); float r = length(d); vec3 c = texture2D(t, v).rgb;
 #ifdef FX
-        float dz = texture2D(dp, v).x; if (mv > 0. && !own(v, dz)) { // смаз: где эта точка была кадр назад; своя машина остаётся чёткой
-          highp vec4 o = rp * vec4(v * 2. - 1., dz * 2. - 1., 1.); vec2 s = (v - (o.xy / o.w * .5 + .5)) * mv; float m = length(s); s *= min(1., .045 / max(m, 1e-5)); if (m > .0006) { float j = ign(gl_FragCoord.xy + time * 60.), w = 1.; for (int i = 0; i < MS; i++) { vec2 u = clamp(v + s * ((float(i) + j) / float(MS) - .5), .001, .999); if (own(u, texture2D(dp, u).x)) continue; c += texture2D(t, u).rgb; w += 1.; } c /= w; } }
+        if (mv > 0.) { float dz = texture2D(dp, v).x; if (!own(v, dz)) { // смаз: где эта точка была кадр назад; своя машина остаётся чёткой
+          highp vec4 o = rp * vec4(v * 2. - 1., dz * 2. - 1., 1.); vec2 s = (v - (o.xy / o.w * .5 + .5)) * mv; float m = length(s); s *= min(1., .045 / max(m, 1e-5)); if (m > .0006) { float j = ign(gl_FragCoord.xy + time * 60.), w = 1.; for (int i = 0; i < MS; i++) { vec2 u = clamp(v + s * ((float(i) + j) / float(MS) - .5), .001, .999); if (own(u, texture2D(dp, u).x)) continue; c += texture2D(t, u).rgb; w += 1.; } c /= w; } } }
         c *= mix(1., texture2D(ao, v).r, ak * (1. - smoothstep(.8, 2.4, max(c.r, c.g))));
 #else
         if (k > .01) { float w = k * smoothstep(.16, .75, r) * .06; for (int i = 1; i < 6; i++) c += texture2D(t, v - d * w * float(i)).rgb; c /= 6.; }
 #endif
         c += texture2D(a, v).rgb * bl; if (rk > 0.) c += texture2D(ra, v).rgb * rk; c = aces(c * ex); c = grade(pow(c, vec3(1. / 2.2)), n); c *= 1. - (.12 + .22 * n) * smoothstep(.34, .95, r); c *= dim; c += (fract(sin(dot(v * 911. + time, vec2(12.99, 78.23))) * 43758.5) - .5) * .012; gl_FragColor = vec4(c, 1.); }`, { dp: { value: null }, ao: { value: null }, rp: { value: new T.Matrix4() }, cb: { value: new T.Matrix4() }, hb: { value: new T.Vector3() }, mv: { value: 0 }, ak: { value: 1 }, t: { value: null }, a: { value: null }, ra: { value: null }, rk: { value: 0 }, n: { value: 0 }, k: { value: 0 }, ex: { value: 1 }, bl: { value: .7 }, time: { value: 0 }, dim: { value: 1 } }, { defines: { MS: q > 1 ? 9 : 6 } }); this.fx = false; this.pv = new T.Matrix4(); this.pp = new T.Vector3(1e9, 0, 0); }
   rich(on) { this.fx = !!on && this.on; if (this.fx) this.fin.defines.FX = 1; else delete this.fin.defines.FX; this.fin.needsUpdate = true; } // тени в щелях и настоящий смаз; после вызова нужен size()
-  size(w, h) { this.rt && this.rt.dispose(); this.ray && this.ray.dispose(); for (const m of this.at || []) m.dispose(); this.at = null; for (const m of this.mp || []) m.dispose(); this.mp = []; if (!this.on) return; const o = { type: T.HalfFloatType, depthBuffer: false }, s = this.q > 1 ? 1 : 2, f = k => new T.WebGLRenderTarget(Math.max(2, w >> k), Math.max(2, h >> k), o); this.rt = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: this.q > 1 ? 4 : 2 }); for (let i = 0; i < (this.q > 1 ? 6 : 5); i++) this.mp.push(f(s + i)); this.ray = this.q > 1 ? f(2) : null; if (this.fx) { this.rt.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); this.at = [0, 1].map(() => new T.WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), o)); } this.pp.x = 1e9; }
+  size(w, h) {
+    if (!this.on) return;
+    this.pp.x = 1e9;
+    const same = this.rt?.width === w && this.rt.height === h;
+    if (same && !!this.at === this.fx) return;
+    this.rt?.dispose();
+    for (const m of this.at || []) m.dispose();
+    this.at = null;
+    const options = { type: T.HalfFloatType, depthBuffer: false };
+    const target = (k, format = T.RGBAFormat) => new T.WebGLRenderTarget(
+      Math.max(2, w >> k), Math.max(2, h >> k), { ...options, format }
+    );
+    this.rt = new T.WebGLRenderTarget(w, h, {
+      type: T.HalfFloatType, samples: this.q > 1 ? 4 : 2, resolveDepthBuffer: this.fx
+    });
+    // Bloom and sun shafts are independent of the depth effects.
+    if (!same) {
+      this.ray?.dispose();
+      for (const m of this.mp || []) m.dispose();
+      const first = this.q > 1 ? 1 : 2;
+      this.mp = Array.from({ length: this.q > 1 ? 6 : 5 }, (_, i) => target(first + i));
+      this.ray = this.q > 1 ? target(2) : null;
+    }
+    if (this.fx) {
+      this.rt.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType);
+      // The filter reads AO and depth (RG). The composite only reads AO (R).
+      // Retain half-float precision and use RGBA on half-float-only devices.
+      const compact = this.r.extensions?.has('EXT_color_buffer_float');
+      this.at = compact ? [target(1, T.RGFormat), target(1, T.RedFormat)] : [target(1), target(1)];
+    }
+  }
   pass(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   render(scene, cam, { blur = 0, exposure = 1, night = 0, dim = 1, sun = null, car = null, dt = .016 } = {}) { const r = this.r; if (!this.on) { r.toneMapping = T.CustomToneMapping; r.toneMappingExposure = exposure * 1.06; r.setRenderTarget(null); r.render(scene, cam); return; } r.toneMapping = T.NoToneMapping; r.setRenderTarget(this.rt); r.render(scene, cam);
     const M = this.mp, step = (m, from, to) => { m.uniforms.t.value = from.texture; m.uniforms.p.value.set((m === this.br ? 1 : .5) / from.width, (m === this.br ? 1 : .5) / from.height); this.pass(m, to); }; this.br.uniforms.th.value = night ? .9 : 1.5; step(this.br, this.rt, M[0]); const f = this.fin.uniforms; f.rk.value = 0;

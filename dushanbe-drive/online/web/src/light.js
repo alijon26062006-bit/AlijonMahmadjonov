@@ -6,7 +6,18 @@ const _p = new T.Vector3(), _n = new T.Vector3(), _v = new T.Vector3(), _l = new
 
 export class Mirror { // отражение в дороге: камера, зеркальная относительно плоскости дороги под машиной
   constructor(r, q) { this.r = r; this.q = q; this.cam = new T.PerspectiveCamera(); this.n = 0; this.on = 0; }
-  size(w, h) { this.rt && this.rt.dispose(); this.rt = null; U.uRef.value = null; if (!this.q) return; const k = [0, .34, .5, .7][this.q]; this.rt = new T.WebGLRenderTarget(Math.max(64, w * k | 0), Math.max(64, h * k | 0), { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); this.k = k; this.fresh = 0; }
+  size(w, h) {
+    U.uRef.value = null;
+    this.fresh = 0;
+    if (!this.q) return;
+    this.k = [0, .34, .5, .7][this.q];
+    const width = Math.max(64, w * this.k | 0), height = Math.max(64, h * this.k | 0);
+    if (this.rt?.width === width && this.rt.height === height) return;
+    this.rt?.dispose();
+    this.rt = new T.WebGLRenderTarget(width, height, {
+      type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter
+    });
+  }
   draw(scene, cam, world, x, z, every) { // every: 0 — не рисовать, 1 — каждый кадр, 2 — через кадр
     const w = this.rt && every ? U.uWet.value : 0; if (w < .05 || U.uSnow.value > .6) { U.uRefK.value = 0; return; } if (this.fresh && ++this.n % every) return;
     const r = this.r, c = this.cam; world.normal(x, z, _n); _p.set(x, world.ground(x, z), z); _v.subVectors(_p, cam.position); if (_v.dot(_n) > -.05) { U.uRefK.value = 0; this.fresh = 0; return; }

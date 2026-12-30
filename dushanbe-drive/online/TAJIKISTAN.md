@@ -67,6 +67,8 @@ python tools/taj_map.py /tmp/tj.pbf /tmp/tj-dem /tmp/map_tj
 
 Тайлы размером 20 км разделены на ячейки по 500 м. Декодер читает координаты с шагом 25 см, что не определяет точность съёмки. Проекция поперечная Меркатора с осевым меридианом 71° в. д. Комнаты c0…c79 привязаны к порядку первых 80 населённых пунктов атласа. При обновлении сверяйте идентификаторы, контрольные точки и число комнат на обоих серверах.
 
+После замены карт в web выполните `python3 server/build_packs.py web` перед запуском сервера. Установщик Averix создаёт пакеты автоматически.
+
 ## Проверки
 
 Из online с Node.js 24, Python, websockets, Playwright и Chromium. Серверные тесты работают с временными профилями на локальном адресе.
@@ -75,6 +77,8 @@ python tools/taj_map.py /tmp/tj.pbf /tmp/tj-dem /tmp/map_tj
 node tools/rules.mjs --check
 node tools/qc_taj.mjs
 node tools/qc_cache.mjs
+node tools/qc_render_buffers.mjs
+python3 -B tools/qc_build_packs.py
 node tools/qc_taj_terrain.mjs
 node tools/qc_taj_stream.mjs
 node tools/qc_taj_adaptive.mjs

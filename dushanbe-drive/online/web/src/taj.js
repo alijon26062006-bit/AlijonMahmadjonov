@@ -1,7 +1,7 @@
 // National and city rooms use the authenticated lobby connection.
 import { Network } from './taj-network.js';
 import * as T from 'three';
-import { ver } from './cache.js';
+import { mapResponse } from './cache.js';
 import { Adaptive } from './taj-adaptive.js';
 import { Radar } from './taj-radar.js';
 import { Atmosphere } from './taj-sky.js';
@@ -43,13 +43,13 @@ const markup=`
 </div>`;
 
 async function section(name) {
-  const url=ver('map_tj/'+name+'.bin');
+  const url='map_tj/'+name+'.bin';
   let error;
   for(let n=0;n<3;n++) {
     // AbortSignal.timeout is missing on older mobile browsers.
     const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),25000);
     try {
-      const response=await fetch(url,{signal:controller.signal});
+      const response=await mapResponse(url,{signal:controller.signal});
       if(!response.ok)throw Error(name+' · HTTP '+response.status);
       return await response.arrayBuffer();
     } catch(e) {
