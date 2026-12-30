@@ -2,6 +2,8 @@
 import { Network } from './taj-network.js';
 import * as T from 'three';
 import { ver } from './cache.js';
+import { Adaptive } from './taj-adaptive.js';
+import { Radar } from './taj-radar.js';
 import { Atmosphere } from './taj-sky.js';
 import { Drive } from './drive.js';
 import { CarView, carModel, PAINTS, CARS } from './cars.js';
@@ -44,14 +46,16 @@ async function section(name) {
   const url=ver('map_tj/'+name+'.bin');
   let error;
   for(let n=0;n<3;n++) {
+    // AbortSignal.timeout is missing on older mobile browsers.
+    const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),25000);
     try {
-      const response=await fetch(url,{signal:AbortSignal.timeout(25000)});
+      const response=await fetch(url,{signal:controller.signal});
       if(!response.ok)throw Error(name+' · HTTP '+response.status);
       return await response.arrayBuffer();
     } catch(e) {
       error=e;
-      if(n<2) await new Promise(ok=>setTimeout(ok,450*3**n));
-    }
+    } finally {clearTimeout(timeout);}
+    if(n<2) await new Promise(ok=>setTimeout(ok,450*3**n));
   }
   throw error;
 }
@@ -190,7 +194,8 @@ class Journey {
       this.traffic=new LocalTraffic(a,root,this.world);
       this.running=true;this.relay=0;this.busy=false;this.clock=0;this.view=this.tilt=0;
       this.setMode(air||!loc?'foot':'car');
-      this.world.update(this.p,0,true);
+      if(!await this.world.warmup(this.p,this.abort.signal) || this.done)return;
+      this.adaptive=new Adaptive(this);
       if(site.kind===8) {
         this.view=Math.atan2(site.x-this.p.x,this.p.z-site.z)-this.p.yaw;
         this.tilt=-.12;
@@ -268,6 +273,7 @@ class Journey {
     }
     world.update(p,alt);
     if(!atlas.ready(p.x,p.z,alt>750))return;
+    if(this.mode!=='plane' && !world.ready(p.x,p.z))return;
     if(this.mode==='plane') {
       const rate=alt>300?this.rate:1;
       for(let i=0;i<rate;i++)if(!fly(p,key,dt,atlas,this.notify))break;
@@ -317,17 +323,15 @@ class Journey {
     time.textContent='×'+this.rate;
     time.hidden=!plane || p.y-this.atlas.ground(p.x,p.z)<300;
     const canvas=this.$('.tj-radar canvas'),g=canvas.getContext('2d');
+    const radar=this.radar ||= new Radar(canvas);
     g.fillStyle='#163342';g.fillRect(0,0,344,180);g.save();g.translate(172,90);
     if(plane) {
       g.drawImage(this.picker.base,-p.x/1000,-p.z/1000,800,540);
       g.fillStyle='#ffe88a';g.font='20px system-ui';
       for(const r of this.atlas.fields)g.fillText('✈',(r.x-p.x)/1000,(r.z-p.z)/1000);
     } else {
+      radar.roads(g,this.world,p);
       g.scale(.66,.66);g.translate(-p.x,-p.z);g.lineCap='round';
-      for(const c of this.world.cells.values())if(dist(c,p)<780)for(const {kind,width,p:q} of c.paths) {
-        g.beginPath();g.strokeStyle=kind<6?'#f4d397':kind<12?'#abbfbd':'#628a89';g.lineWidth=clamp(width,2.6,10);
-        g.moveTo(q[0],q[1]);for(let i=2;i<q.length;i+=2)g.lineTo(q[i],q[i+1]);g.stroke();
-      }
       g.fillStyle='#ffb05c';g.beginPath();g.arc(this.site.x,this.site.z,10,0,Math.PI*2);g.fill();
       if(this.plane) {g.fillStyle='white';g.font='32px system-ui';g.fillText('✈',this.plane.x,this.plane.z);}
     }
@@ -340,13 +344,8 @@ class Journey {
     g.rotate(p.yaw);
     g.beginPath();g.moveTo(0,-16);g.lineTo(11,13);g.lineTo(0,8);g.lineTo(-11,13);g.closePath();
     g.lineWidth=3;g.strokeStyle='#152531';g.stroke();g.fillStyle='#d3ff61';g.fill();g.restore();
-    let name=this.site.name,best=Infinity;
-    for(const place of this.atlas.places) {
-      if(place.kind>3) continue;
-      const d=dist(place,p);
-      if(d<best) {best=d;name=place.name;}
-    }
-    this.$('.tj-radar small').textContent='Карта · '+name;
+    const label=this.$('.tj-radar small'),title='Карта · '+radar.nearest(this.atlas.places,p,this.site.name);
+    if (label.textContent!==title) label.textContent=title;
   }
   draw(dt=1/60) {
     const {app:a,p,world,mode,cam,plane}=this, flying=mode==='plane',walk=mode==='foot';
@@ -370,12 +369,13 @@ class Journey {
     this.atmosphere.draw(dt);
     if(this.clock-this.lastHud>.12) {this.instrument();this.lastHud=this.clock;}
   }
-  frame(dt) {
+  frame(dt,raw=dt) {
     if(this.app.save.car!==this.cv?.id && this.running)return this.close();
-    if(!this.hud.hidden && this.running && this.link.online) {this.step(dt);this.link.tick();this.draw(dt);}
+    if(!this.hud.hidden && this.running && this.link.online) {this.step(dt);this.link.tick();this.adaptive?.update(raw);this.draw(dt);}
   }
   release() {
     this.running=false;this.link.leave();
+    this.adaptive?.dispose();this.adaptive=null;
     this.atmosphere?.dispose();this.atmosphere=null;
     this.traffic?.dispose();this.traffic=null;
     this.world?.dispose();this.world=null;

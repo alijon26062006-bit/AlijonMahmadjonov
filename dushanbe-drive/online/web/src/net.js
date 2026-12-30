@@ -5,7 +5,9 @@ import { GEAR } from './gear.js';
 export const F = { DOOR: 128, BRAKE: 1, LIGHT: 2, REV: 4, L: 8, R: 16, HIGH: 32, NOS: 64 };
 const KEY = 'dushanbe-drive-key', KEYS = 'dushanbe-drive-keys', GO = 'dushanbe-drive-go';
 export class Net {
-  constructor(a) { this.a = a; this.p = new Map(); this.on = false; this.n = 0; this.w8 = new Map(); this.ready = new Promise(q => { this.go = q; }); this.ret = this.fromGoogle(); this.open(); setInterval(() => this.poll(), 15000); }
+  constructor(a) { this.a = a; this.p = new Map(); this.on = false; this.n = 0; this.w8 = new Map(); this.ready = new Promise(q => { this.go = q; }); this.ret = this.fromGoogle(); }
+  // Wait for the asset check before opening the account dialog.
+  start() { this.open(); setInterval(() => this.poll(), 15000); }
   poll() { if (this.on || document.hidden) return; this.hello().finally(() => this.a.ui && this.a.ui.online()); }
   // что с сервером и не вышло ли обновление. Страница из памяти телефона может быть старой: тогда один раз загружаем новую
   async hello() { let j = null; try { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000), r = await fetch('net.json', { signal: c.signal, cache: 'no-store' }); if (r.ok) j = await r.json(); clearTimeout(t); } catch { /* сервера нет */ } this.has = !!(j && j.ok); this.n = j ? j.players || 0 : 0; if (!this.has) return null; this.gid = j.google || ''; if (j.weather) this.a.live(j.weather); const v = document.getElementById('files')?.dataset.v; this.newer = !!(v && j.v && v !== j.v) && j.v; return j; }

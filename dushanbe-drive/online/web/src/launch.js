@@ -1,3 +1,4 @@
+import { box } from './cache.js';
 // Запуск игры и вход: версия, сервер, файлы, аккаунт. Каждая отметка ставится, только когда шаг и правда пройден.
 const G = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>';
 const NEWS = [['Новое', 'Аэропорт Душанбе: терминал, самолёты по расписанию и своя работа. Ворота с проспекта Айни.'], ['Новое', 'Больше трёхсот работ в тридцати направлениях. Меню → Работа.'], ['Новое', 'Навыки растут от того, что вы делаете: ездите, чините, лечите. Меню → Навыки.']];
@@ -15,10 +16,66 @@ export function install(UI, { I, $, esc, money, nid }) {
   P.launch = function () {
     const a = this.a, n = a.net; let go; this.fresh = new Promise(q => { go = q; }); this.step(0, 1); this.load(.02, 'Проверяю версию игры');
     return (async () => {
-      for (let i = 0; ; i++) { const j = await n.hello(); if (j) break; this.step(0, 3); this.step(1, 3); if (await this.noServer(i)) { go(0); this.offl = 1; return; } this.step(0, 1); }
+      for (let i = 0; ; i++) { const j = await n.hello(); if (j) break; this.step(0, 3); this.step(1, 3); if (await this.noServer(i)) { this.offl = 1; n.start(); go(0); return; } this.step(0, 1); }
       if (n.newer && n.renew()) { this.load(1, 'Вышло обновление, загружаю новую версию'); go(1); return new Promise(() => { }); }
-      this.step(0, 2); this.step(1, n.ws && n.ws.readyState === 1 ? 2 : 1); this.step(3, 1); go(0); await n.ready; this.step(1, 2); this.step(3, 2);
+      this.step(0, 2); this.step(1, 2);
+      if (!await this.installFiles()) { go(1); return; }
+      this.step(3, 1);
+      n.start(); go(0);
+      await n.ready; this.step(1, 2); this.step(3, 2);
     })();
+  };
+  P.installFiles = async function () {
+    const n = this.a.net;
+    const mb = bytes => (bytes / 1e6).toFixed(1).replace('.', ',');
+    this.step(2, 1);
+    this.load(.03, 'Проверяю файлы игры');
+    const progress = (saved, total, count, files) => {
+      if(!files || !total || box.bad)return;
+      const label = count === files ? 'Проверяю сохранённые файлы' :
+        'Сохраняю игру и все города · '+mb(saved)+' из '+mb(total)+' МБ';
+      // The percentage and the byte counter must describe the same file set.
+      const fraction = saved / total;
+      cancelAnimationFrame(this.pr1);
+      this.pr1 = 0;
+      this.pn = fraction * 100;
+      this.lp = fraction;
+      load.call(this, fraction, label);
+      $('#load .pct').textContent = (count === files ? 100 : Math.floor(this.pn)) + '%';
+    };
+    for(let attempt=0; ;attempt++) {
+      if(await box.install(progress)) {
+        this.step(2, 2);
+        this.load(1, 'Все файлы игры сохранены');
+        return true;
+      }
+      if(box.reason==='unavailable') {
+        // Embedded browsers can disable Cache Storage or Service Workers.
+        this.load(.03, 'Кэш недоступен. Загружаю игру по сети');
+        return true;
+      }
+      if(box.reason==='version') {
+        await n.hello();
+        if(n.newer && n.renew())return false;
+      }
+      this.step(2, 3);
+      this.load(this.lp,box.bad);
+      // Resume automatically after temporary loss of connectivity, or once
+      // the player comes back from freeing storage on the phone.
+      await new Promise(resolve=>{
+        const resume=()=>{
+          clearTimeout(timer);
+          removeEventListener('online',resume);
+          removeEventListener('focus',resume);
+          resolve();
+        };
+        const timer=setTimeout(resume,box.reason==='space'?30000:Math.min(30000,2500*2**attempt));
+        addEventListener('online',resume);
+        if(box.reason==='space')addEventListener('focus',resume);
+      });
+      this.step(2, 1);
+      this.load(this.lp,'Проверяю сохранённые файлы');
+    }
   };
   // сервера нет: честно пишем об этом, пробуем сами и по кнопке. true — играть без сети
   P.noServer = function (i) { return new Promise(ok => { const a = this.a, e = $('.ent', L()), known = !!a.save.num; let s = 8, t; this.ask(1); this.load(.02, navigator.onLine === false ? 'Нет интернета' : 'Сервер не отвечает');

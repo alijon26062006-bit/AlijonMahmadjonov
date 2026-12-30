@@ -43,6 +43,7 @@ export class Atmosphere {
     scene.fog.near=Math.min(flight?1500:270,scene.fog.far*.12);
     if(w.rain.visible || w.flakes.visible) {
       const q=w.rain.material.uniforms;
+      q.px.value=a.h*a.pr;
       q.o.value.copy(cam.position);q.v.value.set(c.vx,0,c.vz);
     }
     const sun=w.sun;

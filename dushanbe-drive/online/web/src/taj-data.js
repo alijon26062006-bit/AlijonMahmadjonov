@@ -96,7 +96,7 @@ export class Atlas {
     this.raster=new Int16Array(raster);
     if (this.raster.length!==801*541 || info.version!==1) throw Error('Обновите карту');
     this.sources=new Set([...info.tiles.map(p=>'v'+p.join('-')), ...info.terrain.map(p=>'h'+p.join('-'))]);
-    this.tiles=new Map(); this.loading=new Map(); this.revision=0;
+    this.tiles=new Map(); this.loading=new Map(); this.revision=0; this.heightRevision=0;
     this.fields=[];
     this.places=info.places.map(([name,x,z,kind,alias,a,b,yaw])=>({name,x,z,kind,alias,a,b,yaw}));
   }
@@ -114,7 +114,12 @@ export class Atlas {
         for (let i=1;i<d.length;i++) if (i%201) d[i]+=d[i-1];
         this.tiles.set(key,d);
       }
-      while (this.tiles.size>28) this.tiles.delete(this.tiles.keys().next().value);
+      if(key[0]==='h')this.heightRevision++;
+      while (this.tiles.size>28) {
+        const oldest=this.tiles.keys().next().value;
+        if(oldest[0]==='h')this.heightRevision++;
+        this.tiles.delete(oldest);
+      }
       this.revision++;
     }).finally(()=>this.loading.delete(key));
     this.loading.set(key,task);
