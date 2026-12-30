@@ -4,7 +4,27 @@
   const status = document.querySelector('#load p');
   const key = 'dushanbe-boot:' + location.pathname;
   const start = performance.now();
-  let failed = false, retry;
+  const missing = new Set();
+  let failed = false, refreshing = false, retry;
+  // WebKit can reuse a failed modulepreload across ordinary page reloads.
+  // Only revisit URLs that actually failed, bypassing the service worker.
+  async function refresh() {
+    const controller = new AbortController();
+    let timer;
+    const timeout = new Promise(resolve => { timer = setTimeout(resolve, 5000); });
+    const requests = Array.from(missing, async url => {
+      try {
+        const r = await fetch(url, {
+          cache: 'reload', mode: 'same-origin', redirect: 'error',
+          headers: { 'X-Dushanbe-Pack': '1' }, signal: controller.signal
+        });
+        if (r.ok) await r.arrayBuffer();
+      } catch {}
+    });
+    await Promise.race([Promise.all(requests), timeout]);
+    clearTimeout(timer);
+    controller.abort();
+  }
   function stop() {
     clearInterval(clock);
     clearTimeout(retry);
@@ -18,6 +38,7 @@
   }
   function update() {
     if (window.App) return stop();
+    if (refreshing) return;
     if (navigator.onLine === false) {
       clearTimeout(retry);
       retry = null;
@@ -37,7 +58,12 @@
       return stop();
     }
     status.textContent = 'Повторяю загрузку кода игры · ' + (attempt + 1) + ' из 2';
-    retry = setTimeout(() => {
+    retry = setTimeout(async () => {
+      if (window.App) return stop();
+      if (navigator.onLine === false) return update();
+      refreshing = true;
+      await refresh();
+      refreshing = false;
       if (window.App) return stop();
       if (navigator.onLine === false) return update();
       stop();
@@ -50,8 +76,10 @@
     }, attempt ? 3500 : 1200);
   }
   function entry(event) {
+    if (event.type === 'error' && event.target.rel === 'modulepreload') missing.add(event.target.href);
     if (event.target.id !== 'game-entry') return;
     if (event.type === 'load' || window.App) return stop();
+    if (!missing.size) missing.add(event.target.src);
     failed = true;
     update();
   }
