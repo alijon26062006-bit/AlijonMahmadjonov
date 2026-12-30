@@ -21,6 +21,8 @@ const catalog='packs/catalog.json';
 const absolute=u=>new URL(ver(u),root).href;
 const packed=!!files[catalog] && typeof DecompressionStream==='function';
 let layout=null, store=null;
+const active=new Set();
+const filename=path=>path.split('/').pop();
 const readError=()=>new InstallError('storage','Хранилище не отвечает. Повторяю запись.');
 const netError=()=>new InstallError('network','Сеть не отвечает. Возобновляю загрузку.');
 // AbortController alone cannot stop a stalled Cache.put / keys / match.
@@ -129,43 +131,92 @@ async function buffered(response,job) {
       if(done)break;
       pieces.push(value);
       length+=value.byteLength;
+      job.loaded=length;
     }
   } else {
     const bytes=await within(response.arrayBuffer(),15000,netError);
     pieces.push(bytes);
     length=bytes.byteLength;
   }
-  if(job.size && job.size!==length)throw netError();
+  // A .bin file without a pack has an encoded size in the manifest.
+  const expected=job.size || (!job.path.endsWith('.bin') && files[job.path][1]);
+  if(expected && length!==expected)throw netError();
   const bytes=new Uint8Array(length);
   let offset=0;
   for(const part of pieces){bytes.set(part,offset);offset+=part.byteLength;}
   return new Response(bytes,{headers});
 }
 
+// On older devices a single city can decode to 47 MB. Stream it to disk
+// with backpressure and reset the deadline as each chunk arrives.
+async function streamCity(cache,job,response) {
+  if(!response.body?.getReader)return within(cache.put(job.url,response),45000);
+  const reader=response.body.getReader(),headers=new Headers(response.headers);
+  for(const h of ['Content-Encoding','Content-Length','Transfer-Encoding','Vary'])headers.delete(h);
+  let timer,fail,stopped=false;
+  const timeout=new Promise((_,reject)=>{fail=reject;});
+  const arm=()=>{
+    clearTimeout(timer);
+    if(!stopped)timer=setTimeout(()=>fail(job.writing?readError():netError()),job.writing?18000:15000);
+  };
+  const stream=new ReadableStream({
+    async pull(out) {
+      const {done,value}=await reader.read();
+      if(done){job.writing=true;out.close();}
+      else {job.loaded+=value.byteLength;out.enqueue(value);}
+      arm();
+    },
+    cancel:reason=>reader.cancel(reason)
+  });
+  arm();
+  try {await Promise.race([cache.put(job.url,new Response(stream,{headers})),timeout]);}
+  finally {stopped=true;clearTimeout(timer);}
+}
+
 async function saveFile(cache,job,signal) {
+  active.add(job);
+  try {await receive(cache,job,signal);}
+  catch(e) {
+    const cause=failure(e);
+    cause.message=filename(job.path)+' · '+cause.message;
+    throw cause;
+  } finally {active.delete(job);}
+}
+
+async function receive(cache,job,signal) {
   const {path,url}=job;
   for(let attempt=0;;attempt++) {
     if(signal.aborted)return;
+    job.loaded=0;job.writing=false;job.attempt=attempt;
     if(navigator.onLine===false)throw netError();
     const request=new AbortController(), cancel=()=>request.abort();
     signal.addEventListener('abort',cancel,{once:true});
     try {
       const response=await within(fetch(url,{
         headers:{'X-Dushanbe-Pack':'1'},signal:request.signal,redirect:'error',
-        cache:job.size?'no-store':'default'
+        cache:job.size?'no-store':attempt?'reload':'default'
       }),15000,netError);
       if(signal.aborted)return;
       if(response.status!==200) {
         const retry=response.status>=500 || [408,429].includes(response.status);
-        if(!retry || attempt>=2)throw new InstallError('http','Сервер вернул HTTP '+response.status+'.');
+        if(!retry || attempt>=2) {
+          const error=new InstallError('http','Сервер вернул HTTP '+response.status+'.');
+          error.missing=response.status===404 || response.status===410;
+          throw error;
+        }
         throw netError();
       }
       if(!current(response,path))throw new InstallError('version','Игра обновилась. Перезагрузите страницу.');
-      // Never buffer a legacy unsegmented city on the JS heap.
-      const legacy=!job.size && path.endsWith('/city.bin');
-      const output=job.size?await buffered(response,job):response;
+      if(!job.size && path.endsWith('/city.bin')) {
+        await streamCity(cache,job,response);
+        return;
+      }
+      // Cache.put also waits for the body. Start its disk timer only once
+      // a bounded file has arrived, even over a very slow connection.
+      const output=await buffered(response,job);
       if(signal.aborted)return;
-      await within(cache.put(url,output),legacy?45000:job.size?8000:18000);
+      job.writing=true;
+      await within(cache.put(url,output),job.size?8000:18000);
       return;
     } catch(e) {
       cancel();
@@ -180,7 +231,9 @@ async function saveFile(cache,job,signal) {
 async function prepare(cache,saved) {
   if(!packed)return;
   const url=absolute(catalog);
-  if(layout && store===cache && saved.has(url))return;
+  // CacheStorage.open can yield a different JS wrapper on every call.
+  // The versioned catalog identifies the layout across repair passes.
+  if(layout && saved.has(url)) {store=cache;return;}
   if(!saved.has(url))await saveFile(cache,{path:catalog,url},new AbortController().signal);
   const r=await within(cache.match(url,{ignoreVary:true}));
   if(!r)throw readError();
@@ -202,10 +255,18 @@ async function transfer(cache,pending,p,notify) {
   const mobile=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent));
   const limit=slow?1:mobile || (navigator.deviceMemory||8)<=4?3:6;
   const controller=new AbortController(),signal=controller.signal;
-  let cursor=0, fault, deferred;
-  async function worker() {
-    while(!signal.aborted && cursor<pending.length) {
-      const job=pending[cursor++];
+  // Let small requests complete alongside large maps. The two extra phone
+  // slots can never start a city, a pack or a file above 96 KiB.
+  const small=[], normal=[];
+  for(const job of pending) {
+    const light=limit===3 && job.bytes<=96*1024 && !job.path.endsWith('.bin');
+    (light?small:normal).push(job);
+  }
+  let cursor=0, tiny=0, fault, deferred;
+  async function worker(smallOnly) {
+    while(!signal.aborted) {
+      const job=!smallOnly && cursor<normal.length ? normal[cursor++] : small[tiny++];
+      if(!job)return;
       try {
         await saveFile(cache,job,signal);
         if(signal.aborted)return;
@@ -216,16 +277,23 @@ async function transfer(cache,pending,p,notify) {
         notify(false);
       } catch(e) {
         if(signal.aborted)return;
-        // Finish other files after an isolated HTTP error. Retry just the
-        // missing items on the next pass instead of losing all the work.
-        if(!deferred && (e.reason==='http' || e.reason==='storage') && navigator.onLine!==false){
+        // A missing pack does not mean the original map is missing. The
+        // verification pass will schedule its original file(s) instead.
+        if(job.size && e.missing) {
+          layout.parts.get(job.path).missing=true;
+          continue;
+        }
+        // An isolated failure must not prevent other files from being saved.
+        if(!deferred && ['http','storage','network'].includes(e.reason) && navigator.onLine!==false){
           deferred=e;continue;
         }
         fault=e;controller.abort();
       }
     }
   }
-  await Promise.all(Array.from({length:Math.min(limit,pending.length)},worker));
+  const workers=Array.from({length:Math.min(limit,pending.length)},()=>worker(false));
+  for(let i=0;i<Math.min(2,small.length);i++)workers.push(worker(true));
+  await Promise.all(workers);
   if(fault || deferred)throw fault || deferred;
 }
 
@@ -235,15 +303,18 @@ async function download(p,notify,repair=true) {
   try {cache=await within(caches.open(BOX));}
   catch(e){if(e instanceof InstallError)throw e;throw e?.name==='QuotaExceededError'?space():unavailable();}
   const saved=await keys(cache);
-  await prepare(cache,saved);
+  try {await prepare(cache,saved);}
+  catch(e) {
+    if(!e.missing)throw e;
+    // The original map URLs work independently of the optional catalog.
+    layout=store=null;
+  }
   const pending=inventory(saved,p);
   notify(true);
   const live=new Set(urls.values());
   if(regionURL)live.add(regionURL);
-  if(layout) {
-    live.add(absolute(catalog));
-    for(const pack of layout.parts.values())live.add(pack.url);
-  }
+  // Keep previously saved pieces even if this browser cannot read the catalog.
+  for(const path of Object.keys(files))if(path.startsWith('packs/'))live.add(absolute(path));
   for(const url of saved) {
     if(!url.startsWith(root.href) || live.has(url) || !/\?v=[\da-f]{16}$/.test(url))continue;
     await within(cache.delete(url,{ignoreVary:true}));
@@ -259,7 +330,7 @@ async function download(p,notify,repair=true) {
   await within(cacheRegions(cache,saved)).catch(()=>{});
   if(!pending.length)return;
   const actual=empty(), committed=await keys(cache);
-  if(inventory(committed,actual).length || (packed && !committed.has(absolute(catalog)))) {
+  if(inventory(committed,actual).length || (layout && !committed.has(absolute(catalog)))) {
     // A browser may evict an older file while accepting new writes. Reopen
     // storage once and resume only the missing pieces. Never loop on quota.
     if(repair && actual[0]>0) {
@@ -276,6 +347,14 @@ async function download(p,notify,repair=true) {
 
 let task,clearing;
 export const box={
+  status() {
+    const job=active.values().next().value;
+    if(!job)return '';
+    const name=filename(job.path);
+    if(job.writing)return 'Сохраняю '+name;
+    const size=job.loaded?' · '+Math.ceil(job.loaded/1024)+' КБ':'';
+    return (job.attempt?'Повторяю загрузку ':'Получаю ')+name+size;
+  },
   paths,can,busy:false,bad:'',reason:'',progress:empty(),
   async size() {
     if(this.busy)return this.progress.slice();

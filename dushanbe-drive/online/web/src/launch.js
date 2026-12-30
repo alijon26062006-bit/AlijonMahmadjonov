@@ -35,7 +35,7 @@ export function install(UI, { I, $, esc, money, nid }) {
       lastChange=performance.now();
       if(!files || !total || box.bad)return;
       const label = count === files ? 'Проверяю сохранённые файлы' :
-        'Сохраняю игру и все города · '+mb(saved)+' из '+mb(total)+' МБ';
+        'Загружаю игру и города · '+mb(saved)+' из '+mb(total)+' МБ';
       // The percentage and the byte counter must describe the same file set.
       const fraction = saved / total;
       cancelAnimationFrame(this.pr1);
@@ -50,9 +50,8 @@ export function install(UI, { I, $, esc, money, nid }) {
       const timer=setInterval(()=>{
         const seconds=Math.floor((performance.now()-lastChange)/1000);
         if(seconds<3 || !box.busy)return;
-        const [saved,total]=box.progress;
-        const status=navigator.onLine===false?'Жду подключения':'Ожидание файла · '+seconds+' с';
-        $('#load p').textContent=status+' · '+mb(saved)+' из '+mb(total)+' МБ';
+        const status=navigator.onLine===false?'Жду подключения':box.status() || 'Проверяю хранилище';
+        $('#load p').textContent=status+' · '+seconds+' с';
       },1000);
       const installed=await box.install(progress).finally(()=>clearInterval(timer));
       if(installed) {

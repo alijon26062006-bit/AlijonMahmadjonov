@@ -31,7 +31,7 @@ export class MapPacks {
   // fully committed pieces. Several small tiles share a single transfer.
   plan(source,saved,p,tasks) {
     const file=this.sources.get(source);
-    if(!file)return false;
+    if(!file || file.parts.some(({pack})=>pack.missing && !saved.has(pack.url)))return false;
     const remaining={n:0};
     for(const {pack,length} of file.parts) {
       if(saved.has(pack.url)) {p[0]+=length;continue;}

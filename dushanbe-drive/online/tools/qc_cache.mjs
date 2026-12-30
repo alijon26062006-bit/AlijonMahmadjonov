@@ -48,7 +48,8 @@ globalThis.document={getElementById:id=>id==='files'?{textContent:JSON.stringify
 globalThis.addEventListener=()=>{};
 const staticResponse=(etag=tag)=>new Response('asset',{headers:{'Cache-Control':'public, max-age=31536000, immutable',ETag:'"'+etag+'"'}});
 const requests=[];
-let concurrent=0,maxConcurrent=0,reply=()=>staticResponse();
+const assetResponse=key=>new Response(new Uint8Array(manifest[key.slice(root.length).split('?')[0]][1]),{headers:staticResponse().headers});
+let concurrent=0,maxConcurrent=0,reply=assetResponse;
 globalThis.fetch=async (key,{headers,signal})=>{
   assert.equal(sw.controller,registration.active); // No transfer before claim().
   assert.equal(headers['X-Dushanbe-Pack'],'1');
@@ -178,6 +179,35 @@ const realTimeout=globalThis.setTimeout;
 const realPut=files.put, realKeys=files.keys;
 try {
   globalThis.setTimeout=(fn,ms,...args)=>realTimeout(fn,ms===8000||ms===18000?40:ms,...args);
+  // A phone may need longer than the disk timeout to receive a complete GLB.
+  // Make Cache.put consume the response just as an actual browser does.
+  const model=url('data/auto/test.glb');
+  await files.delete(model);
+  requests.length=0;
+  files.put=async function(key,r) {
+    assert.equal((await r.clone().arrayBuffer()).byteLength,205);
+    return realPut.call(this,key,r);
+  };
+  reply=()=>new Response(new ReadableStream({
+    async pull(out) {
+      await delay(25);
+      out.enqueue(new Uint8Array(41));
+      if(++this.n===5)out.close();
+    },n:0
+  }),{headers:staticResponse().headers});
+  const slow=resume.install();
+  await delay(70);
+  assert.match(resume.status(),/test\.glb.*КБ/);
+  assert.equal(await slow,true,'slow successful response must not time out during cache.put');
+  assert.equal(resume.status(),'');
+  assert.deepEqual(requests,[model]);
+  // Reject a truncated model and fetch it afresh before committing its key.
+  await files.delete(model);
+  let sends=0;
+  reply=key=>++sends===1?staticResponse():assetResponse(key);
+  assert.equal(await resume.install(),true);
+  assert.equal(sends,2);
+  reply=()=>staticResponse();
   await files.delete(url(atlas));
   await files.delete(url('map/city.bin'));
   files.put=function(key,r){return key===url(atlas)?new Promise(()=>{}):realPut.call(this,key,r);};
@@ -267,4 +297,53 @@ assert.equal(await (await (await caches.open('dushanbe-page')).match(root)).text
 const shellCalls=calls;
 for(const u of ['icon.svg','app.webmanifest'])assert.equal((await dispatch(u)).status,200);
 assert.equal(calls,shellCalls);
-console.log('cache OK: stalled writes and reads, automatic install, all towns, startup after reload, version, resume, quota, retry, eviction, scope, worker hits');
+// Start small assets alongside the maps on iPhone without opening more
+// than three concurrent large transfers. Save-data mode stays serial.
+for(const saveData of [false,true]) {
+  navigator.userAgent='iPhone';
+  navigator.connection={saveData};
+  maxConcurrent=0;
+  files.clear();
+  requests.length=0;
+  reply=key=>key.endsWith(changed)?staticResponse(changed):assetResponse(key);
+  assert.equal(await resume.install(),true);
+  assert.equal(maxConcurrent,saveData?1:5);
+  assert.equal(requests.length,9);
+  if(!saveData)assert.equal(requests.slice(0,5).filter(key=>key.includes('.bin?')).length,3);
+}
+navigator.connection={};
+
+// A single missing map pack must not block a first installation. Keep the
+// available group and request only the affected original. A broken catalog
+// should also leave all of the original map URLs usable.
+const cat='packs/catalog.json',partA='packs/a.bin',partB='packs/b.bin',other='map_tj/h.bin';
+const layout=JSON.stringify({version:1,packs:[
+  [partA,[[atlas,tag,0,100]]],[partB,[[other,tag,0,20]]]
+]});
+const packedFiles={[cat]:[tag,layout.length],[partA]:[tag,120],[partB]:[tag,40],
+  [atlas]:manifest[atlas],[other]:manifest[other]};
+globalThis.document.getElementById=()=>({textContent:JSON.stringify(packedFiles)});
+// Each open returns a new wrapper around the same persistent contents.
+const originalOpen=caches.open.bind(caches);
+caches.open=async name=>{
+  const db=await originalOpen(name);
+  return Object.fromEntries(['match','keys','delete','put'].map(k=>[k,db[k].bind(db)]));
+};
+for(const missing of [partA,cat]) {
+  files.clear();
+  requests.length=0;
+  reply=key=>{
+    if(key===url(missing))return new Response(null,{status:404});
+    if(key===url(cat))return new Response(layout,{headers:staticResponse().headers});
+    if(key===url(partB))return new Response(new Uint8Array(20),{headers:staticResponse().headers});
+    return assetResponse(key);
+  };
+  const {box:repair}=await import('../web/src/cache.js?missing='+missing);
+  assert.equal(await repair.install(),true);
+  assert.deepEqual(repair.progress,[120,120,2,2]);
+  assert(files.has(url(atlas)));
+  assert.equal(files.has(url(other)),missing===cat);
+  assert.equal(files.has(url(partB)),missing!==cat);
+  assert.equal(requests.filter(key=>key===url(missing)).length,1);
+}
+console.log('cache OK: slow network, truncated file, missing map pack or catalog, stalled writes and reads, automatic install, all towns, startup after reload, version, resume, quota, retry, eviction, scope, worker hits');
