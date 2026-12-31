@@ -33,10 +33,10 @@ async def test_one_person_cannot_break_the_total(world):
     boss, sid = await world.store(); rid = await world.revision(boss, sid)
     emp, other = await world.join(boss, sid, 1), await world.join(boss, sid, 2)
     [a] = await send(emp, sid, op(rid, "ADD", 1, reason="проба"))
-    [r] = await send(emp, sid, op(rid, "CORRECTION", "999999999999.99", target_id=a["operation"]["id"]))
+    [r] = await send(emp, sid, op(rid, "CORRECTION", "999999999999.50", target_id=a["operation"]["id"]))
     assert r["code"] == "too_big"
     async with system_tx(world.app.state.pool) as c:
-        await c.execute("UPDATE revisions SET total = 999999999999.00 WHERE id = $1", rid)
+        await c.execute("UPDATE revisions SET total = 89999999999999.00 WHERE id = $1", rid)
     r = await send(other, sid, op(rid, value=500), op(rid, value="0.50"))            # вторая запись пачки не страдает от первой
     assert [x["status"] for x in r] == ["rejected", "ok"] and r[0]["code"] == "total_too_big"
 

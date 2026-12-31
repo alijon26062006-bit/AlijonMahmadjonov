@@ -29,7 +29,7 @@ export function Home({ onScan, onHistory, onChecks, onRevisions, onStores }: { o
             <p className="mt-1 text-[15px]">{r.title}{r.status === 'paused' ? ', пауза' : ''}</p>
           </div>
           <dl className="mt-4 grid grid-cols-3 gap-2 px-2">
-            {totals.store !== null && <Fact label="Моя сумма"><Price v={totals.mine} c={cur} className="text-[28px]" /></Fact>}
+            {totals.store !== null && <Fact label="Моя сумма"><span className="flex h-[28px] items-end" style={{ fontSize: fit(totals.mine, 28, 8) }}><Price v={totals.mine} c={cur} /></span></Fact>}
             <Fact label={totals.storeTags !== null ? 'Ценников' : 'Моих ценников'}><span className="price text-[28px]">{totals.storeTags ?? totals.myTags}</span></Fact>
             <Fact label="Сейчас работают"><span className="price text-[28px]">{dash.online}</span></Fact>
           </dl>

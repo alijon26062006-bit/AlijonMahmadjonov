@@ -8,6 +8,7 @@ it('деньги без потерь', () => {
   expect(fmt(52000, 'KZT')).toBe('520\u00a0₸'); expect(fmt('99.90', 'RUB')).toBe('99,90\u00a0₽')
 })
 it('ввод суммы', () => {
+  expect(parseInput('200 000 000 000')).toBe(20000000000000); expect(digits(toMinor('4000000000000.50'))).toBe('4\u00a0000\u00a0000\u00a0000\u00a0000,50')
   expect(parseInput('1 250,5')).toBe(125050); expect(parseInput('12,')).toBe(1200)
   for (const s of ['', '0', '0,00', '-5', '1e5', '12,345', 'абв']) expect(parseInput(s)).toBeNull()
 })

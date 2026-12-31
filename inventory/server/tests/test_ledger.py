@@ -164,3 +164,11 @@ async def test_offline_queue(world):
     assert (await send(boss, sid, op(rid, value=70, offline=True, client_time=t)))[0]["status"] == "ok"     # отсканировано до паузы
     await boss("POST", f"/stores/{sid}/revisions/{rid}/finish")
     assert (await send(boss, sid, op(rid, value=1, offline=True, client_time=t)))[0]["code"] == "revision_finished"
+
+
+async def test_big_totals_keep_adding(world):
+    boss, sid = await world.store(); rid = await world.revision(boss, sid)
+    for _ in range(20):
+        assert (await send(boss, sid, op(rid, "ADD", 200_000_000_000, reason="склад")))[0]["status"] == "ok"
+    await send(boss, sid, op(rid, value="0.50"))
+    assert (await dash(boss, sid))["revision"]["total"] == "4000000000000.50"

@@ -103,7 +103,7 @@ class StorePatch(BaseModel):
     admins_can_invite: bool | None = None
     admins_manage_revision: bool | None = None
     staff_see_total: bool | None = None
-    max_price: Decimal | None = Field(None, gt=0, le=99_999_999, max_digits=14, decimal_places=2)
+    max_price: Decimal | None = Field(None, gt=0, le=999_999_999_999, max_digits=14, decimal_places=2)
 
     _check_tz = field_validator("timezone")(_tz)
     _text = field_validator("name", "city", mode="after")(_clean)

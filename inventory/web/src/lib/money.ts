@@ -21,7 +21,7 @@ export const fmt = (v: number | string | null | undefined, c: Currency) => `${di
 
 export function parseInput(s: string): number | null {
   const t = s.replace(/[\s\u00a0]/g, '').replace(',', '.')
-  if (!/^\d{1,9}(\.\d{0,2})?$/.test(t)) return null
+  if (!/^\d{1,12}(\.\d{0,2})?$/.test(t)) return null
   const v = toMinor(t.replace(/\.$/, ''))
   return v > 0 ? v : null
 }

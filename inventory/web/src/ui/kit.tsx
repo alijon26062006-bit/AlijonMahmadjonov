@@ -54,7 +54,7 @@ export function Keypad({ value, onChange, kopecks }: { value: string; onChange: 
     if (k === '⌫') return onChange(value.slice(0, -1))
     if (k === ',') return onChange(value.includes(',') ? value : (value || '0') + ',')
     const n = value === '0' ? k : value + k
-    if (/^\d{1,9}(,\d{0,2})?$/.test(n)) onChange(n)
+    if (/^\d{1,12}(,\d{0,2})?$/.test(n)) onChange(n)
   }
   return (
     <div className="grid grid-cols-3 gap-2">

@@ -21,8 +21,8 @@ from pydantic import BaseModel, Field, field_validator
 from .errors import ApiError, conflict, forbidden, not_found
 
 Id = Annotated[int, Field(gt=0, lt=2 ** 62)]
-MAX_SUM = Decimal("999999999")               # одна ручная сумма
-MAX_TOTAL = Decimal("999999999999.99")       # помещается в NUMERIC(14,2)
+MAX_SUM = Decimal("999999999999")            # одна ручная сумма
+MAX_TOTAL = Decimal("90000000000000")        # 90 триллионов: дальше телефон уже не считает копейки точно
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")      # такие символы ломают базу и Excel
 ZERO = Decimal("0.00")
 SIGN = {"KZT": "₸", "RUB": "₽"}
